@@ -67,15 +67,17 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
   if (version < 4) migrateToV4(nodes);
   // Ahead of the v5 step, which reads pins.
   if (version < 6) migrateToV6(nodes);
-  const omitted = omittedBranches(nodes, rootIds);
-  if (omitted.size) {
-    nodes = pruneOmittedBranches(nodes, omitted);
-    rootIds = rootIds.filter((id) => !omitted.has(id));
-    if (focusedId !== null && omitted.has(focusedId)) focusedId = null;
-    if (version >= 5)
-      console.warn(
-        `[windease] snapshot dropped missing nodes and their descendants: ${[...omitted].sort().join(', ')}`,
-      );
+  if (version < 6) {
+    const omitted = omittedBranches(nodes, rootIds);
+    if (omitted.size) {
+      nodes = pruneOmittedBranches(nodes, omitted);
+      rootIds = rootIds.filter((id) => !omitted.has(id));
+      if (focusedId !== null && omitted.has(focusedId)) focusedId = null;
+      if (version === 5)
+        console.warn(
+          `[windease] snapshot dropped missing nodes and their descendants: ${[...omitted].sort().join(', ')}`,
+        );
+    }
   }
   if (version < 5) {
     if (focusedId !== null && !nodes.some(({ id }) => id === focusedId)) focusedId = null;

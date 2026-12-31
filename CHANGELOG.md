@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reject missing root and child records in current snapshots.
+
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.
 
 - Preserve panes moved into a dissolving split group by departure hooks.

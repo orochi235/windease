@@ -220,7 +220,7 @@ describe('serialize / deserialize — v4 round-trip', () => {
 
   it('repairs missing root and child links in both legacy and released v5 snapshots', () => {
     const source = buildSampleStore();
-    const snapshot = serialize(source);
+    const snapshot = { ...serialize(source), version: 5 };
     snapshot.rootIds.push('missing-root');
     snapshot.focusedId = 'missing-child';
     snapshot.nodes.find(({ id }) => id === 'z')?.container?.childOrder.push('missing-child');
@@ -615,7 +615,7 @@ describe('deserialize — a link to a node the snapshot lacks', () => {
   });
 
   it('drops a listed missing root and surviving descendants', () => {
-    const snap = serialize(live());
+    const snap = { ...serialize(live()), version: 5 };
     snap.nodes = snap.nodes.filter(({ id }) => id !== 'z');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
@@ -630,7 +630,7 @@ describe('deserialize — a link to a node the snapshot lacks', () => {
 
   it('grafts a released v5 subtree with a missing child link', () => {
     const root = asNodeId('z');
-    const snapshot = serialize(live(), { root });
+    const snapshot = { ...serialize(live(), { root }), version: 5 };
     snapshot.nodes = snapshot.nodes.filter(({ id }) => id !== 'a');
     const target = new Store();
     const destination = asNodeId('destination');
@@ -1527,6 +1527,20 @@ describe('deserialize — in-place restore validates before discarding the store
       expectUntouched(s);
     });
   }
+
+  it.each(['missing-child', 'missing-root'])('rejects a v6 %s before writing', (code) => {
+    const snap = incoming();
+    if (code === 'missing-child') snap.nodes.pop();
+    else snap.rootIds = ['missing'];
+    for (const operation of [
+      deserialize,
+      (store: Store, input: unknown) => graft(store, input, asNodeId('z')),
+    ]) {
+      const store = original();
+      expect(() => operation(store, snap)).toThrow(expect.objectContaining({ code }));
+      expectUntouched(store);
+    }
+  });
 
   it('still restores the uncorrupted snapshot', () => {
     const s = original();

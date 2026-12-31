@@ -2,20 +2,7 @@ import { DuplicateNodeError, InvariantViolationError } from '../errors.js';
 import { asNodeId } from '../node.js';
 import type { SerializedNode } from './types.js';
 
-/**
- * Everything registration would otherwise trip over partway through: unique
- * ids, parent and child agreeing in both directions, roots without a
- * membership, every node reachable from a root, and at most one focused node.
- * Runs before anything is written, because neither the in-place hydrate's
- * wipe nor `store.transact` can be undone. `strayRoots` admits an unlisted
- * node with no membership as an extra root, which hydrate does and graft
- * cannot.
- */
-export function validateSnapshot(
-  nodes: SerializedNode[],
-  rootIds: readonly string[],
-  opts: { strayRoots: boolean; focusedId: string | null },
-): readonly string[] {
+export function validateSnapshotLinks(nodes: SerializedNode[]): Map<string, SerializedNode> {
   const byId = new Map<string, SerializedNode>();
   const children = new Map<string, Set<string>>();
   for (const sn of nodes) {
@@ -74,6 +61,24 @@ export function validateSnapshot(
     }
   }
 
+  return byId;
+}
+
+/**
+ * Everything registration would otherwise trip over partway through: unique
+ * ids, parent and child agreeing in both directions, roots without a
+ * membership, every node reachable from a root, and at most one focused node.
+ * Runs before anything is written, because neither the in-place hydrate's
+ * wipe nor `store.transact` can be undone. `strayRoots` admits an unlisted
+ * node with no membership as an extra root, which hydrate does and graft
+ * cannot.
+ */
+export function validateSnapshot(
+  nodes: SerializedNode[],
+  rootIds: readonly string[],
+  opts: { strayRoots: boolean; focusedId: string | null },
+): readonly string[] {
+  const byId = validateSnapshotLinks(nodes);
   const roots = new Set<string>();
   for (const rid of rootIds) {
     if (roots.has(rid)) throw new DuplicateNodeError(asNodeId(rid));
