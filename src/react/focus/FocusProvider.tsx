@@ -23,6 +23,7 @@ import {
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
+import { isElement } from '../../view-dom.js';
 import { containerControl } from '../container-controls.js';
 import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
@@ -237,11 +238,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     const onPointerDown = (e: Event) => {
       const path = readPath(e);
-      const ElementHere = el.ownerDocument.defaultView?.Element;
       aimedOutside.current =
         path.find(
-          (target) =>
-            ElementHere && target instanceof ElementHere && target.matches('.windease-focus-root'),
+          (target) => isElement(target) && target.matches('.windease-focus-root'),
         ) !== el;
       if (aimedOutside.current) {
         caretOurs.current = false;

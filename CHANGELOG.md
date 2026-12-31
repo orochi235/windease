@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep pane focus, caret ownership, and drag handling working after a layout moves between same-origin documents.
+
 - Keep arrow, Home, and End keys in editors that use their own data-node attributes.
 
 - Keep multi-line pane wrappers reachable when a later fragment has a visible box.

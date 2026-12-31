@@ -1,5 +1,5 @@
 import { asNodeId, type FocusAdapter, type NodeId, type Store } from '../../index.js';
-import { composedContains, composedParent, isNativeModal, renderedBranch } from '../../view-dom.js';
+import { composedContains, composedParent, isHTMLElement, isNativeModal, renderedBranch } from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -87,14 +87,12 @@ export function findInDomScope(
   within: (element: Element) => boolean = () => true,
   boundaries?: Set<Node>,
 ): HTMLElement | null {
-  const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
-  if (!HTMLElementHere) return null;
   const visited = new Set<Element | ShadowRoot>();
   const find = (scope: Element | ShadowRoot): HTMLElement | null => {
     if (visited.has(scope)) return null;
     visited.add(scope);
     if (
-      scope instanceof HTMLElementHere &&
+      isHTMLElement(scope) &&
       scope.matches(selector) &&
       within(scope) &&
       accept(scope)
@@ -102,7 +100,7 @@ export function findInDomScope(
       return scope;
     }
     for (const wrapper of scope.querySelectorAll(selector)) {
-      if (wrapper instanceof HTMLElementHere && within(wrapper) && accept(wrapper)) return wrapper;
+      if (isHTMLElement(wrapper) && within(wrapper) && accept(wrapper)) return wrapper;
     }
     const findComposedChildren = (element: Element): HTMLElement | null => {
       if (!within(element)) return null;

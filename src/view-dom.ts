@@ -16,6 +16,15 @@ function pixels(value: string): number {
   return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
 }
 
+/** Adoption changes the document while retaining the original DOM prototypes. */
+export function isElement(target: EventTarget | null | undefined): target is Element {
+  return !!target && 'nodeType' in target && target.nodeType === 1;
+}
+
+export function isHTMLElement(target: EventTarget | null | undefined): target is HTMLElement {
+  return isElement(target) && target.namespaceURI === 'http://www.w3.org/1999/xhtml';
+}
+
 /** The next element in the composed tree, including slots and shadow hosts. */
 export function composedParent(el: Element): Element | null {
   if (el.assignedSlot) return el.assignedSlot;
@@ -274,7 +283,7 @@ export function measuredScale(
 ): AxisScale {
   const view = el.ownerDocument?.defaultView;
   let target = el;
-  while (view && !(target instanceof view.HTMLElement)) {
+  while (view && !isHTMLElement(target)) {
     const parent = composedParent(target);
     if (!parent) return { x: 1, y: 1 };
     target = parent;

@@ -18,6 +18,7 @@ import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
 import {
   composedContains,
   composedParent,
+  isElement,
   isNativeModal,
   nativeModalAt,
   renderedChildren,
@@ -71,10 +72,7 @@ export function claimPointerDown(event: Event): boolean {
 export function gripEventPath(event: Event, grip: Element): Element[] | null {
   const path = event.composedPath();
   const at = path.indexOf(grip);
-  const ElementType = grip.ownerDocument.defaultView?.Element ?? Element;
-  return at < 0
-    ? null
-    : path.slice(0, at).filter((entry): entry is Element => entry instanceof ElementType);
+  return at < 0 ? null : path.slice(0, at).filter(isElement);
 }
 
 /**
@@ -442,7 +440,6 @@ export function trackPress(
   const eligible = () => options?.canBegin?.() !== false && !underModal?.blocks();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
-  const ElementType = (grip?.ownerDocument ?? targetWindow.document).defaultView?.Element;
   let begun = false;
   let startSession: CollapseDrag | null = null;
   let stopped = false;
@@ -493,7 +490,7 @@ export function trackPress(
       source && 'nodeType' in source && source.nodeType === 3
         ? (source as Text).parentElement
         : source;
-    if (!grip || !ElementType || !(target instanceof ElementType)) return;
+    if (!grip || !isElement(target)) return;
     if (trackOtherPointers) {
       if (!begun && target !== grip && !start.path?.includes(target) && !insideGrip(target, grip)) {
         for (const path of otherPresses.values()) if (path.includes(target)) return;
@@ -502,7 +499,7 @@ export function trackPress(
       return;
     }
     const from = pressed();
-    const origin = from instanceof ElementType ? from : grip;
+    const origin = isElement(from) ? from : grip;
     if (
       origin !== target &&
       target !== grip &&

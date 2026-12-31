@@ -2400,3 +2400,18 @@ it('leaves navigation keys to an editor with an application data-node', async ()
   fireEvent.keyDown(editor, { key: 'F6' });
   expect(store.truth.focusedId).toBe('a');
 });
+
+it('finds pane wrappers after adoption into another document', () => {
+  const iframe = document.body.appendChild(document.createElement('iframe'));
+  const root = iframe.contentDocument!.createElement('div');
+  root.className = 'windease-focus-root';
+  const pane = root.appendChild(iframe.contentDocument!.createElement('div'));
+  pane.dataset.node = 'a';
+  document.body.append(root);
+  try {
+    expect(visibleFocusWrapper(root, asNodeId('a'))).toBe(pane);
+  } finally {
+    root.remove();
+    iframe.remove();
+  }
+});
