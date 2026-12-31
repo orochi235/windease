@@ -9,6 +9,7 @@ import type {
 import { PACK_EPSILON } from '../pack.js';
 import { SEAM_SIZE } from '../seam-bury.js';
 import { zoomLayout } from '../zoom.js';
+import { seamPair } from './bounds.js';
 import type { StripConfig } from './config.js';
 import { collapseOf } from './extent.js';
 import { buryFor, revealHandles, stickTo } from './handles.js';
@@ -137,7 +138,8 @@ export function layoutStrip(
         { kind: axis === 'x' ? 'resize-x' : 'resize-y', childId: item.id, nextId: next.id },
         valueNow,
       );
-    let affects = neighbor ? [item.id, next.id] : [item.id];
+    const pair = neighbor ? seamPair(placedItems, i, axis) : undefined;
+    let affects = pair ? [placedItems[pair.lead]!.id, placedItems[pair.follow]!.id] : [item.id];
     if (trailing) affects = [next.id];
     // A full end-aligned row opens leftward by trading size with panes after
     // the seam.

@@ -98,25 +98,28 @@ export function proposeStrip(
   if (plan.blocked) return;
 
   if (plan.range) {
+    const { lead } = plan;
+    const from = sizes[lead]!;
+    const to = from + travel;
     const {
       range: { lo, hi },
       proposalsAt,
       admit,
-    } = neighborResize(row, index, plan.range);
+    } = neighborResize(row, plan, plan.range);
     const target =
       cfg.overflowMode === 'overlap'
-        ? overlapResizeTarget(cfg, sizes, index, usableMain, travel, base + lo, base + hi, true)
-        : resizeTarget(want, base, base + lo, base + hi, step);
-    if ((target - base) * travel <= 0) return;
+        ? overlapResizeTarget(cfg, sizes, lead, usableMain, travel, from + lo, from + hi, true)
+        : resizeTarget(to, from, from + lo, from + hi, step);
+    if ((target - from) * travel <= 0) return;
     if (
       step !== undefined &&
       cfg.overflowMode !== 'overlap' &&
-      Math.abs(target - want) > Math.abs(travel)
+      Math.abs(target - to) > Math.abs(travel)
     )
       return;
 
     const admitted = admit(target);
-    if (admitted === base) return;
+    if (admitted === from) return;
     const proposals = proposalsAt(admitted);
     if (proposals.length > 2)
       trace('layout', `strip: pinned ${proposals.length - 2} panes beside ${childId}`);

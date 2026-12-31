@@ -1,6 +1,6 @@
 import type { LayoutItem } from '../../layout-types.js';
 import type { StripConfig } from './config.js';
-import { effectiveMaxAxis, effectiveMinAxis } from './extent.js';
+import { effectiveMaxAxis, effectiveMinAxis, explicitAxis } from './extent.js';
 import { EPS, stepDown, stepOf, stepUp } from './step.js';
 
 /**
@@ -65,6 +65,28 @@ export function resizeCeiling(
   for (let i = 0; i < index; i++) otherMin += sizes[i]!;
   const available = usableMain - otherMin;
   return Math.min(ownMax, Math.max(base, available));
+}
+
+/** Whether only its content may size this pane, as a pane folded to its header. */
+const contentHeld = (item: LayoutItem, axis: 'x' | 'y'): boolean =>
+  item.lock?.resize === true &&
+  item.hints?.sizing?.[axis === 'x' ? 'w' : 'h'] === 'content' &&
+  explicitAxis(item, axis) === undefined;
+
+/** The two panes the neighbor seam after `index` trades between: those beside it, or past any that only their
+ *  content may size, which keep their size and move with the seam. */
+export function seamPair(
+  placed: readonly LayoutItem[],
+  index: number,
+  axis: 'x' | 'y',
+): { lead: number; follow: number } {
+  let lead = index;
+  let follow = index + 1;
+  while (lead >= 0 && contentHeld(placed[lead]!, axis)) lead--;
+  while (follow < placed.length && contentHeld(placed[follow]!, axis)) follow++;
+  return lead < 0 || follow >= placed.length
+    ? { lead: index, follow: index + 1 }
+    : { lead, follow };
 }
 
 /** How far a neighbor seam may move from where it sits: `lo <= 0 <= hi`, in

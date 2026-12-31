@@ -508,6 +508,7 @@ Built-ins:
   floor does on release: `'destroy'` destroys the pane, `'hide'` hides it with
   the row's sizes put back as the drag found them, so `showNode` restores it.
   A pane with `lock.hide` is left out of the bury, so its seam just clamps.
+  A pane its content sizes and `lock.resize` holds is passed over, so the seams beside it trade across it.
   `store.split(id, input)` (see Store API) builds nested strip trees —
   workspace-level splits with draggable gutters — without a dedicated
   strategy of its own.

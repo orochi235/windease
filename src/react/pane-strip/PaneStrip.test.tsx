@@ -137,6 +137,25 @@ describe('PaneStrip', () => {
     expect(width('files')).toBe(158);
   });
 
+  it('trades across a folded pane, which moves with the seams beside it', async () => {
+    const panes: StripPane[] = [
+      { id: 'top', title: 'Top', content: 'top', size: 200, min: 50 },
+      { id: 'mid', title: 'Mid', content: 'mid', size: 100, min: 50, folded: true },
+      { id: 'low', title: 'Low', content: 'low', size: 100, min: 50 },
+      { id: 'end', title: 'End', content: 'end', fill: true, min: 50 },
+    ];
+    const onSizesChange = vi.fn();
+    const viewport = { w: 100, h: 600 };
+    const { height, getAllByRole } = await show({ axis: 'y', panes, viewport, onSizesChange });
+    const [above, below] = getAllByRole('separator', { name: 'resize Top and Low' });
+    const folded = height('mid');
+    await key(above as HTMLElement, 'ArrowDown');
+    expect([height('top'), height('mid'), height('low')]).toEqual([208, folded, 92]);
+    await key(below as HTMLElement, 'ArrowUp', 2);
+    expect([height('top'), height('mid'), height('low')]).toEqual([192, folded, 108]);
+    expect(onSizesChange).toHaveBeenLastCalledWith({ top: 192, low: 108 });
+  });
+
   it('keeps shares of the strip as it is resized', async () => {
     const onSizesChange = vi.fn();
     const panes = PANES.map((p) => (p.fill ? p : { ...p, size: 0.25 }));

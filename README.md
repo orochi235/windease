@@ -593,7 +593,8 @@ the panes after the seam take what the dragged pane gives up or gains. Panes
 before the resized pane hold their rendered sizes, including those sized by
 `placement.share` or left to fill.
 `resizeMode: 'neighbor'` trades between the two panes beside the seam instead,
-leaving the gaps alone, under every `justify`.
+leaving the gaps alone, under every `justify`. A pane sized by its content under `lock.resize`, such as one folded to
+its header, is passed over: the seams beside it trade between the panes on either side, and it moves with them.
 
 ## When panes don't fit
 
@@ -2205,7 +2206,7 @@ the strip keeps its own while it is mounted. `unit="share"` counts sizes as frac
 `min` and `max` are pixels either way.
 
 A `hidden` pane stays mounted and comes back at the size it had. A `folded` one is as large as its content, such as its
-header, and opens again at the size it had. In a strip too short for every size, a drag leaves the panes it didn't move
+header, and opens again at the size it had; the seams beside it trade across it. In a strip too short for every size, a drag leaves the panes it didn't move
 where they were drawn, and they grow back as the strip does.
 
 For panes that move between containers, nest, or live in a store of yours, build the strip from `<Zone>` and `<Panel>`,
