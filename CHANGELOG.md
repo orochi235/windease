@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep desktop cascade slots through window gestures and let the Explorer preset wrap at the current viewport.
+
 - Refresh observed scroll clips when styles change the padding box without resizing the border or content boxes.
 
 - Preserve Golden Layout split-slot minimums when closing tabs promotes a pane into another strip.

@@ -745,10 +745,9 @@ describe('placement transaction inputs', () => {
         payload: { dx: 40, dy: 10 },
       });
       expect(s.isLocked(P1, 'move')).toBe(true);
-      expect([s.getPlacement(P1), s.getPlacement(P2)]).toEqual([
-        { x: 40, y: 10 },
-        { x: 24, y: 24 },
-      ]);
+      expect(s.getPlacement(P1)).toMatchObject({ x: 40, y: 10 });
+      expect(s.getPlacement(P2)).toEqual({});
+      expect(h.layout().placements.get(P2)).toMatchObject({ x: 24, y: 24 });
     }
     h.destroy();
   });

@@ -10,6 +10,7 @@ import {
   type AtomicPlacementProposals,
   DEFER_PLACEMENT_OWNERS,
   type DeferredPlacementOptions,
+  HAND_OFF_COMMITTED_PLACEMENT,
   HOLDS_RENDERED,
   type HoldingProposal,
   REFRESH_PLACEMENT_PATCH,
@@ -174,7 +175,8 @@ export function applyPlacements(
   if (s.destroyed || !isCurrent()) throw PLACEMENTS_REFUSED;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const moving = proposals[REQUIRES_UNLOCKED_MOVE];
-  const atomicWrites = atomic && new Map<NodeId, Node['lifecycle']>();
+  const notifyNewOwner = atomic || proposals[HAND_OFF_COMMITTED_PLACEMENT];
+  const writtenRecords = notifyNewOwner && new Map<NodeId, Node['lifecycle']>();
   const patches = new Map<NodeId, Record<string, unknown>>();
   const holding = new Set<NodeId>();
   for (const proposal of proposals) {
@@ -288,7 +290,7 @@ export function applyPlacements(
           logPlacement(log, id, lifecycle, before, patch, {
             hold: recordExtent(id, before, patch),
           });
-        atomicWrites?.set(id, lifecycle);
+        if (writtenRecords) writtenRecords.set(id, lifecycle);
         if (!hold && isResizePatch(patch)) written?.add(id);
         if (hold) held?.add(id);
       }
@@ -301,13 +303,13 @@ export function applyPlacements(
     write();
     deliverNotices();
   };
-  if (atomic || planned.length > 1 || (planned.length === 1 && commitState)) {
+  if (notifyNewOwner || planned.length > 1 || (planned.length === 1 && commitState)) {
     s.store.transact(commit, affordanceId);
   } else commit();
   if (!started) throw PLACEMENTS_REFUSED;
-  if (!atomic) return;
+  if (!writtenRecords) return;
   return () => {
-    for (const [id, lifecycle] of atomicWrites ?? []) {
+    for (const [id, lifecycle] of writtenRecords) {
       if (s.destroyed || !isCurrent()) return;
       const membership = currentMembership(id, lifecycle);
       if (membership) {

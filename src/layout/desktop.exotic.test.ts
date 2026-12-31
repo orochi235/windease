@@ -671,13 +671,30 @@ describe('cascade after 200 new windows', () => {
     expect(r.overflow).toBeUndefined();
   });
 
-  it('seeds the same positions as the wrapping cascade', () => {
-    const scenario = scenarioOf(CASCADE_200);
-    const unpositioned = scenario.items.map((item) => ({
-      ...item,
-      placement: { ...item.placement, x: undefined, y: undefined },
-    }));
-    expect(run({ ...scenario, items: unpositioned }, 'desktop').placements).toEqual(r.placements);
+  it('wraps the opening cascade at a shorter viewport', () => {
+    const scenario = presetScenario(CASCADE_200, CASCADE_200.mechanics.id, { w: 1024, h: 720 });
+    const result = run(scenario, 'desktop');
+    expect(result.placements.get('cascade-16')).toMatchObject({ x: 360, y: 360 });
+    expect(result.placements.get('cascade-17')).toMatchObject({ x: 0, y: 0 });
+    expect(outOfBounds(result.placements, scenario.container)).toEqual([]);
+  });
+
+  it('continues the cascade after an existing window is dragged', () => {
+    const store = presetToStore(CASCADE_200);
+    dragBy(store, CASCADE_200, 'cascade-199', 10, 10);
+    const next = asNodeId('cascade-201');
+    store.registerNode(
+      createNode({
+        id: next,
+        parentId: asNodeId(CASCADE_200.mechanics.id),
+        hints: { preferredSize: { w: 480, h: 360 } },
+      }),
+    );
+    store.showNode(next);
+    expect(
+      layoutStore(store, CASCADE_200.mechanics.id, CASCADE_200).placements.get(next),
+    ).toMatchObject({ x: 48, y: 48 });
+    expect(store.getPlacement(asNodeId('cascade-200'))).not.toHaveProperty('x');
   });
 
   it('keeps every other Explorer window in place after a drag', () => {

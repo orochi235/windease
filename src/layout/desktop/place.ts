@@ -99,6 +99,23 @@ export interface PlacedWindow {
   minimized: boolean;
 }
 
+/** Original footprint of an automatic slot after a gesture changes its window. */
+export const CASCADE_FOOTPRINT = 'desktopCascade';
+
+export function cascadeFootprint(value: unknown): Size | undefined {
+  if (typeof value !== 'object' || value === null) return;
+  const { w, h } = value as Partial<Size>;
+  if (
+    typeof w === 'number' &&
+    Number.isFinite(w) &&
+    w > 0 &&
+    typeof h === 'number' &&
+    Number.isFinite(h) &&
+    h > 0
+  )
+    return value as Size;
+}
+
 /** Where each window shows, and the ones with no size to show at. Shared by
  *  `layout` and the resize dispatch, which works from where a window shows.
  *  `shaded` stand in for icons, so they draw beneath the open windows of their layer. */
@@ -128,23 +145,28 @@ export function placeWindows(
     const minimized = placement.minimized === true;
     const h = windowHeight(size.h, minimized && !projectedIcons.has(item), cfg);
     const wanted = itemWant(item);
+    const footprint = cascadeFootprint(placement[CASCADE_FOOTPRINT]);
     let at: LayoutPoint;
-    if (wanted) at = wanted;
-    else {
-      const { x, y } = placementOf(item);
-      const bad = (n: unknown) => typeof n === 'number' && !Number.isFinite(n);
-      if (bad(x) || bad(y)) {
-        trace('layout', `desktop: ${item.id} at non-finite (${x}, ${y}), cascaded`);
-      }
-      at = { x: slot * cascade, y: slot * cascade };
+    if (!wanted || footprint) {
+      const offset = slot * cascade;
       slot++;
-      const leaves = at.x + size.w > container.w || at.y + h > container.h;
-      if (cfg.wrap && slot > 1 && leaves) {
+      const leaves =
+        offset + (footprint?.w ?? size.w) > container.w ||
+        offset + (footprint?.h ?? h) > container.h;
+      const wraps = cfg.wrap && slot > 1 && leaves;
+      if (wraps) {
         trace('layout', `desktop: cascade wrapped at ${item.id}`);
-        at = { x: 0, y: 0 };
         slot = 1;
       }
-    }
+      if (!wanted) {
+        const { x, y } = placement;
+        const bad = (n: unknown) => typeof n === 'number' && !Number.isFinite(n);
+        if (bad(x) || bad(y))
+          trace('layout', `desktop: ${item.id} at non-finite (${x}, ${y}), cascaded`);
+        const position = wraps ? 0 : offset;
+        at = { x: position, y: position };
+      } else at = wanted;
+    } else at = wanted;
     if (cfg.clamp) {
       const kept = clampWindow(at, { w: size.w, h }, container, cfg.clamp, handleSize);
       if (kept.x !== at.x || kept.y !== at.y) {
