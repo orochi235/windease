@@ -162,12 +162,23 @@ function targetBounds(el: Element, scrollEl: Element | null | undefined) {
 }
 
 /** The clips `targetBounds` applies, each with the pane whose movement carries its box. */
-function targetClips(el: Element, scrollEl: Element | null | undefined): TargetClip[] | null {
+function targetClips(
+  el: Element,
+  scrollEl: Element | null | undefined,
+  viewOf: (pane: NodeId, box: Element) => DropTarget | undefined,
+): TargetClip[] | null {
   const clips: TargetClip[] = [];
   const drawn = eachClip(el, scrollEl, (axis, viewport, box) => {
     const start = viewport[axis];
     const end = start + viewport[axis === 'x' ? 'w' : 'h'];
-    clips.push({ axis, start, end, within: box && paneHolding(box) });
+    const within = box && paneHolding(box);
+    clips.push({
+      axis,
+      start,
+      end,
+      within,
+      withinView: within && box ? viewOf(within, box) : undefined,
+    });
   });
   return drawn ? clips : null;
 }
@@ -674,6 +685,10 @@ export class DragController {
       }
       return null;
     };
+    const viewOf = (pane: NodeId, el: Element) => {
+      const parent = this.store.truth.getNode(pane)?.membership?.parentId;
+      return parent === undefined ? undefined : this.containingView(parent, el);
+    };
     const target = (): DropTarget => ({
       present: () => registration.element() !== null,
       mayContain: ({ x, y }) => {
@@ -686,6 +701,10 @@ export class DragController {
         const el = registration.element();
         return el && this.geometryCarrier(id, el);
       },
+      containingView: (container) => {
+        const el = registration.element();
+        return el ? this.containingView(container, el) : undefined;
+      },
       bounds: () => {
         const el = registration.element();
         return el ? targetBounds(el, scrollingLayer(el)?.box) : null;
@@ -696,7 +715,7 @@ export class DragController {
       },
       clips: () => {
         const el = registration.element();
-        return el ? targetClips(el, scrollingLayer(el)?.box) : null;
+        return el ? targetClips(el, scrollingLayer(el)?.box, viewOf) : null;
       },
       layoutExtent: () => {
         const el = registration.element();
@@ -755,6 +774,10 @@ export class DragController {
           const box = scrollingLayer()?.box;
           return box && paneHolding(box);
         },
+        withinView: (pane) => {
+          const box = scrollingLayer()?.box;
+          return box ? viewOf(pane, box) : undefined;
+        },
         // The rate is in screen pixels; the scroller moves in layout pixels.
         by: (dx, dy) => {
           const scroll = scrollingLayer();
@@ -805,21 +828,37 @@ export class DragController {
     });
   }
 
+  private containingView(id: NodeId, el: Element): DropTarget | undefined {
+    const layers = this.elements.get(id);
+    if (!layers || layers.length < 2 || !el.ownerDocument?.defaultView) return undefined;
+    for (const { element, holds } of holdingAncestors(el)) {
+      if (!holds) continue;
+      let nearest: Element | undefined;
+      let target: DropTarget | undefined;
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const layer = layers[i]!;
+        const owner = layer.element();
+        if (owner === element) return layer.target;
+        if (!owner || owner === nearest || !containsElement(owner, element)) continue;
+        if (nearest && !containsElement(nearest, owner)) continue;
+        nearest = owner;
+        target = layer.target;
+      }
+      if (target) return target;
+    }
+    return undefined;
+  }
+
   /** The actual slot that moves this element. A marker on the target itself
    *  needs a containing layout for its logical parent before it denotes a slot. */
   private geometryCarrier(id: NodeId, el: Element): NodeId | null | undefined {
     if (!el.ownerDocument?.defaultView) return undefined;
     const parent = this.store.truth.getNode(id)?.membership?.parentId;
     const views = parent === undefined ? undefined : this.elements.get(parent);
-    let parentView: Element | null = null;
-    for (let index = (views?.length ?? 0) - 1; index >= 0; index--) {
-      parentView = views![index]!.element();
-      if (parentView) break;
-    }
     for (const { element, holds } of holdingAncestors(el)) {
       if (!holds) continue;
       if (parent !== undefined) {
-        if (parentView === element) return id;
+        if (views?.some((view) => view.element() === element)) return id;
         if (element.getAttribute?.('data-node-container') === parent) return undefined;
       }
       const pane =

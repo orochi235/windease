@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep nested drop hit-testing, clipping, and auto-scroll attached to the pane’s own rendering when its parent also has a portal view.
+
 - A headless drop registration that replaces bounds supplies its own scroll, depth, and drawn tear geometry. Same-view DOM policy registrations preserve drawn tear sizes.
 
 - Use the visible corner pane to probe frozen gutters when a scrolled heading ends at the same edge.

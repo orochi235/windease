@@ -564,3 +564,59 @@ it('uses the replacement bounds layer’s own depth and scroller', () => {
   expect(hoverAt(50, 190)).toBe(MIDDLE);
   engine.cancel();
 });
+
+it('maps each nested container through the parent view holding it', () => {
+  const { engine, hoverAt, store } = scene();
+  const portalChild = asNodeId('portal-child');
+  const clipPane = asNodeId('clip-pane');
+  store.registerNode(createNode({ id: clipPane, parentId: MIDDLE }));
+  store.showNode(clipPane);
+  const scrollOriginal = vi.fn(() => false);
+  const scrollPortal = vi.fn(() => false);
+  store.registerNode(
+    createNode({
+      id: portalChild,
+      parentId: MIDDLE,
+      container: { strategyId: 'strip', config: {} },
+    }),
+  );
+  store.showNode(portalChild);
+  engine.addDropTarget(OUTER, { bounds: () => null, ...pushing(100) });
+  const original: DropTarget = { bounds: () => null, ...pushing(30) };
+  const portal: DropTarget = { bounds: () => null, geometryCarrier: () => null, ...pushing(10) };
+  engine.addDropTarget(MIDDLE, original);
+  const remove = engine.addDropTarget(MIDDLE, portal);
+  engine.addDropTarget(INNER, {
+    bounds: () => box(0, 130, 100, 60),
+    clips: () => [{ ...clipY(130, 160, clipPane), withinView: original }],
+    scroll: {
+      bounds: () => box(0, 130, 100, 60),
+      within: () => clipPane,
+      withinView: () => original,
+      by: scrollOriginal,
+    },
+    depth: () => 1,
+    containingView: () => original,
+  });
+  engine.addDropTarget(portalChild, {
+    bounds: () => box(0, 310, 100, 60),
+    clips: () => [{ ...clipY(310, 340, clipPane), withinView: portal }],
+    scroll: {
+      bounds: () => box(0, 310, 100, 60),
+      within: () => clipPane,
+      withinView: () => portal,
+      by: scrollPortal,
+    },
+    depth: () => 1,
+    containingView: () => portal,
+  });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 20)).toBe(INNER);
+  expect(scrollOriginal).toHaveBeenLastCalledWith(0, -16 * (1 - 20 / 48));
+  expect(hoverAt(50, 40)).toBeUndefined();
+  expect(hoverAt(50, 320)).toBe(portalChild);
+  expect(scrollPortal).toHaveBeenLastCalledWith(0, -16 * (1 - 20 / 48));
+  expect(hoverAt(50, 340)).toBeUndefined();
+  remove();
+  expect(hoverAt(50, 20)).toBe(INNER);
+});

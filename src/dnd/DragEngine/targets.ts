@@ -8,6 +8,8 @@ import type { ChildPoints, DropCandidate, DropTarget, DropWorld } from './types.
 
 const POINT_PENDING = Symbol();
 
+const registeredLayers = new WeakMap<DropTarget, readonly DropTarget[]>();
+
 const effectiveTargets = new WeakMap<DropTarget, () => DropTarget | undefined>();
 
 /** The registration currently supplying a merged target's fields. */
@@ -23,7 +25,11 @@ export function effectiveTarget(target: DropTarget | undefined): DropTarget | un
  */
 export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   if (layers.length === 0) return null;
-  if (!layers.some((layer) => layer.present)) return mergeAvailableLayers(layers);
+  if (!layers.some((layer) => layer.present)) {
+    const target = mergeAvailableLayers(layers);
+    registeredLayers.set(target, layers);
+    return target;
+  }
 
   let available: DropTarget[] = [];
   let merged: DropTarget | undefined;
@@ -44,6 +50,9 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     bounds: () => current()?.bounds() ?? null,
     get geometryCarrier() {
       return current()?.geometryCarrier;
+    },
+    get containingView() {
+      return current()?.containingView;
     },
     get frame() {
       return current()?.frame;
@@ -91,21 +100,39 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
       return current()?.getInsertionIndex;
     },
   };
+  registeredLayers.set(target as DropTarget, layers);
   effectiveTargets.set(target as DropTarget, current);
   return target as DropTarget;
 }
 
 const renderingKeys = [
-  'mayContain', 'geometryCarrier', 'frame', 'clips', 'layoutExtent',
-  'drawnPlacements', 'readDrawnPlacements', 'childPoints', 'contentPoint', 'scale', 'depth', 'scroll',
+  'mayContain',
+  'geometryCarrier',
+  'containingView',
+  'frame',
+  'clips',
+  'layoutExtent',
+  'drawnPlacements',
+  'readDrawnPlacements',
+  'childPoints',
+  'contentPoint',
+  'scale',
+  'depth',
+  'scroll',
 ] as const satisfies readonly (keyof DropTarget)[];
 
 const landingKeys = [
-  'acceptPolicy', 'getInsertionIndex', 'getDropIntent', 'splits', 'cedes',
+  'acceptPolicy',
+  'getInsertionIndex',
+  'getDropIntent',
+  'splits',
+  'cedes',
 ] as const satisfies readonly (keyof DropTarget)[];
 
-const mergeKeys = ['bounds', ...renderingKeys, ...landingKeys] as const satisfies
-  readonly Exclude<keyof DropTarget, 'present' | 'cedesWithResolver'>[];
+const mergeKeys = ['bounds', ...renderingKeys, ...landingKeys] as const satisfies readonly Exclude<
+  keyof DropTarget,
+  'present' | 'cedesWithResolver'
+>[];
 
 type MissingMergeKeys = Exclude<
   keyof DropTarget,
@@ -153,7 +180,7 @@ export interface Hit {
 
 /** Where the pointer falls in a container as it is drawn. */
 export type PointIn = {
-  (id: NodeId): ScreenPoint | undefined;
+  (id: NodeId, view?: DropTarget): ScreenPoint | undefined;
   target(id: NodeId): ScreenPoint | undefined;
 };
 
@@ -163,12 +190,21 @@ export type PointIn = {
  */
 export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
   const points = new Map<NodeId, ScreenPoint | undefined>();
-  const readers = new Map<NodeId, ChildPoints | undefined>();
+  const readers = new Map<NodeId | DropTarget, ChildPoints | undefined>();
   const parentOf = (id: NodeId) =>
     (world.store.published.getNode(id) ?? world.store.truth.getNode(id))?.membership?.parentId;
-  const through = (id: NodeId, parent: NodeId, at: ScreenPoint | undefined) => {
-    if (!readers.has(parent)) readers.set(parent, world.dropTargets.get(parent)?.childPoints?.());
-    const read = readers.get(parent);
+  const liveView = (id: NodeId, view: DropTarget | undefined) => {
+    if (!view) return undefined;
+    const merged = world.dropTargets.get(id);
+    return merged && registeredLayers.get(merged)?.includes(view) && (view.present?.() ?? true)
+      ? view
+      : undefined;
+  };
+  const through = (id: NodeId, parent: NodeId, at: ScreenPoint | undefined, view?: DropTarget) => {
+    const key = view ?? parent;
+    if (!readers.has(key))
+      readers.set(key, (view ?? world.dropTargets.get(parent))?.childPoints?.());
+    const read = readers.get(key);
     return at && read ? read(id, at) : at;
   };
   const logical = (id: NodeId): ScreenPoint | undefined => {
@@ -176,29 +212,62 @@ export function drawnPoints(world: DropWorld, point: ScreenPoint): PointIn {
     return parent === undefined ? point : through(id, parent, logical(parent));
   };
   let cycle: NodeId | undefined;
-  const pointIn = (id: NodeId): ScreenPoint | undefined => {
-    if (points.has(id)) return points.get(id);
+  let cycleView: DropTarget | undefined;
+  // The common path keeps the existing pane cache. Alternate views get their own
+  // slot cache only when a registration explicitly identifies one.
+  let viewPoints: Map<DropTarget, Map<NodeId, ScreenPoint | undefined>> | undefined;
+  const pointIn = (
+    id: NodeId,
+    requested?: DropTarget,
+    owner?: DropTarget,
+  ): ScreenPoint | undefined => {
+    const containingView = owner?.containingView;
+    if (!requested && !containingView && points.has(id)) return points.get(id);
     const parent = parentOf(id);
-    const at = parent === undefined ? point : through(id, parent, target(parent));
+    if (parent === undefined) {
+      points.set(id, point);
+      return point;
+    }
+    const view = liveView(parent, requested ?? containingView?.call(owner, parent));
+    let slots = points;
+    if (view) {
+      viewPoints ??= new Map();
+      const cached = viewPoints.get(view);
+      slots = cached ?? new Map();
+      if (!cached) viewPoints.set(view, slots);
+    }
+    if ((requested || containingView) && slots.has(id)) return slots.get(id);
+    const at = through(id, parent, target(parent, view), view);
     const mapped = cycle === undefined ? at : logical(id);
-    points.set(id, mapped);
+    slots.set(id, mapped);
     return mapped;
   };
-  const targets = new Map<NodeId, ScreenPoint | undefined | typeof POINT_PENDING>();
-  const target = (id: NodeId): ScreenPoint | undefined => {
-    if (targets.has(id)) {
-      const cached = targets.get(id);
+  type TargetPoint = ScreenPoint | undefined | typeof POINT_PENDING;
+  const targets = new Map<NodeId, TargetPoint>();
+  let viewTargets: Map<DropTarget, Map<NodeId, TargetPoint>> | undefined;
+  const target = (id: NodeId, view?: DropTarget): ScreenPoint | undefined => {
+    let samples = targets;
+    if (view) {
+      viewTargets ??= new Map();
+      const cached = viewTargets.get(view);
+      samples = cached ?? new Map();
+      if (!cached) viewTargets.set(view, samples);
+    }
+    if (samples.has(id)) {
+      const cached = samples.get(id);
       if (cached !== POINT_PENDING) return cached;
       cycle = id;
+      cycleView = view;
       return undefined;
     }
     // A second rendering can carry its ancestor. Break that cycle in logical space.
-    targets.set(id, POINT_PENDING);
-    const carrier = world.dropTargets.get(id)?.geometryCarrier?.();
-    const at = carrier === null ? point : pointIn(carrier ?? id);
+    samples.set(id, POINT_PENDING);
+    const registration = view ?? world.dropTargets.get(id);
+    const carrier = registration?.geometryCarrier?.();
+    const at = carrier === null ? point : pointIn(carrier ?? id, undefined, registration);
     const mapped = cycle === undefined ? at : logical(id);
-    if (cycle === id) cycle = undefined;
-    targets.set(id, mapped);
+    if (cycle === id && cycleView === view) cycle = undefined;
+    samples.set(id, mapped);
     return mapped;
   };
   return Object.assign(pointIn, { target });
@@ -220,8 +289,8 @@ function displacedFrame(
   if (!frame || !contains(frame, at)) return null;
   const clips = target.clips?.();
   if (!clips) return null;
-  for (const { axis, start, end, within } of clips) {
-    const held = within === undefined ? point : within === id ? at : pointIn(within);
+  for (const { axis, start, end, within, withinView } of clips) {
+    const held = within === undefined ? point : within === id ? at : pointIn(within, withinView);
     if (!held || end <= start || held[axis] < start || held[axis] > end) return null;
   }
   return frame;
@@ -240,7 +309,7 @@ export function scrollPoint(
   if (!scroll.within) return pointIn.target(id) ?? point;
   const pane = scroll.within();
   if (pane === undefined) return point;
-  return (pane === id ? pointIn.target(id) : pointIn(pane)) ?? point;
+  return (pane === id ? pointIn.target(id) : pointIn(pane, scroll.withinView?.(pane))) ?? point;
 }
 
 /**
