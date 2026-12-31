@@ -54,7 +54,8 @@ export default {
       'one; a write to store state that bypasses `src/store/write.ts` is a defect, since an undo would miss it.',
     ].join(' '),
     fixer: [
-      'Every fix a user of the published package could notice gets a line under `## Unreleased` in CHANGELOG.md.',
+      'Do not list a bug fix in CHANGELOG.md. Add a line under `## Unreleased` only when the fix breaks existing code, adds',
+      'public API, or changes documented behavior an app may have to react to; a break also needs a README note.',
       'Diagnostics go through `trace(category, …)`, never `console.log`.',
     ].join(' '),
   },
