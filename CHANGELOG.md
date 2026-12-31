@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Recheck the destination focus scope when applying a pending keyboard move.
+
 - Keep focus geometry scoped to its renderer and reuse alternate measurements when another view withdraws.
 
 - Refresh coordinates and focus eligibility after positioning and query containers resize or panes move between slots.
