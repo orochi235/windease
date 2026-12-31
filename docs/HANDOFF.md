@@ -3,7 +3,7 @@
 For the next session in this repo. Branch: `main`; 3.1.0 is on npm (2026-12-31). Unpushed work:
 `git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](TODO.md). `skulkr` is not on PATH
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
-`--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
+`--config .scour/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
 ## Where things stand (2026-12-31)
 
@@ -52,14 +52,14 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 A `fix` ruling is only in the plan until a fix run takes it, and queueing one (`skulkr fix add <area>`) waits for the
 maintainer to ask.
 
-What awaits a ruling: `node $S question ls --config .skulkr/config.mjs`. Delves keep filing while they run, so each
+What awaits a ruling: `node $S question ls --config .scour/config.mjs`. Delves keep filing while they run, so each
 round rules what is listed when it starts. The live ledgers are `~/.local/state/skulkr/windease/scour/<area>/ledger.json`,
-not the repo's `.skulkr/scour/` copies.
+not the repo's `.scour/ledgers/` copies.
 
 Method: a background general-purpose agent per one to three areas gets "Read
 `scripts/scour-guided/ruling-brief.md` and follow it exactly. Your areas: …" and returns a table.
 Record each `fix`/`dismiss`/`fixed` line with `node $S defect rule <area> <ids…> <ruling> --why "…"`
-(ids as separate arguments; each call commits `.skulkr/scour/rulings.jsonl` on `main`). Bring
+(ids as separate arguments; each call commits `.scour/ledgers/rulings.jsonl` on `main`). Bring
 `question` lines to Mike with AskUserQuestion, recommendation first, and record his call as `fix`
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.

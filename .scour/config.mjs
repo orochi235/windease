@@ -1,4 +1,4 @@
-// skulkr's config for windease: README.md in the skulkr checkout says what each setting does.
+// scour's config for windease: README.md in the scour checkout says what each setting does.
 // biome-ignore lint/suspicious/noTemplateCurlyInString: shell parameter expansion, not a template.
 const NVM =
   'export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"; . "$NVM_DIR/nvm.sh" >/dev/null; nvm use >/dev/null';
@@ -41,7 +41,7 @@ export default {
       lint: String.raw`\bnpm run lint\b`,
       final: String.raw`\bnpm run typecheck\b`,
     },
-    // skulkr runs this itself over each fixer's changed files, rather than taking the fixer's word for it.
+    // scour runs this itself over each fixer's changed files, rather than taking the fixer's word for it.
     verify: { command: 'npx vitest related --run --maxWorkers=4 {files}' },
   },
 
@@ -61,7 +61,7 @@ export default {
   },
 
   record: {
-    dir: '.skulkr',
+    dir: '.scour',
     trailer: 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>',
   },
 

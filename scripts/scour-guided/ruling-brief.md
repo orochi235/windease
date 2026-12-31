@@ -3,7 +3,7 @@
 You propose rulings; you change nothing. No edits, no commits, no `skulkr defect rule` calls, no tests run.
 
 Repo: `/Users/mike/src/windease` (read code at HEAD of `main`; other sessions commit there, so never write).
-`S=~/src/skulkr/bin/skulkr.mjs`. For each area assigned to you, `node $S question ls <area> --config .skulkr/config.mjs`
+`S=~/src/skulkr/bin/skulkr.mjs`. For each area assigned to you, `node $S question ls <area> --config .scour/config.mjs`
 (run from the repo root) lists each defect awaiting a ruling with claim and where. The full defect text (scenario,
 cause) is in `~/.local/state/skulkr/windease/scour/<area>/` (`ledger.json`, `report.md`): grep it for the id.
 
@@ -17,7 +17,7 @@ defects:
   through is a defect only where a write goes around `src/store/write.ts`, or a listener hears of it before the commit.
 
 Before deciding, check whether it is already handled:
-- `.skulkr/scour/rulings.jsonl`, if it exists (grep the area and id): an earlier ruling may exist.
+- `.scour/ledgers/rulings.jsonl`, if it exists (grep the area and id): an earlier ruling may exist.
 - `git log --oneline -S'<identifier>'` or `git log --grep`: it may already be fixed (propose `fixed` with the sha).
 
 Read the cited code before deciding. Then propose exactly one of:

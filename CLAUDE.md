@@ -200,7 +200,7 @@ A preview, an accept check, and a commit must give the same answer in all of the
 - **Mutation-check every negative assertion**: break it on purpose and watch it
   fail. A sweep once found four tests passing vacuously.
 - **Moving source files between directories can change skulkr's scour area ids.** Areas are cut
-  from `.skulkr/partition.json` at `main`'s directory layout, and `.skulkr/scour/names.json` names
+  from `.scour/partition.json` at `main`'s directory layout, and `.scour/ledgers/names.json` names
   them by computed id (`layout_3` is `layout.grid`). A move that changes the cut strands a name, and
   every skulkr command on its ledgers (`area halt` included) refuses until `skulkr area migrate`, which refuses
   while any delve holds an area. A paused delve keeps its hold, so `skulkr area halt` the running delves
