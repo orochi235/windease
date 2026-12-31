@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Draw split previews over overlay panes at their rendered depth and use the drawn contents of boxless flow panes.
+
 - Enable configured drop gestures on standalone declarative Containers.
 
 - Report resize changes that stand when cancellation fails to restore a controlled pane.

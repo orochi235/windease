@@ -81,6 +81,30 @@ function overlayMarkers(box: Element): ReadonlySet<NodeId> {
   return ids;
 }
 
+function OverlaySplitShade({
+  box,
+  id,
+  ontoId,
+  style,
+}: {
+  box: HTMLDivElement | null;
+  id: NodeId;
+  ontoId: NodeId | undefined;
+  style: CSSProperties;
+}) {
+  const shade = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const view = box?.ownerDocument.defaultView;
+    if (!box || !view || !shade.current) return;
+    const panes = childElementsForContainer(box);
+    const carrier =
+      panes.find((pane) => pane.id === id) ?? panes.find((pane) => pane.id === ontoId);
+    const layer = carrier && view.getComputedStyle(carrier.element).zIndex;
+    shade.current.style.zIndex = layer && layer !== 'auto' ? layer : String(style.zIndex ?? 0);
+  });
+  return <div ref={shade} className="windease-split-preview" style={style} aria-hidden="true" />;
+}
+
 /** Keep the overlay subtree mounted when its caller supplies an inline renderer. */
 function OverlaySlot({ render, context }: { render: OverlayRenderer; context: OverlayContext }) {
   return render(context);
@@ -508,8 +532,8 @@ export function StoreContainer({
               </Fragment>
             );
           })}
-        {chrome && ids.some((id) => id === shadedId) ? null : shade}
         {renderedOverlay}
+        {chrome && ids.some((id) => id === shadedId) ? null : shade}
       </>,
     );
   }
@@ -673,13 +697,14 @@ export function StoreContainer({
       {renderedOverlay}
       {/* Over the pane it splits, which here is the overlay's to draw. */}
       {splitStyle && shadeId !== undefined && !paneCarriesShade ? (
-        <div
-          className="windease-split-preview"
+        <OverlaySplitShade
+          box={ref.current}
+          id={shadeId}
+          ontoId={ontoId}
           style={{
             ...splitStyle,
             zIndex: depthOf(shadeId, layout.placements.get(shadeId)?.z ?? 0),
           }}
-          aria-hidden="true"
         />
       ) : null}
     </>,

@@ -1,8 +1,9 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
-import { elementFrame } from '../../element-frame.js';
+import { dropRect, elementFrame } from '../../element-frame.js';
 import type { NodeId, Rect } from '../../index.js';
 import { paintDepthsFor, paintRankOf } from '../../paint-rank.js';
+import { onScreen } from '../../space.js';
 import { type DropPreviewState, splitPreviewStyle } from '../dnd/useDropPreview.js';
 import type { useChildren } from '../hooks.js';
 
@@ -36,8 +37,28 @@ export function FlowSplitPreview({
         return;
       }
       // The pane's own layer, whether a paint rank or the consumer's CSS set it.
-      const z = Number.parseInt(view.getComputedStyle(child.element).zIndex, 10) || 0;
-      const next = { ...elementFrame(box).rectOf(child.element), z };
+      const css = view.getComputedStyle(child.element);
+      const z = Number.parseInt(css.zIndex, 10) || 0;
+      const frame = elementFrame(box);
+      const drawn = css.display === 'contents' ? dropRect(child.element, css) : undefined;
+      if (css.display === 'contents' && !drawn) {
+        setRect(null);
+        return;
+      }
+      let next = { ...frame.rectOf(child.element), z };
+      if (drawn) {
+        const corners = [
+          frame.toLayout(onScreen({ x: drawn.left, y: drawn.top })),
+          frame.toLayout(onScreen({ x: drawn.right, y: drawn.top })),
+          frame.toLayout(onScreen({ x: drawn.left, y: drawn.bottom })),
+          frame.toLayout(onScreen({ x: drawn.right, y: drawn.bottom })),
+        ];
+        const xs = corners.map(({ x }) => x);
+        const ys = corners.map(({ y }) => y);
+        const x = Math.min(...xs);
+        const y = Math.min(...ys);
+        next = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, z };
+      }
       setRect((old) =>
         old &&
         old.x === next.x &&
