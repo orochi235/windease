@@ -1,0 +1,307 @@
+{
+ "run": 647,
+ "areas": [
+  {
+   "area": "store_1",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4013d95dfd44a66600793bc27860b79a06120c07",
+     "defects": [
+      {
+       "id": "D230",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D238",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D241",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D237",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D242",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D239",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D233",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts",
+        "src/store/move/move-nodes.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D231",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D236",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts",
+        "src/store/move/move-nodes.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D240",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D235",
+       "recurrent": false,
+       "files": [
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D232",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D230",
+       "verdict": "fixed",
+       "line": "[D230] Naming a hidden tab erases its prior visit (scour) | fixed 7180cc7fc | Resource-cost: Before-and-after showing reads scale with stack layout inputs, including during placement changes and drag trials.",
+       "sha": "7180cc7fc"
+      },
+      {
+       "id": "D238",
+       "verdict": "fixed",
+       "line": "[D238] Showing a hidden selection skips the tab it replaced (scour) | fixed 7180cc7fc | Resource-cost: Before-and-after showing reads scale with stack layout inputs, including during placement changes and drag trials.",
+       "sha": "7180cc7fc"
+      },
+      {
+       "id": "D241",
+       "verdict": "fixed",
+       "line": "[D241] Flowed stacks record the wrong page’s tab (scour) | fixed 7180cc7fc | Resource-cost: Before-and-after showing reads scale with stack layout inputs, including during placement changes and drag trials.",
+       "sha": "7180cc7fc"
+      },
+      {
+       "id": "D237",
+       "verdict": "fixed",
+       "line": "[D237] Zoom history reads stale parent config (scour) | fixed 7180cc7fc | Resource-cost: Before-and-after showing reads scale with stack layout inputs, including during placement changes and drag trials.",
+       "sha": "7180cc7fc"
+      },
+      {
+       "id": "D242",
+       "verdict": "fixed",
+       "line": "[D242] History misses a zoom that opens an empty tab (scour) | fixed 7180cc7fc | Resource-cost: Before-and-after showing reads scale with stack layout inputs, including during placement changes and drag trials.",
+       "sha": "7180cc7fc"
+      },
+      {
+       "id": "D239",
+       "verdict": "fixed",
+       "line": "[D239] Re-enabling recent fallback revives old visits (scour) | fixed 7180cc7fc | Resource-cost: Before-and-after showing reads scale with stack layout inputs, including during placement changes and drag trials.",
+       "sha": "7180cc7fc"
+      },
+      {
+       "id": "D233",
+       "verdict": "fixed",
+       "line": "[D233] Dropping into the first slot loses the previous tab (scour) | fixed 7180cc7fc | Resource-cost: Before-and-after showing reads scale with stack layout inputs, including during placement changes and drag trials.",
+       "sha": "7180cc7fc"
+      },
+      {
+       "id": "D231",
+       "verdict": "fixed",
+       "line": "[D231] Pager commands omit tab visits (scour) | fixed 7180cc7fc | Resource-cost: Before-and-after showing reads scale with stack layout inputs, including during placement changes and drag trials.",
+       "sha": "7180cc7fc"
+      },
+      {
+       "id": "D236",
+       "verdict": "fixed",
+       "line": "[D236] Deferred selection survives an unrelated return visit (scour) | fixed 82ef2e076",
+       "sha": "82ef2e076"
+      },
+      {
+       "id": "D234",
+       "verdict": "fixed",
+       "line": "[D234] Arrival selection patches the wrong view (scour) | fixed 8c7c854ef",
+       "sha": "8c7c854ef"
+      },
+      {
+       "id": "D240",
+       "verdict": "fixed",
+       "line": "[D240] A filtered desktop view vetoes a raise (scour) | fixed 719e1cfc5 | Resource-cost: Raise and focus preflight evaluate peers and desktop projection per admitting view.",
+       "sha": "719e1cfc5"
+      },
+      {
+       "id": "D235",
+       "verdict": "fixed",
+       "line": "[D235] A filtered flow sibling causes a needless raise (scour) | fixed 719e1cfc5 | Resource-cost: Raise and focus preflight evaluate peers and desktop projection per admitting view.",
+       "sha": "719e1cfc5"
+      },
+      {
+       "id": "D232",
+       "verdict": "fixed",
+       "line": "[D232] Recorded strategy changes lose the outgoing record (scour) | fixed a724695e9",
+       "sha": "a724695e9"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour647-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 2.19454625,
+     "minutes": 16.79342407407407
+    }
+   ]
+  },
+  {
+   "area": "store_5",
+   "ledgerCommit": "881b756aa37e9993034df2d8649cb990d39a670c",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4013d95dfd44a66600793bc27860b79a06120c07",
+     "defects": [
+      {
+       "id": "D82",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D80",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D83",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D81",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      },
+      {
+       "id": "D84",
+       "recurrent": false,
+       "files": [
+        "src/store/wrap.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D82",
+       "verdict": "fixed",
+       "line": "[D82] A resize lock blocks a window that would stay floating (scour) | fixed 3599bf92c | Resource-cost: Structural drag admission resolves the prospective stack when a source docking lock would reject and plans direct split pane writes per check.",
+       "sha": "3599bf92c"
+      },
+      {
+       "id": "D80",
+       "verdict": "fixed",
+       "line": "[D80] A configured split wrapper refuses a locked extent it should preserve (scour) | fixed 3599bf92c | Resource-cost: Structural drag admission resolves the prospective stack when a source docking lock would reject and plans direct split pane writes per check.",
+       "sha": "3599bf92c"
+      },
+      {
+       "id": "D83",
+       "verdict": "fixed",
+       "line": "[D83] A wrapped stack overwrites its configured active tab (scour) | fixed 9b85ad447",
+       "sha": "9b85ad447"
+      },
+      {
+       "id": "D81",
+       "verdict": "fixed",
+       "line": "[D81] A departure hook can relocate the wrapper before it fills (scour) | fixed 7e9706b64",
+       "sha": "7e9706b64"
+      },
+      {
+       "id": "D84",
+       "verdict": "fixed",
+       "line": "[D84] A wrap can commit with a destroyed pane (scour) | fixed 7e9706b64",
+       "sha": "7e9706b64"
+      }
+     ],
+     "commits": 11,
+     "branch": "scour647-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.84405625,
+     "minutes": 6.4590092592592585
+    }
+   ]
+  }
+ ],
+ "commit": "4013d95dfd44a66600793bc27860b79a06120c07",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T00:39:10.638Z"
+}

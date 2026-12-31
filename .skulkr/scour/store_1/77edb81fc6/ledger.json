@@ -739,6 +739,78 @@
    "at": "2026-12-26T07:54:50.542Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 0.5280965,
+   "minutes": 2.2700500000000003,
+   "at": "2026-12-30T20:16:36.475Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 68,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/68-codex.md",
+   "costUsd": 0.6876699,
+   "minutes": 3.2916999999999996,
+   "at": "2026-12-30T20:19:55.416Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 69,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/69-codex.md",
+   "costUsd": 0.5156218,
+   "minutes": 2.1836666666666664,
+   "at": "2026-12-30T20:22:08.677Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 70,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/70-codex.md",
+   "costUsd": 0.6400782,
+   "minutes": 3.0436666666666667,
+   "at": "2026-12-30T20:25:15.321Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 71,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/71-codex.md",
+   "costUsd": 0.5621744,
+   "minutes": 2.5433,
+   "at": "2026-12-30T20:27:50.074Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 72,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/72-codex.md",
+   "costUsd": 0.6406703,
+   "minutes": 3.0094833333333337,
+   "at": "2026-12-30T20:30:52.575Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -4762,7 +4834,8 @@
     45,
     48,
     60,
-    62
+    62,
+    70
    ],
    "sources": {
     "codex": [
@@ -4777,7 +4850,8 @@
      45,
      48,
      60,
-     62
+     62,
+     70
     ]
    },
    "fix": [
@@ -6393,6 +6467,302 @@
      63
     ]
    }
+  },
+  {
+   "id": "D230",
+   "claim": "Naming a hidden tab as active erases its previous visit from the stack's recent-tab fallback history",
+   "where": "src/store/container.ts:69 (shownTab)",
+   "severity": "medium",
+   "scenario": "In a stack with fallback 'recent', visit D, B, then A. Hide the inactive B, write activeId B, then select visible C. A stays drawn until C replaces it, but the config write treats hidden B as shown and removes B's previous visit. Show B while C is selected, hide inactive A, then hide C. Fallback selects D instead of B, the most recently shown eligible tab.",
+   "size": "function",
+   "cause": "Selecting a configured ID bypasses lifecycle and stack admission checks in the history calculation.",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67,
+    68,
+    69,
+    72
+   ],
+   "sources": {
+    "codex": [
+     67,
+     68,
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D231",
+   "claim": "Pager navigation through container state drops tab visits from a stack's recent fallback history",
+   "where": "src/store/container.ts:299 (setContainerState)",
+   "severity": "medium",
+   "scenario": "Put A on page 0 and B, C, D in that order on page 1 of an assigned pageStrategy(stackStrategy) with fallback 'recent'. Select D, then A. Use the pager's next and prev commands so page 1 displays B before returning to A. Select C and hide it. The stack falls back to D, although B was the last eligible tab shown on page 1.",
+   "size": "function",
+   "cause": "Page commands change container state without recording the tab the old page showed.",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D232",
+   "claim": "Recorded strategy-change events lose the outgoing container record",
+   "where": "src/store/events.ts:315 (carryEventContext)",
+   "severity": "low",
+   "scenario": "Record container.strategyChanged with the repository’s recordEvents helper, change a container from strip to stack, and pass the recorded payload to beforeStrategyChange. The helper returns undefined for the recorded payload even though it returns the original strip record for the live payload. This prevents assertions on the outgoing record using the event recorder.",
+   "size": "line",
+   "cause": "The event copy omits the strategyOrigins context map.",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67,
+    68,
+    69,
+    70,
+    72
+   ],
+   "sources": {
+    "codex": [
+     67,
+     68,
+     69,
+     70,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D233",
+   "claim": "Dropping a tab into a stack's first slot loses the stack's previous implicit selection",
+   "where": "src/store/container.ts:259 (selectArrival)",
+   "severity": "medium",
+   "scenario": "A stack with fallback: 'recent', show: 'dropped', no activeId, and visible tabs A and B displays A. Move visible X from another container into slot 0. Selection runs after the insertion and reads X as both the former and next shown tab, so it never records A. Put B before A while X is active, then remove X. The stack displays B by order even though A was the last tab shown before X.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "design",
+   "cause": "previous tab read after modifying child order",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D234",
+   "claim": "An arriving tab's selection is written to the wrong config when only another view admits it",
+   "where": "src/store/container.ts:259 (selectArrival)",
+   "severity": "medium",
+   "scenario": "Attach a plain stack view, then a floating-over-stack view of the same container, with show: 'dropped' in both the top-level and inner config. After the build window, register and show B with placement.floating true. The plain view admits B as a tab, so the combined includes check accepts the arrival. The write nevertheless uses the newer floating view's nested config patch. B floats there, and the plain view keeps displaying its old tab. Explicit setActiveChild resolves the view that actually admits the tab and succeeds.",
+   "size": "function",
+   "cause": "admission and config patch use different views",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D235",
+   "claim": "Raising a flow pane that is already on top writes a new rank because an undrawn sibling is counted",
+   "where": "src/store/focus/focus.ts:145 (raisedRank)",
+   "severity": "low",
+   "scenario": "Render a flow Container with a ChromeMap for the kinds of A and B, but no handler for later sibling C. All three nodes are visible in the store and have default ranks. The renderer paints B on top of A and omits C. Calling store.raise(B) nonetheless writes rank 1 and emits node.placementChanged because it counts C as a peer even though C has no paint depth in that view.",
+   "fix": [
+    "src/react/container/store.tsx"
+   ],
+   "size": "design",
+   "cause": "rank calculation omits host admission for flow",
+   "confidence": "sure",
+   "recurs": "D180",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D236",
+   "claim": "Deferred tab arrival can select a child on a later unrelated visit",
+   "where": "src/store/container.ts:213 (selectPendingArrival)",
+   "severity": "low",
+   "scenario": "With a host that admits only visible tabs, move mounted N into a stack configured with show: 'dropped', then move N out without showing it. Turn off show: 'dropped', move N back, turn the option back on, and show N. The first visit's pending entry survives both moves and the option changes, and it selects N even though the return move occurred with automatic selection disabled.",
+   "fix": [
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "deferred selection tracks the destination installation but lacks a membership visit identity",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69,
+    70,
+    71,
+    72
+   ],
+   "sources": {
+    "codex": [
+     69,
+     70,
+     71,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D237",
+   "claim": "Recent-tab history evaluates the new zoom against the old container config",
+   "where": "src/store/container.ts:72 (shownTab)",
+   "severity": "medium",
+   "scenario": "Configure a stack with fallback: 'recent', active tab A, and a collapse policy that keeps an empty child open only while the parent config zooms it. Zoom empty child B, then set activeId to C while B covers it. The first write evaluates the collapse policy against the old config, so it misses the A-to-B transition. Hiding B leaves C displayed because A never entered the recent list. The fallback should return to A, the last tab shown before B.",
+   "size": "function",
+   "cause": "prospective selection reads collapse from the live pre-write view",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D238",
+   "claim": "Recent-tab fallback history skips the tab actually shown while the stack's selected tab is hidden",
+   "where": "src/store/container.ts:70 (shownTab)",
+   "severity": "medium",
+   "scenario": "With A, B, C in child order and fallback recent, start on A, select B, hide the background tab C, and call setActiveChild for C. The stack draws A while C is hidden. Show C and then hide it again. The store selects B as the recent fallback even though A was the last tab actually displayed before C. The selection write treats the hidden C as already shown, so it records B and never records the intermediate display of A.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "selection intent is recorded as a displayed tab",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70,
+    71
+   ],
+   "sources": {
+    "codex": [
+     70,
+     71
+    ]
+   }
+  },
+  {
+   "id": "D239",
+   "claim": "Re-enabling recent-tab fallback resurrects history from the previous session",
+   "where": "src/store/container.ts:151 (writeContainerConfig)",
+   "severity": "medium",
+   "scenario": "In a stack with tabs A, B, C and `fallback: 'recent'`, select B and then C. Change fallback to `'next'`, then back to `'recent'` while C is still showing, and close C. The stack selects B from the old history even though C was the only tab shown since enabling recent fallback. The README says the history starts when the stack gets the setting, so the stack should show its first remaining tab, A.",
+   "size": "function",
+   "cause": "recent tab history is retained when the policy is disabled",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D240",
+   "claim": "A desktop view can veto raising a window shown in another view",
+   "where": "src/store/focus/focus.ts:108 (rankingFor)",
+   "severity": "medium",
+   "scenario": "Attach two measured ContainerHosts to one desktop with `raise: 'focus'`. The first shows overlapping windows A and B, with B on top. The second attaches last and filters A out using `includeChild`. Focus A from the first view. Focus changes, but the raise resolves the second host and rejects A at its filter, leaving B over A in the view where A was focused.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "design",
+   "cause": "desktop stacking resolves only the default host",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D241",
+   "claim": "Recent-tab history reads the wrong page in a flowed stack",
+   "where": "src/store/container.ts:70 (shownTab)",
+   "severity": "medium",
+   "scenario": "Attach a measured host using pageStrategy(stackStrategy) with mode 'flowed' and inner.fallback 'recent', with visible tabs A, B, and C in that order. Select B, then use the pager's next command to show C. The command changes page state and leaves the configured inner activeId at B. Now call setActiveChild(A). The history records B as the tab just left, even though C was the one drawn. stack.includes checks admission and wrapper filters but does not partition flowed pages.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "recent history uses arrangement membership without flowed page projection",
+   "confidence": "sure",
+   "firstOccasion": 72,
+   "sightings": [
+    72
+   ],
+   "sources": {
+    "codex": [
+     72
+    ]
+   }
+  },
+  {
+   "id": "D242",
+   "claim": "Recent-tab history misses a zoom that opens an empty container through collapse policy",
+   "where": "src/store/container.ts:73 (shownTab)",
+   "severity": "medium",
+   "scenario": "A stack with fallback 'recent' shows A. It also has B and a visible empty tray. A collapse policy reads the parent config and opens the tray when zoom names it. Set zoom to the tray. Layout now draws the tray, but the history comparison checks its collapse state using the old config, so A is never recorded. While zoomed, set activeId to B and then hide the tray. The stack shows B instead of returning to A, the last tab it showed before the tray.",
+   "fix": [
+    "src/collapse.ts"
+   ],
+   "size": "function",
+   "cause": "next-config zoom is evaluated against the current tree",
+   "confidence": "sure",
+   "recurs": "D226",
+   "firstOccasion": 72,
+   "sightings": [
+    72
+   ],
+   "sources": {
+    "codex": [
+     72
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6438,7 +6808,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
+ "reviewAt": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
  "fixMoves": [
   {
    "run": 36,
@@ -6578,6 +6948,13 @@
    "after": 62,
    "from": "93feb0c8fe66c970eaec3330e773e0140b7363db",
    "to": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
+   "changed": true
+  },
+  {
+   "run": 470,
+   "after": 66,
+   "from": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
+   "to": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "changed": true
   }
  ],
@@ -6825,6 +7202,12 @@
    "from": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
    "to": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
    "kept": 0.973
+  },
+  {
+   "after": 66,
+   "from": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
+   "to": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+   "kept": 0.861
   }
  ]
 }

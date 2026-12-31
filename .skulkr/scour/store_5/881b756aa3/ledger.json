@@ -100,6 +100,54 @@
    "at": "2026-12-26T07:31:40.756Z",
    "matcher": "claude-opus-5-6",
    "findings": 1
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5869040000000001,
+   "minutes": 3.197566666666667,
+   "at": "2026-12-30T20:40:45.316Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.7577512,
+   "minutes": 3.5740333333333334,
+   "at": "2026-12-30T20:44:21.140Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.622209,
+   "minutes": 2.715533333333333,
+   "at": "2026-12-30T20:47:05.245Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.6175172999999999,
+   "minutes": 2.9146833333333335,
+   "at": "2026-12-30T20:50:01.058Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2463,6 +2511,10 @@
      14,
      22
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D166"
    }
   },
   {
@@ -2487,6 +2539,10 @@
     "sightings": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D167"
    }
   },
   {
@@ -2511,6 +2567,132 @@
     "sightings": [
      23,
      27
+    ]
+   },
+   "movedTo": {
+    "area": "store_4",
+    "id": "D168"
+   }
+  },
+  {
+   "id": "D80",
+   "claim": "A configured split source wrapper is rejected when the source has a resize-locked extent",
+   "where": "src/store/wrap.ts:297 (assertSplitAllowed)",
+   "severity": "medium",
+   "scenario": "Give the dragged pane a fixed placement size and lock.resize, then split onto another pane in a container configured with drop.wrap. Drag admission explicitly exempts this source from the extent check because it gets its own wrapper, but the store still checks it and throws LockedError. The pane should enter the configured wrapper with its locked extent intact.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "the configured-wrapper path validates and clears source extents as if the source were a direct split pane",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "A departure hook can relocate a new wrapper before it fills",
+   "where": "src/store/wrap.ts:494 (assertWrapIntact)",
+   "severity": "medium",
+   "scenario": "Split a pane from a separate container onto a target in a root row. In the source container's strategy depart hook, move the newly created split wrapper to another root. The wrapper keeps its lifecycle identity, so the integrity check passes, the slot restoration skips the relocated wrapper, and splitInto returns with both panes in the other root. The wrap should roll back when the hook invalidates the destination slot.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper validation checks identity and pane membership without checking the wrapper's parent",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "A new stack can refuse a locked floating pane even when it would keep the pane floating",
+   "where": "src/store/wrap.ts:177 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Register desktopStrategy(stackStrategy) under the new wrapper's stack strategy ID. Float an ordinary window into a desktop with a new preferred size, then set lock.resize on the window. Stack it onto a pane in a separate strip. The destination wrapper would keep the ordinary window in its desktop layer, so docksInNewStack would leave its float metadata and preferred size alone. The unconditional source preflight still checks whether it may restore the old size and throws LockedError.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "source float cleanup is validated before deciding whether the new wrapper will perform it",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9,
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     9,
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Creating a wrapped stack overwrites its explicitly configured active tab",
+   "where": "src/store/wrap.ts:186 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Register `pageStrategy(stackStrategy)` under `stack` in the store strategy registry. Stack visible pane A onto visible pane B in a strip, with `config: { inner: { activeId: B } }`. The wrapper's stack reads its selection from `inner`, but stackNodes only checks the outer bag. Its forced arrival selection then writes A into `inner.activeId`, discarding the caller's selection of B.",
+   "size": "function",
+   "cause": "explicit selection check reads the outer config only",
+   "confidence": "sure",
+   "recurs": "D57",
+   "firstOccasion": 10,
+   "sightings": [
+    10,
+    12
+   ],
+   "sources": {
+    "codex": [
+     10,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "A wrap can commit with a pane destroyed during its own move",
+   "where": "src/store/wrap.ts:494 (assertWrapIntact)",
+   "severity": "medium",
+   "scenario": "Call non-strict splitInto with the source first. Its old parent's attached depart hook sends `destroy` to the departing pane's lifecycle, as in the move participant tests. That transition leaves the record and its new membership in place. The wrap's checks accept it, move the target into the wrapper, and commit a split with only one drawable pane. The split should refuse and roll back when its source becomes destroyed during filling, just as it refuses a source destroyed before the call.",
+   "size": "function",
+   "cause": "wrap validation checks identity and membership without checking lifecycle",
+   "confidence": "sure",
+   "recurs": "D76",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
     ]
    }
   }
@@ -2758,13 +2940,20 @@
   "lines": 1543
  },
  "lines": 1251,
- "reviewAt": "75defcc792e22b349d35d20e6bb8dd2b110f7837",
+ "reviewAt": "7062315b5ea30e3d76a0a0774fbd0d8b17b547db",
  "fixMoves": [
   {
    "run": 388,
    "after": 3,
    "from": "881b756aa37e9993034df2d8649cb990d39a670c",
    "to": "28e7cc7b81b9b3f57e7a162947157cbc5ec6b109",
+   "changed": true
+  },
+  {
+   "run": 559,
+   "after": 8,
+   "from": "75defcc792e22b349d35d20e6bb8dd2b110f7837",
+   "to": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
    "changed": true
   }
  ],
@@ -2774,6 +2963,12 @@
    "from": "28e7cc7b81b9b3f57e7a162947157cbc5ec6b109",
    "to": "75defcc792e22b349d35d20e6bb8dd2b110f7837",
    "kept": 0.999
+  },
+  {
+   "after": 8,
+   "from": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
+   "to": "7062315b5ea30e3d76a0a0774fbd0d8b17b547db",
+   "kept": 0.963
   }
  ],
  "spotFixes": [

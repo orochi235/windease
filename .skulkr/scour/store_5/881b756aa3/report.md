@@ -5,7 +5,7 @@ Repeated blind reviews of the area `store_5` (4 files, 1251 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.38. `skulkr ledger report store_5` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.61, over the limit of $0.42 (4× the $0.11 going rate). The next defect should cost about $0.61. `skulkr ledger report store_5` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -23,6 +23,10 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   6 | codex  |        2 |   1 |        5 |   4 |   0 |       10.0 |    5.0 |    50.4% | $0.57 |    $0.56 |     3.0 |
 |   7 | codex  |        3 |   2 |        7 |   6 |   0 |       19.9 |   12.9 |    56.3% | $0.49 |    $0.47 |     2.8 |
 |   8 | codex  |        1 |   0 |        7 |   6 |   0 |       20.1 |   13.1 |    51.6% | $0.49 |    $0.54 |     2.3 |
+|   9 | codex  |        3 |   3 |       10 |   9 |   0 |       42.0 |   32.0 |    62.3% | $0.59 |    $0.44 |     3.2 |
+|  10 | codex  |        5 |   2 |       12 |   8 |   3 |       21.6 |    9.6 |    38.9% | $0.76 |    $0.43 |     3.6 |
+|  11 | codex  |        2 |   0 |       12 |   8 |   1 |       24.7 |   12.7 |    37.2% | $0.62 |    $0.48 |     2.7 |
+|  12 | codex  |        3 |   0 |       12 |   7 |   1 |       21.6 |    9.6 |    28.4% | $0.62 |    $0.53 |     2.9 |
 
 ## Estimates
 
@@ -31,8 +35,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        6 |       14.0 |    8.0 |    44.4% |       – |
-| all sources | Chao2     |        29 |       10 |        8.0 |   13.5 |    52.9% |       – |
+| codex       | Chao2     |         4 |        5 |        5.0 |    0.0 |     4.6% |       – |
+| all sources | Chao2     |        33 |       15 |       12.0 |   19.6 |    31.7% |       – |
 
 ## Defects
 
@@ -119,3 +123,8 @@ Each source's column counts the occasions that found the defect.
 | D77 | A promise-returning trial reports success before its operation finishes                                                                                 | src/store/trial.ts:72 (runTrial)                                                       |     – |     0 | low      |
 | D78 | Nested previews can reuse versions from discarded trial trees                                                                                           | src/store/trial.ts:107 (runTrial)                                                      |     – |     0 | low      |
 | D79 | A circular drag verdict can cache a successful currency check before the cycle's stale input is reached                                                 | src/store/trial.ts:47 (trialInputCurrent)                                              |     – |     0 | medium   |
+| D80 | A configured split source wrapper is rejected when the source has a resize-locked extent                                                                | src/store/wrap.ts:297 (assertSplitAllowed)                                             |     9 |     3 | medium   |
+| D81 | A departure hook can relocate a new wrapper before it fills                                                                                             | src/store/wrap.ts:494 (assertWrapIntact)                                               |     9 |     4 | medium   |
+| D82 | A new stack can refuse a locked floating pane even when it would keep the pane floating                                                                 | src/store/wrap.ts:177 (stackNodes)                                                     |     9 |     3 | medium   |
+| D83 | Creating a wrapped stack overwrites its explicitly configured active tab                                                                                | src/store/wrap.ts:186 (stackNodes)                                                     |    10 |     2 | medium   |
+| D84 | A wrap can commit with a pane destroyed during its own move                                                                                             | src/store/wrap.ts:494 (assertWrapIntact)                                               |    10 |     1 | medium   |

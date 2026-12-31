@@ -4,8 +4,8 @@ Repeated blind reviews of the area `store_1` (6 files, 1383 lines) at the frozen
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Stopped: the next defect would cost about $0.78, over the limit of $0.41 (4× the $0.10 going rate). The next defect should cost about $0.78. `skulkr ledger report store_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D232 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr ledger report store_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -81,6 +81,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  64 | codex  |        4 |   0 |      217 | 115 |  45 |      361.6 |  144.6 |    25.6% | $0.46 |    $0.16 |     1.8 |
 |  65 | codex  |        3 |   0 |      217 | 115 |  42 |      372.0 |  155.0 |    25.4% | $0.50 |    $0.16 |     2.3 |
 |  66 | codex  |        4 |   0 |      217 | 115 |  41 |      375.8 |  158.8 |    25.2% | $0.49 |    $0.16 |     1.9 |
+|  67 | codex  |        3 |   3 |      220 | 118 |  41 |      387.3 |  167.3 |    25.7% | $0.53 |    $0.16 |     2.3 |
+|  68 | codex  |        5 |   3 |      223 | 119 |  43 |      385.2 |  162.2 |    25.6% | $0.69 |    $0.16 |     3.3 |
+|  69 | codex  |        4 |   2 |      225 | 121 |  41 |      401.0 |  176.0 |    25.9% | $0.52 |    $0.16 |     2.2 |
+|  70 | codex  |        4 |   1 |      226 | 121 |  42 |      397.8 |  171.8 |    25.7% | $0.64 |    $0.17 |     3.0 |
+|  71 | codex  |        4 |   2 |      228 | 122 |  42 |      402.7 |  174.7 |    25.7% | $0.56 |    $0.17 |     2.5 |
+|  72 | codex  |        5 |   2 |      230 | 124 |  42 |      410.5 |  180.5 |    25.9% | $0.64 |    $0.17 |     3.0 |
 
 ## Estimates
 
@@ -89,8 +95,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         4 |        5 |        5.0 |    0.0 |     0.0% |       – |
-| all sources | Chao2     |        69 |      225 |       66.0 |  144.8 |    24.1% |       – |
+| codex       | Chao2     |         6 |       13 |       28.0 |   15.0 |    35.9% |       – |
+| all sources | Chao2     |        75 |      238 |       72.0 |  164.9 |    24.8% |       – |
 
 ## Defects
 
@@ -258,7 +264,7 @@ Each source's column counts the occasions that found the defect.
 | D158 | Hiding a tab can apply stack fallback to its new stack even though the tab was never shown there                                                         | src/store/lifecycle.ts:112 (registerSnapshotNode lifecycle observer)                             |    32 |     1 | medium   |
 | D159 | Adding a container through ensureContainer bypasses the structural listener guard                                                                        | src/store/container.ts:221 (ensureContainer)                                                     |    33 |     1 | low      |
 | D160 | A later transaction can reach a history listener before the previous transaction has ended                                                               | src/store/core.ts:237 (transact)                                                                 |    33 |     4 | medium   |
-| D161 | Ordinary focus changes emit a raise transaction even when the child order is unchanged                                                                   | src/store/focus/focus.ts:36 (focusNode)                                                          |    33 |    12 | low      |
+| D161 | Ordinary focus changes emit a raise transaction even when the child order is unchanged                                                                   | src/store/focus/focus.ts:36 (focusNode)                                                          |    33 |    13 | low      |
 | D162 | A pane that its blur listener moves out of a hiding group still loses focus when the group hides                                                         | src/store/focus/succession.ts:92 (succeedFocus)                                                  |    33 |     1 | medium   |
 | D163 | When an active group auto-prunes during unregister, focus succession projects the wrong tab as the successor                                             | src/store/lifecycle.ts:293 (unregisterSubtree)                                                   |    34 |     1 | medium   |
 | D164 | A rejected wrapper registration can discard the destination stack's selected (active) tab                                                                | src/store/lifecycle.ts:207 (registerVisibleWrapper)                                              |    34 |     1 | medium   |
@@ -327,3 +333,16 @@ Each source's column counts the occasions that found the defect.
 | D227 | The resize event contract gives callers the wrong cancellation behavior                                                                                  | src/store/events.ts:90 (StoreEvents)                                                             |    63 |     4 | low      |
 | D228 | Raising a desktop window that fell back to a shade can leave it behind another shade                                                                     | src/store/focus/focus.ts:151 (raisedRank)                                                        |    63 |     3 | medium   |
 | D229 | A pending arrival retains its store after the pane is unregistered                                                                                       | src/store/container.ts:242 (selectArrival)                                                       |    63 |     1 | low      |
+| D230 | Naming a hidden tab as active erases its previous visit from the stack's recent-tab fallback history                                                     | src/store/container.ts:69 (shownTab)                                                             |    67 |     4 | medium   |
+| D231 | Pager navigation through container state drops tab visits from a stack's recent fallback history                                                         | src/store/container.ts:299 (setContainerState)                                                   |    67 |     1 | medium   |
+| D232 | Recorded strategy-change events lose the outgoing container record                                                                                       | src/store/events.ts:315 (carryEventContext)                                                      |    67 |     5 | low      |
+| D233 | Dropping a tab into a stack's first slot loses the stack's previous implicit selection                                                                   | src/store/container.ts:259 (selectArrival)                                                       |    68 |     1 | medium   |
+| D234 | An arriving tab's selection is written to the wrong config when only another view admits it                                                              | src/store/container.ts:259 (selectArrival)                                                       |    68 |     1 | medium   |
+| D235 | Raising a flow pane that is already on top writes a new rank because an undrawn sibling is counted                                                       | src/store/focus/focus.ts:145 (raisedRank)                                                        |    68 |     1 | low      |
+| D236 | Deferred tab arrival can select a child on a later unrelated visit                                                                                       | src/store/container.ts:213 (selectPendingArrival)                                                |    69 |     4 | low      |
+| D237 | Recent-tab history evaluates the new zoom against the old container config                                                                               | src/store/container.ts:72 (shownTab)                                                             |    69 |     1 | medium   |
+| D238 | Recent-tab fallback history skips the tab actually shown while the stack's selected tab is hidden                                                        | src/store/container.ts:70 (shownTab)                                                             |    70 |     2 | medium   |
+| D239 | Re-enabling recent-tab fallback resurrects history from the previous session                                                                             | src/store/container.ts:151 (writeContainerConfig)                                                |    71 |     1 | medium   |
+| D240 | A desktop view can veto raising a window shown in another view                                                                                           | src/store/focus/focus.ts:108 (rankingFor)                                                        |    71 |     1 | medium   |
+| D241 | Recent-tab history reads the wrong page in a flowed stack                                                                                                | src/store/container.ts:70 (shownTab)                                                             |    72 |     1 | medium   |
+| D242 | Recent-tab history misses a zoom that opens an empty container through collapse policy                                                                   | src/store/container.ts:73 (shownTab)                                                             |    72 |     1 | medium   |
