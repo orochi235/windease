@@ -2,11 +2,19 @@ import { departureNodes } from '../../../drop-departure.js';
 import { type AttachedHost, focusHost } from '../../../focus/strategy-visibility.js';
 import { layoutContextOf } from '../../../layout-node-adapter.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
-import { sameConfig, strategyOptions } from '../../../same-config.js';
+import { strategyOptions } from '../../../same-config.js';
+import type { TruthView } from '../../../store/view.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { dropBranchVisible } from '../branch.js';
-import { dockingFromFor, dropStrategyAt, isWithin, splitDockingFrom, wraps } from '../tree.js';
+import {
+  dockingFromFor,
+  dropStrategyAt,
+  isWithin,
+  sameDropStrategy,
+  splitDockingFrom,
+  wraps,
+} from '../tree.js';
 import type { AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { checkIntent } from './intent.js';
 
@@ -37,8 +45,7 @@ export interface DropSite {
   readonly originalHost?: AttachedHost | undefined;
   readonly originalStrategy: ReturnType<typeof dropStrategyAt>;
   readonly originalHover?: {
-    container: ContainerCap;
-    lifecycle: Node['lifecycle'];
+    node: Node & { container: ContainerCap };
     policy: AcceptPolicy | undefined;
   };
   /** Host that measured a promoted child, before its wrapper disappeared. */
@@ -101,12 +108,14 @@ export function targetOpen(
   world: Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'> &
     Partial<Pick<DropWorld, 'rejectTraces'>>,
   targetId: NodeId,
+  /** The tree before the drop, so a landing hook can't open a lock for its own arrival. */
+  before?: Pick<TruthView, 'isLocked'>,
 ): boolean {
   if (!dropBranchVisible(world.store, targetId, world)) {
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return false;
   }
-  if (world.store.truth.isLocked(targetId, 'accept')) {
+  if (world.store.truth.isLocked(targetId, 'accept') || before?.isLocked(targetId, 'accept')) {
     traceReject(world.rejectTraces, targetId, `lock.accept`);
     return false;
   }
@@ -120,15 +129,16 @@ export function sameSite(before: DropSite, after: DropSite, treeChanged: boolean
     before.sourceParentId === after.sourceParentId &&
     before.sourceParentLifecycle === after.sourceParentLifecycle &&
     before.targetId === after.targetId &&
+    before.outerId === after.outerId &&
     before.targetLifecycle === after.targetLifecycle &&
     before.hoveredId === after.hoveredId &&
-    before.originalHover?.lifecycle === after.originalHover?.lifecycle &&
+    before.originalHover?.node.lifecycle === after.originalHover?.node.lifecycle &&
     before.incumbent?.lifecycle === after.incumbent?.lifecycle &&
     before.structural === after.structural &&
     before.originalHost === after.originalHost &&
     // Supplied admission lookups may return a fresh object on every call.
     ((!treeChanged && !before.originalHost) ||
-      sameConfig(before.originalStrategy, after.originalStrategy))
+      sameDropStrategy(before.originalStrategy, after.originalStrategy))
   );
 }
 
@@ -191,8 +201,7 @@ export function siteFor(
       return undefined;
     }
     originalHover = {
-      container: hovered.container,
-      lifecycle: hovered.lifecycle,
+      node: { ...hovered, container: hovered.container },
       policy: world.dropTargets.get(hoveredId)?.acceptPolicy,
     };
   }

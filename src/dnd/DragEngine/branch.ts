@@ -21,7 +21,7 @@ export function dropBranchVisible(store: Store, id: NodeId, world?: BranchWorld)
   }
   const refused = firstRefused(store.truth, id, DROPPABLE, (parent) => ({
     strategy: stackArrangementFor(world, parent)?.strategy ?? drawingStrategyFor(world, parent),
-    navigation: { drag: world.readCollapseDrag?.() ?? undefined },
+    navigation: { drag: world.readCollapseDrag?.() },
   }));
   return refused === null;
 }

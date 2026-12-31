@@ -5,7 +5,9 @@ import { mutate } from '../../../store/transaction.js';
 import { runTrial, withTrialInputChecks } from '../../../store/trial.js';
 import type { TruthView } from '../../../store/view.js';
 import { assertStackKept } from '../../../store/wrap.js';
-import { dockNode, floatNode } from '../../../tear.js';
+import { dockNodeWithMoveOptions } from '../../../tear/dock.js';
+import { floatNodeWithDrag } from '../../../tear/float.js';
+import { dockNode } from '../../../tear.js';
 import { trace } from '../../../trace.js';
 import {
   type ChildOrderCommit,
@@ -60,10 +62,10 @@ export function applyDrop(
   const core = coreOf(store);
   try {
     return mutate(core, () => {
-      const start = core.journal.size;
       if (checks.ready && !checks.ready()) throw REFUSED;
       const plan = typeof prepare === 'function' ? prepare() : prepare;
       if (!plan) throw REFUSED;
+      const start = core.journal.size;
       const ordered = plan.kind === 'insert' || plan.kind === 'cell';
       const source = ordered
         ? store.truth.getNode(plan.draggingId)?.membership?.parentId
@@ -162,11 +164,18 @@ function commitOrder(
   if (hasStoreOrderControl?.() === false) {
     if (core.trial) return bare();
     const tried = runTrial(store, bare);
-    return (
-      trialResult(tried) &&
-      finalize?.() !== false &&
-      commitControlled(store, orderControlFor, draggingId, targetId, tried.reader, insertIndex)
+    if (!trialResult(tried)) return false;
+    const handoff = commitControlled(
+      store,
+      orderControlFor,
+      draggingId,
+      targetId,
+      tried.reader,
+      insertIndex,
+      finalize,
     );
+    // A redirect can leave the requested owner's order untouched and have no host recipient.
+    return handoff ?? (written() && admitted());
   }
   const moved = runTrial(store, written);
   if (!trialResult(moved)) return false;
@@ -193,27 +202,22 @@ function commitOrder(
     return parent;
   };
   const waitsForHost = (parent: NodeId) => hostOwned && parent === source && parent !== settled;
-  const settle = (handoff?: (tree: TruthView) => void) => {
+  const settle = (handoff?: (tree: TruthView) => boolean | undefined) => {
     const parent = storeOwned ? writeOwners() : undefined;
     const needsMove = parent === undefined || waitsForHost(parent);
     if (!needsMove && parent === source && source !== settled) return false;
     if (needsMove && handoff) {
       const tried = runTrial(store, bare);
       if (!trialResult(tried)) return false;
-      handoff(tried.reader);
-      return true;
+      return handoff(tried.reader) ?? bare();
     }
     if (!(needsMove ? bare() : admitted())) return false;
-    handoff?.(store.truth);
-    return true;
+    return handoff?.(store.truth) !== false;
   };
   if (core.trial || !hostOwned) return settle();
 
   if (storeOwned && !trialResult(runTrial(store, () => settle()))) return false;
-  return settle((tree) => {
-    if (finalize?.() === false) throw REFUSED;
-    calls(false, tree);
-  });
+  return settle((tree) => calls(false, tree, finalize));
 }
 
 function refused(): false {
@@ -232,7 +236,7 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
   }
   switch (plan.kind) {
     case 'tear': {
-      floatNode(store, plan.strategy, draggingId, plan.targetId, plan.input);
+      floatNodeWithDrag(store, plan.strategy, draggingId, plan.targetId, plan.input);
       const { at } = plan.input;
       trace('dnd', `drop: tear ${draggingId} → ${plan.targetId} at (${at.x}, ${at.y})`);
       return;
@@ -283,21 +287,21 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
     }
     case 'insert': {
       const { targetId, index, dock } = plan;
-      if (dock) {
-        noteDropStrategy(world, targetId);
-        dockNode(
-          store,
-          draggingId,
-          targetId,
-          { ...(index !== undefined ? { at: index } : {}), from: dock },
-          plan.select ? { [STACK_ARRIVAL]: true } : undefined,
-        );
-        return;
-      }
       const options: WrapperMoveOptions = {
         ...(plan.clearCell ? { clearCell: true } : {}),
         ...(plan.select === undefined ? {} : { [STACK_ARRIVAL]: plan.select }),
       };
+      if (dock) {
+        noteDropStrategy(world, targetId);
+        dockNodeWithMoveOptions(
+          store,
+          draggingId,
+          targetId,
+          { ...(index !== undefined ? { at: index } : {}), from: dock },
+          options,
+        );
+        return;
+      }
       store.moveNode(draggingId, targetId, index, options);
       trace('dnd', `drop: ${draggingId} → ${targetId}@${index ?? 'append'}`);
       return;

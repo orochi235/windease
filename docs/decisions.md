@@ -107,6 +107,15 @@ and can roll back the store-backed writes before passing the prepared orders
 to the host. Once host callbacks start, their own writes are actions of the
 host, whose state is outside the drop transaction's rollback.
 
+Host-backed order callbacks are queued after admission and run before the drag's
+end notification once the outermost transaction stands. A rollback of the drop's
+savepoint discards the callback. Recipients are taken from the admitted result,
+including the requested destination when its order changed. If a redirect has
+no host recipient, the store applies the admitted drop. If later work changes
+the pane's membership, a relevant order, or an owner registration, the proposal
+is discarded. Callback writes share a separate transaction. If a callback throws,
+those writes roll back and the error is traced.
+
 ### Compact grid admission with fixed columns
 
 Admission skips packing when every explicit cell is in range, the item cap

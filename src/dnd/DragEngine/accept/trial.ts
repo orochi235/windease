@@ -1,11 +1,12 @@
 import type { NodeId } from '../../../node.js';
 import type { PreviewOutcome } from '../../../preview-outcome.js';
-import { runTrial, type TrialOutcome } from '../../../store/trial.js';
-import type { FloatInput } from '../../../tear.js';
+import { recordTrialInputOnce, runTrial, type TrialOutcome } from '../../../store/trial.js';
+import type { DragFloatInput } from '../../../tear/types.js';
 import { trace } from '../../../trace.js';
 import { traceReject } from '../../reject-trace.js';
 import { applyDrop } from '../commit/apply.js';
 import { effectiveTarget } from '../targets.js';
+import { dropStrategyAt, sameDropStrategy } from '../tree.js';
 import type { DragEngineOptions, DragState, DropCandidate, DropWorld } from '../types.js';
 import { admitsOutcome, applyWorldOf, measuredBefore } from './check.js';
 import { plannedDrop } from './planned.js';
@@ -22,7 +23,7 @@ export function checkAccept(
   world: DropWorld,
   draggingId: NodeId | undefined,
   drop: DropCandidate,
-  preparedTear?: FloatInput,
+  preparedTear?: DragFloatInput,
   preview?: (
     reader: PreviewOutcome['reader'],
     touched: PreviewOutcome['touched'],
@@ -106,7 +107,7 @@ function trialFor(
   world: DropWorld,
   draggingId: NodeId,
   drop: DropCandidate,
-  preparedTear?: FloatInput,
+  preparedTear?: DragFloatInput,
 ): { site: DropSite; outcome: TrialOutcome<boolean> } | undefined {
   const planned = plannedDrop(
     world,
@@ -121,6 +122,10 @@ function trialFor(
   let before = world.naturalSizeOf;
   const naturalSizeOf = (parent: NodeId, id: NodeId) => before?.(parent, id);
   const run = (readNatural: DragEngineOptions['naturalSizeOf']) => {
+    recordTrialInputOnce(world.store, 'drop-original-strategy', () => () => {
+      const target = world.store.truth.getNode(site.targetId);
+      return sameDropStrategy(target && dropStrategyAt(world, target), site.originalStrategy);
+    });
     before = measuredBefore(world, draggingId, site);
     const measured = { ...world, naturalSizeOf: readNatural };
     return runTrial(world.store, () =>
@@ -144,7 +149,6 @@ function trialFor(
         drop.asked,
         effectiveTarget(world.dropTargets.get(site.hoveredId)),
         effectiveTarget(world.dropTargets.get(site.targetId)),
-        site.originalStrategy,
         site.sourceKind,
         site.sourceLifecycle,
       ],

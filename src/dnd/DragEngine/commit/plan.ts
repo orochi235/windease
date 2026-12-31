@@ -1,7 +1,7 @@
 import type { LayoutCell, LayoutStrategy } from '../../../layout-types.js';
 import { asNodeId, type NodeId } from '../../../node.js';
 import type { Store } from '../../../store/index.js';
-import type { FloatInput } from '../../../tear.js';
+import type { DragFloatInput } from '../../../tear/types.js';
 import { trace } from '../../../trace.js';
 import { splitDropWrap } from '../../structuralDrop.js';
 import { dockingFromFor, orderIndexFor, tearStrategyFor, wraps } from '../tree.js';
@@ -81,7 +81,7 @@ export type DropPlan =
       readonly draggingId: NodeId;
       readonly targetId: NodeId;
       readonly strategy: Strategy;
-      readonly input: FloatInput;
+      readonly input: DragFloatInput;
     };
 
 /** Decide what releasing `hover` would do. `undefined` when it does nothing. */
@@ -96,7 +96,7 @@ export function planDrop(
     /** Name new groups. Without them a drop takes the world's reserved ids, or provisional ones. */
     makers?: Pick<GroupMakers, 'makeStackId' | 'makeSplitId'>;
     /** Tear geometry already read for this hover. */
-    tear?: FloatInput;
+    tear?: DragFloatInput;
   } = {},
 ): DropPlan | undefined {
   const { store } = world;

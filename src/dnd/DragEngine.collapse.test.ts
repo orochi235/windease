@@ -89,6 +89,51 @@ describe('DragEngine with a collapse policy', () => {
     expect(saved?.accepts(SIDE)).toBe(true);
   });
 
+  it('measures a retained drag independently of a later drag from the same parent', () => {
+    const { engine, store } = scene(collapse(), {}, MAIN_RECT);
+    const second = asNodeId('second');
+    store.registerNode(createNode({ id: second, parentId: MAIN }));
+    store.showNode(second);
+    store.setHints(DOC, { sizing: { w: 'content' } });
+    const host = new ContainerHost(store, MAIN, new Map([['strip', stripStrategy]]));
+    try {
+      host.setNaturalSize(DOC, { w: 40, h: 40 });
+      engine.addDropTarget(SIDE, {
+        bounds: () => MAIN_RECT,
+        acceptPolicy: ({ items }) =>
+          items.some((item) => item.id === DOC && item.natural?.w === 40),
+      });
+      const releaseFirst = engine.preferSourceMeasurements({
+        source: DOC,
+        parentId: MAIN,
+        read: () => ({ w: 40, h: 40 }),
+      });
+      engine.tryBegin(DOC);
+      const saved = engine.collapseDrag();
+      expect(saved?.accepts(SIDE)).toBe(true);
+      engine.cancel();
+      releaseFirst();
+
+      const readSecond = vi.fn(() => ({ w: 120, h: 40 }));
+      const releaseSecond = engine.preferSourceMeasurements({
+        source: second,
+        parentId: MAIN,
+        read: readSecond,
+      });
+      engine.tryBegin(second);
+      try {
+        expect(saved?.accepts(SIDE)).toBe(true);
+        expect(readSecond).not.toHaveBeenCalled();
+        expect(engine.splitWrapperId).toBeUndefined();
+      } finally {
+        engine.cancel();
+        releaseSecond();
+      }
+    } finally {
+      host.destroy();
+    }
+  });
+
   it('refuses a saved probe for a replacement with the same source ID', () => {
     const { engine, store } = scene(collapse(), {}, MAIN_RECT);
     engine.tryBegin(DOC);

@@ -80,13 +80,23 @@ export function elementBorder(el: Element) {
   return { box: screenRectOf(rect), ...ownBox(el, rect) };
 }
 
-/** The box on screen around what `el` renders, for one with no box of its own. */
-export function contentBox(el: Element): ScreenRect | undefined {
+/** The target's own box, or the bounds of its rendered contents when CSS removes that box. */
+export function dropRect(el: Element, css?: CSSStyleDeclaration): DOMRect | undefined {
+  if (css?.display !== 'contents') {
+    const rect = el.getBoundingClientRect();
+    if (
+      css ||
+      rect.width ||
+      rect.height ||
+      el.ownerDocument?.defaultView?.getComputedStyle?.(el)?.display !== 'contents'
+    )
+      return rect;
+  }
   const range = el.ownerDocument.createRange();
   range.selectNodeContents(el);
   // jsdom has ranges but does not measure them.
   const rect = range.getBoundingClientRect?.();
-  return rect && (rect.width || rect.height) ? screenRectOf(rect) : undefined;
+  return rect && (rect.width || rect.height) ? rect : undefined;
 }
 
 export function screenRectOf({
@@ -122,8 +132,7 @@ function svgScale({ a, b, c, d }: ElementTransform): AxisScale {
     : { x: Math.hypot(a, b) || 1, y: Math.hypot(c, d) || 1 };
 }
 
-export function elementFrame(el: Element): ElementFrame {
-  const outer = el.getBoundingClientRect();
+export function elementFrame(el: Element, outer = el.getBoundingClientRect()): ElementFrame {
   const matrix = linearTransform(el);
   const svg = svgTransform(el);
   const frame = svg ?? cssBoxTransform(el, outer, matrix);

@@ -22,3 +22,6 @@ export interface FloatInput {
   /** The previous parent's strategy, so a transfer releases its old state. */
   from?: AnyStrategy;
 }
+
+/** A drop probe can explicitly lay out without any active drag. */
+export type DragFloatInput = Omit<FloatInput, 'drag'> & { drag?: CollapseDrag | null };

@@ -1,6 +1,12 @@
 import { bodyClips, containsPaint, documentViewport, overflowOf } from '../clip-box.js';
 import type { CollapseDrag } from '../collapse.js';
-import { elementBorder, elementFrame, holdingAncestors, screenBox } from '../element-frame.js';
+import {
+  dropRect,
+  elementBorder,
+  elementFrame,
+  holdingAncestors,
+  screenRectOf,
+} from '../element-frame.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import type { Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
@@ -16,10 +22,9 @@ import {
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import {
+  availableDropElement,
   composedParent,
   contentBoxSize,
-  hasDropBox,
-  interactiveDropElement,
   isNativeModal,
   isTopLayer,
   nativeModalAt,
@@ -150,8 +155,8 @@ function overflowClipEdge(
   return { x: frame.x + x, y: frame.y + y, w, h };
 }
 
-function targetBounds(el: Element, scrollEl: Element | null | undefined) {
-  const bounds = { ...screenBox(el) };
+function targetBounds(el: Element, scrollEl: Element | null | undefined, rect: DOMRect) {
+  const bounds = { ...screenRectOf(rect) };
   const drawn = eachClip(el, scrollEl, (axis, viewport) => {
     const size = axis === 'x' ? 'w' : 'h';
     const start = Math.max(bounds[axis], viewport[axis]);
@@ -323,6 +328,10 @@ const rafScheduler: FrameScheduler = {
   },
 };
 
+function relatedViews(a: Element, b: Element): boolean {
+  return containsElement(a, b) || containsElement(b, a);
+}
+
 function ancestorDepth(el: Element): number {
   let n = 0;
   let cur: Element | null = el;
@@ -340,6 +349,7 @@ const unchangedChildPoint: ReturnType<NonNullable<DropTarget['childPoints']>> = 
 interface DropElementRegistration {
   target?: DropTarget;
   readonly childPoints: DropTarget['childPoints'];
+  readonly drawnPlacements: DropTarget['drawnPlacements'];
   readElement(): Element | null;
   element(): Element | null;
   scrollElement(): Element | null;
@@ -385,6 +395,8 @@ export class DragController {
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private dropModal: Element | undefined;
+  private dropSample = 0;
+  private activeDropSample = 0;
   private reflection = 0;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
@@ -401,6 +413,19 @@ export class DragController {
   private starting: ((session: CollapseDrag) => void) | undefined;
   private targetWindow: Window | null | undefined;
   private frame: number | undefined;
+  private readonly scheduler: FrameScheduler = {
+    request: (callback) => {
+      const window = this.targetWindow;
+      return window?.requestAnimationFrame
+        ? window.requestAnimationFrame(callback)
+        : rafScheduler.request(callback);
+    },
+    cancel: (handle) => {
+      const window = this.targetWindow;
+      if (window?.requestAnimationFrame) window.cancelAnimationFrame(handle);
+      else rafScheduler.cancel(handle);
+    },
+  };
   private readonly naturalReaders = new Map<NodeId, NaturalSizeReader[]>();
   private clearSourceMeasurements: (() => void) | undefined;
 
@@ -411,11 +436,17 @@ export class DragController {
     splitConfig?: Record<string, unknown>,
   ) {
     const options: DragEngineOptions = {
-      schedule: rafScheduler,
+      schedule: this.scheduler,
       [withDropScope]: (point, sample) => {
         const document = this.dragDocument;
         this.dropModal = document && nativeModalAt(document, point.x, point.y, this.shadowAtHost);
-        return sample();
+        const previous = this.activeDropSample;
+        this.activeDropSample = ++this.dropSample;
+        try {
+          return sample();
+        } finally {
+          this.activeDropSample = previous;
+        }
       },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
       topmost: (ids, point) => topmostAt(ids, point.x, point.y, (id) => this.elementOf(id)),
@@ -445,7 +476,7 @@ export class DragController {
           this.syncDragShadows();
         }
       } else {
-        if (this.frame !== undefined) rafScheduler.cancel(this.frame);
+        if (this.frame !== undefined) this.scheduler.cancel(this.frame);
         this.frame = undefined;
         this.dropModal = undefined;
         for (const layers of this.elements.values()) {
@@ -483,7 +514,9 @@ export class DragController {
   /** @internal Watch shadow roots used by the source and registered drop layers. */
   watchDragShadows(listener: (root: ShadowRoot, present: boolean) => void): () => void {
     this.dragShadowListeners.add(listener);
-    for (const root of this.dragShadows.keys()) this.notifyDragShadow(listener, root, true);
+    for (const [root, token] of [...this.dragShadows]) {
+      if (this.dragShadows.get(root) === token) this.notifyDragShadow(listener, root, true);
+    }
     return () => this.dragShadowListeners.delete(listener);
   }
 
@@ -557,7 +590,7 @@ export class DragController {
   /** Look again at the drag once a frame until it ends, since no DOM event
    *  reports everything that can change what a resting pointer is over. */
   private requestFrame(): void {
-    this.frame = rafScheduler.request(() => {
+    this.frame = this.scheduler.request(() => {
       this.frame = undefined;
       try {
         this.engine.sampleFrame();
@@ -613,31 +646,39 @@ export class DragController {
   ): DropTargetRegistration<DropTargetOptions | undefined> {
     const layers = this.elements.get(id) ?? [];
     const readRawElement = typeof element === 'function' ? element : () => element;
+    let resolvedAt = 0;
+    let resolved: Element | null = null;
     const readElement = () => {
+      const sample = this.activeDropSample;
+      if (sample && resolvedAt === sample) return resolved;
+      const root = this.dragDocument;
       const scoped = this.dropModal;
-      return interactiveDropElement(
-        readRawElement(),
-        scoped && isNativeModal(scoped) ? scoped : undefined,
-      );
+      const raw = readRawElement();
+      const element =
+        root && raw?.ownerDocument !== root
+          ? null
+          : availableDropElement(raw, scoped && isNativeModal(scoped) ? scoped : undefined);
+      if (sample) {
+        resolvedAt = sample;
+        resolved = element;
+      }
+      return element;
     };
     let lastScroll: { layer: DropElementRegistration; box: Element } | undefined;
     let heldX = 0;
     let heldY = 0;
     const registration: DropElementRegistration = {
       readElement: readRawElement,
-      element: () => {
-        const el = readElement();
-        const document = this.dragDocument;
-        if (!el || el.isConnected === false || (document && el.ownerDocument !== document))
-          return null;
-        return hasDropBox(el) ? el : null;
-      },
+      element: readElement,
       scrollElement: () => {
         const scroll = options?.scrollEl;
         return (typeof scroll === 'function' ? scroll() : scroll) ?? null;
       },
       get childPoints() {
         return options?.childPoints;
+      },
+      get drawnPlacements() {
+        return options?.drawnPlacements;
       },
       get edgeScroll() {
         return options?.edgeScroll;
@@ -674,8 +715,9 @@ export class DragController {
       present: () => registration.element() !== null,
       mayContain: ({ x, y }) => {
         const el = readElement();
-        if (!el) return false;
-        const box = screenBox(el);
+        const rect = el && dropRect(el);
+        if (!rect) return false;
+        const box = screenRectOf(rect);
         return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
       },
       geometryCarrier: () => {
@@ -684,11 +726,13 @@ export class DragController {
       },
       bounds: () => {
         const el = registration.element();
-        return el ? targetBounds(el, scrollingLayer(el)?.box) : null;
+        const rect = el && dropRect(el);
+        return el && rect ? targetBounds(el, scrollingLayer(el)?.box, rect) : null;
       },
       frame: () => {
         const el = registration.element();
-        return el ? screenBox(el) : null;
+        const rect = el && dropRect(el);
+        return rect ? screenRectOf(rect) : null;
       },
       clips: () => {
         const el = registration.element();
@@ -702,11 +746,13 @@ export class DragController {
       },
       contentPoint: (point) => {
         const el = registration.element();
-        return el ? elementFrame(el).toLayout(point) : { x: point.x, y: point.y };
+        const rect = el && dropRect(el);
+        return el && rect ? elementFrame(el, rect).toLayout(point) : { x: point.x, y: point.y };
       },
       scale: () => {
         const el = registration.element();
-        return el ? elementFrame(el).scale : { x: 1, y: 1 };
+        const rect = el && dropRect(el);
+        return el && rect ? elementFrame(el, rect).scale : { x: 1, y: 1 };
       },
       depth: () => {
         const el = registration.element();
@@ -716,7 +762,18 @@ export class DragController {
       ...(options?.getInsertionIndex ? { getInsertionIndex: options.getInsertionIndex } : {}),
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
-      ...(options?.drawnPlacements ? { drawnPlacements: options.drawnPlacements } : {}),
+      drawnPlacements: () => {
+        if (registration.drawnPlacements) return registration.drawnPlacements();
+        const el = registration.element();
+        if (!el) return undefined;
+        for (let i = layers.length - 1; i >= 0; i--) {
+          const layer = layers[i]!;
+          if (!layer.drawnPlacements) continue;
+          const owner = layer.element();
+          if (owner && relatedViews(owner, el)) return layer.drawnPlacements();
+        }
+        return undefined;
+      },
       childPoints: () => {
         if (registration.childPoints) return registration.childPoints();
         const el = registration.element();
@@ -725,8 +782,7 @@ export class DragController {
           const layer = layers[i]!;
           if (!layer.childPoints) continue;
           const owner = layer.element();
-          if (owner && (containsElement(owner, el) || containsElement(el, owner)))
-            return layer.childPoints();
+          if (owner && relatedViews(owner, el)) return layer.childPoints();
         }
         return unchangedChildPoint;
       },
@@ -913,6 +969,30 @@ export class DragController {
         closest = rank;
       }
     }
+    let reader: NaturalSizeReader | undefined;
+    let readerSurface: Element | undefined;
+    let nearest = Infinity;
+    for (const candidate of this.naturalReaders.get(parent) ?? []) {
+      const surface = candidate.surface?.() ?? (candidate.contains?.(grip) ? grip : undefined);
+      if (!surface) continue;
+      const rank = distance(surface);
+      if (
+        rank !== Infinity &&
+        (rank < nearest ||
+          (rank === nearest &&
+            (!view ||
+              relatedViews(view, surface) ||
+              !readerSurface ||
+              !relatedViews(view, readerSurface))))
+      ) {
+        reader = candidate;
+        readerSurface = surface;
+        nearest = rank;
+      }
+    }
+    if (readerSurface && nearest < closest) view = readerSurface;
+    if (view && readerSurface && !relatedViews(view, readerSurface)) reader = undefined;
+    const measuredView = reader !== undefined;
     let releaseTarget: (() => void) | undefined;
     let releaseMeasurements: (() => void) | undefined;
     this.clearSourceMeasurements = () => {
@@ -920,19 +1000,32 @@ export class DragController {
       releaseMeasurements?.();
     };
     if (view) {
+      const surface = view;
       let targets: DropTarget[] = [];
       let merged: DropTarget | null = null;
       releaseTarget = this.engine.preferSourceTarget(parent, () => {
         const layers = this.elements.get(parent) ?? [];
+        let owner: Element | null = null;
+        let rank = Infinity;
+        for (const layer of layers) {
+          const element = elementOf(layer);
+          if (!element || !relatedViews(element, surface)) continue;
+          const next = element === surface ? -1 : distance(element);
+          if (next <= rank) {
+            rank = next;
+            owner = element;
+          }
+        }
+        if (!owner) return measuredView ? null : undefined;
         let selected = 0;
         let changed = false;
         for (const layer of layers) {
-          if (layer.target && elementOf(layer) === view)
+          if (layer.target && elementOf(layer) === owner)
             changed = targets[selected++] !== layer.target || changed;
         }
         if (changed || selected !== targets.length) {
           targets = layers.flatMap((layer) =>
-            layer.target && elementOf(layer) === view ? [layer.target] : [],
+            layer.target && elementOf(layer) === owner ? [layer.target] : [],
           );
           merged = mergedTarget(targets);
         }
@@ -940,20 +1033,6 @@ export class DragController {
       });
     }
 
-    let reader: NaturalSizeReader | undefined;
-    let nearest = Infinity;
-    for (const candidate of this.naturalReaders.get(parent) ?? []) {
-      const surface = candidate.surface?.();
-      const rank = surface ? distance(surface) : candidate.contains?.(grip) ? 0 : Infinity;
-      if (rank === Infinity) continue;
-      // Any reader for the chosen view wins over a nearby reader for another view.
-      const score =
-        surface && (surface === view || (view && containsElement(surface, view))) ? -1 : rank;
-      if (score <= nearest) {
-        reader = candidate;
-        nearest = score;
-      }
-    }
     if (reader) {
       const chosen = reader;
       releaseMeasurements = this.engine.preferSourceMeasurements({

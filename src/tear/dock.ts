@@ -36,6 +36,16 @@ export function dockNode(
   input: { at?: number; from?: AnyStrategy } = {},
   opts?: Pick<WrapperMoveOptions, 'force' | typeof STACK_ARRIVAL>,
 ): void {
+  dockNodeWithMoveOptions(store, id, stackId, input, opts);
+}
+
+export function dockNodeWithMoveOptions(
+  store: Store,
+  id: NodeId,
+  stackId: NodeId,
+  input: { at?: number; from?: AnyStrategy },
+  opts?: Pick<WrapperMoveOptions, 'force' | 'clearCell' | typeof STACK_ARRIVAL>,
+): void {
   store = backingStore(store);
   const dock = prepareDock(store, id, stackId, input.from, opts);
   store.transact(() => {

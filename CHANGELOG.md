@@ -42,6 +42,44 @@ section below.
 
 - Announce a pane as closed when it is hidden and removed in the same transaction.
 
+- Keep saved collapse acceptance queries independent of later drags and their measurements.
+
+- Refresh collapse admission when scrolling changes a tear’s point in the destination.
+
+- Notify controlled order owners only for the admitted result of a drop whose transaction commits.
+
+- Include visible children created by a landing hook in drop admission when they pass the receiving filter.
+
+- Clear a floated pane’s fixed cell when an insert docks it into its existing slot.
+
+- Recompute the tear body when a stack switches between strategies that share a layout method.
+
+- Keep drop previews and edge-scroll overshoot tied to the drop registrations that supplied them.
+
+- Preserve the released drag state until its enclosing transaction settles.
+
+- Dispose drag state subscriptions independently when they share a callback.
+
+- Hit-test drop targets with `display: contents` over their rendered children.
+
+- Keep a torn pane’s measurements, frame, and drawn body in the same source view.
+
+- Keep visible drop registrations available when an ancestor hides a newer mirror.
+
+- Ask hovered strategies and route drops through the pre-drop rules of each distinct receiving container.
+
+- Recheck the pointer, site, and locks when release geometry or measurement callbacks change the tree.
+
+- Expose an incumbent’s natural size to the policy of an ancestor that receives the replacement wrapper.
+
+- Count the children and their visibility as they stood after release planning and before landing hooks ran.
+
+- Reuse steady hover trials when a strategy lookup returns equivalent copies.
+
+- Use the drag window’s animation clock for hover and auto-scroll.
+
+- Notify shadow observers once per attachment when subscribing replaces a live drag.
+
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.
 
 - Preserve panes moved into a dissolving split group by departure hooks.

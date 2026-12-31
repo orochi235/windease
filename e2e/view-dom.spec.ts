@@ -103,3 +103,38 @@ test('measures nested SVG CSS percentages in the enclosing viewport', async ({ p
     { w: 100, h: 45 },
   ]);
 });
+
+test('drops over the rendered children of a display contents target', async ({ page }) => {
+  await page.goto('/');
+  const entry = fileURLToPath(new URL('../src/index.ts', import.meta.url)).replaceAll(
+    '\u005c',
+    '/',
+  );
+  const parent = await page.evaluate(
+    async (entry) => {
+      const { asNodeId, createNode, DragController, Store }: typeof import('../src/index.js') =
+        await import(entry);
+      const store = new Store();
+      const origin = asNodeId('origin');
+      const destination = asNodeId('destination');
+      const pane = asNodeId('pane');
+      for (const id of [origin, destination])
+        store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+      store.registerNode(createNode({ id: pane, parentId: origin }));
+      store.showNode(pane);
+      const target = document.body.appendChild(document.createElement('section'));
+      target.style.display = 'contents';
+      const child = target.appendChild(document.createElement('div'));
+      child.style.cssText = 'position:fixed;left:200px;top:100px;width:100px;height:100px';
+      const controller = new DragController(store);
+      const off = controller.registerDropTarget(destination, target);
+      controller.tryBegin(pane);
+      controller.drop({ x: 250, y: 150 });
+      off();
+      target.remove();
+      return store.truth.getParent(pane)?.id;
+    },
+    `/@fs/${entry.replace(/^\//, '')}`,
+  );
+  expect(parent).toBe('destination');
+});

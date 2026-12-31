@@ -365,64 +365,71 @@ describe('DragEngine controlled departure', () => {
     host.destroy();
   });
 
-  it.each(['source', 'requested', 'settled', 'both', 'back', 'unrelated'] as const)(
-    'checks a redirected landing with %s order control',
-    (control) => {
-      const store = fixture();
-      add(store, { id: group, container: plainStrip });
-      const settled = control === 'back' ? away : outer;
-      const strategy = {
-        name: 'redirect',
-        land: () => {
-          store.moveNode(source, settled, 0);
-          if (control === 'unrelated') store.moveNode(onto, group);
-          return undefined;
-        },
-        layout: () => ({ placements: new Map(), affordances: [] }),
-      };
-      const host = new ContainerHost(store, target, new Map([['strip', strategy]]));
-      const engine = new DragEngine(store);
-      engine.addDropTarget(target, { bounds });
-      const from = vi.fn();
-      const requested = vi.fn();
-      const destination = vi.fn();
-      if (control === 'source' || control === 'both' || control === 'back')
-        engine.registerOrderControl(away, from);
-      if (control === 'requested') engine.registerOrderControl(target, requested);
-      if (control === 'settled' || control === 'both')
-        engine.registerOrderControl(outer, destination);
-      if (control === 'unrelated') engine.registerOrderControl(group, from);
+  it.each([
+    'source',
+    'requested',
+    'requested changed',
+    'settled',
+    'both',
+    'back',
+    'unrelated',
+  ] as const)('checks a redirected landing with %s order control', (control) => {
+    const store = fixture();
+    add(store, { id: group, container: plainStrip });
+    const settled = control === 'back' ? away : outer;
+    const strategy = {
+      name: 'redirect',
+      land: () => {
+        store.moveNode(source, settled, 0);
+        if (control === 'unrelated' || control === 'requested changed') store.moveNode(onto, group);
+        return undefined;
+      },
+      layout: () => ({ placements: new Map(), affordances: [] }),
+    };
+    const host = new ContainerHost(store, target, new Map([['strip', strategy]]));
+    const engine = new DragEngine(store);
+    engine.addDropTarget(target, { bounds });
+    const from = vi.fn();
+    const requested = vi.fn();
+    const destination = vi.fn();
+    if (control === 'source' || control === 'both' || control === 'back')
+      engine.registerOrderControl(away, from);
+    if (control === 'requested' || control === 'requested changed')
+      engine.registerOrderControl(target, requested);
+    if (control === 'settled' || control === 'both')
+      engine.registerOrderControl(outer, destination);
+    if (control === 'unrelated') engine.registerOrderControl(group, from);
 
-      aim(engine);
-      const accepted = control !== 'settled' && control !== 'unrelated';
-      expect(engine.state()?.hover?.accepted).toBe(accepted);
-      engine.drop();
-      expect(store.truth.getParent(source)?.id).toBe(away);
-      const change = { fromParentId: away, toParentId: settled, insertIndex: 0 };
-      if (control === 'requested')
-        expect(requested).toHaveBeenCalledExactlyOnceWith(
-          [onto],
-          expect.objectContaining({ ...change, toOrder: [source] }),
-        );
-      if (control === 'source' || control === 'both')
-        expect(from).toHaveBeenCalledExactlyOnceWith(
-          [],
-          expect.objectContaining({ ...change, toOrder: [source] }),
-        );
-      if (control === 'both')
-        expect(destination).toHaveBeenCalledExactlyOnceWith(
-          [source],
-          expect.objectContaining(change),
-        );
-      if (control === 'back')
-        expect(from).toHaveBeenCalledExactlyOnceWith([source], expect.objectContaining(change));
-      if (!accepted) {
-        expect(from).not.toHaveBeenCalled();
-        expect(destination).not.toHaveBeenCalled();
-      }
-      host.destroy();
-    },
-  );
+    aim(engine);
+    const accepted = control !== 'settled' && control !== 'unrelated';
+    expect(engine.state()?.hover?.accepted).toBe(accepted);
+    engine.drop();
+    expect(store.truth.getParent(source)?.id).toBe(control === 'requested' ? settled : away);
+    const change = { fromParentId: away, toParentId: settled, insertIndex: 0 };
+    if (control === 'requested') expect(requested).not.toHaveBeenCalled();
+    if (control === 'requested changed')
+      expect(requested).toHaveBeenCalledExactlyOnceWith(
+        [],
+        expect.objectContaining({ ...change, toOrder: [source] }),
+      );
+    if (control === 'source' || control === 'both')
+      expect(from).toHaveBeenCalledExactlyOnceWith(
+        [],
+        expect.objectContaining({ ...change, toOrder: [source] }),
+      );
+    if (control === 'both')
+      expect(destination).toHaveBeenCalledExactlyOnceWith(
+        [source],
+        expect.objectContaining(change),
+      );
+    if (control === 'back')
+      expect(from).toHaveBeenCalledExactlyOnceWith([source], expect.objectContaining(change));
+    if (!accepted) {
+      expect(from).not.toHaveBeenCalled();
+      expect(destination).not.toHaveBeenCalled();
+    }
+    host.destroy();
+  });
 
   it('replays an end insertion with the index before its outgoing group prunes', () => {
     const store = new Store();
@@ -524,6 +531,81 @@ it.each(['stack', 'split'] as const)(
     expect(coreOf(store).version).toBe(before);
   },
 );
+
+it.each(['hide', 'lock.accept', 'lock.move'] as const)(
+  'refuses an insert or cell release invalidated by a measurement (%s)',
+  (change) => {
+    const store = fixture();
+    const cell = change === 'lock.move';
+    if (cell) {
+      store.setStrategy(target, 'grid');
+      store.moveNode(source, target);
+      store.patchPlacement(source, { cell: { col: 0, row: 0 } });
+    }
+    const world = {
+      ...createDropWorld(store),
+      naturalSizeOf: () => {
+        if (change === 'hide') store.hideNode(target);
+        else if (change === 'lock.accept') store.setLock(target, { accept: true });
+        else store.setLock(source, { move: true });
+        return undefined;
+      },
+    };
+    const yes = () => true;
+    expect(
+      commitDrop(
+        world,
+        {
+          makeStackId: () => asNodeId('stack'),
+          makeSplitId: () => asNodeId('split'),
+          splitConfig: undefined,
+        },
+        source,
+        () =>
+          cell
+            ? { targetId: target, intent: { kind: 'cell', cell: { col: 1, row: 0 } } }
+            : { targetId: target },
+        yes,
+        yes,
+      ),
+    ).toBe(false);
+    expect(store.truth.getParent(source)?.id).toBe(cell ? target : away);
+    if (cell) expect(store.truth.getPlacement(source).cell).toEqual({ col: 0, row: 0 });
+  },
+);
+
+it('rechecks the pointer when naming a wrapper moves the target’s ancestor', () => {
+  const store = fixture();
+  const carrier = asNodeId('carrier');
+  add(store, { id: carrier, parentId: outer, container: plainStrip });
+  add(store, { id: group, parentId: carrier, container: plainStrip });
+  store.moveNode(onto, group);
+  const wrapper = asNodeId('named');
+  const makeSplitId = () => {
+    store.moveNode(carrier, away);
+    return wrapper;
+  };
+  const candidate = () =>
+    store.truth.getParent(carrier)?.id === outer
+      ? ({
+          targetId: group,
+          intent: { kind: 'split', ontoId: onto, axis: 'x', edge: 'start' },
+        } as const)
+      : undefined;
+  const yes = () => true;
+  expect(
+    commitDrop(
+      createDropWorld(store),
+      { makeSplitId, makeStackId: () => asNodeId('stack'), splitConfig: undefined },
+      source,
+      candidate,
+      yes,
+      yes,
+    ),
+  ).toBe(false);
+  expect(store.truth.getNode(wrapper)).toBeUndefined();
+  expect(store.truth.getParent(source)?.id).toBe(away);
+});
 
 it('refuses a stack join whose landing changes an order it does not offer', () => {
   const store = fixture();

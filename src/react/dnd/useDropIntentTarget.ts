@@ -14,7 +14,7 @@ import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
 import { stickyGutterAt, stickySlot } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
-import { contentBox, type ElementFrame, elementFrame, screenBox } from '../../element-frame.js';
+import { dropRect, type ElementFrame, elementFrame, screenRectOf } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
 import { strategyNamed } from '../../focus/strategy-visibility.js';
 import type { ContainerLayout, NodeId, StickyInset } from '../../index.js';
@@ -153,12 +153,15 @@ function paneBox(
   css = pane.ownerDocument.defaultView?.getComputedStyle(pane),
 ): ScreenRect | undefined {
   const view = pane.ownerDocument.defaultView;
-  if (css?.display === 'contents') return contentBox(pane);
+  const rect = dropRect(pane, css);
+  if (!rect) return undefined;
+  const box = screenRectOf(rect);
+  if (css?.display === 'contents') return box;
   // The frame around a fitted or zoomed pane holds its depth.
   const frame = pane.parentElement?.closest('[data-view-frame]');
   const framed = frame && frame.getAttribute('data-view-frame') === pane.getAttribute('data-node');
   return {
-    ...screenBox(pane),
+    ...box,
     z: Number(framed ? view?.getComputedStyle(frame).zIndex : css?.zIndex) || 0,
   };
 }

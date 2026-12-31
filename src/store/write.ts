@@ -101,9 +101,11 @@ export class Journal {
   }
 
   /** Machine states held before the journal's writes, including retired machines. */
-  *previousStates(): Iterable<readonly [object, string]> {
-    for (const { group, key, machineState } of this.#entries)
+  *previousStates(from = 0): Iterable<readonly [object, string]> {
+    for (let i = from; i < this.#entries.length; i++) {
+      const { group, key, machineState } = this.#entries[i]!;
       if (group === MACHINES) yield [key as object, machineState as string];
+    }
   }
 
   mark(): number {

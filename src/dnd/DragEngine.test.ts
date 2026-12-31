@@ -180,6 +180,40 @@ describe('DragEngine', () => {
     e.cancel();
   });
 
+  it('disposes subscriptions to the same callback independently', () => {
+    const engine = new DragEngine(buildStore());
+    const listener = vi.fn();
+    const first = engine.subscribe(listener);
+    const second = engine.subscribe(listener);
+    engine.tryBegin(asNodeId('p'));
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    first();
+    engine.cancel();
+    expect(listener).toHaveBeenCalledTimes(3);
+    expect(listener).toHaveBeenLastCalledWith(null);
+    second();
+  });
+
+  it('keeps the released hover while an enclosing transaction settles', () => {
+    const store = buildStore();
+    const engine = new DragEngine(store);
+    engine.addDropTarget(asNodeId('z2'), at(SQUARE));
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+
+    store.transact(() => {
+      engine.drop();
+      const released = engine.state();
+      expect(released?.hover?.accepted).toBe(true);
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()).toBe(released);
+      engine.updateHoverByPoint(150, 150);
+      expect(engine.state()).toBe(released);
+    });
+    expect(engine.state()).toBeNull();
+  });
+
   it('delivers teardown to later subscribers even if one fails', () => {
     const e = new DragEngine(buildStore());
     e.subscribe((state) => {
@@ -190,6 +224,22 @@ describe('DragEngine', () => {
     e.tryBegin(asNodeId('p'));
     e.cancel();
     expect(notified).toHaveBeenLastCalledWith(null);
+  });
+
+  it('discards the preview when its offering layer hides before the next sample', () => {
+    const engine = new DragEngine(buildStore());
+    const destination = asNodeId('z2');
+    let present = true;
+    engine.addDropTarget(destination, at(SQUARE));
+    engine.addDropTarget(destination, at(SQUARE, { present: () => present }));
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 50);
+    const preview = engine.previewOutcome;
+    expect(preview).toBeDefined();
+
+    present = false;
+    expect(engine.previewOutcome).toBeUndefined();
+    expect(preview?.refresh?.()).toBeUndefined();
   });
 
   it('skips a target that has no geometry yet', () => {
@@ -690,7 +740,8 @@ describe('DragEngine — drop re-checks the verdict', () => {
 
     expect(() => engine.drop({ x: 50, y: 50 })).not.toThrow();
 
-    expect(canAccept).toHaveBeenCalledTimes(3);
+    // Publishing the first accepted hover reuses its trial. The commit asks again.
+    expect(canAccept).toHaveBeenCalledTimes(2);
     expect(store.truth.getParent(source)?.id).toBe('z1');
     expect(engine.state()).toBeNull();
   });
@@ -871,6 +922,28 @@ describe('DragEngine — auto-scroll', () => {
     e.updateHoverByPoint(2, 50);
     expect(by).toHaveBeenCalled();
     expect(by.mock.calls[0]?.[0]).toBeLessThan(0);
+  });
+
+  it('keeps overshoot on the same registration through updates and stops when it hides', () => {
+    const engine = new DragEngine(buildStore());
+    const destination = asNodeId('z2');
+    const lower = scrolling({ ...SQUARE, y: 200 });
+    const upper = scrolling(SQUARE);
+    let present = true;
+    const target = { ...upper.target, present: () => present };
+    const update = scrolling(SQUARE);
+    engine.addDropTarget(destination, { ...lower.target, bounds: () => ({ ...SQUARE, y: 200 }) });
+    const top = engine.addDropTarget(destination, target);
+    engine.tryBegin(asNodeId('p'));
+    engine.updateHoverByPoint(50, 99);
+    engine.updateHoverByPoint(50, 105);
+
+    top.update({ ...update.target, present: () => present });
+    expect(update.by).toHaveBeenCalledWith(0, 8);
+
+    present = false;
+    engine.updateHoverByPoint(50, 106);
+    expect(lower.by).not.toHaveBeenCalled();
   });
 
   it('leaves the box alone in the middle', () => {

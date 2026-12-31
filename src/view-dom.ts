@@ -128,7 +128,7 @@ export function interactiveDropElement(target: Element | null, modal?: Element):
 }
 
 /** Whether the target's own box can receive drops. */
-export function hasDropBox(el: Element): boolean {
+function hasDropBox(el: Element): boolean {
   const style = el.ownerDocument?.defaultView?.getComputedStyle?.(el);
   return (
     style?.visibility !== 'hidden' &&
@@ -138,6 +138,14 @@ export function hasDropBox(el: Element): boolean {
   );
 }
 
+/** The connected, interactive and rendered element supplying a drop layer. */
+export function availableDropElement(target: Element | null, modal?: Element): Element | null {
+  const element = interactiveDropElement(target, modal);
+  return element && hasDropBox(element) && renderedBranch(element, undefined, true)
+    ? element
+    : null;
+}
+
 /** Check that a composed branch is rendered up to, but excluding, its drawing container. */
 export function renderedBranch(
   wrapper: Element,
@@ -145,11 +153,11 @@ export function renderedBranch(
   descendants = false,
   interactive = false,
 ): boolean {
-  const view = wrapper.ownerDocument.defaultView;
+  const view = wrapper.ownerDocument?.defaultView;
   let child: Element | null = null;
   let escapesInert = false;
   for (let node: Element | null = wrapper; node && node !== stop; node = composedParent(node)) {
-    const css = view?.getComputedStyle(node);
+    const css = view?.getComputedStyle?.(node);
     const parent = node.parentElement;
     if (
       (interactive && !escapesInert && node.hasAttribute('inert')) ||
