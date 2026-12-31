@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep split slot proportions under Warp passes that resize the drawn slot.
+
 - Solve independent workspace size constraints separately when rows share a fixed-size pane.
 
 - Reject strict splits when their renderer reports overflow beyond the leading edge of a slot.

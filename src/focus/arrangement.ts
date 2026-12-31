@@ -272,6 +272,7 @@ function buildArrangement(
   const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const areas: ((size: Size) => { size: Size; dy: number })[] = [];
   let paged = false;
+  let deformed = false;
   let flowed = false;
   let pageScoped = false;
   let crossSizeAxis: CrossSizeAxis | undefined;
@@ -304,7 +305,8 @@ function buildArrangement(
       tabFilters.push(select);
       filters.push(select);
     }
-    if (wrapper.options !== 'shared') {
+    if (wrapper.options === 'shared') deformed = true;
+    else {
       const authoredInner = innerConfig(authoredOptions, true);
       if (authoredInner !== authoredOptions)
         outerOptions.push({ options: authoredOptions, flat: true });
@@ -384,6 +386,7 @@ function buildArrangement(
     tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0;
   return {
     arranges,
+    undeformed: deformed ? { strategy: strategy as AnyLayoutStrategy, state } : undefined,
     host: layout?.host,
     options,
     outer,

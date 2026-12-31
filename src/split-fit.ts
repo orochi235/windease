@@ -51,7 +51,7 @@ export function replacementSizingHints(
   store: Store,
   node: Node | undefined,
   strict?: SplitStrict,
-  slot?: { strategy?: AnyLayoutStrategy | undefined; natural: Size | undefined; size: () => Size | undefined },
+  slot?: { strategy?: AnyLayoutStrategy | undefined; natural: Size | undefined; size: (strip: NonNullable<ReturnType<typeof rowOf>>) => Size | undefined },
 ): NodeHints | undefined {
   const { preferredSize, minSize, aspect, sizing } = node?.hints ?? {};
   const strip = rowOf(store, node, slot?.strategy);
@@ -92,7 +92,9 @@ export function replacementSizingHints(
         id: node.id,
         ...(node.membership && { parentId: node.membership.parentId }),
       }) !== null;
-    const drawn = reshaped ? undefined : (strict?.size ?? slot?.size())?.[key];
+    const drawn = reshaped
+      ? undefined
+      : (strip.undeformed ? slot?.size(strip) : (strict?.size ?? slot?.size(strip)))?.[key];
     const asked = () => {
       const fixed = explicitAxis(
         { id: node.id, placement: node.membership?.placement ?? {} },

@@ -93,10 +93,19 @@ export function captureSlot(
     : replacementSizingHints(store, node, opts.strict, {
         strategy: row?.strategy,
         natural: (row?.items.find(({ id }) => id === outgoing) ?? row?.itemOf(node))?.natural,
-        size: () => {
+        size: (strip) => {
           const viewport = row?.viewport();
           if (!row || !viewport) return undefined;
-          return row.strategy.layout(row.inputAt(viewport, row.state())).placements.get(outgoing);
+          const input = row.inputAt(viewport, row.state());
+          const { undeformed } = strip;
+          if (!undeformed) return row.strategy.layout(input).placements.get(outgoing);
+          return undeformed.strategy.layout({
+            ...input,
+            items: strip.items(input.items),
+            container: strip.area(input.container).size,
+            options: strip.options,
+            state: undeformed.state ?? (strip.paged ? undefined : input.state),
+          }).placements.get(outgoing);
         },
       });
   const size = survivor && !float?.recorded ? undefined : float?.size;
