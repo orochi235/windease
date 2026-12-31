@@ -56,8 +56,9 @@ const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 const storeWatchers = new WeakMap<Store, Set<() => void>>();
 
 /** Refresh the default choice when attachments or the presence of a viewport change. */
-export function hostMeasurementChanged(store: Store, parentId: NodeId): void {
+export function hostMeasurementChanged(store: Store, parentId: NodeId): boolean {
   const group = attached.get(store)?.get(parentId);
+  const previous = group?.measured ?? group?.latest;
   if (group) {
     group.latest = undefined;
     group.measured = undefined;
@@ -66,7 +67,9 @@ export function hostMeasurementChanged(store: Store, parentId: NodeId): void {
       if (host.viewport()) group.measured = host;
     }
   }
+  const changed = previous !== (group?.measured ?? group?.latest);
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+  return changed;
 }
 
 /**

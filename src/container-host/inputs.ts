@@ -74,8 +74,9 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
   const measurementChanged = (s.viewport === null) !== (v === null);
   s.viewport = v && { ...v };
   inputsChanged(s);
-  if (measurementChanged) hostMeasurementChanged(s.store, s.parentId);
-  if (limitsReadViewport(s.store.truth, s.parentId)) nestedHostChanged(s.store, s.parentId);
+  const defaultChanged = measurementChanged && hostMeasurementChanged(s.store, s.parentId);
+  if (defaultChanged || limitsReadViewport(s.store.truth, s.parentId))
+    nestedHostChanged(s.store, s.parentId);
 }
 
 export function setScroll(

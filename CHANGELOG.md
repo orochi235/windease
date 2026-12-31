@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh ancestor size limits when measuring a nested view changes which view supplies those limits.
+
 - Suppress drop-preview reveal handles when they require a different drag direction from the live handle.
 
 - Restore the measurement element’s original style attribute presence when releasing a natural-size binding.
