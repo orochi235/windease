@@ -1,0 +1,467 @@
+{
+ "run": 689,
+ "areas": [
+  {
+   "area": "layout.strip_1",
+   "ledgerCommit": "b2c92f594957a2665b5cdfd18d05210408a70b1a",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+     "defects": [
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/dispatch.ts",
+        "src/layout/strip/drag/travel.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/admission.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/reach.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/admission.ts",
+        "src/layout/strip/drag/travel.ts",
+        "src/layout/strip/drag/dispatch.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/travel.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/travel.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/travel.ts"
+       ]
+      },
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/config.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/config.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/drag/stored.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/bounds.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Leading fill growth in an overlapping row | scour | fixed 4747f9768 | Resource-cost: Fill-pair overlap drags can replay row allocation during seam inversion.",
+       "sha": "4747f9768"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Neighbor trade in an overflowing row | scour | fixed 4747f9768 | Resource-cost: Fill-pair overlap drags can replay row allocation during seam inversion.",
+       "sha": "4747f9768"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] End-aligned seam shrinks a pane past the travel limit | scour | fixed b6f4ebf2f | Resource-cost: Nonlinear drag paths and reach probes can replay row allocation up to 32 times per inversion, growing with the number of panes.",
+       "sha": "b6f4ebf2f"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] End-aligned seam stalls at a negative gap | scour | fixed b6f4ebf2f | Resource-cost: Nonlinear drag paths and reach probes can replay row allocation up to 32 times per inversion, growing with the number of panes.",
+       "sha": "b6f4ebf2f"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] Earlier fill absorbs overlapping seam travel | scour | fixed b6f4ebf2f | Resource-cost: Nonlinear drag paths and reach probes can replay row allocation up to 32 times per inversion, growing with the number of panes.",
+       "sha": "b6f4ebf2f"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] Centered overlap overshoots the pointer | scour | fixed b6f4ebf2f | Resource-cost: Nonlinear drag paths and reach probes can replay row allocation up to 32 times per inversion, growing with the number of panes.",
+       "sha": "b6f4ebf2f"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Stepped rounding grows a shrinking recipient | scour | fixed 1ed16ea5c | Resource-cost: One clamp per recipient snap and drift probe during stepped redistribution.",
+       "sha": "1ed16ea5c"
+      },
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] Fill documentation omits the content fallback | scour | fixed 7286727c3",
+       "sha": "7286727c3"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Overshoot documentation names the wrong lock | scour | fixed 9d6a27ad1",
+       "sha": "9d6a27ad1"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] Squeezed drag overwrites a held pane at its floor | scour | fixed 097bd83b4",
+       "sha": "097bd83b4"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Squeezed drag loses the original pixel budget | scour | fixed 097bd83b4",
+       "sha": "097bd83b4"
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] Stepped reach requires two followers to absorb drift | scour | fixed 9d9a58a29 | Resource-cost: Stepped reach probes round a candidate row at follower limits, with temporary arrays proportional to pane count.",
+       "sha": "9d9a58a29"
+      }
+     ],
+     "commits": 21,
+     "branch": "scour689-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9815915111111112,
+     "minutes": 10.041985185185185
+    }
+   ]
+  },
+  {
+   "area": "react.dnd_1",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+     "defects": [
+      {
+       "id": "D218",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D225",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D217",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D216",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D227",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D221",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D214",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D215",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D224",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D219",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D218",
+       "verdict": "fixed",
+       "line": "[D218] Positioned boxless wrapper loses its flow role | scour | fixed 6c658f9c2",
+       "sha": "6c658f9c2"
+      },
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "[D222] Differently aligned flex cards split into separate lines | scour | fixed f896ad14d | Resource-cost: Wrapping flex drop samples index the layout line for each pane, including hidden panes that occupy space.",
+       "sha": "f896ad14d"
+      },
+      {
+       "id": "D225",
+       "verdict": "fixed",
+       "line": "[D225] Spanning grid pane selects a later gutter row | scour | fixed a1a423215 | Resource-cost: CSS grid gutter samples resolve used track lengths; placed grids retain the cell map for each live layout.",
+       "sha": "a1a423215"
+      },
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "[D220] Wrapped-flow seam lookup is quadratic | scour | fixed f5f1f4ed8",
+       "sha": "f5f1f4ed8"
+      },
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "[D223] Oblique rotation reverses the insertion side | scour | fixed 08cebccbc | Resource-cost: Border-box measurement per DOM pane sampled in an obliquely turned drop target.",
+       "sha": "08cebccbc"
+      },
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "[D226] Single-track placed grid uses the wrong insertion axis | scour | fixed 260ebad57",
+       "sha": "260ebad57"
+      },
+      {
+       "id": "D217",
+       "verdict": "fixed",
+       "line": "[D217] Placed grid treats distributed space as a gutter | scour | fixed 260ebad57",
+       "sha": "260ebad57"
+      },
+      {
+       "id": "D216",
+       "verdict": "fixed",
+       "line": "[D216] Calculated CSS gutter resolves to zero | scour | fixed 4580eda80 | Resource-cost: Evaluate the computed length expression per drop sample for zones with calculated gaps.",
+       "sha": "4580eda80"
+      },
+      {
+       "id": "D227",
+       "verdict": "fixed",
+       "line": "[D227] Replacing a boxless handle’s icon cancels its press | scour | fixed 64688f595",
+       "sha": "64688f595"
+      },
+      {
+       "id": "D221",
+       "verdict": "fixed",
+       "line": "[D221] Expiring corner overlay falsely signals a modal | scour | fixed 132752013",
+       "sha": "132752013"
+      },
+      {
+       "id": "D214",
+       "verdict": "fixed",
+       "line": "[D214] Pending press blocks another pointer’s selection | scour | fixed dcac960f1",
+       "sha": "dcac960f1"
+      },
+      {
+       "id": "D215",
+       "verdict": "fixed",
+       "line": "[D215] Pending press blocks an earlier pointer’s native drag | scour | fixed dcac960f1",
+       "sha": "dcac960f1"
+      },
+      {
+       "id": "D224",
+       "verdict": "fixed",
+       "line": "[D224] External popover dismissal hides the drag ghost | scour | fixed 406be5720",
+       "sha": "406be5720"
+      },
+      {
+       "id": "D219",
+       "verdict": "fixed",
+       "line": "[D219] Icon replacement blocks whole-pane reorder inside a modal | scour | fixed 0efaf5c1b",
+       "sha": "0efaf5c1b"
+      }
+     ],
+     "commits": 21,
+     "branch": "scour689-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1451900962962964,
+     "minutes": 11.71564938271605
+    }
+   ]
+  },
+  {
+   "area": "react.container-layout_1",
+   "ledgerCommit": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+     "defects": [
+      {
+       "id": "D15",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/ZoneShell.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D15",
+       "verdict": "fixed",
+       "line": "[D15] Zone loses its explicit view when fit has no viewport | scour | fixed a4df81050 with b4679566f",
+       "sha": "a4df81050"
+      }
+     ],
+     "commits": 21,
+     "branch": "scour689-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 28,
+      "testFiles": {
+       "failed": 0,
+       "passed": 285,
+       "total": 285
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.08179929259259261,
+     "minutes": 0.8368320987654322
+    }
+   ]
+  }
+ ],
+ "commit": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T06:42:21.646Z",
+ "landing": "left out: scour689-group-b1 is not in main; red: batch/2026-12-31-scour689 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2026-12-31-scour689; logs in /Users/mike/.local/state/skulkr/windease/scour/fix-689",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 0,
+   "ok": false,
+   "why": "its last gate names no failure of its own",
+   "at": "2026-12-31T08:42:33.178Z"
+  }
+ ],
+ "finished": "2026-12-31T19:25:47.702Z",
+ "relanded": "2026-12-31T19:25:52.205Z",
+ "stopped": true
+}
