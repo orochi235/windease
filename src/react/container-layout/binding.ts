@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type RefObject,
   useCallback,
   useEffect,
@@ -228,6 +229,13 @@ export function useViewBinding(
 export function useScrollOffset(
   scrollRef: ElementInput | undefined,
   observeScroll: (el: Element) => () => void,
+  setOrigin?: (x: number, y: number) => void,
+  origin?: Pick<CSSProperties, 'marginLeft' | 'marginTop'>,
 ): void {
+  const x = typeof origin?.marginLeft === 'number' ? origin.marginLeft : 0;
+  const y = typeof origin?.marginTop === 'number' ? origin.marginTop : 0;
+  useLayoutEffect(() => {
+    setOrigin?.(x, y);
+  }, [setOrigin, x, y]);
   useElementBinding(scrollRef ?? null, observeScroll);
 }

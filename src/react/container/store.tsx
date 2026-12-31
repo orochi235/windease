@@ -263,8 +263,6 @@ export function StoreContainer({
     geometryOwner,
   );
 
-  useScrollOffset(scroller, layout.observeScroll);
-
   useEffect(() => {
     if (!active || !onChildOrderChange) return;
     const offStore = registerContainerControls(store, parentId, {
@@ -349,7 +347,9 @@ export function StoreContainer({
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
         ...viewedStyle(layout.view, scopedStyle, composedStyle),
       };
-  useOverflowOrigin(scroller, viewport || scroller ? overflowOrigin : undefined, style);
+  const scrollMargin = viewport || scroller ? overflowOrigin : undefined;
+  useOverflowOrigin(scroller, scrollMargin, style);
+  useScrollOffset(scroller, layout.observeScroll, layout.setScrollOrigin, scrollMargin);
   const framed = (box: ReactNode) => (
     <div
       ref={frameRef}

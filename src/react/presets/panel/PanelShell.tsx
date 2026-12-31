@@ -102,7 +102,6 @@ export function PanelShell(props: PanelShellProps) {
     scroller,
     ownsChildren,
   );
-  useScrollOffset(scroller, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
     layout.viewport,
@@ -176,7 +175,9 @@ export function PanelShell(props: PanelShellProps) {
         ...scopedStyle,
       }
     : style;
-  useOverflowOrigin(scroller, hostsLayout ? overflowOrigin : undefined, scopedStyle);
+  const scrollMargin = hostsLayout ? overflowOrigin : undefined;
+  useOverflowOrigin(scroller, scrollMargin, scopedStyle);
+  useScrollOffset(scroller, layout.observeScroll, layout.setScrollOrigin, scrollMargin);
   const imperativeRenders = useImperativeChildren(
     props.id,
     children,

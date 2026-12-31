@@ -86,6 +86,8 @@ export interface DomBindings {
   pointerTeardown: (() => void) | null;
   readPointer: (() => boolean) | null;
   readScroll: (() => void) | null;
+  scrollOriginX: number;
+  scrollOriginY: number;
 }
 
 export function createDomBindings(): DomBindings {
@@ -97,6 +99,8 @@ export function createDomBindings(): DomBindings {
     pointerTeardown: null,
     readPointer: null,
     readScroll: null,
+    scrollOriginX: 0,
+    scrollOriginY: 0,
   };
 }
 
@@ -407,7 +411,14 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const previous = dom.scrollTeardown;
   dom.scrollTeardown = null;
   previous?.();
-  const read = () => setScroll(s, scrollOffset(el), scrollClip(el));
+  const read = () => {
+    const offset = scrollOffset(el);
+    setScroll(
+      s,
+      { x: offset.x - dom.scrollOriginX, y: offset.y - dom.scrollOriginY },
+      scrollClip(el),
+    );
+  };
   const sample = () => sampleScroll(s, dom);
   dom.readScroll = read;
   const doc = el.ownerDocument;
@@ -436,6 +447,14 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   dom.scrollTeardown = off;
   sample();
   return off;
+}
+
+/** Read the corrected scroll and the resting pointer under a single host notice. */
+export function setScrollOrigin(s: HostState, dom: DomBindings, x: number, y: number): void {
+  if (dom.scrollOriginX === x && dom.scrollOriginY === y) return;
+  dom.scrollOriginX = x;
+  dom.scrollOriginY = y;
+  if (dom.readScroll) sampleScroll(s, dom);
 }
 
 function sampleScroll(s: HostState, dom: DomBindings): void {

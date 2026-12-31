@@ -100,7 +100,6 @@ export function ZoneShell(props: ZoneShellProps) {
     scroller !== null && !props.fit && (!placed || layout.viewport !== null) && view.scale < 1;
   // Before anything below measures where the box is drawn.
   useZoomedFootprint(ref, view, zoomedScroll);
-  useScrollOffset(scroller, layout.observeScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,
     layout.viewport,
@@ -158,7 +157,9 @@ export function ZoneShell(props: ZoneShellProps) {
     ...(measuresOwnBox && extent ? { width: style?.width, height: style?.height } : null),
     ...viewedStyle(view, fitted?.boxStyle ?? scopedStyle, composedStyle),
   };
-  useOverflowOrigin(scroller, placesChildren ? overflowOrigin : undefined, style);
+  const scrollMargin = placesChildren ? overflowOrigin : undefined;
+  useOverflowOrigin(scroller, scrollMargin, style);
+  useScrollOffset(scroller, layout.observeScroll, layout.setScrollOrigin, scrollMargin);
 
   const renderImperative = props.renderImperative;
   const imperative = new Set(

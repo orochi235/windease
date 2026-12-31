@@ -538,8 +538,9 @@ describe('container element bindings', () => {
     function Probe({ fixed, scroller }: { fixed?: boolean; scroller?: number }) {
       const scrollRef = useRef<HTMLDivElement>(null);
       const layout = useContainerLayout(ZONE, null, fixed ? { w: 120, h: 60 } : undefined);
-      useOverflowOrigin(scrollRef, { marginLeft: 60 });
-      useScrollOffset(scrollRef, layout.observeScroll);
+      const margin = { marginLeft: 60 };
+      useOverflowOrigin(scrollRef, margin);
+      useScrollOffset(scrollRef, layout.observeScroll, layout.setScrollOrigin, margin);
       return (
         <>
           {scroller === undefined ? null : (
@@ -560,15 +561,18 @@ describe('container element bindings', () => {
     expect(getByTestId('layout').textContent).toBe('120:0');
     rerender(<UI scroller={1} />);
     const first = getByTestId('scroller');
-    expect(getByTestId('layout').textContent).toBe('none:60');
+    expect(getByTestId('layout').textContent).toBe('none:0');
     first.scrollLeft = 100;
     fireEvent.scroll(first);
-    expect(getByTestId('layout').textContent).toBe('none:100');
+    expect(getByTestId('layout').textContent).toBe('none:40');
+    first.scrollLeft = 20;
+    fireEvent.scroll(first);
+    expect(getByTestId('layout').textContent).toBe('none:-40');
     rerender(<UI scroller={2} />);
-    expect(getByTestId('layout').textContent).toBe('none:60');
+    expect(getByTestId('layout').textContent).toBe('none:0');
     first.scrollLeft = 120;
     fireEvent.scroll(first);
-    expect(getByTestId('layout').textContent).toBe('none:60');
+    expect(getByTestId('layout').textContent).toBe('none:0');
     rerender(<UI />);
     expect(getByTestId('layout').textContent).toBe('none:0');
   });

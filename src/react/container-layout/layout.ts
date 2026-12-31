@@ -12,6 +12,7 @@ import {
   layoutBeforePreview,
   permitsLiveBury,
   permitsLiveReveal,
+  scrollOrigin,
 } from '../../container-host/host.js';
 import type { DragLog } from '../../drag-log.js';
 import {
@@ -105,6 +106,7 @@ export interface ContainerLayout extends HostLayout {
    * usually a wrapper around the container box rather than the box itself.
    */
   observeScroll: (el: Element) => () => void;
+  setScrollOrigin: (x: number, y: number) => void;
   /** Set the pan and zoom this container is shown at. See `ContainerHost.setView`. */
   setView: (view: View) => void;
   /** Send the strategy a command with no affordance behind it. See `ContainerHost.command`. */
@@ -343,6 +345,7 @@ export function useDropContainerLayout(
     [host],
   );
 
+  const setScrollOrigin = useCallback((x: number, y: number) => host?.[scrollOrigin](x, y), [host]);
   const observeScroll = useCallback(
     (el: Element) => host?.observeScroll(el) ?? noBinding(),
     [host],
@@ -386,6 +389,7 @@ export function useDropContainerLayout(
       registerPlacementControl,
       writePlacement,
       observeScroll,
+      setScrollOrigin,
       setView,
       command,
       cellAt,

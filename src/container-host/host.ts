@@ -25,6 +25,7 @@ import {
   observeNatural,
   observePointer,
   observeScroll,
+  setScrollOrigin,
 } from './dom.js';
 import {
   setDrag,
@@ -47,6 +48,8 @@ import {
 import type { ContainerLayout, NaturalOptions, PlacementCommit, PointerOptions } from './types.js';
 import { wire } from './wire.js';
 
+/** Set the layout origin's offset from the DOM scroller's origin. */
+export const scrollOrigin = Symbol('scrollOrigin');
 /** Internal projection for drop hit tests while a preview displaces the DOM. */
 export const layoutBeforePreview = Symbol('layoutBeforePreview');
 /** Internal guard for committing a reveal against live layout inputs. */
@@ -183,6 +186,10 @@ export class ContainerHost {
    * the wrapper the consumer put `overflow: auto` on, not the container box
    * itself, which is sized to `viewport + overflow` precisely so it does not.
    */
+  [scrollOrigin](x: number, y: number): void {
+    setScrollOrigin(this.#s, this.#dom, x, y);
+  }
+
   observeScroll(el: Element): () => void {
     return observeScroll(this.#s, this.#dom, el);
   }
