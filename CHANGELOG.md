@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve nested strategy limits from an attached host’s registry in headless previews.
+
 - Use the participating host’s measured layout and active drag when projecting focus succession.
 
 - Keep capacity-excluded collapsed panes outside the drop area and query held panes together during headless hit-testing.
