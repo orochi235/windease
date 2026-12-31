@@ -12,6 +12,8 @@ import { Context, Provider } from '../Provider.js';
 import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
+import { watchAncestry } from './ancestry-watch.js';
+
 import { activeElementFor, markRenderer, visibleFocusWrapper } from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding, usePaneFocusScope } from './FocusProvider.js';
 import { createPaneScopes } from './pane-scopes.js';
@@ -2439,4 +2441,42 @@ it('restores the caret when a focused wrapper moves within the same parent', asy
   expect(document.activeElement).toBe(pane);
   await act(async () => pane.blur());
   expect(document.activeElement).toBe(document.body);
+});
+
+it('observes rendered boxes inside a detached boxless shadow host', async () => {
+  const observers = new Map<Element, () => void>();
+  class ArrivalObserver {
+    constructor(private readonly onSize: () => void) {}
+    observe(element: Element) {
+      observers.set(element, this.onSize);
+    }
+    disconnect() {
+      observers.clear();
+    }
+  }
+  vi.stubGlobal('ResizeObserver', ArrivalObserver);
+  const landing = document.body.appendChild(document.createElement('div'));
+  const destination = landing.attachShadow({ mode: 'open' });
+  const root = document.body.appendChild(document.createElement('div'));
+  const host = root.appendChild(document.createElement('div'));
+  host.style.display = 'contents';
+  const shadow = host.attachShadow({ mode: 'open' });
+  const moved = vi.fn();
+  const watch = watchAncestry(root, moved);
+  try {
+    root.remove();
+    await Promise.resolve();
+    const pane = shadow.appendChild(document.createElement('div'));
+    await Promise.resolve();
+    expect(observers.has(pane)).toBe(true);
+    moved.mockClear();
+    destination.append(root);
+    observers.get(pane)?.();
+    expect(moved).toHaveBeenCalledOnce();
+  } finally {
+    watch.stop();
+    landing.remove();
+    root.remove();
+    vi.unstubAllGlobals();
+  }
 });

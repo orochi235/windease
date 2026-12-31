@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Recover focus and pane geometry when a boxless layout with shadow content is attached in a new shadow tree.
+
 - Restore keyboard focus after a flow pane is reordered in place.
 
 - Keep a portaled container from borrowing the placement offset of an unrelated view.
