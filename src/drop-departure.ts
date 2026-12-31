@@ -1,9 +1,9 @@
 import { projectContainerDeparture, projectedDepartureState } from './collapse.js';
-import { claimStrategySize, rebaseFloatSizeRecord } from './layout/float-size-record.js';
+import { claimStrategySize } from './layout/float-size-record.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
-import { captureRow, inheritSlotFloor, keptSlotPosition } from './store/replace-slot.js';
+import { captureRow, keptSlotPosition, promotedSlotPlacement } from './store/replace-slot.js';
 import { ProjectedView, type StoreView } from './store/view.js';
 import { floatSlotIn } from './tear.js';
 
@@ -145,8 +145,6 @@ function projectPromotion(
 ): DepartureReplacement {
   // Unsplit hands the survivor the old slot, its float size, and the position the parent's
   // hook gives it, as `captureSlot` does.
-  const placement: Record<string, unknown> = { ...membership.placement };
-  inheritSlotFloor(placement, survivor);
   const before = new ProjectedView(
     view,
     beforePromotion(view, (id) => view.getNode(id), removed, { group, survivor }),
@@ -154,7 +152,7 @@ function projectPromotion(
   const row = captureRow(before, grandparent, group.id, survivor.id);
   const renamed = row?.rename();
   const slot = floatSlotIn(row, group, survivor.id, renamed);
-  rebaseFloatSizeRecord(placement, survivor, slot?.size);
+  const placement = promotedSlotPlacement(group, survivor, slot?.size, true);
   const size = slot?.record?.record.wrote && slot.size;
   const promoted = {
     ...survivor,

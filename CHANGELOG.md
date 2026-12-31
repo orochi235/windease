@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Predict the same survivor sizing that an automatic unsplit commits, including temporary turned-pane extents.
+
 - Measure the assigned contents of a boxless shadow slot used as a drop target.
 
 - Resolve percentage-dependent CSS math in resized transforms and transform origins.
