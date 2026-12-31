@@ -47,6 +47,7 @@ import {
   type LaidRow,
   layOutRow,
   rowFlattenShortfall,
+  siblingFloorShortfall,
   withheldShortfall,
 } from './row.js';
 import { holderLayout, judgingView, splitArrangement } from './view.js';
@@ -553,7 +554,10 @@ function flattenShortfall(
       ? flattenWithheldShortfall(own, after, before, tiled, tiledBefore, axis)
       : withheldShortfall(after, own, axis);
   if (withheld) return withheld;
-  return flattenFloorShortfall(ownSet, after, axis);
+  return (
+    flattenFloorShortfall(ownSet, after, axis) ??
+    (before && tiledBefore ? siblingFloorShortfall(own, after, before, tiledBefore, axis) : null)
+  );
 }
 
 /** Throw when a finished strict `splitInto` leaves either pane below its floor

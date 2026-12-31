@@ -3060,3 +3060,20 @@ it.each([
   });
   expect(order(s, id('z'))).toEqual(['a', 'b', 'new']);
 });
+
+it('protects the floors of siblings when the row size comes from the renderer', () => {
+  const s = seeded({ axis: 'x', crossAlign: 'center', fill: true });
+  s.setHints(id('a'), { aspect: 2, minSize: { h: 80 } });
+  const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 400, h: 100 });
+  expect(
+    catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('new')],
+        strict: { size: { w: 200, h: 100 }, minSize: { w: 100, h: 0 } },
+      }),
+    ),
+  ).toMatchObject({ code: 'no-space', axis: 'y' });
+  host.destroy();
+});
