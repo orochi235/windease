@@ -49,7 +49,11 @@ export function landingPreviewFor(
   if (!outcome) return drop;
   const { reader: landing, touched } = outcome;
   const insertOrder = landing.getNode(targetId)?.container?.childOrder;
-  if (!insertOrder || landing.getNode(dragging)?.membership?.parentId !== targetId) {
+  if (
+    !insertOrder ||
+    landing.getNode(dragging)?.membership?.parentId !== targetId ||
+    shownByDrop(store, landing, dragging) === false
+  ) {
     const { insertIndex: _index, insertOrder: _order, intent: _intent, ...withoutSeam } = drop;
     return withoutSeam;
   }

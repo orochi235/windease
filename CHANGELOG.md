@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hide the insertion marker when the destination’s landing hook hides the arriving pane.
+
 - Preview the order produced by landing hooks when docking into the pane’s own stack.
 
 - Keep flow insertion seams on the measured axis when some panes are collapsed.
