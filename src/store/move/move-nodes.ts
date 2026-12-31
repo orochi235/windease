@@ -35,6 +35,7 @@ export function moveNodes(
   at?: number,
   opts?: GroupReplacementMoveOptions,
 ): void {
+  if (ids.length === 0) return;
   assertMoveTarget(c, requireNode(c, toParentId));
 
   const unique: NodeId[] = [];

@@ -657,6 +657,7 @@ describe('Store — moveNodes', () => {
     const s = seeded();
     const rec = recordEvents(s, 'transaction.begin');
     s.moveNodes([], id('dst'));
+    s.moveNodes([], id('closed'));
     expect(order(s, id('dst'))).toEqual([id('x'), id('y')]);
     expect(rec.of('transaction.begin')).toEqual([]);
     rec.stop();

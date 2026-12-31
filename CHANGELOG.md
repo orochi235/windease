@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Treat empty batch moves as a no-op even if the destination has closed.
+
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
 
 - Keep the drawn corner of an aligned flex or grid item in place when zooming out.
