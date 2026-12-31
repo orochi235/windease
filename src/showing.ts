@@ -812,6 +812,15 @@ export function measuredUnplaced(geometry: GeometrySource, id: NodeId): boolean 
   return geometry.isPlaced?.(id) === false;
 }
 
+/** The first explicit or measured reason this source refuses a pane. */
+export function geometryRefusal(geometry: GeometrySource, id: NodeId, explicitOnly = false) {
+  if (measuredUnplaced(geometry, id)) return 'unplaced';
+  if (measuredCollapsed(geometry, id) === true) return 'collapsed';
+  if (explicitOnly) return undefined;
+  const rect = geometry.rectOf(id);
+  return rect !== null && !usableRect(rect) ? 'small' : undefined;
+}
+
 export interface ShowingQuery {
   view: StoreView;
   geometry: GeometrySource;

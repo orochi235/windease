@@ -2381,3 +2381,31 @@ it.each(['flow', 'redraw'] as const)('compares a reorder against the frame befor
     change === 'flow' ? 'Editor moved to position 1 of 3' : 'Editor moved to position 1 of 2',
   ]);
 });
+
+it.each(['small', 'unplaced'] as const)(
+  'compares a newly usable peer with an undated %s measurement',
+  (refusal) => {
+    const store = row('source', ['editor', 'logs', 'preview']);
+    const source = id('source');
+    const preview = id('preview');
+    store.updateContainerConfig(source, { fill: true });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setHints(preview, { maxSize: { w: 0, h: 100 } });
+    const host = new ContainerHost(store, source, new Map([['strip', stripStrategy]]));
+    host.setViewport({ w: 400, h: 100 });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node !== preview ? BOX : refusal === 'small' ? { ...BOX, w: 0 } : null),
+      isPlaced: (node) => node !== preview || refusal === 'small',
+    });
+    store.transact(() => {
+      store.reorderInParent(id('editor'), 1);
+      store.setHints(preview, { maxSize: { w: 100, h: 100 } });
+    });
+    expect(adapter.spoken).toEqual([
+      refusal === 'small' ? 'Editor moved to position 2 of 3' : 'Editor moved to position 2 of 2',
+    ]);
+    host.destroy();
+  },
+);

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Exclude explicitly unplaced panes from focus reorder announcements when only their size changed.
+
 - Honor measured focus boundaries under mounted roots that already render children.
 
 - Keep headless layout subscriptions settled when a draw reuses its child filter or drag callbacks.

@@ -1,12 +1,6 @@
 import { resolveCollapse } from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
-import {
-  childrenShowing,
-  measuredCollapsed,
-  measuredUnplaced,
-  rootShowing,
-  usableRect,
-} from '../showing.js';
+import { childrenShowing, measuredCollapsed, geometryRefusal, rootShowing } from '../showing.js';
 import type { Store } from '../store/index.js';
 import { ProjectedView } from '../store/view.js';
 import {
@@ -108,13 +102,6 @@ export function undrawnGeometry(
   }
   const navigation = { drag: geometry.activeDrag?.() };
   const rearranged = new Map<NodeId, (id: NodeId) => boolean>();
-  const refusal = (id: NodeId, explicitOnly: boolean) => {
-    if (measuredUnplaced(geometry, id)) return 'unplaced';
-    if (measuredCollapsed(geometry, id) === true) return 'collapsed';
-    if (explicitOnly) return undefined;
-    const rect = geometry.rectOf(id);
-    return rect !== null && !usableRect(rect) ? 'small' : undefined;
-  };
   const pastLayouts = new Map<NodeId, ReturnType<typeof childrenShowing>>();
   const oldLayout = (parent: Node) => {
     let layout = pastLayouts.get(parent.id);
@@ -162,7 +149,7 @@ export function undrawnGeometry(
       revealed = (child) => {
         if (now.get(child) !== 'open') return false;
         const prior = old?.get(child);
-        if (prior === 'unknown') return refusal(child, false) !== undefined;
+        if (prior === 'unknown') return geometryRefusal(geometry, child) !== undefined;
         if (prior !== 'open') return true;
         // A drag can hold an empty branch open while its box still records the resting collapse.
         return (
@@ -189,7 +176,7 @@ export function undrawnGeometry(
     if (shown || arrived) {
       const { host, noted, strategy } = parent ? focusLayoutInputs(store, parent) : {};
       if (host || noted || (parent && hasCurrentFocusLayout(store, parent))) return false;
-      const old = refusal(id, true);
+      const old = geometryRefusal(geometry, id, true);
       // A known destination lays out its arrivals anew, even before it has a viewport.
       // A newly shown resident, or an arrival in an opaque layout, can still be collapsed.
       return old === 'unplaced' || (old === 'collapsed' && (shown || !strategy))
