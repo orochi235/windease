@@ -142,6 +142,7 @@ export class AcceptVerdicts {
   private resolve<T>(check: () => T, direct?: ReadonlyMap<NodeId, () => boolean>): T {
     const changedBefore = new Set<NodeId>();
     const held = new Set<NodeId>();
+    const attempted = new Set<NodeId>();
     this.#settling = true;
     try {
       let result = check();
@@ -153,6 +154,7 @@ export class AcceptVerdicts {
         this.#next = next;
         for (const id of missed) {
           if (held.has(id)) continue;
+          attempted.add(id);
           const ask = direct?.get(id);
           if (ask) next.set(id, this.ask(id, ask));
           else {
@@ -187,8 +189,8 @@ export class AcceptVerdicts {
         }
         if (changed) this.onKept();
         result = check();
-        if (!changed && ![...this.#missed].some((id) => !next.has(id))) break;
         if (changed) {
+          attempted.clear();
           withTrialInputChecks(this.store, () => {
             for (const id of this.#used) {
               const kept = this.#kept.get(id);
@@ -202,6 +204,9 @@ export class AcceptVerdicts {
           });
         }
         for (const id of held) this.#missed.delete(id);
+        // A target can disappear or still have stale inputs after an unchanged
+        // pass. Retry it only after a verdict changes or on the next settle.
+        for (const id of attempted) this.#missed.delete(id);
       }
       return result;
     } finally {

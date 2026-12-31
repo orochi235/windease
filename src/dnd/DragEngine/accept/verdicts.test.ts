@@ -34,6 +34,24 @@ it('settles all dependencies before trimming kept answers, including nested answ
   expect(ask).not.toHaveBeenCalled();
 });
 
+it('stops after an unanswered target makes no progress', () => {
+  const store = new Store();
+  const target = asNodeId('vanished');
+  let inOperation = false;
+  const fill = vi.fn();
+  const verdicts = new AcceptVerdicts(store, () => inOperation, fill);
+  const answer = verdicts.settle(() => {
+    inOperation = true;
+    try {
+      return verdicts.answer(target, () => true);
+    } finally {
+      inOperation = false;
+    }
+  });
+  expect(answer).toBe(false);
+  expect(fill).toHaveBeenCalledOnce();
+});
+
 it('checks a shared answer once during capture and once during reuse', () => {
   const store = new Store();
   const target = asNodeId('target');
