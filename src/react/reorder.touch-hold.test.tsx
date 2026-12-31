@@ -152,6 +152,86 @@ it('claims the first touch on a handle in a late open shadow tree', () => {
   up(40, 40);
 });
 
+describe('an immediate touch drag', () => {
+  it.each([
+    {
+      name: 'an inline grip',
+      display: 'inline',
+      touchAction: 'none',
+      overflowY: 'visible',
+      claims: true,
+    },
+    {
+      name: 'a contents grip',
+      display: 'contents',
+      touchAction: 'none',
+      overflowY: 'visible',
+      claims: true,
+    },
+    {
+      name: 'a block grip, which CSS covers',
+      display: 'block',
+      touchAction: 'none',
+      overflowY: 'visible',
+      claims: false,
+    },
+    {
+      name: 'an inline grip that pans',
+      display: 'inline',
+      touchAction: 'pan-y',
+      overflowY: 'visible',
+      claims: false,
+    },
+    {
+      name: 'a scroller in an inline grip',
+      display: 'inline',
+      touchAction: 'none',
+      overflowY: 'auto',
+      claims: false,
+    },
+  ])('claims its touch from scrolling: $name, $claims', ({ claims, overflowY, ...css }) => {
+    const store = makeStore(false);
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <DragHandle nodeId={asNodeId('a')} className="grip">
+            <b data-testid="content" />
+          </DragHandle>
+        </DragProvider>
+      </Provider>,
+    );
+    const content = getByTestId('content');
+    const read = window.getComputedStyle.bind(window);
+    // jsdom knows no touch-action.
+    const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = read(element, pseudo);
+      const values =
+        element === content
+          ? { display: 'block', touchAction: 'auto', overflowY }
+          : element.classList.contains('grip')
+            ? css
+            : {};
+      for (const [key, value] of Object.entries(values))
+        Object.defineProperty(style, key, { value });
+      return style;
+    });
+    const swipe = (identifier: number) =>
+      !fireEvent.touchMove(content, { changedTouches: [{ identifier }] });
+    try {
+      down(content, 'touch');
+      fireEvent.touchStart(content, {
+        changedTouches: [{ identifier: 5, clientX: 10, clientY: 10 }],
+      });
+      expect(swipe(5)).toBe(claims);
+      expect(swipe(6)).toBe(false);
+      up();
+      expect(swipe(5)).toBe(false);
+    } finally {
+      computed.mockRestore();
+    }
+  });
+});
+
 describe("touchScroll: 'hold'", () => {
   it.each(['grip', 'row-a'])(
     'does not let another grip preempt a pending hold from %s',

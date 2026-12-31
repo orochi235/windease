@@ -20,6 +20,7 @@ import {
   composedParent,
   isElement,
   isNativeModal,
+  isOrdinaryInline,
   nativeModalAt,
   renderedChildren,
 } from '../../view-dom.js';
@@ -52,12 +53,29 @@ export interface TrackPressOptions {
   canBegin?: () => boolean;
   /** The pressed grip, when currentTarget is a wrapper around it. */
   modalGrip?: Element;
-  /** Claim the first touch while a newly discovered grip receives its CSS policy. */
+  /** Claim the touch even where CSS would: the browser read `touch-action` before a newly
+   *  discovered grip received its policy. */
   claimTouch?: boolean;
   onStop?: () => void;
 }
 
 const TOUCH_CLICK_DELAY_MS = 500;
+
+/**
+ * Whether the press lands on a `touch-action: none` the browser ignores, because the element
+ * that sets it has no box: ordinary inline, or `display: contents`. A scroller reached first
+ * keeps its touches, as it does under CSS.
+ */
+function boxlessTouchClaim(path: readonly Element[], grip: Element): boolean {
+  for (const element of [...path, grip]) {
+    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+    if (!style) return false;
+    const boxless = style.display === 'contents' || isOrdinaryInline(element, style);
+    if (style.touchAction === 'none') return boxless;
+    if (!boxless && /auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) return false;
+  }
+  return false;
+}
 
 const claimedPointerDown = new WeakSet<Event>();
 
@@ -559,7 +577,13 @@ export function trackPress(
     );
     if (!touch) return;
     touchId = touch.identifier;
-    if (options?.claimTouch) releaseClaim = claimTouchMovesFor(targetWindow, touchId);
+    if (
+      !options?.touchHold &&
+      (options?.claimTouch || (grip && boxlessTouchClaim(start.path ?? [], grip)))
+    ) {
+      trace('dnd', `press on ${nodeId} claims touch ${touchId} from scrolling`);
+      releaseClaim = claimTouchMovesFor(targetWindow, touchId);
+    }
     targetWindow.removeEventListener('touchstart', onTouchStart, true);
   };
 
@@ -700,7 +724,6 @@ export function trackPress(
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
   shadow?.addEventListener('dragstart', suppressNativeDrag, true);
   if (start.pointerType === 'touch') {
-    if (options?.claimTouch) releaseGuard = retainTouchMoveGuardFor(targetWindow);
     targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
   }
   if (options?.touchHold && start.pointerType === 'touch') {

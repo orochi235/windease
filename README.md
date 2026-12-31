@@ -1495,12 +1495,14 @@ A nested `<DragHandle touchScroll>` or a nested reorder container with
 `touchScroll` needs surrounding `reorder: true` panes and `<DragHandle>`
 wrappers to allow touch scrolling too. The browser intersects `touch-action`
 across those ancestors, so a surrounding grip that claims touches blocks a
-swipe on the inner source. An ordinary inline grip gets an inline-block box
-where it needs one for touch-action. Windease follows display changes caused
-by hover or custom-element upgrades. A grip styled with `display: contents` claims
-touches on its element children. One that holds only text gets an inline-block box
-of its own. Beside other children, wrap bare text in an element if it should also
-initiate a touch drag.
+swipe on the inner source.
+
+Browsers ignore `touch-action` on an inline element, so windease cancels the
+scroll of a touch pressed on an inline grip itself, and leaves the grip's
+`display` alone. That works for a `data-windease-handle` styled
+`display: contents` too. A `<DragHandle>`, a `draggable` preset or a
+`reorder: true` pane styled that way has no box to take the touch, so a swipe
+on it scrolls: give it a box, or put a handle inside it.
 A flow pane styled that way can't be [raised](#desktop-windows) through CSS.
 `<DragProvider touchHold={{ delay, slop }}>` changes either for its subtree.
 Carried to the edge of a container with a `scrollRef`, the held row scrolls the
@@ -3158,6 +3160,13 @@ placement travels with it. Focus does not move — call `focusNode` yourself if
 the arriving subtree should take it.
 
 ## Breaking changes
+
+### 3.1.0 — a boxless drag source scrolls under a swipe
+
+A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` no longer
+starts a drag from a swipe. Give it a box, or put a `data-windease-handle` inside it under
+`reorder: 'handle'`. A mouse, a pen and `touchScroll: 'hold'` are unchanged. An inline grip still drags
+by touch and now stays inline, where it used to be forced to `inline-block`.
 
 ### Headless tree strategies
 

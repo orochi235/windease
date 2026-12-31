@@ -130,19 +130,8 @@
 }
 
 /* Reorder sources mark their own handles so nested sources keep separate policies. */
-[data-windease-grip-policy="claim"][data-windease-handle],
-[data-windease-contents-grip] > *,
-[data-windease-contents-grip] > [data-windease-measure-contents] > *,
-[data-windease-grip-content] {
+[data-windease-grip-policy="claim"][data-windease-handle] {
   touch-action: none;
-}
-
-@layer windease-grip-box {
-  [data-windease-inline-grip],
-  [data-windease-inline-grip-content] {
-    /* biome-ignore lint/complexity/noImportantStyles: a non-replaced inline grip needs a box for touch-action, even with authored inline display. */
-    display: inline-block !important;
-  }
 }
 
 [data-windease-grip-policy="hold"][data-windease-handle] {

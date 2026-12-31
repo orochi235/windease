@@ -738,9 +738,10 @@ begins only after the press travels `<DragProvider dragThreshold>` pixels
 `touch-action: none`, since a finger that moves is otherwise a page scroll that
 cancels the drag: a `DragHandle` and a `reorder: true` wrapper set it inline,
 and under `'handle'` the shipped stylesheet sets it on the marked grip only.
-The React layer follows the grip's authored display and supplies a box for
-ordinary inline and text-only boxless grips that need a place for touch-action.
-Nested grips can claim the same descendant box until the last grip releases it.
+Browsers ignore `touch-action` on an element with no box, so the press decides
+once, at touch start: if the `none` it finds is on an inline or
+`display: contents` grip, it cancels that touch's moves through a non-passive
+`touchmove` listener on the grip (under `'handle'`, on the pane's wrapper).
 `touchScroll` (a `DragHandle` prop, a container config key beside `reorder`)
 turns it off: `true` leaves every touch to the page, and `'hold'` lets a swipe
 scroll and starts a touch drag after a press held still.

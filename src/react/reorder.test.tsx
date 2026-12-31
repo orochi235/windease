@@ -407,19 +407,7 @@ describe('config.reorder on <Container>', () => {
     fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 1 });
   });
 
-  it('gives an inline icon grip a touch-action box', () => {
-    const { getAllByTestId } = containerTree(makeStore('handle'), () => (
-      <i data-testid="inline-grip" data-windease-handle style={{ display: 'inline' }}>
-        Grip
-      </i>
-    ));
-    for (const grip of getAllByTestId('inline-grip')) {
-      expect(grip.hasAttribute('data-windease-inline-grip')).toBe(true);
-      expect(grip.getAttribute('data-windease-grip-policy')).toBe('claim');
-    }
-  });
-
-  it('keeps an inline handle boxed when it moves to an earlier wrapper', async () => {
+  it('keeps the touch policy of a handle that moves to an earlier wrapper', async () => {
     const { getAllByTestId } = containerTree(makeStore('handle'), () => (
       <i data-testid="moving-grip" data-windease-handle style={{ display: 'inline' }}>
         Grip
@@ -433,47 +421,11 @@ describe('config.reorder on <Container>', () => {
         wrapper.append(second!);
       });
       expect(second!.getAttribute('data-windease-grip-policy')).toBe('claim');
-      expect(second!.hasAttribute('data-windease-inline-grip')).toBe(true);
     } finally {
       // Restore React's DOM ownership before unmounting.
       await act(async () => {
         originalParent.append(second!);
       });
-    }
-  });
-
-  it('refreshes the inline grip box after responsive display changes', async () => {
-    let display = 'inline';
-    const readStyle = window.getComputedStyle.bind(window);
-    const computed = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-      const style = readStyle(element, pseudo);
-      if (element.getAttribute('data-testid') === 'responsive-grip') {
-        Object.defineProperty(style, 'display', { value: display });
-      }
-      return style;
-    });
-    try {
-      const { getAllByTestId } = containerTree(makeStore('handle'), () => (
-        <span data-testid="responsive-grip" data-windease-handle>
-          Grip
-        </span>
-      ));
-      const grips = getAllByTestId('responsive-grip');
-      const inline = () => grips.map((grip) => grip.hasAttribute('data-windease-inline-grip'));
-      const resize = () =>
-        act(async () => {
-          fireEvent.resize(window);
-          await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-        });
-      expect(inline()).toEqual(grips.map(() => true));
-      display = 'flex';
-      await resize();
-      expect(inline()).toEqual(grips.map(() => false));
-      display = 'inline';
-      await resize();
-      expect(inline()).toEqual(grips.map(() => true));
-    } finally {
-      computed.mockRestore();
     }
   });
 
@@ -555,7 +507,6 @@ describe('config.reorder on <Container>', () => {
     ));
     const grip = getByTestId('nested-a');
     expect(grip.hasAttribute('data-windease-grip-policy')).toBe(false);
-    expect(grip.hasAttribute('data-windease-inline-grip')).toBe(false);
   });
 
   it.each([false, true])(

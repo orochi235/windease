@@ -8,6 +8,11 @@ section below.
 
 ## Unreleased
 
+- An inline drag grip keeps its `display`: it is no longer forced to `inline-block` so that a swipe can drag it. A swipe
+  now drags it however and whenever CSS makes it inline. **Changed:** a `<DragHandle>`, a `draggable` preset or a
+  `reorder: true` pane styled `display: contents` no longer starts a drag from a swipe. Give it a box, or mark a handle
+  inside it. A mouse, a pen, and `touchScroll: 'hold'` drag it as before.
+
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.
 
 - Preserve panes moved into a dissolving split group by departure hooks.
@@ -266,8 +271,6 @@ section below.
 
 - Use available drop registrations for keyboard move policies when the destination has a visible target.
 
-- Give inline reorder grips a touch box even when an authored stylesheet marks inline display important.
-
 - Start a reorder from a grip inside its pane’s open modal while continuing to block presses behind it.
 
 - Reject presses from a stale reorder wrapper or drag handle while a replacement pane waits to publish.
@@ -277,8 +280,6 @@ section below.
 - Allow an independent pointer to begin a native drag while a mouse or pen reorder press is pending.
 
 - Allow drags from visible parts of clipped, off-center and slotted handles when no new modal blocks the press.
-
-- Restore the authored display of a reorder grip after its pressed state ends.
 
 - Keep insertion on the frozen track when dragging a sticky pane over its original slot.
 
@@ -491,8 +492,6 @@ section below.
 - Include unpublished children in the full order reported for pinned drop previews.
 
 - Keep mutations to a controlled order proposal from leaking from a drop trial into release.
-- Keep reorder grips aligned with hovered and upgraded content, and preserve touch styling shared by nested grips.
-
 - Preserve structural selectors in shadow-root reorder grips where constructable stylesheets are supported.
 
 - Keep fallback drag ghosts above preexisting popovers under the cursor and order newly opened layers correctly.
@@ -590,10 +589,6 @@ section below.
 - Respect browser paint order where placed panes overlap at their base positions.
 
 - Preserve inline-flow insertion when a Zone has a single inline pane left.
-
-- Keep text-only touch grips usable beside icons that are hidden with CSS.
-
-- Refresh touch handling when a nested shadow stylesheet changes a drag grip’s layout.
 
 - Keep frame transforms and fallback drag ghosts aligned inside the browser top layer.
 
@@ -1062,7 +1057,6 @@ section below.
 
 - Defining a custom element no longer refreshes a grip that has stopped rendering it.
 
-- Reorder grips update their touch styling after descendant, shadow content, and stylesheet text changes.
 
 - React drop targets accept callbacks typed with ScreenPoint. See [React drop resolver points](README.md#react-drop-resolver-points).
 
@@ -1807,10 +1801,6 @@ section below.
   follow a reorder when they are wrapped in `React.memo`. They used to land last, or stay in their old order.
 - A modal dialog opened inside `inert` content takes drops, as it takes every other pointer event.
 - A long-mounted reorder grip lets go of the other grips it waited with once a custom element is defined.
-- A slot with a display of its own keeps it inside a `display: contents` reorder grip.
-- A touch grip follows CSS that restyles it from elsewhere on the page: a class on a sibling, a checkbox or
-  focus beside it, or a stylesheet that loads late. It used to keep the display it had, so a swipe on it could
-  scroll instead of dragging, or it stayed narrow where the page made it a block.
 - An insert drop between two panes that do not follow each other in child order lands beside the nearer one.
   Just past the first of them it used to jump over the panes ordered between.
 - A pane your CSS hides with `display: none` no longer takes a stack or split drop in a placed container.

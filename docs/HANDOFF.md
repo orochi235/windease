@@ -20,6 +20,25 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
   hides the F6 failure, and under Playwright it moves focus before a microtask runs, so the Tab tests fail there for another reason.
   Run `npm ci` when no skulkr drain is using it, before trusting a local Firefox run.
 
+## Grips claim a touch on press (2026-12-30, branch `grip-touch-claim`)
+
+Mike, 2026-12-30 evening: "let's run through the open skulkr questions and see if any can be settles"; then "look at the grips and
+see if we should change anything"; then "yes, build it with the listener on the grip"; and, mid-build, "will this actually yield
+net-negative loc?" **The number it moves:** source lines, which must fall. Read it with
+`git diff --shortstat main...grip-touch-claim -- src ':!*.test.ts*'` once committed.
+
+- **Built and tested, waiting on Mike to say commit and merge.** All of it is staged, uncommitted, in `.worktrees/grip-touch-claim`.
+  `onto test` passed there: lint, typecheck, unit, and Chromium. If this section is on `main`, that is done.
+- **`main` has moved since the branch was cut**, so merge it in and run `onto test` again before landing. Expect conflicts only in the
+  changelog and README.
+- **Why, and what not to bring back:** "A boxless grip claims its touch on press" in `decisions.md`.
+- **Not tested on Safari or Firefox**, where no tool here can send a real swipe. Try an inline handle on an iPhone before 3.1.0.
+- `touchScroll: 'hold'` still keeps its listener on the window. It was left alone, not overlooked.
+- **The skulkr asks are done.** Every one had already been closed by a fix run or a rewrite; the rulings are committed on local `main`, unpushed.
+  They lingered because `askListIn` (`~/src/skulkr/src/scourTriageWork.mjs`) drops an ask only on a ruling, not when the defect closes.
+  Offered to fix that, no answer yet.
+- `superpowers/specs/2026-12-19-derived-limits-design.md` still says floating strips and strips of only collapsed panes derive no limits. Both do now.
+
 ## Shrinking `useDropIntentTarget.ts` (done 2026-12-30)
 
 Mike, 2026-12-29 late evening: "how the fuck is useDropIntentTarget 1600 lines?"; "definitely split it"; "exact is preferable but i refuse
