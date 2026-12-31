@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report unavailable strip seam travel when a resize-locked placement controller would refuse a required hold.
+
 - Preserve drawn spacing and stable track order when warping frozen panes.
 
 - Project each warped grid divider band through its bordering cells and keep empty bands whole.

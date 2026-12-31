@@ -1348,6 +1348,31 @@ it.each(['outer rollback', 'inner rollback', 'commit'] as const)(
   },
 );
 
+it('reports no seam travel while a required hold belongs to a resize-locked controller', () => {
+  const store = build({ resizeMode: 'neighbor', fill: false });
+  const third = asNodeId('third');
+  store.registerNode(createNode({ id: third, parentId: Z, lock: { resize: true } }));
+  store.showNode(third);
+  for (const id of [P1, P2, third]) store.patchPlacement(id, { size: { h: 240 } }, { force: true });
+  const h = host(store);
+  h.setViewport({ w: 200, h: 600 });
+  const bounds = () => h.layout().affordances.find(({ id }) => id === 'resize-y-p1')!.bounds!;
+  expect(bounds().atMax).toBe(false);
+
+  const commit = vi.fn();
+  const release = h.registerPlacementControl(third, commit);
+  expect(bounds()).toMatchObject({ atMin: true, atMax: true });
+  drag(h, 10);
+  expect([P1, P2, third].map((id) => sizeOf(store, id))).toEqual([240, 240, 240]);
+  expect(commit).not.toHaveBeenCalled();
+
+  release();
+  expect(bounds().atMax).toBe(false);
+  drag(h, 10);
+  expect([P1, P2, third].map((id) => sizeOf(store, id))).toEqual([210, 190, 200]);
+  h.destroy();
+});
+
 it.each([
   { controlled: false, locksHeld: true },
   { controlled: true, locksHeld: true },

@@ -1,4 +1,4 @@
-import type { LayoutEvent, PlacementProposal } from '../layout-types.js';
+import type { LayoutEvent, LayoutItem, PlacementProposal } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 
 /** Groups required holding writes with the operation they make safe. */
@@ -11,6 +11,10 @@ export type AtomicPlacementProposals = readonly PlacementProposal[] & {
   [REQUIRES_UNLOCKED_MOVE]?: NodeId;
   [APPLY_ATOMIC_PLACEMENT]?: (write: () => void) => void;
 };
+
+/** A host cannot write a resize hold through a locked pane's placement controller. */
+export const LOCKED_PLACEMENT_CONTROL = Symbol('lockedPlacementControl');
+export type ControlledLayoutItem = LayoutItem & { [LOCKED_PLACEMENT_CONTROL]?: true };
 
 /** Marks a proposal that only holds a pane at the extent it already draws. */
 export const HOLDS_RENDERED = Symbol('holdsRendered');
