@@ -23,6 +23,7 @@ import {
   DragHandle,
   DragProvider,
   FocusProvider,
+  Panel,
   Provider,
   StrategyRegistryProvider,
   useDragController,
@@ -1093,6 +1094,48 @@ export const ViewCascade: Story = () => {
             }),
           ),
         )}
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+/** A nested desktop whose leading margin is sometimes supplied by a theme token. */
+export const PanelOverflowScope: Story = () => {
+  const [gaps, setGaps] = useState(true);
+  const scroller = useRef<HTMLDivElement>(null);
+  return (
+    <Provider>
+      <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
+        <button type="button" onClick={() => setGaps(!gaps)}>
+          Toggle margin token
+        </button>
+        <Zone hints={{ render: 'flow' }}>
+          <div
+            ref={scroller}
+            data-testid="panel-scroller"
+            style={{
+              width: 200,
+              height: 100,
+              overflow: 'auto',
+              ...(gaps ? { '--gaps': '0px' } : {}),
+            }}
+          >
+            <Panel
+              id={asNodeId('panel-desktop')}
+              container={{ strategyId: 'desktop' }}
+              scrollRef={scroller}
+              style={{ direction: 'rtl', marginInline: 'var(--gaps)' }}
+            >
+              <Panel
+                id={asNodeId('panel-window')}
+                placement={{ x: -80, y: 0 }}
+                hints={{ preferredSize: { w: 50, h: 50 } }}
+              >
+                Window
+              </Panel>
+            </Panel>
+          </div>
+        </Zone>
       </StrategyRegistryProvider>
     </Provider>
   );

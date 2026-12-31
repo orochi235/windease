@@ -362,6 +362,23 @@ test('reserves leading scroll room in the drawn box coordinates', async ({ page 
   await expect.poll(scroll).toBe(160);
 });
 
+test('compensates Panel overflow as a logical margin token is removed and restored', async ({
+  page,
+}) => {
+  await page.goto('/?story=desktop--panel-overflow-scope');
+  const box = page.locator('[data-node="panel-desktop"]');
+  const scroller = page.getByTestId('panel-scroller');
+  const toggle = page.getByRole('button', { name: 'Toggle margin token' });
+  const scroll = () => scroller.evaluate((el) => el.scrollLeft);
+  await expect(box).toHaveCSS('margin-left', '0px', { timeout: 25_000 });
+  await toggle.click();
+  await expect(box).toHaveCSS('margin-left', '80px');
+  await expect.poll(scroll).toBe(80);
+  await toggle.click();
+  await expect(box).toHaveCSS('margin-left', '0px');
+  await expect.poll(scroll).toBe(0);
+});
+
 test('keeps an authored margin equal to the overflow extent visible', async ({ page }) => {
   await page.goto('/?story=desktop--overflow-cascade');
   const scroller = page.getByTestId('cascade-scroller');
