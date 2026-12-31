@@ -311,6 +311,66 @@
    "at": "2026-12-30T04:17:15.349Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.7398471,
+   "minutes": 3.8973999999999998,
+   "at": "2026-12-30T16:25:49.636Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6780592000000001,
+   "minutes": 3.527766666666667,
+   "at": "2026-12-30T16:29:25.968Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5469280000000001,
+   "minutes": 2.4567833333333335,
+   "at": "2026-12-30T16:31:58.964Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5198298,
+   "minutes": 2.51145,
+   "at": "2026-12-30T16:34:33.150Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.570906,
+   "minutes": 3.1916333333333333,
+   "at": "2026-12-30T16:37:53.233Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -500,6 +560,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D549"
    }
   },
   {
@@ -580,6 +644,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D550"
    }
   },
   {
@@ -604,6 +672,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D551"
    }
   },
   {
@@ -682,6 +754,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D552"
    }
   },
   {
@@ -705,6 +781,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D553"
    }
   },
   {
@@ -725,6 +805,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D554"
    }
   },
   {
@@ -851,6 +935,10 @@
      7,
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D555"
    }
   },
   {
@@ -875,6 +963,10 @@
      6,
      8
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D556"
    }
   },
   {
@@ -982,6 +1074,10 @@
      10,
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D557"
    }
   },
   {
@@ -1483,6 +1579,10 @@
     "sightings": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D558"
    }
   },
   {
@@ -1509,6 +1609,10 @@
      15,
      24
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D559"
    }
   },
   {
@@ -1532,6 +1636,10 @@
     "sightings": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D560"
    }
   },
   {
@@ -1622,6 +1730,10 @@
     "sightings": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D561"
    }
   },
   {
@@ -1669,6 +1781,10 @@
      21,
      22
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D562"
    }
   },
   {
@@ -1715,6 +1831,10 @@
      20,
      23
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D563"
    }
   },
   {
@@ -1741,6 +1861,10 @@
      22,
      23
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D564"
    }
   },
   {
@@ -1792,6 +1916,10 @@
     "sightings": [
      21
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D565"
    }
   },
   {
@@ -1889,6 +2017,10 @@
      25,
      27
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D566"
    }
   },
   {
@@ -1996,6 +2128,10 @@
      26,
      27
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D567"
    }
   },
   {
@@ -2020,6 +2156,10 @@
     "sightings": [
      28
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D568"
    }
   },
   {
@@ -2191,6 +2331,10 @@
     "sightings": [
      29
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D569"
    }
   },
   {
@@ -2214,6 +2358,10 @@
     "sightings": [
      29
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D570"
    }
   },
   {
@@ -2235,6 +2383,10 @@
     "sightings": [
      30
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D571"
    }
   },
   {
@@ -2304,6 +2456,10 @@
     "sightings": [
      31
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D572"
    }
   },
   {
@@ -2327,6 +2483,10 @@
     "sightings": [
      33
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D573"
    }
   },
   {
@@ -2470,6 +2630,10 @@
      37,
      38
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D574"
    }
   },
   {
@@ -2525,6 +2689,10 @@
      1,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D575"
    }
   },
   {
@@ -2634,6 +2802,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D576"
    }
   },
   {
@@ -2768,6 +2940,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D577"
    }
   },
   {
@@ -2790,6 +2966,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D578"
    }
   },
   {
@@ -2863,6 +3043,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D579"
    }
   },
   {
@@ -2887,6 +3071,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D580"
    }
   },
   {
@@ -3328,6 +3516,10 @@
      8,
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D581"
    }
   },
   {
@@ -3378,6 +3570,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D582"
    }
   },
   {
@@ -3427,6 +3623,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D583"
    }
   },
   {
@@ -4082,6 +4282,10 @@
      16,
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D584"
    }
   },
   {
@@ -4112,7 +4316,11 @@
    },
    "fix": [
     "src/reconcile.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D585"
+   }
   },
   {
    "id": "D134",
@@ -4226,7 +4434,11 @@
    },
    "fix": [
     "src/reconcile.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D586"
+   }
   },
   {
    "id": "D138",
@@ -4365,6 +4577,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D587"
    }
   },
   {
@@ -4387,6 +4603,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D588"
    }
   },
   {
@@ -6211,7 +6431,11 @@
    },
    "fix": [
     "src/reconcile.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D589"
+   }
   },
   {
    "id": "D199",
@@ -6257,6 +6481,10 @@
      22,
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D590"
    }
   },
   {
@@ -6300,6 +6528,10 @@
      23,
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D591"
    }
   },
   {
@@ -6325,6 +6557,10 @@
      24,
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D592"
    }
   },
   {
@@ -6344,6 +6580,175 @@
     "codex": [
      25
     ]
+   }
+  },
+  {
+   "id": "D205",
+   "claim": "Switching to nested grid options can leave track resizing enabled after the declaration clears it",
+   "where": "src/reconcile.ts:391 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "A desktop wrapping a grid starts with flat configuration `{ resizable: true, cols: 2 }`. A render switches to `{ resizable: undefined, inner: { cols: 2 } }` to clear resizing while moving the column count into the grid's bag. The outer value is deleted, but the grid keeps `inner.resizable: true` and its track handles. Omitting the outer key clears resizing in both scopes. The carry rule treats the presence of the deletion marker as an instruction to retain the old inner value.",
+   "fix": [
+    "src/reconcile.test.ts"
+   ],
+   "size": "line",
+   "cause": "ownership test counts an undefined deletion as a retained declaration",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D593"
+   }
+  },
+  {
+   "id": "D206",
+   "claim": "Updating an unrelated desktop option can restore a pager setting the host cleared",
+   "where": "src/reconcile.ts:385 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "Use desktop(page(grid)) and start with `{ inner: { pages: 2, inner: { resizable: true } } }`. Resize a grid track, then declare flat `{ pages: 2 }`. As in the pager reconciliation test, the stored bag stays nested to preserve the resized tracks, and the pager has received `pages: 2`. Have the host clear that page limit by updating the nested pager bag to contain only its grid options. On the next render, declare `{ pages: 2, iconFrom: 'top-right' }`. The reconcile restores the two-page limit even though only the desktop icon origin changed. It treats the missing live key as proof the previous declaration never reached the pager.",
+   "fix": [
+    "src/reconcile.test.ts"
+   ],
+   "size": "design",
+   "cause": "reconstructing declaration ownership from current live keys",
+   "confidence": "sure",
+   "recurs": "D44",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D594"
+   }
+  },
+  {
+   "id": "D207",
+   "claim": "The placement API documentation omits desktop window stacking from the documented meaning of rank",
+   "where": "src/node.ts:189 (MembershipCap)",
+   "severity": "low",
+   "scenario": "A host reads the placement contract to choose a desktop window's stacking order. It lists rank for flow parents and says unlisted free-form keys are ignored by core, but desktop also reads rank and its raise operation writes rank while preserving child order. A host that tries to bring a desktop window to the front by moving it last can leave it below a sibling with a higher rank.",
+   "size": "line",
+   "cause": "placement documentation covers the flow layer only",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D208",
+   "claim": "Flattening a wrapped config silently drops a live grid fit rule",
+   "where": "src/reconcile.ts:435 (scopedConfigPatch)",
+   "severity": "medium",
+   "scenario": "A floating strategy wraps a grid. The host declared `{ inner: { cols: 3 } }` and later used `updateContainerConfig` to add `drop: { cell: true, fit: 'refuse' }` to the live inner bag. While nested, the wrapped grid refuses a `ContainerHost.cellAt` query for a two-column pane over the last column. The host redeclares the same column count as `{ cols: 3 }`. The patch deletes `inner` and filters out the live drop rule, so the same query can now accept the last column with a clamped span. The declaration only changed the shape of `cols`.",
+   "size": "function",
+   "cause": "flattening filters out reserved keys before checking whether their live values can be preserved",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     27,
+     29
+    ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D595"
+   }
+  },
+  {
+   "id": "D209",
+   "claim": "A delayed keyboard move can cross a focus scope that no longer admits its target",
+   "where": "src/move.ts:124 (moveTargetIsShown)",
+   "severity": "medium",
+   "scenario": "A headless host uses the documented resolve/apply split to show a pending transfer from pane A to pane B. Before applying it, the host opens a modal or otherwise narrows its focus scope, so the same geometry source now returns false from `isInFocusScope(B)` while the rectangles, lifecycle states, and orders are unchanged. A fresh navigation refuses B. Applying the old plan still uses B as the destination occupant because the live check tests lifecycle and layout visibility and never consults the host's current focus scope.",
+   "size": "function",
+   "cause": "apply-time target validation omits the geometry focus-scope predicate",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "Reconciling an inner option bag breaks references to it that are used as collection keys",
+   "where": "src/reconcile.ts:496 (configPatch)",
+   "severity": "low",
+   "scenario": "A custom strategy receives config `{ inner: a, lookup: new Map([[a, 'compact']]) }`, with `a = { density: 1 }`. Reconcile to the same shape with a fresh `b = { density: 2 }` used as both `inner` and the key in the replacement map. The patch merges the live inner bag into a new object, while the replacement map still keys on b. The strategy's previously successful `lookup.get(options.inner)` becomes undefined even though both declarations share the same object between those fields.",
+   "fix": [
+    "src/same-config.ts"
+   ],
+   "size": "function",
+   "cause": "structural merge clones an option bag with observable identity",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D596"
+   }
+  },
+  {
+   "id": "D211",
+   "claim": "Flattening a nested desktop config drops its live click-to-raise setting",
+   "where": "src/reconcile.ts:267 (forwardedOptions)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(desktopStrategy()) with declared config `{ inner: {} }`. An imperative config update enables `raise: 'click'` in the inner desktop, and the next render drops the empty inner declaration by passing `{}`. Reconciliation finds the live inner raise mode but decides it can flatten, then filters the setting out as a container config key. The inner desktop stops raising on click even though the declaration never owned or removed that live setting.",
+   "size": "function",
+   "cause": "flattening excludes a key the nested desktop reads independently",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30
+    ]
+   },
+   "movedTo": {
+    "area": "core.part2_2",
+    "id": "D597"
    }
   }
  ],
@@ -6775,7 +7180,7 @@
   "after": 38,
   "lines": 1470
  },
- "reviewAt": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+ "reviewAt": "e1c3530c69186b430ea515b23f9aa2254404693e",
  "drifts": [
   {
    "after": 0,
@@ -6802,6 +7207,12 @@
    "kept": 0.978,
    "gained": 1,
    "lost": 3
+  },
+  {
+   "after": 25,
+   "from": "9a8826ba0d8f0a6860da1e3ecaf482613f378b5a",
+   "to": "e1c3530c69186b430ea515b23f9aa2254404693e",
+   "kept": 0.999
   }
  ],
  "lines": 1516,
@@ -6825,6 +7236,13 @@
    "after": 19,
    "from": "f6dae31718801ce37c53d273feea59bcbbfca240",
    "to": "022c7109b96ad20ab88b71f4bb4ebedb97b6a9f9",
+   "changed": true
+  },
+  {
+   "run": 592,
+   "after": 25,
+   "from": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+   "to": "9a8826ba0d8f0a6860da1e3ecaf482613f378b5a",
    "changed": true
   }
  ],

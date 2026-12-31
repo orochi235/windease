@@ -5,7 +5,7 @@ Repeated blind reviews of the area `core.part2_3` (10 files, 1674 lines) at the 
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.51, over the limit of $0.42 (4× the $0.11 going rate). The next defect should cost about $0.51. `skulkr ledger report core.part2_3` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.52, over the limit of $0.42 (4× the $0.11 going rate). The next defect should cost about $0.52. `skulkr ledger report core.part2_3` rewrites this file from the ledger.
 
 ## Yield by occasion
 

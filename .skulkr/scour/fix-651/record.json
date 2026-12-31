@@ -1,0 +1,513 @@
+{
+ "run": 651,
+ "areas": [
+  {
+   "area": "core.part2_3",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+     "defects": [
+      {
+       "id": "D607",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D610",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts",
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D606",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts",
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D609",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts"
+       ]
+      },
+      {
+       "id": "D611",
+       "recurrent": false,
+       "files": [
+        "src/store/replace-slot.ts",
+        "src/layout/strip/row.ts"
+       ]
+      },
+      {
+       "id": "D608",
+       "recurrent": false,
+       "files": [
+        "src/split-fit.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D607",
+       "verdict": "fixed",
+       "line": "[D607] Off-page turned slot footprint (scour) — fixed 8a9d6d852",
+       "sha": "8a9d6d852"
+      },
+      {
+       "id": "D610",
+       "verdict": "fixed",
+       "line": "[D610] First headless split preview footprint (scour) — fixed 8a9d6d852",
+       "sha": "8a9d6d852"
+      },
+      {
+       "id": "D606",
+       "verdict": "fixed",
+       "line": "[D606] Split slot proportions under Warp (scour) — fixed 39c72cfc0",
+       "sha": "39c72cfc0"
+      },
+      {
+       "id": "D609",
+       "verdict": "fixed",
+       "line": "[D609] Child-derived floor for an undrawn split slot (scour) — fixed f13cb9217",
+       "sha": "f13cb9217"
+      },
+      {
+       "id": "D611",
+       "verdict": "fixed",
+       "line": "[D611] Turned slot sizing beside fixed or proportional siblings (scour) — fixed b51abab1d",
+       "sha": "b51abab1d"
+      },
+      {
+       "id": "D608",
+       "verdict": "fixed",
+       "line": "[D608] Leading-edge overflow in strict split fit (scour) — fixed 4566b4070",
+       "sha": "4566b4070"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour651-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 30,
+      "testFiles": {
+       "failed": 0,
+       "passed": 291,
+       "total": 291
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4790947655172414,
+     "minutes": 4.626379310344826
+    }
+   ]
+  },
+  {
+   "area": "core.part2_1",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+     "defects": [
+      {
+       "id": "D209",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D207",
+       "recurrent": false,
+       "files": [
+        "src/node.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D209",
+       "verdict": "fixed",
+       "line": "[D209] Focus scope for delayed keyboard moves (scour) — fixed 66a33dfd9",
+       "sha": "66a33dfd9"
+      },
+      {
+       "id": "D207",
+       "verdict": "fixed",
+       "line": "[D207] Desktop stacking rank documentation (scour) — fixed 93756da03",
+       "sha": "93756da03"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour651-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 30,
+      "testFiles": {
+       "failed": 0,
+       "passed": 291,
+       "total": 291
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.15969825517241382,
+     "minutes": 1.542126436781609
+    }
+   ]
+  },
+  {
+   "area": "core.part2_2",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+     "defects": [
+      {
+       "id": "D534",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D541",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts",
+        "src/collapse.ts",
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D542",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D540",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D546",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D537",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D544",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D547",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D597",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D595",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D596",
+       "recurrent": false,
+       "files": [
+        "src/same-config.ts"
+       ]
+      },
+      {
+       "id": "D535",
+       "recurrent": false,
+       "files": [
+        "src/same-config.ts"
+       ]
+      },
+      {
+       "id": "D536",
+       "recurrent": true,
+       "files": [
+        "src/same-config.ts"
+       ]
+      },
+      {
+       "id": "D527",
+       "recurrent": true,
+       "files": [
+        "src/same-config.ts",
+        "src/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D594",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.test.ts"
+       ]
+      },
+      {
+       "id": "D593",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.test.ts"
+       ]
+      },
+      {
+       "id": "D529",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts"
+       ]
+      },
+      {
+       "id": "D543",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts"
+       ]
+      },
+      {
+       "id": "D530",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/strategy.ts"
+       ]
+      },
+      {
+       "id": "D531",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D534",
+       "verdict": "fixed",
+       "line": "[D534] Host-specific resize locks in visibility (scour) — fixed b202e344e",
+       "sha": "b202e344e"
+      },
+      {
+       "id": "D541",
+       "verdict": "fixed",
+       "line": "[D541] Host measurements for projected departures (scour) — fixed ffefa8c3f",
+       "sha": "ffefa8c3f"
+      },
+      {
+       "id": "D542",
+       "verdict": "fixed",
+       "line": "[D542] Live drag for projected departures (scour) — fixed ffefa8c3f",
+       "sha": "ffefa8c3f"
+      },
+      {
+       "id": "D540",
+       "verdict": "fixed",
+       "line": "[D540] Drag-open slot with zero cross extent (scour) — fixed cee6472bd",
+       "sha": "cee6472bd"
+      },
+      {
+       "id": "D546",
+       "verdict": "fixed",
+       "line": "[D546] Fallback tab in a headless custom stack (scour) — fixed bf0968b4d",
+       "sha": "bf0968b4d"
+      },
+      {
+       "id": "D537",
+       "verdict": "fixed",
+       "line": "[D537] Nested registry in the visibility cache key (scour) — fixed 6c3b71bb9",
+       "sha": "6c3b71bb9"
+      },
+      {
+       "id": "D544",
+       "verdict": "fixed",
+       "line": "[D544] Stale geometry in flow navigation (scour) — fixed ba5214842",
+       "sha": "ba5214842"
+      },
+      {
+       "id": "D547",
+       "verdict": "fixed",
+       "line": "[D547] Stale geometry for an unresolved strategy (scour) — fixed ba5214842",
+       "sha": "ba5214842"
+      },
+      {
+       "id": "D597",
+       "verdict": "fixed",
+       "line": "[D597] Live inner desktop raise mode (scour) — fixed c0dcfddc9",
+       "sha": "c0dcfddc9"
+      },
+      {
+       "id": "D595",
+       "verdict": "fixed",
+       "line": "[D595] Live inner grid drop rule (scour) — fixed c0dcfddc9",
+       "sha": "c0dcfddc9"
+      },
+      {
+       "id": "D596",
+       "verdict": "fixed",
+       "line": "[D596] Inner option bags used as collection keys (scour) — fixed eb00a52dc",
+       "sha": "eb00a52dc"
+      },
+      {
+       "id": "D535",
+       "verdict": "fixed",
+       "line": "[D535] Option references reachable through collection keys (scour) — fixed d818e4716. Resource cost: identity discovery may revisit descendants first reached outside a collection key or member.",
+       "sha": "d818e4716"
+      },
+      {
+       "id": "D536",
+       "verdict": "fixed",
+       "line": "[D536] Null-prototype dictionaries in preview snapshots (scour) — fixed 92ef93266",
+       "sha": "92ef93266"
+      },
+      {
+       "id": "D527",
+       "verdict": "fixed",
+       "line": "[D527] Shared references in config equality (scour) — fixed 97342f16d. Resource cost: comparisons retain temporary reference pairs proportional to the graphs, and reconciliation walks corresponding declaration paths once.",
+       "sha": "97342f16d"
+      },
+      {
+       "id": "D594",
+       "verdict": "fixed",
+       "line": "[D594] Cleared pager setting restored by an unrelated render (scour) — fixed cf9668b53. Resource cost: one option-path record per live nested container and a declaration walk after a config write.",
+       "sha": "cf9668b53"
+      },
+      {
+       "id": "D593",
+       "verdict": "fixed",
+       "line": "[D593] Explicit deletion across wrapper scopes (scour) — fixed f9b79b68a",
+       "sha": "f9b79b68a"
+      },
+      {
+       "id": "D529",
+       "verdict": "fixed",
+       "line": "[D529] Layout pointer coordinate types (scour) — fixed ecaa1400e",
+       "sha": "ecaa1400e"
+      },
+      {
+       "id": "D543",
+       "verdict": "fixed",
+       "line": "[D543] Nested strategy registry in headless previews (scour) — fixed 1a38d004f. Resource cost: a headless draw with distinct supplied and attached registries copies their entries into one map.",
+       "sha": "1a38d004f"
+      },
+      {
+       "id": "D530",
+       "verdict": "fixed",
+       "line": "[D530] Collapsed zoom target outside strip capacity (scour) — fixed 4aba57cfb",
+       "sha": "4aba57cfb"
+      },
+      {
+       "id": "D531",
+       "verdict": "fixed",
+       "line": "[D531] Repeated headless scans for collapsed panes (scour) — fixed 4aba57cfb",
+       "sha": "4aba57cfb"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour651-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 30,
+      "testFiles": {
+       "failed": 0,
+       "passed": 291,
+       "total": 291
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5969825517241383,
+     "minutes": 15.421264367816093
+    }
+   ]
+  },
+  {
+   "area": "core.part2_5",
+   "ledgerCommit": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+     "defects": [
+      {
+       "id": "D89",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts",
+        "src/workspace-sizes.test.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D89",
+       "verdict": "fixed",
+       "line": "[D89] Ceiling searches coupled by a fixed sidebar (scour) — fixed c61762a54",
+       "sha": "c61762a54"
+      }
+     ],
+     "commits": 30,
+     "branch": "scour651-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 30,
+      "testFiles": {
+       "failed": 0,
+       "passed": 291,
+       "total": 291
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.07984912758620691,
+     "minutes": 0.7710632183908045
+    }
+   ]
+  }
+ ],
+ "commit": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T01:49:04.605Z"
+}

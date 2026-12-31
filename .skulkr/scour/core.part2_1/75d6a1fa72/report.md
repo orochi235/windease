@@ -5,7 +5,7 @@ Repeated blind reviews of the area `core.part2_1` (8 files, 1516 lines) at the f
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next defect would cost about $0.47, over the limit of $0.42 (4× the $0.10 going rate). The next defect should cost about $0.47. `skulkr ledger report core.part2_1` rewrites this file from the ledger.
+Stopped: the next defect would cost about $0.50, over the limit of $0.42 (4× the $0.11 going rate). The next defect should cost about $0.50. `skulkr ledger report core.part2_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -40,6 +40,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  23 | codex  |        3 |   1 |       45 |  24 |   7 |       84.4 |   39.4 |    26.0% | $0.73 |    $0.29 |     3.9 |
 |  24 | codex  |        3 |   1 |       46 |  24 |   8 |       80.5 |   34.5 |    25.4% | $0.60 |    $0.30 |     2.9 |
 |  25 | codex  |        4 |   1 |       47 |  22 |  11 |       68.1 |   21.1 |    22.0% | $0.58 |    $0.30 |     3.1 |
+|  26 | codex  |        3 |   3 |       50 |  25 |  11 |       77.3 |   27.3 |    24.4% | $0.74 |    $0.30 |     3.9 |
+|  27 | codex  |        2 |   2 |       52 |  27 |  11 |       83.9 |   31.9 |    25.9% | $0.68 |    $0.30 |     3.5 |
+|  28 | codex  |        3 |   2 |       54 |  28 |  12 |       85.5 |   31.5 |    26.1% | $0.55 |    $0.30 |     2.5 |
+|  29 | codex  |        1 |   0 |       54 |  27 |  13 |       81.1 |   27.1 |    24.9% | $0.52 |    $0.31 |     2.5 |
+|  30 | codex  |        1 |   0 |       54 |  26 |  14 |       77.3 |   23.3 |    23.7% | $0.57 |    $0.32 |     3.2 |
 
 ## Estimates
 
@@ -48,8 +53,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        8 |        8.9 |    0.9 |    14.0% |       – |
-| all sources | Chao2     |        63 |      183 |       25.0 |   95.5 |    22.0% |       – |
+| codex       | Chao2     |         5 |        7 |        9.1 |    2.1 |    29.1% |       – |
+| all sources | Chao2     |        68 |      190 |       30.0 |   97.1 |    22.4% |       – |
 
 ## Defects
 
@@ -261,3 +266,10 @@ Each source's column counts the occasions that found the defect.
 | D202 | Reconciling a class instance used as the whole config strips its prototype                                                                                 | src/reconcile.ts:176 (reconcileContainerConfig)              |    23 |     2 | low      |
 | D203 | Making a retained inner declaration explicit can undo a live edit                                                                                          | src/reconcile.ts:369 (scopedConfigPatch)                     |    24 |     2 | medium   |
 | D204 | Applying a keyboard move plan drops the active drag that was supplied through geometry when the plan was resolved                                          | src/move.ts:302 (applyMove)                                  |    25 |     1 | medium   |
+| D205 | Switching to nested grid options can leave track resizing enabled after the declaration clears it                                                          | src/reconcile.ts:391 (scopedConfigPatch)                     |    26 |     1 | medium   |
+| D206 | Updating an unrelated desktop option can restore a pager setting the host cleared                                                                          | src/reconcile.ts:385 (scopedConfigPatch)                     |    26 |     1 | medium   |
+| D207 | The placement API documentation omits desktop window stacking from the documented meaning of rank                                                          | src/node.ts:189 (MembershipCap)                              |    26 |     1 | low      |
+| D208 | Flattening a wrapped config silently drops a live grid fit rule                                                                                            | src/reconcile.ts:435 (scopedConfigPatch)                     |    27 |     2 | medium   |
+| D209 | A delayed keyboard move can cross a focus scope that no longer admits its target                                                                           | src/move.ts:124 (moveTargetIsShown)                          |    27 |     2 | medium   |
+| D210 | Reconciling an inner option bag breaks references to it that are used as collection keys                                                                   | src/reconcile.ts:496 (configPatch)                           |    28 |     1 | low      |
+| D211 | Flattening a nested desktop config drops its live click-to-raise setting                                                                                   | src/reconcile.ts:267 (forwardedOptions)                      |    28 |     2 | medium   |
