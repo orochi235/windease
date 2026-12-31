@@ -252,8 +252,10 @@ export interface DropWorld {
   readonly newSplitConfig?: Record<string, unknown> | undefined;
   readonly readTearSize: () => Size | undefined;
   readonly readCollapseDrag?: () => CollapseDrag | null;
+  /** A pressed view's target, or null if its view has no drop geometry. */
+  readonly readSourceTarget?: (id: NodeId) => DropTarget | null | undefined;
+  readonly readSourceNaturalSize?: DragEngineOptions['naturalSizeOf'];
   /** Reserve the wrapper id for a floating slot policy and reuse it at commit. */
-  readonly readSourceTarget?: (id: NodeId) => DropTarget | undefined;
   readonly readWrapperId?: (kind: 'stack' | 'split', other?: NodeId) => NodeId;
   readonly topmost?: DragEngineOptions['topmost'];
   /** Trials of this drag's plans, so preview and accept read one. */

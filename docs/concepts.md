@@ -679,10 +679,14 @@ key to track the size it replaced in that case.
 The drag engine calls both for a stack with `tear: 'float'`. While a tab from
 such a stack hovers the stack's nearest ancestor with a `float` hook, the hover
 is `{ targetId, accepted, tear: true }` — no intent, no index, no live preview —
-and a drop floats it with its corner at the cursor, relative to that target's
-`bounds()`. Without `tearSize`, the size is the rect the stack's strategy gives
-its body at the stack's registered `bounds()`: the host measures, the engine
-lays out. A tear is refused under the target's `lock.arrange`, and into a parent
+and a drop floats it with its corner at the cursor. The engine uses the
+target's `contentPoint()` when supplied. Otherwise it maps the cursor through
+the unclipped `frame()` and `scale()`, using `bounds()` as the frame when no
+frame callback is registered. The destination layout uses `layoutExtent()`
+when supplied, or the frame's extent in layout units. Without `tearSize`, the
+engine uses the drawn tab body when available, or lays out the stack at its
+registered layout extent or frame size to measure the body. A tear is refused
+under the target's `lock.arrange`, and into a parent
 whose child order the host controls.
 
 ## React layer

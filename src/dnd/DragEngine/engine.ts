@@ -1,6 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from '../../collapse.js';
 import { Gesture } from '../../gesture.js';
-import type { Size } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
 import type { PreviewOutcome } from '../../preview-outcome.js';
 import { sameConfig } from '../../same-config.js';
@@ -9,8 +8,12 @@ import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { registrationPending, whenTransactionSettles } from '../../store/transaction.js';
 import { recordTrialInput } from '../../store/trial.js';
-import { type DragMeasurements, preferDragMeasurements } from '../../tear/hosts.js';
-import { measuredSize } from '../../tear.js';
+import {
+  type DragMeasurements,
+  ordinaryMeasuredSize,
+  preferDragMeasurements,
+  withDragMeasurements,
+} from '../../tear/hosts.js';
 import { trace, traceChanges } from '../../trace.js';
 import { type ChildOrderCommit, isStoreOrderCommit, storeOrderCommit } from '../controlledOrder.js';
 /**
@@ -36,8 +39,9 @@ import {
   drawnPoints,
   effectiveTarget,
   hitTargetAt,
-  mergedTarget,
+  mergedRegistrations,
   type PointIn,
+  scrollOwner,
   scrollPoint,
   scrollStepFor,
 } from './targets.js';
@@ -54,25 +58,38 @@ import type {
 } from './types.js';
 import { withDropScope } from './types.js';
 
+function withoutTrials({ trials: _trials, ...world }: DropWorld): DropWorld {
+  return world;
+}
+
+type SourceTarget = NonNullable<DropWorld['readSourceTarget']>;
+
+interface DragSession {
+  readonly world: DropWorld;
+  readonly wrapperIds: Map<'stack' | 'split', NodeId>;
+  candidate?: DropCandidate | undefined;
+  lastSample: ScreenPoint | null;
+  drag: CollapseDrag | null;
+}
+
 export class DragEngine {
   private active: DragState | null = null;
   private gesture: Gesture<DropCandidate> | null = null;
-  private inFlight: CollapseDrag | null = null;
-  private readonly wrapperIds = new Map<'stack' | 'split', NodeId>();
+  private session: DragSession | undefined;
   private readonly listeners = new Set<Listener>();
   private readonly dropTargets = new Map<NodeId, DropTarget>();
   private offeredTarget: DropTarget | undefined;
-  private collapseCandidate: DropCandidate | undefined;
+  private offeredLayer: DropTarget | undefined;
   private publishedCandidate: DropCandidate | undefined;
   private releaseSample: { gesture: Gesture<DropCandidate>; revision: number } | undefined;
-  private sourceTarget: ((id: NodeId) => DropTarget | undefined) | undefined;
+  private sourceTarget: { read?: SourceTarget } | undefined;
   private targetLayers = new Map<NodeId, { target: DropTarget }[]>();
   private readonly previewModes = new Map<NodeId, { mode: SplitPreviewMode }[]>();
   private storeOrderControlCount = 0;
   private readonly orderControls = new Map<NodeId, ChildOrderCommit>();
   private readonly orderControlLayers = new Map<NodeId, ChildOrderCommit[]>();
   private readonly samples: SampleQueue;
-  private readonly world: DropWorld;
+  private readonly idleWorld: DropWorld;
   private readonly withScope: DragEngineOptions[typeof withDropScope];
   private readonly makers: GroupMakers;
   private readonly trials: DropTrials;
@@ -80,18 +97,18 @@ export class DragEngine {
   private verdicts: AcceptVerdicts | undefined;
   private autoScrolling = false;
   private committing = false;
-  private lastSample: ScreenPoint | null = null;
-  private scrollTarget: { id: NodeId; scroll: NonNullable<DropTarget['scroll']> } | undefined;
+  private scrollTarget:
+    | { id: NodeId; owner: object; scroll: NonNullable<DropTarget['scroll']> }
+    | undefined;
   private emission = 0;
   private refreshGeometry = false;
   private sampledPreview: PreviewOutcome | undefined;
   private publishedPreview: PreviewOutcome | undefined;
   private sampledThisFrame = false;
   private publishedGeometry: ReturnType<typeof readGeometry>;
-  private readTearSize: (() => Size | undefined) | undefined;
   private unbindNodeRemoval: (() => void) | undefined;
   /** The view this engine's own drag left, whatever other drags are in flight on the store. */
-  private sourceView: DragMeasurements | undefined;
+  private sourceView: { view?: DragMeasurements } | undefined;
 
   private stackConfig: Record<string, unknown> | undefined;
 
@@ -105,16 +122,14 @@ export class DragEngine {
     const readStackConfig = () => this.stackConfig;
     const readSplitConfig = () => this.makers.splitConfig;
     this.withScope = options[withDropScope];
-    this.world = {
+    this.idleWorld = {
       rejectTraces: new Set(),
       traceOver: traceChanges('dnd'),
       traceCede: traceChanges('dnd'),
       trials: this.trials,
       store,
       getStrategy: options.getStrategy,
-      naturalSizeOf: (parent, id) =>
-        (this.sourceView?.parentId === parent ? this.sourceView.read(id) : undefined) ??
-        measuredSize(store, parent, id, options.naturalSizeOf),
+      naturalSizeOf: (parent, id) => ordinaryMeasuredSize(store, parent, id, options.naturalSizeOf),
       dropTargets: this.dropTargets,
       orderControls: this.orderControls,
       hasStoreOrderControl: () => this.storeOrderControlCount > 0,
@@ -125,21 +140,7 @@ export class DragEngine {
       get newSplitConfig() {
         return readSplitConfig();
       },
-      readTearSize: () => this.readTearSize?.(),
-      readSourceTarget: (id) => this.sourceTarget?.(id),
-      readCollapseDrag: () => this.inFlight,
-      readWrapperId: (kind, other) => {
-        const reserved = this.wrapperIds.get(kind);
-        if (reserved !== undefined && reserved !== other && !store.truth.getNode(reserved))
-          return reserved;
-        const gesture = this.gesture;
-        const make = kind === 'stack' ? this.makers.makeStackId : this.makers.makeSplitId;
-        const proposed = other === undefined ? make() : make(other);
-        const id =
-          kind === 'split' && proposed === other ? createIdMaker(store, kind)(other) : proposed;
-        if (this.gesture === gesture) this.wrapperIds.set(kind, id);
-        return id;
-      },
+      readTearSize: () => undefined,
       topmost: options.topmost,
     };
     this.makers = {
@@ -149,25 +150,41 @@ export class DragEngine {
     };
   }
 
+  private get world(): DropWorld {
+    return this.session?.world ?? this.idleWorld;
+  }
+
+  private get lastSample(): ScreenPoint | null {
+    return this.session?.lastSample ?? null;
+  }
+
+  private get collapseCandidate(): DropCandidate | undefined {
+    return this.session?.candidate;
+  }
+
   /** @internal Use the initiating drop-target layer for tear body geometry. */
-  preferSourceTarget(parent: NodeId, read: () => DropTarget | undefined): () => void {
+  preferSourceTarget(parent: NodeId, read: () => DropTarget | null | undefined): () => void {
     const fromSource = (id: NodeId) => {
       if (id !== parent) return undefined;
       const target = read();
-      return target?.present?.() === false ? undefined : target;
+      return target?.present?.() === false ? null : target;
     };
-    this.sourceTarget = fromSource;
+    const binding: { read?: SourceTarget } = { read: fromSource };
+    this.sourceTarget = binding;
     return () => {
-      if (this.sourceTarget === fromSource) this.sourceTarget = undefined;
+      delete binding.read;
+      if (this.sourceTarget === binding) this.sourceTarget = undefined;
     };
   }
 
   /** @internal Measure a drag's siblings in the view it leaves, until released. */
   preferSourceMeasurements(view: DragMeasurements): () => void {
-    this.sourceView = view;
+    const binding: { view?: DragMeasurements } = { view };
+    this.sourceView = binding;
     const release = preferDragMeasurements(this.store, view);
     return () => {
-      if (this.sourceView === view) this.sourceView = undefined;
+      delete binding.view;
+      if (this.sourceView === binding) this.sourceView = undefined;
       release();
     };
   }
@@ -188,7 +205,7 @@ export class DragEngine {
 
   /** @internal A split preview can use the same placement key as its commit. */
   get splitWrapperId(): NodeId | undefined {
-    return this.wrapperIds.get('split');
+    return this.session?.wrapperIds.get('split');
   }
 
   /** @internal The accepted hover's trial outcome, for the destination's hosts. */
@@ -198,12 +215,15 @@ export class DragEngine {
     if (!active || !verdicts || collapseCandidate !== this.publishedCandidate) return undefined;
     const gesture = this.gesture;
     const offered = this.offeredTarget;
-    if (!collapseCandidate || !offered) return undefined;
+    const layer = this.offeredLayer;
+    if (!collapseCandidate || !offered || !layer) return undefined;
     const targetId = collapseCandidate.targetId;
     const registered = () =>
       this.gesture === gesture &&
       this.offeredTarget === offered &&
-      world.dropTargets.get(targetId) === offered;
+      this.offeredLayer === layer &&
+      world.dropTargets.get(targetId) === offered &&
+      effectiveTarget(offered) === layer;
     if (!registered()) return undefined;
     const outcome = hoverOutcome(world, active, collapseCandidate, verdicts);
     if (!outcome || !registered() || this.publishedCandidate !== collapseCandidate)
@@ -222,9 +242,10 @@ export class DragEngine {
     if (!this.listeners.size && this.active?.hover && this.lastSample) {
       this.publishedGeometry = readGeometry(this.offeredTarget, this.lastSample);
     }
-    this.listeners.add(fn);
+    const listener: Listener = (state) => fn(state);
+    this.listeners.add(listener);
     return () => {
-      this.listeners.delete(fn);
+      this.listeners.delete(listener);
     };
   }
 
@@ -291,7 +312,9 @@ export class DragEngine {
   }
 
   private mergeTarget(id: NodeId): void {
-    const merged = mergedTarget(this.targetLayers.get(id)?.map(({ target }) => target) ?? []);
+    const merged = mergedRegistrations(
+      this.targetLayers.get(id)?.map((identity) => ({ target: identity.target, identity })) ?? [],
+    );
     if (merged) {
       this.dropTargets.set(id, merged);
       return;
@@ -340,14 +363,14 @@ export class DragEngine {
    * can be handed it on every hover sample and re-run nothing.
    */
   collapseDrag(): CollapseDrag | null {
-    return this.inFlight;
+    return this.session?.drag ?? null;
   }
 
   /** Whether the policy closes a target with no rendered area. */
   private shut(id: NodeId, bounds = this.dropTargets.get(id)?.bounds()): boolean {
     if (!this.store.collapsePolicy) return false;
     if (bounds && bounds.w > 0 && bounds.h > 0) return false;
-    const drag = this.inFlight;
+    const drag = this.collapseDrag();
     const held = resolveCollapse(this.store.published, { id, ...(drag ? { drag } : {}) });
     return held?.extent === 0;
   }
@@ -411,11 +434,51 @@ export class DragEngine {
       onEnd: () => this.clear(),
     });
     if (!gesture.begin()) return false;
-    this.world.rejectTraces.clear();
-    const readTearSize = tearSizeReader(this.world, sourceId);
-    this.readTearSize = readTearSize;
+    const sourceView = this.sourceView;
+    const sourceTarget = this.sourceTarget;
+    const readSourceSize = (parent: NodeId, id: NodeId) => {
+      const view = sourceView?.view;
+      return view?.parentId === parent ? view.read(id) : undefined;
+    };
+    const base = this.idleWorld;
+    const wrapperIds: DragSession['wrapperIds'] = new Map();
+    const world: DropWorld = {
+      ...base,
+      get newStackConfig() {
+        return base.newStackConfig;
+      },
+      get newSplitConfig() {
+        return base.newSplitConfig;
+      },
+      naturalSizeOf: (parent, id) => readSourceSize(parent, id) ?? base.naturalSizeOf?.(parent, id),
+      readSourceTarget: (id) => sourceTarget?.read?.(id),
+      readSourceNaturalSize: readSourceSize,
+      readTearSize: () => readTearSize(),
+      readCollapseDrag: () => session.drag,
+      readWrapperId: (kind, other) => {
+        const reserved = wrapperIds.get(kind);
+        if (reserved !== undefined && reserved !== other && !this.store.truth.getNode(reserved))
+          return reserved;
+        const make = kind === 'stack' ? this.makers.makeStackId : this.makers.makeSplitId;
+        const proposed = other === undefined ? make() : make(other);
+        const id =
+          kind === 'split' && proposed === other
+            ? createIdMaker(this.store, kind)(other)
+            : proposed;
+        if (this.session === session) wrapperIds.set(kind, id);
+        return id;
+      },
+    };
+    const session: DragSession = {
+      world,
+      wrapperIds,
+      lastSample: cursor ? onScreen({ ...cursor }) : null,
+      drag: null,
+    };
+    const readTearSize = tearSizeReader(world, sourceId);
+    world.rejectTraces.clear();
+    this.session = session;
     this.gesture = gesture;
-    this.lastSample = cursor ? onScreen({ ...cursor }) : null;
     this.active = {
       draggingId: sourceId,
       cursor: onScreen(cursor ? { ...cursor } : { x: 0, y: 0 }),
@@ -444,33 +507,36 @@ export class DragEngine {
       )
         this.cancel('unregistered');
     });
-    this.inFlight = { ids: [sourceId], accepts };
+    session.drag = { ids: [sourceId], accepts };
     const acceptsDuringDrag = (targetId: NodeId): boolean => {
       if (this.store.truth.getNode(sourceId)?.lifecycle !== node?.lifecycle) return false;
       const current = isCurrent();
-      const candidate = current ? this.collapseCandidate : undefined;
+      const candidate = session.candidate;
       const offered = candidate?.targetId === targetId ? candidate : undefined;
       if (current)
         recordTrialInput(this.store, () => {
-          const next = this.collapseCandidate;
+          const next = session.candidate;
           return sameCollapseCandidate(offered, next?.targetId === targetId ? next : undefined);
         });
-      if (offered) return checkAccept(this.world, sourceId, offered);
-      const { trials: _trials, ...detachedWorld } = this.world;
-      const world = current
-        ? this.world
-        : { ...detachedWorld, readTearSize, readCollapseDrag: () => null };
-      const cursor = current ? this.lastSample : null;
-      if (!tearStrategyFor(world, sourceId, targetId))
-        return checkAccept(world, sourceId, { targetId });
-      const at = cursor && drawnPoints(world, cursor).target(targetId);
-      if (current)
-        recordTrialInput(this.store, () => {
-          const sample = this.lastSample;
-          const next = sample && drawnPoints(world, sample).target(targetId);
-          return next?.x === at?.x && next?.y === at?.y;
+      return withDragMeasurements(this.store, sourceView?.view, () => {
+        if (offered) return checkAccept(world, sourceId, offered);
+        const probe = current ? world : withoutTrials(world);
+        if (!tearStrategyFor(probe, sourceId, targetId))
+          return checkAccept(probe, sourceId, { targetId });
+        const cursor = session.lastSample;
+        const at = cursor && drawnPoints(probe, cursor).target(targetId);
+        if (current)
+          recordTrialInput(this.store, () => {
+            const sample = session.lastSample;
+            const next = sample && drawnPoints(probe, sample).target(targetId);
+            return next?.x === at?.x && next?.y === at?.y;
+          });
+        return checkAccept(probe, sourceId, {
+          targetId,
+          tear: true,
+          ...(at ? { cursor: at } : {}),
         });
-      return checkAccept(world, sourceId, { targetId, tear: true, ...(at ? { cursor: at } : {}) });
+      });
     };
     trace(
       'dnd',
@@ -481,7 +547,7 @@ export class DragEngine {
   }
 
   updateHoverByPoint(x: number, y: number): void {
-    if (!this.active) return;
+    if (!this.active || this.gesture?.awaitingSettlement) return;
     this.samples.push(onScreen({ x, y }));
   }
 
@@ -510,6 +576,7 @@ export class DragEngine {
 
   /** Sample at `p`, publishing again if the offer’s geometry or outcome changed. */
   private takeSample(p: ScreenPoint): void {
+    if (this.gesture?.awaitingSettlement) return;
     const { gesture, emission } = this;
     const unchanged = () =>
       gesture === this.gesture && emission === this.emission && this.active?.hover;
@@ -563,9 +630,10 @@ export class DragEngine {
 
   private sampleInScope(cursor: ScreenPoint, scrolling: boolean): void {
     const gesture = this.gesture;
-    if (!this.active || !gesture) return;
+    const session = this.session;
+    if (!this.active || !gesture || !session) return;
     this.checkVerdictVersion();
-    this.lastSample = cursor;
+    session.lastSample = cursor;
     const current = () => this.gesture === gesture && this.lastSample === cursor;
     const source = this.active.draggingId;
     let pointIn = drawnPoints(this.world, cursor);
@@ -588,15 +656,18 @@ export class DragEngine {
     }
     if (hit) {
       const target = this.dropTargets.get(hit.id);
-      const candidate = candidateFor(this.world, source, hit, target);
+      const layer = effectiveTarget(target);
+      const candidate = candidateFor(this.world, source, hit, layer);
       if (current()) {
         this.offeredTarget = target;
-        this.collapseCandidate = candidate;
+        this.offeredLayer = layer;
+        session.candidate = candidate;
         this.offer(candidate, cursor);
       }
     } else {
       this.offeredTarget = undefined;
-      this.collapseCandidate = undefined;
+      this.offeredLayer = undefined;
+      session.candidate = undefined;
       this.publishedCandidate = undefined;
       this.sampledPreview = undefined;
       gesture.offer(null);
@@ -651,12 +722,14 @@ export class DragEngine {
       for (
         let id: NodeId | undefined = first;
         id !== undefined && current();
-        id = this.store.truth.getNode(id)?.membership?.parentId
+        id = hit === undefined ? undefined : this.store.truth.getNode(id)?.membership?.parentId
       ) {
         const lifecycle = this.store.truth.getNode(id)?.lifecycle.state;
         const registered = this.dropTargets.get(id);
         if (!lifecycle || lifecycle === 'hidden' || lifecycle === 'destroyed') continue;
-        const target = registered?.present?.() === false || this.shut(id) ? undefined : registered;
+        const target = this.shut(id) ? undefined : effectiveTarget(registered);
+        const owner = target && scrollOwner(target);
+        if (hit === undefined && (!owner || owner !== previous?.owner)) return false;
         const step = scrollStepFor(
           target,
           scrollPoint(id, target, point, pointIn),
@@ -664,16 +737,22 @@ export class DragEngine {
         );
         if (!current()) return false;
         const scroll = step?.scroll ?? target?.scroll;
-        if (this.scrollTarget === undefined && scroll && (step || scroll.bounds()) && current()) {
-          this.scrollTarget = { id, scroll };
+        if (
+          this.scrollTarget === undefined &&
+          owner &&
+          scroll &&
+          (step || scroll.bounds()) &&
+          current()
+        ) {
+          this.scrollTarget = { id, owner, scroll };
         }
-        if (!step || !current()) continue;
+        if (!step || !owner || !current()) continue;
         this.autoScrolling = true;
         try {
           if (step.scroll.by(step.dx, step.dy) === false) continue;
           if (current()) {
             continued = step.scroll;
-            this.scrollTarget = { id, scroll: step.scroll };
+            this.scrollTarget = { id, owner, scroll: step.scroll };
           }
           return true;
         } finally {
@@ -741,7 +820,7 @@ export class DragEngine {
 
   drop(point?: ScreenPointInput): void {
     const gesture = this.gesture;
-    if (!this.active || !gesture) return;
+    if (!this.active || !gesture || gesture.awaitingSettlement) return;
     const before = this.active.hover?.targetId;
     // Resolve the release even if the cursor stayed still: targets and their
     // intents can change between the last move and the release.
@@ -824,29 +903,43 @@ export class DragEngine {
         return false;
       return sameCandidate(this.collapseCandidate, hover);
     };
-    const live = () =>
-      sameRelease() &&
-      offered?.present?.() !== false &&
-      (releaseLayer === undefined || effectiveTarget(offered) === releaseLayer) &&
-      sameRelease();
+    const live = () => {
+      if (!sameRelease()) return false;
+      const current = effectiveTarget(offered);
+      return (
+        current !== undefined &&
+        (releaseLayer === undefined || current === releaseLayer) &&
+        sameRelease()
+      );
+    };
     const checkPointer = (cursor: ScreenPoint, layer: DropTarget | undefined) => {
       const hit = hitTargetAt(this.world, cursor, (id, bounds) => this.shut(id, bounds));
       if (hit?.id !== hover.targetId || layer !== effectiveTarget(offered) || !sameRelease())
         return undefined;
       releaseLayer = layer;
-      const current = candidateFor(this.world, source, hit, offered);
+      const current = candidateFor(this.world, source, hit, layer);
       return sameCandidate(current, hover) && live() ? current : undefined;
     };
     const releaseCandidate = () => {
       if (!cursor) return hover;
-      const layer = effectiveTarget(offered);
+      // The release may land on an equivalent offer from a replacement layer.
+      // Once re-hit, that layer owns the release through admission.
+      const layer = releaseLayer ?? effectiveTarget(offered);
       return this.withScope
         ? this.withScope(cursor, () => checkPointer(cursor, layer))
         : checkPointer(cursor, layer);
     };
     this.committing = true;
     try {
-      return commitDrop(this.world, this.makers, source, releaseCandidate, live, admit);
+      return commitDrop(
+        this.world,
+        this.makers,
+        source,
+        releaseCandidate,
+        live,
+        admit,
+        sameRelease,
+      );
     } finally {
       this.committing = false;
     }
@@ -862,7 +955,13 @@ export class DragEngine {
     this.verdicts = undefined;
     this.trials.clear();
     this.world.rejectTraces.clear();
-    this.wrapperIds.clear();
+    if (this.session) {
+      this.session.wrapperIds.clear();
+      this.session.lastSample = null;
+      this.session.candidate = undefined;
+      this.session.drag = null;
+      this.session = undefined;
+    }
     this.world.traceOver?.();
     this.world.traceCede?.();
     this.refreshGeometry = false;
@@ -870,16 +969,13 @@ export class DragEngine {
     this.unbindNodeRemoval?.();
     this.unbindNodeRemoval = undefined;
     this.active = null;
-    this.lastSample = null;
     this.sampledPreview = undefined;
     this.offeredTarget = undefined;
-    this.collapseCandidate = undefined;
+    this.offeredLayer = undefined;
     this.publishedCandidate = undefined;
-    this.inFlight = null;
     this.gesture = null;
     const scroller = this.scrollTarget?.scroll;
     this.scrollTarget = undefined;
-    this.readTearSize = undefined;
     try {
       scroller?.reset?.();
     } finally {

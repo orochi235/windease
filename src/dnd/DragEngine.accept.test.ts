@@ -657,6 +657,28 @@ describe('DragEngine — the items canAccept sees', () => {
     expect(store.getContainerView(drawer)?.childOrder).toEqual([survivor]);
   });
 
+  it('reuses admission for copied strategies until a method changes', () => {
+    const store = openStore();
+    const source = asNodeId('p');
+    const accepting = vi.fn(() => true);
+    const refusing = vi.fn(() => false);
+    let canAccept = accepting;
+    const engine = new DragEngine(store, {
+      getStrategy: () => ({ ...exactlyTwoStrategy, canAccept }),
+    });
+    engine.addDropTarget(asNodeId('z2'), at(SQUARE));
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
+    engine.sampleFrame();
+    engine.sampleFrame();
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    expect(accepting).toHaveBeenCalledTimes(1);
+    canAccept = refusing;
+    engine.sampleFrame();
+    expect(engine.state()?.hover?.accepted).toBe(false);
+    expect(refusing).toHaveBeenCalledTimes(1);
+  });
+
   it('projects a collapsed incumbent into the admission calculation', () => {
     const s = new Store({ collapsePolicy: collapse() });
     const origin = asNodeId('origin');
@@ -1084,6 +1106,42 @@ describe('DragEngine — wrap drops', () => {
     expect(accepted).toBe(false);
   });
 
+  it.each([undefined, true])(
+    'asks the hovered ancestor’s strategy unless its policy overrides (%s)',
+    (verdict) => {
+      const store = fullStore();
+      const outer = asNodeId('z2');
+      const inner = asNodeId('inner');
+      store.registerNode(
+        createNode({ id: inner, parentId: outer, container: { strategyId: 'strip', config: {} } }),
+      );
+      store.showNode(inner);
+      store.moveNode(asNodeId('a'), inner);
+      const canAccept = vi.fn<NonNullable<LayoutStrategy<unknown>['canAccept']>>(() => false);
+      const engine = new DragEngine(store, {
+        getStrategy: (id) =>
+          id === 'exactly-two' ? { ...exactlyTwoStrategy, canAccept } : undefined,
+      });
+      engine.addDropTarget(
+        outer,
+        at(SQUARE, {
+          getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'y', edge: 'start' }),
+          acceptPolicy: () => verdict,
+        }),
+      );
+      engine.tryBegin(asNodeId('p'));
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(verdict === true);
+      if (verdict === true) expect(canAccept).not.toHaveBeenCalled();
+      else
+        expect(canAccept.mock.lastCall).toEqual([
+          expect.any(Array),
+          expect.anything(),
+          expect.objectContaining({ reorder: true, sourceId: 'p' }),
+        ]);
+    },
+  );
+
   it('lets the hovered policy refuse a structural drop into a nested container', () => {
     const s = fullStore();
     const inner = asNodeId('inner');
@@ -1255,19 +1313,30 @@ describe('DragEngine — wrap drops', () => {
     store.showNode(inner);
     store.moveNode(asNodeId('a'), inner);
     store.moveNode(source, inner);
-    const orders: string[][] = [];
-    const engine = engineWith(store, {
-      getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'y', edge: 'start' }),
-      acceptPolicy: ({ items }) => {
-        orders.push(items.map(({ id }) => id));
-        return items.some(({ id }) => id === 'split-1');
-      },
+    store.setHints(asNodeId('a'), { sizing: { w: 'content' } });
+    const rows: LayoutItem[][] = [];
+    const engine = new DragEngine(store, {
+      naturalSizeOf: (parent, child) =>
+        parent === inner && child === 'a' ? { w: 120, h: 80 } : undefined,
     });
+    engine.addDropTarget(
+      outer,
+      at(SQUARE, {
+        getDropIntent: () => ({ kind: 'split', ontoId: 'a', axis: 'y', edge: 'start' }),
+        acceptPolicy: ({ items }) => {
+          rows.push([...items]);
+          return items.some(({ id }) => id === 'split-1');
+        },
+      }),
+    );
+    engine.tryBegin(source);
+    engine.updateHoverByPoint(50, 50);
 
     expect(engine.state()?.hover?.accepted).toBe(true);
     engine.drop();
     // `inner` unsplits around the new wrapper, which takes its slot.
-    expect(orders.at(-1)).toEqual(['b', 'split-1']);
+    expect(rows.at(-1)?.map(({ id }) => id)).toEqual(['b', 'split-1']);
+    expect(rows.at(-1)?.at(-1)?.natural).toEqual({ w: 120, h: 80 });
     const wrapper = store.truth.getParent(source)?.id;
     expect(wrapper).toBeDefined();
     expect(store.truth.getParent(asNodeId('a'))?.id).toBe(wrapper);
@@ -1562,6 +1631,86 @@ describe('DragEngine — config.accepts', () => {
     },
   );
 
+  it.each(['close', 'open', 'replace'] as const)(
+    'checks the receiving container’s own admission when landing hooks %s intake',
+    (change) => {
+      const store = acceptsStore(undefined);
+      const source = asNodeId('p');
+      const inbox = asNodeId('z2');
+      const alternate = asNodeId('alternate');
+      store.registerNode(
+        createNode({
+          id: alternate,
+          container: {
+            strategyId: 'alternate',
+            config: change === 'open' ? { accepts: false } : {},
+          },
+        }),
+      );
+      store.showNode(alternate);
+      const layout = () => ({ placements: new Map(), affordances: [] });
+      const receiver = new ContainerHost(
+        store,
+        alternate,
+        new Map([
+          [
+            'alternate',
+            {
+              name: 'receiver',
+              layout,
+              land: ({ state }: { state: unknown }) => {
+                if (change !== 'replace')
+                  store.updateContainerConfig(alternate, {
+                    accepts: change === 'close' ? false : null,
+                  });
+                return state;
+              },
+            } as never,
+          ],
+        ]),
+      );
+      const originalInbox = store.truth.getNode(inbox)?.lifecycle;
+      const routing = new ContainerHost(
+        store,
+        inbox,
+        new Map([
+          [
+            'none',
+            {
+              name: 'routing',
+              layout,
+              land: ({ state }: { state: unknown }) => {
+                if (store.truth.getNode(inbox)?.lifecycle !== originalInbox) return state;
+                store.moveNode(source, alternate);
+                if (change === 'replace') {
+                  store.unregisterNode(inbox);
+                  store.registerNode(
+                    createNode({
+                      id: inbox,
+                      container: { strategyId: 'none', config: { accepts: false } },
+                    }),
+                  );
+                  store.showNode(inbox);
+                  store.moveNode(source, inbox);
+                }
+                return state;
+              },
+            } as never,
+          ],
+        ]),
+      );
+      const engine = new DragEngine(store);
+      engine.addDropTarget(inbox, at(SQUARE));
+      expect(engine.tryBegin(source)).toBe(true);
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(change === 'close');
+      engine.drop();
+      expect(store.truth.getParent(source)?.id).toBe(change === 'close' ? alternate : 'z1');
+      receiver.destroy();
+      routing.destroy();
+    },
+  );
+
   it('invalidates a reused trial when a redirected container changes strategy', () => {
     const s = acceptsStore(undefined);
     const source = asNodeId('p');
@@ -1600,6 +1749,32 @@ describe('DragEngine — config.accepts', () => {
     const s = acceptsStore({ kinds: ['panel'] });
     s.registerNode(createNode({ focus: true, id: asNodeId('bare'), parentId: asNodeId('z1') }));
     expect(hover(s, 'bare')).toBe(false);
+  });
+
+  it.each(['panel', 'tool'])('applies the receiving filter to a new %s sibling', (kind) => {
+    const store = acceptsStore({ max: 1 });
+    const destination = asNodeId('z2');
+    store.unregisterNode(asNodeId('a'));
+    store.unregisterNode(asNodeId('b'));
+    const companion = asNodeId('companion');
+    const strategy: LayoutStrategy<unknown> = {
+      name: 'companion',
+      layout: () => ({ placements: new Map(), affordances: [] }),
+      land: ({ store, state }) => {
+        store.registerNode(createNode({ id: companion, kind, parentId: destination }));
+        store.showNode(companion);
+        return state;
+      },
+    };
+    const host = new ContainerHost(store, destination, new Map([['none', strategy]]), {
+      includeChild: (child) => child.kind === 'panel',
+    });
+    try {
+      host.setViewport({ w: 100, h: 100 });
+      expect(hover(store, 'p')).toBe(kind === 'tool');
+    } finally {
+      host.destroy();
+    }
   });
 
   it('max admits a drop that reaches it', () => {

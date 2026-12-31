@@ -790,6 +790,9 @@ describe('DragEngine — tear: float', () => {
     'policy layer',
     'nearby mirror',
     'retargeted',
+    'measurement only',
+    'measurement only without mirror reader',
+    'unpressed',
   ] as const)('sizes a shared-stack tear from the pressed view (%s)', async (view) => {
     const { s } = setup();
     const controller = new DragController(s, (name) => STRATEGIES[name] as never);
@@ -813,7 +816,10 @@ describe('DragEngine — tear: float', () => {
     const firstView = element(STACK_BOX, root);
     const pressed = element(STACK_BOX, firstView);
     const inner = element(STACK_BOX, pressed);
-    const other = element(STACK_BOX, view === 'nearby mirror' ? inner : element(STACK_BOX, root));
+    const other = element(
+      view === 'unpressed' ? { ...STACK_BOX, w: 350 } : STACK_BOX,
+      view === 'nearby mirror' ? inner : element(STACK_BOX, root),
+    );
     const grip = element(
       STACK_BOX,
       view === 'external strip' ? firstView : view === 'nearby mirror' ? inner : pressed,
@@ -827,7 +833,32 @@ describe('DragEngine — tear: float', () => {
     const off = controller.registerDropTarget(STACK, pressed, {
       drawnPlacements: () => placements(600),
     });
-    controller.registerDropTarget(STACK, other, { drawnPlacements: () => placements(300) });
+    controller.registerDropTarget(
+      STACK,
+      other,
+      view === 'unpressed'
+        ? undefined
+        : {
+            drawnPlacements: () => placements(300),
+          },
+    );
+    if (view.startsWith('measurement only')) {
+      off();
+      s.setHints(id('a'), { sizing: { w: 'content' } });
+      controller.registerNaturalSizeReader(
+        STACK,
+        () => ({ w: 600, h: 200 }),
+        undefined,
+        () => pressed,
+      );
+      if (view === 'measurement only')
+        controller.registerNaturalSizeReader(
+          STACK,
+          () => ({ w: 300, h: 200 }),
+          undefined,
+          () => other,
+        );
+    }
     if (view === 'policy layer') {
       controller.registerDropTarget(STACK, pressed, { acceptPolicy: () => true });
     }
@@ -836,7 +867,12 @@ describe('DragEngine — tear: float', () => {
       controller.registerDropTarget(STACK, () => live, {
         drawnPlacements: () => placements(live === pressed ? 600 : 300),
       });
-    expect(controller.tryBegin(id('a'), { [pointerDragSource]: grip })).toBe(true);
+    expect(
+      controller.tryBegin(
+        id('a'),
+        view === 'unpressed' ? undefined : { [pointerDragSource]: grip },
+      ),
+    ).toBe(true);
     if (view === 'retargeted') {
       controller.updateHoverByPoint(500, 200);
       await vi.waitFor(() => expect(controller.state()?.hover?.accepted).toBe(true));
@@ -845,9 +881,21 @@ describe('DragEngine — tear: float', () => {
     if (view === 'removed') off();
     controller.drop({ x: 500, y: 200 });
     expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({
-      w: view === 'removed' ? 300 : 600,
-      h: 200,
+      w: view === 'unpressed' ? 342 : view === 'removed' ? 300 : 600,
+      h: view === 'unpressed' ? 268 : 200,
     });
+  });
+
+  it('lays out a headless tear in the newest registered frame', () => {
+    const { s, e } = setup();
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      drawnPlacements: () => new Map([[id('a'), { w: 600, h: 200 }]]),
+    });
+    e.addDropTarget(STACK, { bounds: () => ({ ...STACK_BOX, w: 350 }) });
+    e.tryBegin(id('a'));
+    e.drop({ x: 500, y: 200 });
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 342, h: 268 });
   });
 
   it('clears the pressed view if a measurement reader throws during begin', () => {
@@ -941,6 +989,85 @@ describe('DragEngine — tear: float', () => {
     e.drop();
     expect(layout).toHaveBeenCalledTimes(2);
     expect(s.truth.getNode(source)?.hints?.preferredSize).toEqual({ w: 210, h: 80 });
+  });
+
+  it('refreshes a collapse-dependent tear verdict when local coordinates scroll', () => {
+    const destination = id('destination');
+    const empty = id('empty');
+    const source = id('a');
+    let localX = 20;
+    const store = new Store({
+      collapsePolicy: ({ id, drag }) =>
+        id === empty ? { extent: drag?.accepts(ROOT) ? 80 : 0 } : undefined,
+    });
+    const desktop = {
+      ...desktopStrategy(),
+      canAccept: (items: LayoutItem[]) =>
+        Number(items.find(({ id }) => id === source)?.placement?.x) < 100,
+    };
+    const { e } = setup({ store, root: 'desktop', floatStrategy: desktop });
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.registerNode(
+      createNode({
+        id: empty,
+        parentId: destination,
+        container: { strategyId: 'strip', config: {} },
+      }),
+    );
+    store.showNode(destination);
+    store.showNode(empty);
+    e.addDropTarget(ROOT, { bounds: () => ROOT_BOX, contentPoint: () => ({ x: localX, y: 0 }) });
+    e.addDropTarget(destination, {
+      bounds: () => ROOT_BOX,
+      depth: () => 3,
+      acceptPolicy: ({ items }) => items.find(({ id }) => id === empty)?.collapse?.extent === 80,
+    });
+    e.tryBegin(source);
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ targetId: destination, accepted: true });
+
+    localX = 120;
+    e.updateHoverByPoint(500, 200);
+    expect(e.state()?.hover).toMatchObject({ targetId: destination, accepted: false });
+  });
+
+  it('recomputes the tear body when strategies share a method and differ by receiver', () => {
+    class Tabs {
+      readonly name = stackStrategy.name;
+      readonly arranges = stackStrategy.arranges;
+
+      constructor(private readonly header: number) {}
+
+      layout(input: Parameters<typeof stackStrategy.layout>[0]) {
+        return stackStrategy.layout({
+          ...input,
+          options: { ...input.options, headerSize: this.header },
+        });
+      }
+    }
+
+    const { s } = setup();
+    const first = new Tabs(24);
+    const second = new Tabs(64);
+    const engine = new DragEngine(s, {
+      getStrategy: (name) =>
+        name === 'first'
+          ? (first as never)
+          : name === 'second'
+            ? (second as never)
+            : (STRATEGIES[name] as never),
+    });
+    s.setStrategy(STACK, 'first');
+    engine.addDropTarget(ROOT, { bounds: () => ROOT_BOX });
+    engine.addDropTarget(STACK, { bounds: () => STACK_BOX });
+    expect(engine.tryBegin(id('a'))).toBe(true);
+    engine.updateHoverByPoint(500, 200);
+
+    s.setStrategy(STACK, 'second');
+    engine.drop();
+    expect(s.truth.getNode(id('a'))?.hints?.preferredSize).toEqual({ w: 192, h: 228 });
   });
 
   it('uses the current configured size for cursorless admission and release', () => {
@@ -1277,6 +1404,28 @@ describe('DragEngine — docking back', () => {
     env.e.drop();
     return env;
   }
+
+  it('clears the fixed cell when an insert docks a float at its existing index', () => {
+    const { s, e } = setup({
+      stackStrategyId: 'floating-stack',
+      stackConfig: { inner: { tear: 'float' } },
+    });
+    const source = id('b');
+    s.patchPlacement(source, { floating: true, cell: { col: 3, row: 2 } });
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      depth: () => 2,
+      getInsertionIndex: () => 2,
+    });
+    expect(e.tryBegin(source)).toBe(true);
+    e.updateHoverByPoint(150, 100);
+    expect(e.state()?.hover?.accepted).toBe(true);
+    e.drop();
+
+    expect(s.getNode(STACK)?.container?.childOrder).toEqual(['a', 'b']);
+    expect(s.getPlacement(source)).not.toHaveProperty('floating');
+    expect(s.getPlacement(source)).not.toHaveProperty('cell');
+  });
 
   it('a floating child dropped on a tear stack docks as a tab and stops floating', () => {
     const { s, e } = torn();

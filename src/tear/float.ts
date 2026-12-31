@@ -33,7 +33,7 @@ import {
   measuredSize,
 } from './hosts.js';
 import { floatWrittenKeys, unzoomedItem, withoutZoom } from './metadata.js';
-import type { AnyStrategy, FloatInput, Measure } from './types.js';
+import type { AnyStrategy, DragFloatInput, FloatInput, Measure } from './types.js';
 
 /**
  * Move `id` into `parentId` as a floating child with its top-left corner at
@@ -52,6 +52,17 @@ export function floatNode(
   id: NodeId,
   parentId: NodeId,
   input: FloatInput,
+  opts?: MutateOptions,
+): void {
+  floatNodeWithDrag(store, strategy, id, parentId, input, opts);
+}
+
+export function floatNodeWithDrag(
+  store: Store,
+  strategy: AnyStrategy,
+  id: NodeId,
+  parentId: NodeId,
+  input: DragFloatInput,
   opts?: MutateOptions,
 ): void {
   store = backingStore(store);
@@ -101,7 +112,10 @@ export function floatNode(
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
   const destination = floatLayoutContext(store, parent, strategy, input.naturalSizeOf);
-  const ctx = { ...destination, drag: input.drag ?? destination.drag };
+  const ctx = {
+    ...destination,
+    drag: input.drag === undefined ? destination.drag : (input.drag ?? undefined),
+  };
   const viewport = input.container ?? floatViewport(store, parent, strategy);
 
   store.transact(() => {
@@ -182,7 +196,7 @@ function evaluateFloatPlacement(
   strategy: AnyStrategy,
   id: NodeId,
   parentId: NodeId,
-  input: FloatInput,
+  input: Pick<FloatInput, 'at' | 'from' | 'items' | 'size'>,
   projected: LayoutItem[],
   originalParent: NodeId,
   measured: Measure,

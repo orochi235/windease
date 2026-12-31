@@ -1,9 +1,8 @@
 import type { NodeId } from '../../../node.js';
-import { sameConfig } from '../../../same-config.js';
 import { coreOf } from '../../../store/core.js';
 import { trace } from '../../../trace.js';
 import { type DropPlan, planDrop } from '../commit/plan.js';
-import { tearStrategyFor } from '../tree.js';
+import { sameDropStrategy, tearStrategyFor } from '../tree.js';
 import type { DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, sameSite, siteFor } from './site.js';
 
@@ -38,7 +37,7 @@ export function plannedDrop(
   const treeChanged = version !== core?.version || journalSize !== core?.journal.size;
   if (plan.kind === 'tear') {
     const currentStrategy = tearStrategyFor(world, draggingId, site.targetId);
-    if (!sameConfig(currentStrategy, plan.strategy)) return undefined;
+    if (!sameDropStrategy(currentStrategy, plan.strategy)) return undefined;
     if (!treeChanged) return { plan, site };
   }
   const current = siteFor(world, draggingId, drop);

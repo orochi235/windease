@@ -43,6 +43,74 @@ function setup(strategyId = 'strip') {
 }
 
 describe('live drop admission', () => {
+  it('counts a visible incumbent before a landing hook hides it', () => {
+    const store = setup();
+    store.updateContainerConfig(zone, { accepts: { max: 0 } });
+    const host = new ContainerHost(
+      store,
+      zone,
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            land: ({ state }: Parameters<NonNullable<typeof stripStrategy.land>>[0]) => {
+              store.hideNode(onto);
+              return state;
+            },
+          } as never,
+        ],
+      ]),
+      { includeChild: (child) => child.lifecycle.state === 'visible' },
+    );
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, { bounds: () => bounds });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.truth.getParent(pane)?.id).toBe(zone);
+    expect(store.truth.getNode(onto)?.lifecycle.state).toBe('hidden');
+    host.destroy();
+  });
+
+  it('counts from the tree left by the release resolver', () => {
+    const store = setup();
+    store.updateContainerConfig(zone, { accepts: { max: 0 } });
+    let resolveRelease = false;
+    const host = new ContainerHost(
+      store,
+      zone,
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            land: ({ state }: Parameters<NonNullable<typeof stripStrategy.land>>[0]) => {
+              store.hideNode(onto);
+              return state;
+            },
+          } as never,
+        ],
+      ]),
+    );
+    const engine = new DragEngine(store);
+    engine.addDropTarget(zone, {
+      bounds: () => bounds,
+      getInsertionIndex: () => {
+        if (resolveRelease && coreOf(store).transaction) store.hideNode(onto);
+        return 0;
+      },
+    });
+    engine.tryBegin(pane);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    resolveRelease = true;
+    engine.drop();
+    expect(store.truth.getParent(pane)?.id).toBe(other);
+    host.destroy();
+  });
+
   it('publishes changed placement from a tracked landing input at rest', () => {
     const store = setup();
     let col = 1;

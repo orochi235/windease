@@ -1,6 +1,7 @@
 import { childSlotProjection } from '../../../child-slot-projection.js';
 import { drawnContainerState, focusLayoutInputs } from '../../../focus/strategy-visibility.js';
 import type { GeometrySource } from '../../../focus/types.js';
+import { liveMachine, type Machine, viewOf } from '../../../fsm.js';
 import {
   layoutContextOf,
   layoutInput,
@@ -16,7 +17,7 @@ import { coreOf } from '../../../store/core.js';
 import type { Store } from '../../../store/index.js';
 import { askPolicy } from '../../../store/transaction.js';
 import { recordTrialInputOnce, runTrial } from '../../../store/trial.js';
-import { ProjectedView, type TruthView } from '../../../store/view.js';
+import { TrialTruth, type TruthView } from '../../../store/view.js';
 import { strategyStateFor } from '../../../strategy-state.js';
 import { holdMeasured } from '../../../tear.js';
 import { trace } from '../../../trace.js';
@@ -25,7 +26,7 @@ import { traceReject } from '../../reject-trace.js';
 import { applyDrop, type DropApplyWorld, type DropChecks } from '../commit/apply.js';
 import { type DropPlan, insertPlan } from '../commit/plan.js';
 import { effectiveTarget } from '../targets.js';
-import { dropStrategyAt, isWithin } from '../tree.js';
+import { dropStrategyAt, isWithin, sameDropStrategy } from '../tree.js';
 import type { AcceptItem, AcceptPolicy, DropCandidate, DropWorld } from '../types.js';
 import { type DropSite, promotedMeasurement, targetOpen } from './site.js';
 
@@ -87,8 +88,7 @@ function countsChild(
   );
   return (child: Node) => {
     if (child.id === draggingId) return true;
-    const record = filterRecord(child);
-    return record !== undefined && includeChild(record) !== false;
+    return includeChild(filterRecord(child) ?? child) !== false;
   };
 }
 
@@ -115,54 +115,53 @@ function promotedChild(store: Store, parentId: NodeId, { promoted }: Pick<DropSi
   }
 }
 
-function siteNode(store: Store, id: NodeId, site: DropSite): Node | undefined {
-  const node = store.truth.getNode(id);
-  const lifecycle = id === site.targetId ? site.targetLifecycle : site.originalHover?.lifecycle;
-  return !lifecycle || node?.lifecycle === lifecycle ? node : undefined;
-}
-
 function countItems(
   { store, before }: PolicyWorld,
-  parentId: NodeId,
+  admission: Admission,
   draggingId: NodeId,
   site: DropSite,
 ): number {
-  const parent = siteNode(store, parentId, site);
-  return parent
+  const { id, current } = admission;
+  return current
     ? countRow(
         store,
         store.truth,
-        parent,
+        current,
         draggingId,
-        (child) => store.truth.stateOf(child.lifecycle) === 'visible',
+        (child) => child.lifecycle.state === 'visible',
         before,
       )
-    : Number(promotedChild(store, parentId, site) !== undefined);
+    : Number(promotedChild(store, id, site) !== undefined);
 }
 
 /** The tree before the write, built only for a filter or a count that needs it. */
 function rowsBefore(store: Store, draggingId: NodeId, start: number) {
-  const { journal, nodes } = coreOf(store);
-  let view: ProjectedView | undefined;
-  const tree = (): ProjectedView => {
+  const core = coreOf(store);
+  const { journal, nodes, rootIds, focusedId } = core;
+  let view: TrialTruth | undefined;
+  const tree = (): TrialTruth => {
     if (!view) {
-      const replaced = new Map(journal.replaced(nodes, start));
-      view = new ProjectedView(store.truth, (key) =>
-        replaced.has(key) ? replaced.get(key) : nodes.get(key),
-      );
+      const written = new Map<NodeId, Node | undefined>();
+      for (const [id, prior] of journal.replaced(nodes, start))
+        if (!written.has(id)) written.set(id, prior);
+      const machines = new Map<object, Machine<string, string>>();
+      for (const [machine, state] of journal.previousStates(start))
+        if (!machines.has(machine))
+          machines.set(machine, viewOf(machine as Machine<string, string>, state));
+      view = new TrialTruth(core, { written, machines, rootIds, focusedId, fresh: [] });
     }
     return view;
   };
-  const count = (id: NodeId): number => {
+  const count = ({ id, lifecycle }: Admission): number => {
     const view = tree();
     const parent = view.getNode(id);
-    if (!parent?.container) return 0;
+    if (!parent?.container || liveMachine(parent.lifecycle) !== lifecycle) return 0;
     return countRow(
       store,
       view,
       parent,
       draggingId,
-      (child) => journal.stateBefore(child.lifecycle, start) === 'visible',
+      (child) => child.lifecycle.state === 'visible',
     );
   };
   return { tree, count };
@@ -179,7 +178,8 @@ export function redirectedTo(
   const wrapperId = plan.kind === 'stack' || plan.kind === 'split' ? plan.wrapperId : undefined;
   const wrapped = wrapperId !== undefined && isWithin({ store }, draggingId, wrapperId);
   const settledId = store.truth.getParent(wrapped ? wrapperId : draggingId)?.id;
-  if (settledId === targetId) return undefined;
+  if (settledId === targetId && store.truth.getNode(targetId)?.lifecycle === site.targetLifecycle)
+    return undefined;
   const tookSlot = wrapped || promoted?.id === draggingId;
   return tookSlot &&
     settledId === outerId &&
@@ -200,51 +200,124 @@ export function sourceSettled(
   return false;
 }
 
-/** Ask the container a `land` hook sent the source to, as if it had been dropped there. */
-function admitsRedirect(
+type Admission = {
+  id: NodeId;
+  lifecycle: Node['lifecycle'];
+  original: ContainerCap;
+  current: Node | undefined;
+  strategy: ReturnType<typeof dropStrategyAt>;
+  policy: AcceptPolicy | undefined;
+  role: 'target' | 'hovered' | 'settled';
+  beforeCount?: number;
+};
+
+function admitsDrop(
   world: PolicyWorld,
   draggingId: NodeId,
+  drop: DropCandidate,
   site: DropSite,
   plan: DropPlan,
+  start: number,
   acceptPolicyFor: (id: NodeId) => AcceptPolicy | undefined,
 ): boolean {
   const { store } = world;
+  if (!sourceSettled(world, draggingId, site)) return false;
+  const before = rowsBefore(store, draggingId, start);
+  const checked = { ...world, before };
+  const currentAt = (id: NodeId, lifecycle: Node['lifecycle']) => {
+    const node = store.truth.getNode(id);
+    return node?.lifecycle === lifecycle ? node : undefined;
+  };
+  const strategyFor = (node: Node, role: Admission['role']) => {
+    const strategy = dropStrategyAt(world, node);
+    recordTrialInputOnce(
+      store,
+      `drop-strategy:${role}:${node.id}`,
+      () => () => sameDropStrategy(dropStrategyAt(world, node), strategy),
+    );
+    return strategy;
+  };
+  const target: Admission = {
+    id: site.targetId,
+    lifecycle: site.targetLifecycle,
+    original: site.originalTarget,
+    current: currentAt(site.targetId, site.targetLifecycle),
+    strategy: site.originalStrategy,
+    policy: site.originalPolicy,
+    role: 'target',
+  };
+  // Coordinate writes need their destination. Inserts can promote their arrival.
+  if (!target.current?.container && (plan.kind === 'tear' || plan.kind === 'cell')) {
+    traceReject(world.rejectTraces, target.id, 'the drop dissolves its destination');
+    return false;
+  }
+  const admissions = [target];
+  const hover = site.originalHover;
+  if (hover) {
+    const { node, policy } = hover;
+    admissions.push({
+      id: node.id,
+      lifecycle: node.lifecycle,
+      original: node.container,
+      current: currentAt(node.id, node.lifecycle),
+      strategy: strategyFor(node, 'hovered'),
+      policy,
+      role: 'hovered',
+    });
+  }
   const settledId = redirectedTo(store, draggingId, site, plan);
   const settled = settledId === undefined ? undefined : store.truth.getNode(settledId);
-  if (settledId === undefined || !settled?.container) return true;
-  trace('dnd', `drop: ${draggingId} → ${site.targetId} redirected to ${settledId}`);
-  const acceptPolicy = acceptPolicyFor(settledId);
-  return (
-    targetOpen(world, settledId) &&
-    admitsTarget(
-      world,
-      draggingId,
-      settledId,
-      settled.container,
-      {
-        ...site,
-        targetId: settledId,
-        targetLifecycle: settled.lifecycle,
-        hoveredId: settledId,
-        withinParent: site.sourceParentId === settledId,
-        originalTarget: settled.container,
-        originalPolicy: acceptPolicy,
-      },
-      acceptPolicy,
-      { targetId: settledId },
-      plan.kind,
+  if (
+    settled?.container &&
+    !admissions.some(({ id, lifecycle }) => id === settled.id && lifecycle === settled.lifecycle)
+  ) {
+    const old = before.tree().getNode(settled.id);
+    const existing =
+      old?.container && liveMachine(old.lifecycle) === settled.lifecycle ? old : undefined;
+    if (!targetOpen(world, settled.id, existing ? before.tree() : store.truth)) return false;
+    const original = existing ?? settled;
+    trace('dnd', `drop: ${draggingId} → ${site.targetId} redirected to ${settled.id}`);
+    admissions.push({
+      id: settled.id,
+      lifecycle: settled.lifecycle,
+      original: original.container!,
+      current: settled,
+      strategy: strategyFor(original, 'settled'),
+      policy: acceptPolicyFor(settled.id),
+      role: 'settled',
+    });
+  }
+  const tear = drop.tear === true;
+  for (const admission of admissions) {
+    if (
+      !acceptsConfigAdmits({
+        traced: world.rejectTraces,
+        targetId: admission.id,
+        draggingId,
+        sourceKind: site.sourceKind,
+        accepts: strategyOptions(admission.original.config).accepts,
+        countBefore: () => (admission.beforeCount ??= before.count(admission)),
+        prospectiveCount: () => countItems(checked, admission, draggingId, site),
+        tear: tear && admission.role !== 'settled',
+      })
     )
-  );
+      return false;
+  }
+  // The hovered policy has first say on the request it handed to its descendant.
+  const hovered = hover && admissions[1];
+  if (hovered && !admitsTarget(checked, draggingId, hovered, site, drop)) return false;
+  for (const admission of admissions) {
+    if (admission !== hovered && !admitsTarget(checked, draggingId, admission, site, drop))
+      return false;
+  }
+  return true;
 }
 
 export function applyWorldOf(world: DropWorld): DropApplyWorld {
   return { ...world, orderControlFor: (id) => world.orderControls.get(id) };
 }
 
-/**
- * Ask the target's policies, the hovered ancestor's, and those of a container a
- * `land` hook sent the source to, about the tree the drop left.
- */
+/** Ask every distinct container involved in the drop about the tree it leaves. */
 export function admitsOutcome(
   world: DropWorld & PolicyWorld,
   draggingId: NodeId,
@@ -253,64 +326,13 @@ export function admitsOutcome(
   plan: DropPlan,
   start: number,
 ): boolean {
-  const { store } = world;
-  if (!sourceSettled(world, draggingId, site)) return false;
-  const measured = { ...world, before: rowsBefore(store, draggingId, start) };
-  const { targetId, hoveredId } = site;
-  const container = siteNode(store, targetId, site)?.container;
-  const tear = drop.tear === true;
-  const redirectedVerdict =
-    hoveredId === targetId
-      ? undefined
-      : () => {
-          const hovered = site.originalHover;
-          if (!hovered) return false;
-          const options = strategyOptions(hovered.container.config);
-          let items: AcceptItem[] | undefined;
-          const prospective = () =>
-            (items ??= itemsIn(measured, hoveredId, draggingId, site, tear));
-          if (
-            !acceptsConfigAdmits({
-              traced: world.rejectTraces,
-              targetId: hoveredId,
-              draggingId,
-              sourceKind: site.sourceKind,
-              accepts: options.accepts,
-              countBefore: () => measured.before.count(hoveredId),
-              prospectiveCount: () => countItems(measured, hoveredId, draggingId, site),
-              tear,
-            })
-          )
-            return false;
-          const policy = hovered.policy;
-          return (
-            policy &&
-            policyVerdict(store, policy, hoveredId, {
-              items: prospective(),
-              options,
-              sourceId: draggingId,
-            })
-          );
-        };
   const acceptPolicyFor = (id: NodeId) => {
     const current = () => effectiveTarget(world.dropTargets.get(id));
     const target = current();
-    recordTrialInputOnce(store, `drop-policy:${id}`, () => () => current() === target);
+    recordTrialInputOnce(world.store, `drop-policy:${id}`, () => () => current() === target);
     return target?.acceptPolicy;
   };
-  return (
-    admitsTarget(
-      measured,
-      draggingId,
-      targetId,
-      container,
-      site,
-      site.originalPolicy,
-      drop,
-      plan.kind,
-      redirectedVerdict,
-    ) && admitsRedirect(measured, draggingId, site, plan, acceptPolicyFor)
-  );
+  return admitsDrop(world, draggingId, drop, site, plan, start, acceptPolicyFor);
 }
 
 /** What a keyboard move is tried and committed in. */
@@ -492,10 +514,7 @@ export function reparentChecks(
       return true;
     },
     admits: (plan, start, hostHandoff) => {
-      const checked = { ...measured, before: rowsBefore(store, source, start) };
       const settledTarget = store.truth.getNode(parent);
-      const container =
-        settledTarget?.lifecycle === target?.lifecycle ? settledTarget?.container : undefined;
       if (!target || !originalTarget || !moving || sourceParentId === undefined) return false;
       const focused = store.truth.focusedId;
       if (
@@ -544,20 +563,7 @@ export function reparentChecks(
         withinParent: sourceParentId === parent,
         structural: false,
       };
-      return (
-        sourceSettled(checked, source, site) &&
-        admitsTarget(
-          checked,
-          source,
-          parent,
-          container,
-          site,
-          acceptPolicy,
-          { targetId: parent },
-          plan.kind,
-        ) &&
-        admitsRedirect(checked, source, site, plan, acceptPolicyFor)
-      );
+      return admitsDrop(measured, source, { targetId: parent }, site, plan, start, acceptPolicyFor);
     },
   };
 }
@@ -565,14 +571,15 @@ export function reparentChecks(
 /** The target's visible children as the drop left them, measured where each was mounted. */
 function itemsIn(
   world: PolicyWorld,
-  parentId: NodeId,
+  admission: Admission,
   draggingId: NodeId,
   site: DropSite,
   tear: boolean,
 ): AcceptItem[] {
   const { store } = world;
-  const parent = siteNode(store, parentId, site);
-  const incumbent = site.incumbent?.membership?.parentId === parentId ? site.incumbent : undefined;
+  const { id: parentId, current: parent } = admission;
+  const incumbent = site.incumbent;
+  const incumbentParent = incumbent?.membership?.parentId;
   const wrapper = incumbent && store.truth.getParent(incumbent.id);
   const measure = (id: NodeId) => {
     const arriving = id === draggingId;
@@ -580,12 +587,12 @@ function itemsIn(
     return (
       world.naturalSizeOf?.(arriving ? site.sourceParentId : parentId, id) ??
       (promoted && world.naturalSizeOf?.(promoted.parent, id)) ??
-      (incumbent && wrapper?.id === id
+      (incumbent && incumbentParent !== undefined && wrapper?.id === id
         ? wrapperSlotNaturalSize(
             store,
             wrapper,
             incumbent,
-            world.naturalSizeOf?.(parentId, incumbent.id),
+            world.naturalSizeOf?.(incumbentParent, incumbent.id),
           )
         : undefined)
     );
@@ -635,97 +642,62 @@ function itemsIn(
 function admitsTarget(
   world: PolicyWorld,
   draggingId: NodeId,
-  targetId: NodeId,
-  current: ContainerCap | undefined,
+  admission: Admission,
   site: DropSite,
-  acceptPolicy: AcceptPolicy | undefined,
   drop: DropCandidate,
-  kind: DropPlan['kind'],
-  redirectedVerdict?: () => boolean | undefined,
 ): boolean {
   const { store } = world;
-  // Coordinate writes need their destination. Inserts can promote their arrival.
-  if (!current && (kind === 'tear' || kind === 'cell')) {
-    traceReject(world.rejectTraces, targetId, 'the drop dissolves its destination');
-    return false;
-  }
-  const container = current ?? site.originalTarget;
-  const { withinParent, structural } = site;
-  const options = strategyOptions(container.config);
-  const tear = drop.tear === true;
-  // Build the child list at most once, only when a policy needs it.
+  const { id, original, policy, strategy, role } = admission;
+  const options = strategyOptions(original.config);
+  const tear = drop.tear === true && role !== 'settled';
   let items: AcceptItem[] | undefined;
-  const prospective = (): AcceptItem[] =>
-    (items ??= itemsIn(world, targetId, draggingId, site, tear));
-
-  if (
-    !acceptsConfigAdmits({
-      traced: world.rejectTraces,
-      targetId,
-      draggingId,
-      sourceKind: site.sourceKind,
-      accepts: strategyOptions(site.originalTarget.config).accepts,
-      countBefore: () => world.before?.count(targetId) ?? 0,
-      prospectiveCount: () => countItems(world, targetId, draggingId, site),
-      tear,
-    })
-  ) {
-    return false;
-  }
-  const hovered = redirectedVerdict?.();
+  const prospective = () => (items ??= itemsIn(world, admission, draggingId, site, tear));
   const verdict =
-    hovered === false || !acceptPolicy
-      ? undefined
-      : policyVerdict(store, acceptPolicy, targetId, {
-          items: prospective(),
-          options,
-          sourceId: draggingId,
-        });
-  if (hovered === false || verdict === false) {
-    traceReject(world.rejectTraces, targetId, 'acceptPolicy said no');
+    policy &&
+    policyVerdict(store, policy, id, {
+      items: prospective(),
+      options,
+      sourceId: draggingId,
+    });
+  if (verdict === false) {
+    traceReject(world.rejectTraces, id, 'acceptPolicy said no');
     return false;
   }
-  const override = verdict === true;
-  const target = siteNode(store, targetId, site);
-  const strategy = target ? dropStrategyAt(world, target) : site.originalStrategy;
-  if (target)
-    recordTrialInputOnce(
-      store,
-      `drop-strategy:${targetId}`,
-      () => () => dropStrategyAt(world, target) === strategy,
-    );
+  if (verdict === true) {
+    if (strategy?.canAccept)
+      trace('dnd', `checkAccept ${id}: acceptPolicy overrode ${strategy.name}.canAccept`);
+    return true;
+  }
+  if (!strategy?.canAccept) return true;
+  const reorder =
+    role === 'hovered'
+      ? prospective().length <= (admission.beforeCount ?? world.before?.count(admission) ?? 0)
+      : site.sourceParentId === id && site.sourceParentLifecycle === admission.lifecycle;
   if (
-    !override &&
-    (!withinParent ||
-      drop.intent?.kind === 'cell' ||
-      drop.intent?.kind === 'stack' ||
-      drop.intent === undefined ||
-      drop.intent.kind === 'insert' ||
-      drop.asked !== undefined ||
-      structural) &&
-    strategy?.canAccept
-  ) {
-    const items = prospective();
-    if (
-      !strategy.canAccept(items, options, {
-        state: strategyStateFor(container, strategy, items, options),
-        sourceId: draggingId,
-        reorder: withinParent,
-      })
-    ) {
-      traceReject(
-        world.rejectTraces,
-        targetId,
-        `strategy ${strategy.name}.canAccept said no for ${items.length} items`,
-      );
-      return false;
-    }
-  }
-  if (override && strategy?.canAccept) {
-    trace('dnd', `checkAccept ${targetId}: acceptPolicy overrode ${strategy.name}.canAccept`);
-  }
-
-  return true;
+    role === 'target' &&
+    reorder &&
+    drop.intent?.kind === 'split' &&
+    drop.asked === undefined &&
+    !site.structural
+  )
+    return true;
+  const children = prospective();
+  const current = admission.current?.container;
+  const state = current?.strategyId === original.strategyId ? current : original;
+  if (
+    strategy.canAccept(children, options, {
+      state: strategyStateFor(state, strategy, children, options),
+      sourceId: draggingId,
+      reorder,
+    })
+  )
+    return true;
+  traceReject(
+    world.rejectTraces,
+    id,
+    `strategy ${strategy.name}.canAccept said no for ${children.length} items`,
+  );
+  return false;
 }
 
 function policyVerdict(

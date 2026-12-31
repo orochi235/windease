@@ -11,6 +11,9 @@ import { pageInnerStrategy } from '../../layout/page.js';
 import { layoutContextOf, layoutItem } from '../../layout-node-adapter.js';
 import type { LayoutStrategy } from '../../layout-types.js';
 import type { Node, NodeId } from '../../node.js';
+
+export { sameConfig as sameDropStrategy } from '../../same-config.js';
+
 import { STACK_STRATEGY_ID } from '../../store/options.js';
 import { dockingInto, holdsFloat } from '../../tear/metadata.js';
 import { floatAncestor } from '../../tear.js';

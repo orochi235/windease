@@ -8,6 +8,15 @@ import type { ChildPoints, DropCandidate, DropTarget, DropWorld } from './types.
 
 const POINT_PENDING = Symbol();
 
+type TargetLayer = { target: DropTarget; identity: object };
+
+const scrollOwners = new WeakMap<DropTarget, object>();
+
+/** The registration that supplied the resolved scroller, stable across updates. */
+export function scrollOwner(target: DropTarget): object | undefined {
+  return scrollOwners.get(target);
+}
+
 const effectiveTargets = new WeakMap<DropTarget, () => DropTarget | undefined>();
 
 /** The registration currently supplying a merged target's fields. */
@@ -22,13 +31,17 @@ export function effectiveTarget(target: DropTarget | undefined): DropTarget | un
  * each field it leaves out answered by the one before. Null when none remain.
  */
 export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
-  if (layers.length === 0) return null;
-  if (!layers.some((layer) => layer.present)) return mergeAvailableLayers(layers);
+  return mergedRegistrations(layers.map((target) => ({ target, identity: target })));
+}
 
-  let available: DropTarget[] = [];
+export function mergedRegistrations(layers: readonly TargetLayer[]): DropTarget | null {
+  if (layers.length === 0) return null;
+  if (!layers.some(({ target }) => target.present)) return mergeAvailableLayers(layers);
+
+  let available: TargetLayer[] = [];
   let merged: DropTarget | undefined;
   const current = () => {
-    const next = layers.filter((layer) => layer.present?.() ?? true);
+    const next = layers.filter(({ target }) => target.present?.() ?? true);
     if (
       next.length !== available.length ||
       next.some((layer, index) => layer !== available[index])
@@ -92,10 +105,12 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   return target as DropTarget;
 }
 
-function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
+function mergeAvailableLayers(layers: readonly TargetLayer[]): DropTarget {
   const merged: Record<string, unknown> = {};
   let cedesWithResolver = false;
-  for (const layer of layers) {
+  let scrollIdentity: object | undefined;
+  for (const { target: layer, identity } of layers) {
+    if (layer.scroll !== undefined) scrollIdentity = identity;
     // A bounds registration owns the geometry of its box.
     if (layer.bounds !== undefined) {
       delete merged.mayContain;
@@ -106,6 +121,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
       delete merged.layoutExtent;
       delete merged.scale;
       delete merged.childPoints;
+      delete merged.drawnPlacements;
     }
     // Where a drop lands is one question with two forms of answer; a layer
     // that gives either replaces both.
@@ -141,7 +157,9 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
         merged[key] = typeof value === 'function' ? value.bind(layer) : value;
     }
   }
-  return merged as unknown as DropTarget;
+  const target = merged as unknown as DropTarget;
+  if (scrollIdentity) scrollOwners.set(target, scrollIdentity);
+  return target;
 }
 
 function contains(r: ScreenRectInput, { x, y }: ScreenPoint): boolean {

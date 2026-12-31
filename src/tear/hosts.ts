@@ -76,23 +76,64 @@ export interface DragMeasurements {
   read: (id: NodeId) => Size | undefined;
 }
 
-/** One entry for each drag in flight on the store, oldest first. */
-const dragMeasurements = new WeakMap<Store, DragMeasurements[]>();
+interface MeasurementPreferences {
+  /** Active source views in drag order, oldest first. */
+  views: DragMeasurements[];
+  /** Undefined uses the active views. Null uses ordinary host measurements. */
+  scope: DragMeasurements | null | undefined;
+}
+
+const dragMeasurements = new WeakMap<Store, MeasurementPreferences>();
+
+function measurementPreferences(store: Store): MeasurementPreferences {
+  const existing = dragMeasurements.get(store);
+  if (existing) return existing;
+  const preferences: MeasurementPreferences = { views: [], scope: undefined };
+  dragMeasurements.set(store, preferences);
+  return preferences;
+}
+
+function releaseEmptyPreferences(store: Store, preferences: MeasurementPreferences): void {
+  if (preferences.views.length === 0 && preferences.scope === undefined)
+    dragMeasurements.delete(store);
+}
 
 /** @internal Prefer the source view’s measurements for the lifetime of its drag. Of two drags
  *  out of one parent, each answers for the pane it carries and the newer for any other. */
 export function preferDragMeasurements(store: Store, preferred: DragMeasurements): () => void {
-  dragMeasurements.set(store, [...(dragMeasurements.get(store) ?? []), preferred]);
+  const preferences = measurementPreferences(store);
+  preferences.views.push(preferred);
   return () => {
-    const rest = dragMeasurements.get(store)?.filter((entry) => entry !== preferred) ?? [];
-    if (rest.length > 0) dragMeasurements.set(store, rest);
-    else dragMeasurements.delete(store);
+    if (dragMeasurements.get(store) !== preferences) return;
+    preferences.views = preferences.views.filter((entry) => entry !== preferred);
+    releaseEmptyPreferences(store, preferences);
   };
 }
 
+/** Scope nested layout reads to the drag that owns the probe. */
+export function withDragMeasurements<T>(
+  store: Store,
+  view: DragMeasurements | undefined,
+  read: () => T,
+): T {
+  const preferences = measurementPreferences(store);
+  const previous = preferences.scope;
+  preferences.scope = view ?? null;
+  try {
+    return read();
+  } finally {
+    preferences.scope = previous;
+    releaseEmptyPreferences(store, preferences);
+  }
+}
+
 function dragMeasuredSize(store: Store, parentId: NodeId, id: NodeId): Size | undefined {
+  const preferences = dragMeasurements.get(store);
+  if (!preferences) return undefined;
+  const scoped = preferences.scope;
+  if (scoped !== undefined) return scoped?.parentId === parentId ? scoped.read(id) : undefined;
   let newest: Size | undefined;
-  for (const entry of dragMeasurements.get(store) ?? []) {
+  for (const entry of preferences.views) {
     const size = entry.parentId === parentId ? entry.read(id) : undefined;
     if (size && entry.source === id) return size;
     newest = size ?? newest;
@@ -109,7 +150,18 @@ export function measuredSize(
   supplied?: MeasureIn,
 ): Size | undefined {
   return (
-    dragMeasuredSize(store, parentId, id) ??
+    dragMeasuredSize(store, parentId, id) ?? ordinaryMeasuredSize(store, parentId, id, supplied)
+  );
+}
+
+/** Measure from the host or caller outside any drag preference. */
+export function ordinaryMeasuredSize(
+  store: Store,
+  parentId: NodeId,
+  id: NodeId,
+  supplied?: MeasureIn,
+): Size | undefined {
+  return (
     supplied?.(parentId, id) ??
     naturalSizeFromHosts(store, parentId, id) ??
     notedNaturalSizes(store, parentId)?.get(id)
