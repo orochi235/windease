@@ -91,13 +91,15 @@ function expectPackLayout(
   expect(result.unplaced ?? []).toEqual(order.filter((id) => !result.placements.has(id)));
   expect(crowded(result.placements, options.gap ?? 0)).toEqual([]);
   const rotates = options.rotate === true;
+  const pockets = options.pocket !== undefined;
   if (rotates) expect(result.channels?.size).toBe(result.placements.size);
-  else if (options.pocket === undefined) expect(result.channels).toBeUndefined();
-  else {
-    for (const [id, channels] of result.channels ?? []) {
-      expect(result.placements.has(id)).toBe(true);
-      expect(channels).toEqual({ pocket: 1 });
-    }
+  if (!rotates && !pockets) expect(result.channels).toBeUndefined();
+  for (const [id, channels] of result.channels ?? []) {
+    expect(result.placements.has(id)).toBe(true);
+    expect(channels).toStrictEqual({
+      ...(rotates ? { rotation: channels.rotation } : {}),
+      ...(pockets && (!rotates || Object.hasOwn(channels, 'pocket')) ? { pocket: 1 } : {}),
+    });
   }
   const sizes = new Map(
     items.map(({ id, natural, hints }) => [id, natural ?? hints?.preferredSize]),
