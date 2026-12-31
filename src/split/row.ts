@@ -75,7 +75,7 @@ export function layOutRow(
   return {
     items: items.map((item) => withStrictFloor(item, limits)),
     layout:
-      shown && slotPanes?.some((id) => !shown.includes(id))
+      shown && slotPanes?.some((id) => !shown.has(id))
         ? { placements: new Map() }
         : strategy.layout(layoutInput(row, context, { container: size, state, options })),
   };
