@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus_2` (4 files, 1016 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D125 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr ledger report focus_2` rewrites this file from the ledger.
+Stopped: D134 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr ledger report focus_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,6 +32,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  15 | codex  |        4 |   1 |       29 |  16 |   4 |       58.9 |   29.9 |    28.1% | $0.58 |    $0.29 |     2.8 |
 |  16 | codex  |        3 |   1 |       30 |  17 |   3 |       75.2 |   45.2 |    28.6% | $0.43 |    $0.29 |     2.3 |
 |  17 | codex  |        4 |   2 |       32 |  19 |   3 |       88.6 |   56.6 |    30.1% | $0.46 |    $0.29 |     1.9 |
+|  18 | codex  |        4 |   4 |       36 |  23 |   3 |      119.3 |   83.3 |    34.3% | $0.56 |    $0.27 |     2.6 |
+|  19 | codex  |        3 |   2 |       38 |  24 |   4 |      106.2 |   68.2 |    34.2% | $0.59 |    $0.27 |     3.1 |
+|  20 | codex  |        4 |   1 |       39 |  23 |   5 |       89.3 |   50.3 |    30.8% | $0.54 |    $0.28 |     3.0 |
+|  21 | codex  |        4 |   2 |       41 |  25 |   4 |      115.4 |   74.4 |    32.0% | $0.47 |    $0.28 |     2.4 |
+|  22 | codex  |        4 |   1 |       42 |  26 |   3 |      149.5 |  107.5 |    31.7% | $0.56 |    $0.28 |     2.8 |
 
 ## Estimates
 
@@ -40,8 +45,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        8 |       12.0 |    4.0 |    28.4% |       – |
-| all sources | Chao2     |        95 |      131 |       17.0 |  136.1 |    31.0% |       – |
+| codex       | Chao2     |         5 |       10 |       26.8 |   16.8 |    34.0% |       – |
+| all sources | Chao2     |       100 |      141 |       22.0 |  162.4 |    31.4% |       – |
 
 ## Defects
 
@@ -181,3 +186,13 @@ Each source's column counts the occasions that found the defect.
 | D130 | Old reorder projections can use a new installation that reused the same strategy ID                                                                           | src/focus/revealed.ts:26 (previousArrangement)                                                                    |    16 |     1 | low      |
 | D131 | A rolled-back operation can erase the last headless measurements                                                                                              | src/focus/strategy-visibility.ts:651 (dropNotedNaturalSizes)                                                      |    17 |     1 | medium   |
 | D132 | A newly shown ancestor can leave its descendants blocked by stale geometry                                                                                    | src/focus/revealed.ts:138 (undrawnGeometry)                                                                       |    17 |     1 | medium   |
+| D133 | A mounted root makes its already-drawn descendants look newly shown                                                                                           | src/focus/revealed.ts:151 (undrawnGeometry)                                                                       |    18 |     4 | medium   |
+| D134 | Outgoing strategy capture omits unmeasured hosts that already answer visibility                                                                               | src/focus/strategy-visibility.ts:688 (captureOutgoingLayouts)                                                     |    18 |     5 | medium   |
+| D135 | Retiring a hosted strategy loses its initial layout state                                                                                                     | src/focus/strategy-visibility.ts:700 (captureOutgoingLayouts)                                                     |    18 |     1 | medium   |
+| D136 | A cached departure projection survives scrolling that changes its answer                                                                                      | src/focus/strategy-visibility.ts:586 (recordedInputs)                                                             |    18 |     1 | medium   |
+| D137 | Reorder announcements use the current render mode to reconstruct the old order                                                                                | src/focus/revealed.ts:43 (previousArrangement)                                                                    |    19 |     3 | medium   |
+| D138 | A captured focus projection stays valid after its mounted strategy is replaced in the registry                                                                | src/focus/strategy-visibility.ts:527 (recordLayoutSource)                                                         |    19 |     1 | medium   |
+| D139 | Reusing a caller-owned page state object can make a cached trial survive a page change                                                                        | src/focus/strategy-visibility.ts:603 (recordedInputs)                                                             |    20 |     1 | medium   |
+| D140 | Drawing with a stable filter can keep a headless tab view rerendering indefinitely                                                                            | src/focus/strategy-visibility.ts:479 (noteHeadlessStrategy)                                                       |    21 |     1 | medium   |
+| D141 | A redraw during a config change can replace the inputs used to compare the old order                                                                          | src/focus/revealed.ts:32 (previousArrangement)                                                                    |    21 |     1 | medium   |
+| D142 | The stale-frame projection can reuse the current frame's visibility answers                                                                                   | src/focus/revealed.ts:90 (DrawnView)                                                                              |    22 |     1 | medium   |

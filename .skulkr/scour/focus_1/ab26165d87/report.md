@@ -5,7 +5,7 @@ Repeated blind reviews of the area `focus_1` (8 files, 1206 lines) at the frozen
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D199 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.42. `skulkr ledger report focus_1` rewrites this file from the ledger.
+Stopped: D212 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report focus_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -40,6 +40,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  23 | codex  |        4 |   1 |       49 |  30 |  10 |       92.0 |   43.0 |    34.7% | $0.71 |    $0.28 |     3.9 |
 |  24 | codex  |        4 |   2 |       51 |  31 |  11 |       92.9 |   41.9 |    34.2% | $0.66 |    $0.29 |     3.6 |
 |  25 | codex  |        5 |   1 |       52 |  31 |  10 |       98.1 |   46.1 |    32.5% | $0.64 |    $0.29 |     3.6 |
+|  26 | codex  |        3 |   3 |       55 |  34 |  10 |      110.6 |   55.6 |    34.6% | $0.73 |    $0.29 |     3.6 |
+|  27 | codex  |        4 |   3 |       58 |  36 |  11 |      114.7 |   56.7 |    35.2% | $0.65 |    $0.29 |     3.3 |
+|  28 | codex  |        5 |   3 |       61 |  38 |  11 |      124.3 |   63.3 |    35.4% | $0.55 |    $0.28 |     2.8 |
+|  29 | codex  |        5 |   1 |       62 |  36 |  14 |      106.7 |   44.7 |    31.8% | $0.63 |    $0.29 |     3.3 |
+|  30 | codex  |        6 |   1 |       63 |  34 |  16 |       97.9 |   34.9 |    28.4% | $0.72 |    $0.29 |     4.4 |
 
 ## Estimates
 
@@ -48,8 +53,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       13 |       19.5 |    6.5 |    24.0% |       – |
-| all sources | Chao2     |       103 |      207 |       25.0 |  178.3 |    31.4% |       – |
+| codex       | Chao2     |         5 |       11 |       11.6 |    0.6 |     6.5% |       – |
+| all sources | Chao2     |       108 |      218 |       30.0 |  162.9 |    30.3% |       – |
 
 ## Defects
 
@@ -266,3 +271,14 @@ Each source's column counts the occasions that found the defect.
 | D207 | An unplaced pane can still serve as the origin for arrow navigation                                                                                             | src/focus/resolve.ts:49 (directional)                                                                             |    24 |     2 | medium   |
 | D208 | F6 cycling ignores explicit child order in a flow container while waiting for fresh geometry                                                                    | src/focus/resolve.ts:168 (cycleOrder)                                                                             |    24 |     1 | medium   |
 | D209 | Reusing a container ID can silence the announcement of a move to a replacement container                                                                        | src/focus/announcer.ts:226 (bindAnnouncer)                                                                        |    25 |     1 | low      |
+| D210 | A stale pane in one root changes cycle order in other roots                                                                                                     | src/focus/resolve.ts:176 (cycleOrder)                                                                             |    26 |     3 | medium   |
+| D211 | Selecting a flowed tab under a mirrored desktop can open the wrong page                                                                                         | src/focus/arrangement.ts:419 (pageStateFor)                                                                       |    26 |     2 | medium   |
+| D212 | Reordering an ancestor can announce focus outside the host scope                                                                                                | src/focus/announcer.ts:330 (announceReorder)                                                                      |    26 |     5 | medium   |
+| D213 | A throwing focus-scope query aborts the deferred move announcements                                                                                             | src/focus/announcer.ts:250 (bindAnnouncer)                                                                        |    27 |     2 | low      |
+| D214 | Hiding and closing the focused pane in one transaction announces only the hide                                                                                  | src/focus/announcer.ts:213 (bindAnnouncer)                                                                        |    27 |     2 | medium   |
+| D215 | Selecting a tab can calculate flowed pages with the pointer in the wrong frame                                                                                  | src/focus/arrangement.ts:447 (pageStateFor)                                                                       |    27 |     2 | low      |
+| D216 | Reorder announcements can count a newly eligible pane in the position and total even though it is explicitly measured as unplaced                               | src/focus/announced-order.ts:127 (projectPeers)                                                                   |    28 |     2 | low      |
+| D217 | Selecting a tab inside a desktop icon pager can open the wrong page                                                                                             | src/focus/arrangement.ts:434 (pageStateFor)                                                                       |    28 |     1 | medium   |
+| D218 | A parent render-mode change overwrites the old layout used in a reorder's before/after comparison                                                               | src/focus/announcer.ts:344 (announceReorder)                                                                      |    28 |     2 | low      |
+| D219 | Cycling with stale measurements can borrow the other host's layout, so the cycle order comes from the wrong view                                                | src/focus/resolve.ts:126 (cyclePlacements)                                                                        |    29 |     1 | medium   |
+| D220 | A rejected pagination trial can make raising an icon write a desktop window rank                                                                                | src/focus/arrangement.ts:150 (desktopStacking)                                                                    |    30 |     1 | low      |

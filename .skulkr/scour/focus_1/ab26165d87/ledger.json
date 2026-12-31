@@ -311,6 +311,66 @@
    "at": "2026-12-30T17:11:10.927Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.7274444,
+   "minutes": 3.555083333333333,
+   "at": "2026-12-31T00:13:28.839Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.650288,
+   "minutes": 3.34795,
+   "at": "2026-12-31T00:16:56.736Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5479629,
+   "minutes": 2.8196166666666667,
+   "at": "2026-12-31T00:19:51.326Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.6335242999999999,
+   "minutes": 3.2535499999999997,
+   "at": "2026-12-31T00:23:09.820Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.7240956000000001,
+   "minutes": 4.355616666666666,
+   "at": "2026-12-31T00:27:36.729Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -5233,6 +5293,270 @@
      25
     ]
    }
+  },
+  {
+   "id": "D210",
+   "claim": "A stale pane in one root changes cycle order in other roots",
+   "where": "src/focus/resolve.ts:176 (cycleOrder)",
+   "severity": "medium",
+   "scenario": "Two side-by-side roots each contain a top and bottom pane. With current geometry, cycling visits both top panes before either bottom pane. Reorder a child in a third root and cycle before that root draws again. The single stale pane switches the entire ring to depth-first traversal, visiting the first root's bottom pane before the second root's top pane even though all four boxes are current and unchanged.",
+   "size": "design",
+   "cause": "global fallback replaces spatial sorting with subtree traversal",
+   "confidence": "sure",
+   "recurs": "D200",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     26,
+     28,
+     30
+    ]
+   },
+   "fix": [
+    "src/focus/resolve.ts"
+   ]
+  },
+  {
+   "id": "D211",
+   "claim": "Selecting a flowed tab under a mirrored desktop can open the wrong page",
+   "where": "src/focus/arrangement.ts:419 (pageStateFor)",
+   "severity": "medium",
+   "scenario": "Wrap a flowed pager around the pointer-sensitive stack used by the existing tab-selection test, then use that pager as a desktop's icon strategy. Put both tabs in the icon layer, set iconFrom to bottom-left, omit the pager bar, and put the pointer 10 px from the bottom of a 400 px viewport. The drawn pager sees y=10 and puts the two tabs on separate pages. setActiveChild for the second tab probes at y=390 and thinks both are on page zero, so it updates activeId while leaving the first page on screen.",
+   "size": "function",
+   "cause": "the wrapper walk forwards items and options without transforming the pointer",
+   "confidence": "sure",
+   "recurs": "D199",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    29
+   ],
+   "sources": {
+    "codex": [
+     26,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "Reordering an ancestor can announce focus outside the host scope",
+   "where": "src/focus/announcer.ts:330 (announceReorder)",
+   "severity": "medium",
+   "scenario": "Editor holds model focus inside a Group. A scoped host reports Editor outside its focus scope while Group and its siblings are in scope. Moving Group to a different parent is silent for this host, but reordering Group among its siblings speaks Group's new position. The reorder checks the scope of the sibling branch and never checks the focused Editor.",
+   "size": "line",
+   "cause": "the reorder path omits the move path's focused-pane scope check",
+   "confidence": "sure",
+   "recurs": "D198",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27,
+    28,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27,
+     28,
+     29,
+     30
+    ]
+   },
+   "fix": [
+    "src/focus/announcer.ts"
+   ]
+  },
+  {
+   "id": "D213",
+   "claim": "A throwing focus-scope query aborts the deferred move announcements",
+   "where": "src/focus/announcer.ts:250 (bindAnnouncer)",
+   "severity": "low",
+   "scenario": "Bind a custom GeometrySource whose scope query throws when its host has been detached before the queued move announcement runs. Moving a focused pane then lets the exception escape the microtask and skips the cleanup that clears the draining batch. The scope query should receive the same per-announcement error handling as the geometry reads used to compose the message.",
+   "size": "function",
+   "cause": "scope callback runs outside the announcement guard",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    30
+   ],
+   "sources": {
+    "codex": [
+     27,
+     30
+    ]
+   },
+   "fix": [
+    "src/focus/announcer.ts"
+   ]
+  },
+  {
+   "id": "D214",
+   "claim": "Hiding and closing the focused pane in one transaction announces only the hide",
+   "where": "src/focus/announcer.ts:213 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Focus Editor, then in one transaction hide it, show it, focus it again, and unregister it. The transaction queues a hidden departure and a destroyed departure for the same lifecycle. At delivery Editor is gone, so the hidden event passes the live-record check and claims the deduplication entry. The close event is then discarded, and the live region reports “Editor hidden” for a pane that was closed.",
+   "size": "function",
+   "cause": "first departure wins deduplication regardless of the committed outcome",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     27,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "Selecting a tab can calculate flowed pages with the pointer in the wrong frame",
+   "where": "src/focus/arrangement.ts:447 (pageStateFor)",
+   "severity": "low",
+   "scenario": "Use a desktop with iconFrom set to top-right around a flowed pager and a custom stack that uses the layout pointer to decide whether a second tab fits. At x=20 in a 300px host, normal layout gives the pager pointer x=280, but setActiveChild calculates pages using x=20. When the two positions yield different page boundaries, selecting a tab writes the page from the unmirrored calculation and the tab stays offscreen.",
+   "size": "function",
+   "cause": "page selection traversal omits desktop's pointer transform",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27,
+    30
+   ],
+   "sources": {
+    "codex": [
+     27,
+     30
+    ]
+   },
+   "fix": [
+    "src/focus/arrangement.ts"
+   ]
+  },
+  {
+   "id": "D216",
+   "claim": "Reorder announcements can count a newly eligible pane in the position and total even though it is explicitly measured as unplaced",
+   "where": "src/focus/announced-order.ts:127 (projectPeers)",
+   "severity": "low",
+   "scenario": "In one transaction reorder the focused editor in a strip and expand a sibling from a placed zero-width slot to a positive width. Supply an undated geometry source that reports the sibling as unplaced independently of its width, with rectOf returning null and isPlaced returning false. The old layout's small slot explains a small measurement but does not explain an explicit placement refusal. The newly eligible sibling counts toward the spoken position, while navigation and arrival announcements exclude it.",
+   "size": "function",
+   "cause": "the newly admitted branch checks size and collapse but ignores explicit placement refusal",
+   "confidence": "sure",
+   "recurs": "D154",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30
+    ]
+   },
+   "fix": [
+    "src/focus/announced-order.ts"
+   ]
+  },
+  {
+   "id": "D217",
+   "claim": "Selecting a tab inside a desktop icon pager can open the wrong page",
+   "where": "src/focus/arrangement.ts:434 (pageStateFor)",
+   "severity": "medium",
+   "scenario": "Configure desktopStrategy(pageStrategy(floatingStrategy(stackStrategy))) with icon minimization and a flowed pager. In child order, put a minimized floating pane without an explicit window size, then two minimized tiled tabs B and C. With a measured viewport, the desktop supplies a natural icon size for the floating pane, so the first page fits that pane with B and the second page contains C. setActiveChild(parent, B) replays pagination with the raw items, so the floating pane has no usable size and takes a singleton page, putting B on replay page 1. The desktop then draws actual page 1 with C.",
+   "fix": [
+    "src/layout/desktop/strategy.ts",
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "wrapper traversal forwards icon membership without the desktop's icon item projection",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D218",
+   "claim": "A parent render-mode change overwrites the old layout used in a reorder's before/after comparison",
+   "where": "src/focus/announcer.ts:344 (announceReorder)",
+   "severity": "low",
+   "scenario": "Start with a strip capped at two visible items, with Editor focused at the head of [Editor, Logs, Preview]. In one transaction move Preview ahead of Logs and set the parent's hints.render to flow. The old arrangement had two reachable peers and the final arrangement has three. The comparison projects the old order through the final flow hint, sees Editor as 1 of 3 in both arrangements, and stays silent even though the comparison across the committed capacity change should report 1 of 3.",
+   "fix": [
+    "src/focus/revealed.ts"
+   ],
+   "size": "function",
+   "cause": "historical parent reconstruction restores strategy settings but retains the final parent hints",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "Cycling with stale measurements can borrow the other host's layout, so the cycle order comes from the wrong view",
+   "where": "src/focus/resolve.ts:126 (cyclePlacements)",
+   "severity": "medium",
+   "scenario": "Two measured hosts draw the same container with the same strategy ID. The host handling F6 arranges three panes A, B, C from left to right while the other host draws them A, C, B. After a reorder invalidates the measured positions, call resolveNavigation from A with the first host's identity in sourceHost. The cycle fallback ignores that identity, projects the default host's placements, and selects C if the second host is the default. The first host's projected order would select B.",
+   "size": "function",
+   "cause": "the cycle fallback drops the source host",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D220",
+   "claim": "A rejected pagination trial can make raising an icon write a desktop window rank",
+   "where": "src/focus/arrangement.ts:150 (desktopStacking)",
+   "severity": "low",
+   "scenario": "Use a flowed pager over a desktop that iconifies minimized windows into a one-slot grid. Order minimized A and B, an unsized regular window, then minimized C and D. The four-item pagination probe rejects the unsized window but draws C shaded because A already took the icon slot. C and D ultimately get a separate page where C is an icon and D is shaded. With that page shown, raising C still treats it as a shaded window and can write a rank above D. Icons are supposed to keep the depth assigned by their inner layout.",
+   "fix": [
+    "src/focus/arrangement.ts",
+    "src/layout/desktop/layout.ts",
+    "src/layout/page/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "shade collection includes rejected layout probes",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "codex": [
+     30
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6108,7 +6432,7 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "a6622cff6c29adfee08aed006c47726c4b23f428",
+ "reviewAt": "4541b79dce2edab1dad330327cdd7f1a39743662",
  "drifts": [
   {
    "after": 0,
@@ -6133,6 +6457,12 @@
    "from": "e1c3530c69186b430ea515b23f9aa2254404693e",
    "to": "a6622cff6c29adfee08aed006c47726c4b23f428",
    "kept": 1
+  },
+  {
+   "after": 25,
+   "from": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "to": "4541b79dce2edab1dad330327cdd7f1a39743662",
+   "kept": 0.983
   }
  ],
  "lines": 1206,
@@ -6157,6 +6487,13 @@
    "from": "b21a7ce48630a1666104c187877ed9edb42f0930",
    "to": "e1c3530c69186b430ea515b23f9aa2254404693e",
    "changed": true
+  },
+  {
+   "run": 625,
+   "after": 25,
+   "from": "a6622cff6c29adfee08aed006c47726c4b23f428",
+   "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -6176,6 +6513,15 @@
    "after": 15,
    "from": "38c343b31f8960ff674da14053f10078ff1fba39",
    "to": "38c343b31f8960ff674da14053f10078ff1fba39",
+   "changed": false
+  },
+  {
+   "id": "D199",
+   "run": null,
+   "verdict": "fixed",
+   "after": 25,
+   "from": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
    "changed": false
   }
  ]

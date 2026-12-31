@@ -211,6 +211,66 @@
    "at": "2026-12-30T16:31:32.169Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5637789,
+   "minutes": 2.5767333333333333,
+   "at": "2026-12-31T00:11:43.573Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5884357,
+   "minutes": 3.0533166666666665,
+   "at": "2026-12-31T00:14:51.408Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.5427904,
+   "minutes": 2.963966666666667,
+   "at": "2026-12-31T00:17:56.810Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.46680849999999996,
+   "minutes": 2.36275,
+   "at": "2026-12-31T00:20:26.161Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.5596701000000001,
+   "minutes": 2.8064,
+   "at": "2026-12-31T00:23:19.973Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -3351,6 +3411,245 @@
      17
     ]
    }
+  },
+  {
+   "id": "D133",
+   "claim": "A mounted root makes its already-drawn descendants look newly shown",
+   "where": "src/focus/revealed.ts:151 (undrawnGeometry)",
+   "severity": "medium",
+   "scenario": "A headless host lays out the visible children of a root left in its initial mounted state, which is a supported way to render the subtree. Move the focused pane into a visible dock under that root. If undated geometry says the dock has a zero-width box while the strategy projection says open, drawnBranch classifies the unchanged root as never drawn and tracked declares the dock's geometry stale. The move is announced even though the dock's measured box still rules it out. The mounted root should count as drawn when it already renders children.",
+   "fix": [
+    "src/showing.ts",
+    "src/focus/successor.ts",
+    "src/focus/revealed.ts"
+   ],
+   "size": "function",
+   "cause": "historical root visibility ignores mounted containers",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "Outgoing strategy capture omits unmeasured hosts that already answer visibility",
+   "where": "src/focus/strategy-visibility.ts:688 (captureOutgoingLayouts)",
+   "severity": "medium",
+   "scenario": "Attach a ContainerHost with an includeChild filter to a strip parent before its first viewport measurement. While it is the only host, childrenShowing uses its filter and headless strategy answers. Switch strategies and reorder the focused child in one transaction. The old-arrangement comparison loses that host because captureOutgoingLayouts skips it, then reconstructs the old strip from fallback strategy inputs and counts peers the old host filtered out. That can announce a position change even when the focused pane keeps its position among the same admitted peers.",
+   "fix": [
+    "src/showing.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "outgoing capture and live visibility use different host selection",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19,
+     20,
+     21,
+     22
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "Retiring a hosted strategy loses its initial layout state",
+   "where": "src/focus/strategy-visibility.ts:700 (captureOutgoingLayouts)",
+   "severity": "medium",
+   "scenario": "A measured ContainerHost draws a tab strategy whose initialState selects the first child and whose layout reads that selection from state. The container has never written strategy state, so the host seeds it for each layout. Switch strategies while reordering the focused tab. The outgoing capture supplies a note with both state and storedState undefined, so the old-layout comparison treats undefined as the actual drawn state and skips initialState. It can miss the formerly visible tab and announce a move even when that tab remained the sole reachable peer.",
+   "fix": [
+    "src/showing.ts"
+   ],
+   "size": "function",
+   "cause": "a hosted snapshot marks raw store state as renderer-supplied state",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "A cached departure projection survives scrolling that changes its answer",
+   "where": "src/focus/strategy-visibility.ts:586 (recordedInputs)",
+   "severity": "medium",
+   "scenario": "In a scrollable floating strip, anchor a floating pane to a sticky tiled pane and preview moving the tiled pane out. The floating strategy releases the anchor using the sticky pane's displayed position, which depends on layoutViewport. Scroll the source and request the same drop again with the same layout size and pointer. The departure projection reads the visible viewport directly from the host without recording it in the trial dependencies. The actual departure participant also reads it without recording it. The cached preview can release the anchor at its old coordinates while a fresh departure uses the scrolled position.",
+   "fix": [
+    "src/showing.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "trial input tracking omits the scroll-adjusted viewport",
+   "confidence": "likely",
+   "recurs": "D123",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Reorder announcements use the current render mode to reconstruct the old order",
+   "where": "src/focus/revealed.ts:43 (previousArrangement)",
+   "severity": "medium",
+   "scenario": "A placed grid with maxItems: 2 has visible children A, B, C in that order and focus on A. In one transaction the host changes the grid to flow rendering and swaps B and C. The old order should have two reachable peers and the final order three. The comparison instead uses flow for both orders, so A appears to have stayed first of three and the announcement omits the change from first of two to first of three.",
+   "size": "function",
+   "cause": "prior parent record ignored when reconstructing arrangement",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    22
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     22
+    ]
+   },
+   "fix": [
+    "src/focus/revealed.ts"
+   ]
+  },
+  {
+   "id": "D138",
+   "claim": "A captured focus projection stays valid after its mounted strategy is replaced in the registry",
+   "where": "src/focus/strategy-visibility.ts:527 (recordLayoutSource)",
+   "severity": "medium",
+   "scenario": "A canvas host uses a Map registry and a measured viewport. A drop trial reads which panes the host's strategy shows. Between two checks of the same trial, the application replaces the registry entry for that strategy ID with a strategy that withholds one of those panes. A fresh visibility query sees the replacement, but the saved dependencies still validate because the host, viewport, measurements, and pointer are unchanged. The cached trial can reuse its decision from the old layout.",
+   "size": "function",
+   "cause": "host dependency checks attachment without checking strategy identity",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "Reusing a caller-owned page state object can make a cached trial survive a page change",
+   "where": "src/focus/strategy-visibility.ts:603 (recordedInputs)",
+   "severity": "medium",
+   "scenario": "A headless caller keeps a mutable PageState as its layout state and draws page 0 with runStrategyForContainer. A drop trial reads that state to project visibility. The caller changes state.page to 1 and redraws with the same state object while the store state and other layout inputs stay the same. The dependency check compares the current state with the same already-mutated object, so a trial that projected page 0 can be reused on page 1.",
+   "size": "function",
+   "cause": "trial dependency aliases mutable caller state",
+   "confidence": "likely",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Drawing with a stable filter can keep a headless tab view rerendering indefinitely",
+   "where": "src/focus/strategy-visibility.ts:479 (noteHeadlessStrategy)",
+   "severity": "medium",
+   "scenario": "A React component draws its stack with runStrategyForContainer and calls useStack outside a Container scope to render the tab model in the same component. Give the draw a stable includeChild predicate. runStrategyForContainer wraps it in a new guard each draw. The structural comparison in noteHeadlessStrategy sees a different function each time and publishes a fresh headlessLayoutSnapshot. watchHost schedules the useStack subscriber, whose rerender draws again and produces yet another snapshot even when the filter, layout inputs and store have settled.",
+   "fix": [
+    "src/run-strategy.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "transient filter wrapper used as snapshot identity",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "A redraw during a config change can replace the inputs used to compare the old order",
+   "where": "src/focus/revealed.ts:32 (previousArrangement)",
+   "severity": "medium",
+   "scenario": "Draw a headless row ordered [Editor, Notes, Search] with all three visible. Focus Editor. In one transaction update the row config and reorder Editor behind Notes. A config listener redraws synchronously, using includeChild to exclude Notes under the new config. The old arrangement still had three reachable peers and the final arrangement has two. With no strategy change previousArrangement supplies no retired layout, so the old-order projection reads the new headless filter too. Both projections see [Editor, Search] and the announcer suppresses the position change.",
+   "fix": [
+    "src/focus/announcer.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "prior config paired with the latest renderer inputs",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D142",
+   "claim": "The stale-frame projection can reuse the current frame's visibility answers",
+   "where": "src/focus/revealed.ts:90 (DrawnView)",
+   "severity": "medium",
+   "scenario": "A measured strip with maxItems 1 shows A and leaves visible sibling B unplaced. Hide A without changing the strip's container record and query B before the next draw, while the geometry still reports it unplaced. DrawnView advertises the truth view kind, so its childrenShowing query and the live query use the same memo key (same parent, current store version and layout inputs). The comparison can read the current answer for both frames, or poison the live query with the previous answer. B should be recognized as newly placed and the stale refusal ignored.",
+   "fix": [
+    "src/showing.ts"
+   ],
+   "size": "function",
+   "cause": "projected view aliases the truth visibility memo",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4226,7 +4525,7 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "e1c3530c69186b430ea515b23f9aa2254404693e",
+ "reviewAt": "4541b79dce2edab1dad330327cdd7f1a39743662",
  "drifts": [
   {
    "after": 0,
@@ -4245,6 +4544,12 @@
    "from": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
    "to": "e1c3530c69186b430ea515b23f9aa2254404693e",
    "kept": 0.993
+  },
+  {
+   "after": 17,
+   "from": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "to": "4541b79dce2edab1dad330327cdd7f1a39743662",
+   "kept": 0.975
   }
  ],
  "lines": 1016,
@@ -4262,6 +4567,13 @@
    "from": "37036ab5aac187e06c76990eea60272243fd3d0c",
    "to": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
    "changed": true
+  },
+  {
+   "run": 625,
+   "after": 17,
+   "from": "e1c3530c69186b430ea515b23f9aa2254404693e",
+   "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -4272,6 +4584,15 @@
    "after": 12,
    "from": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
    "to": "20a7baa38a740c045f86dbc36650a0d625b77c0a",
+   "changed": false
+  },
+  {
+   "id": "D125",
+   "run": null,
+   "verdict": "fixed",
+   "after": 17,
+   "from": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
    "changed": false
   }
  ]
