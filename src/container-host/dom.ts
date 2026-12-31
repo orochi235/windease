@@ -106,6 +106,7 @@ export interface DomBindings {
   scrollTeardown: (() => void) | null;
   pointerTeardown: (() => void) | null;
   readPointer: (() => boolean) | null;
+  setPointerOver: ((over: NonNullable<PointerOptions['over']>) => void) | null;
   readScroll: (() => void) | null;
 }
 
@@ -117,6 +118,7 @@ export function createDomBindings(): DomBindings {
     scrollTeardown: null,
     pointerTeardown: null,
     readPointer: null,
+    setPointerOver: null,
     readScroll: null,
   };
 }
@@ -498,12 +500,14 @@ export function observePointer(
   s: HostState,
   dom: DomBindings,
   el: Element,
-  { over = 'box' }: PointerOptions = {},
+  options: PointerOptions = {},
 ): () => void {
   const previous = dom.pointerTeardown;
   dom.pointerTeardown = null;
   dom.readPointer = null;
+  dom.setPointerOver = null;
   previous?.();
+  let over = options.over ?? 'box';
   const pointers = new Map<number, ScreenPoint>();
   /** `pointerMoved` is true when the pointer itself moved; otherwise the element did, under a resting
    *  pointer, and a shift under {@link RESTING_POINTER_SLACK} keeps the point it had. A layout
@@ -636,10 +640,16 @@ export function observePointer(
     if (dom.pointerTeardown !== off) return;
     dom.pointerTeardown = null;
     dom.readPointer = null;
+    dom.setPointerOver = null;
     setPointer(s, null);
   };
   dom.pointerTeardown = off;
   dom.readPointer = read;
+  dom.setPointerOver = (next) => {
+    if (next === over) return;
+    over = next;
+    read(true);
+  };
   setPointer(s, null);
   return off;
 }

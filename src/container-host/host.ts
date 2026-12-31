@@ -54,6 +54,7 @@ export const permitsLiveReveal = Symbol('permitsLiveReveal');
 export const permitsLiveBury = Symbol('permitsLiveBury');
 /** Disconnect a hidden binding while retaining its external-store subscribers. */
 export const detachLayoutHost = Symbol('detachLayoutHost');
+export const updatePointerObservation = Symbol('updatePointerObservation');
 
 /**
  * Owns one container's layout: viewport measurement, strategy resolution, the
@@ -238,6 +239,10 @@ export class ContainerHost {
    */
   observePointer(el: Element, options?: PointerOptions): () => void {
     return observePointer(this.#s, this.#dom, el, options);
+  }
+
+  [updatePointerObservation](over: NonNullable<PointerOptions['over']>): void {
+    this.#dom.setPointerOver?.(over);
   }
 
   /**

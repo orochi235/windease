@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Recheck the resting pointer when a container switches between box and pane observation.
+
 - Exclude persistent scrollbar gutters from natural content-width measurements.
 
 - Use the visible position of a sticky split slot to map the pointer and preview cursor.
