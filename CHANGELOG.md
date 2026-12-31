@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reject mismatched parent and child links before converting legacy split layouts.
+
 - Reject missing root and child records in current snapshots.
 
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.

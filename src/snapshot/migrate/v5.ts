@@ -1,5 +1,4 @@
 import { CONTAINER_CONFIG_KEYS } from '../../container-config.js';
-import { readCount, selectByCapacity } from '../../layout/capacity.js';
 import { withShare } from '../../layout/strip/extent.js';
 import { asNodeId } from '../../node.js';
 import { heldSlots, preservePinsAfterRemoval } from '../../pinning.js';
@@ -115,9 +114,8 @@ function resolveSplitTree(
   strict: boolean,
 ): { state: LegacySplitTree; omitted: string[]; fillsSinglePane: boolean } | undefined {
   let state = savedState;
-  if (state == null) {
+  if (state == null && !strict) {
     const visible = children.filter((child) => child.lifecycle === 'visible');
-    if (strict && visible.length > 2) return undefined;
     state = initialSplitTree(
       direction,
       visible.length > 0 ? visible : children.filter((child) => child.lifecycle === 'mounted'),
@@ -179,17 +177,15 @@ function removeSplitAxisSize(
 function restoreSplitSizing(
   direction: 'horizontal' | 'vertical',
   children: readonly SerializedNode[],
-  ignoresAxisSize: boolean,
   pair?: readonly [SerializedNode | undefined, SerializedNode | undefined],
 ): void {
   const axis = direction === 'horizontal' ? 'x' : 'y';
-  if (pair && !ignoresAxisSize) preserveFirstExplicitSize(pair[0], pair[1], axis);
+  if (pair) preserveFirstExplicitSize(pair[0], pair[1], axis);
   // Migrated ratios are discarded. Equal shares keep preferred sizes from
   // changing that division, including when a saved child is shown later.
   for (const { membership } of children) {
     if (membership) {
       const { placement } = membership;
-      if (ignoresAxisSize) removeSplitAxisSize(placement, axis === 'x' ? 'w' : 'h');
       placement.share = withShare(placement.share, axis, 1);
     }
   }
@@ -218,39 +214,20 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     const config = isRecord(container.config) ? container.config : {};
     // The tab stack arrived after v5. Older snapshots use a vertical row.
     if (container.strategyId === 'stack') {
-      let fill = config.fill !== false;
-      if (!fill) {
-        const visible = container.childOrder.flatMap((id) => {
-          const child = byId.get(id);
-          if (child?.lifecycle !== 'visible') return [];
-          const placement = child.membership?.placement;
-          return [{ id, placement: { pinned: placement?.pinned === true } }];
-        });
-        const cap = readCount(config.maxItems) ?? visible.length;
-        const { placed } = selectByCapacity(visible, cap);
-        fill = placed.some(({ id }) => {
-          const size = byId.get(id)?.membership?.placement.size;
-          return isRecord(size) && typeof size.h === 'number';
-        });
-      }
-      // The legacy explicit-size path always filled the leftover height. Keep
-      // that policy even if the explicit size is later cleared.
       container.strategyId = 'strip';
-      container.config = { ...config, axis: 'y', fill };
+      container.config = {
+        ...config,
+        axis: 'y',
+        fill: typeof config.fill === 'boolean' ? config.fill : true,
+      };
       delete container.state;
       continue;
     }
-    const binary = container.strategyId === 'binarySplit';
-    const recursive = container.strategyId === 'recursiveSplit';
-    if (container.strategyId !== 'split' && !binary && !recursive) continue;
-    // The first split strategies did not read placement.size. Binary saved a
-    // ratio without a tree, and recursive's initial tree was always horizontal.
-    const ignoresAxisSize = binary || recursive;
-    const savedState = binary ? undefined : container.state;
+    if (container.strategyId !== 'split') continue;
+    const savedState = container.state;
     const originalChildOrder = container.childOrder;
-    const strict = binary || (!recursive && config.recursive === false);
-    const defaultDirection =
-      !recursive && config.direction === 'vertical' ? 'vertical' : 'horizontal';
+    const strict = config.recursive === false;
+    const defaultDirection = config.direction === 'vertical' ? 'vertical' : 'horizontal';
     const gap =
       typeof config.gutterSize === 'number' && Number.isFinite(config.gutterSize)
         ? config.gutterSize
@@ -272,7 +249,6 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       restoreSplitSizing(
         defaultDirection,
         savedChildren,
-        ignoresAxisSize,
         visible.length === 2 ? [visible[0], visible[1]] : undefined,
       );
       container.config = stripConfigFor(
@@ -331,7 +307,6 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       restoreSplitSizing(
         node.direction,
         children,
-        ignoresAxisSize,
         node.a.kind === 'leaf' && node.b.kind === 'leaf' ? [children[0], children[1]] : undefined,
       );
       const lock = {
@@ -363,7 +338,6 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     restoreSplitSizing(
       state.direction,
       children,
-      ignoresAxisSize,
       state.a.kind === 'leaf' && state.b.kind === 'leaf' ? [children[0], children[1]] : undefined,
     );
     let order = [first, second];

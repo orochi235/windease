@@ -1606,6 +1606,37 @@ describe('v4 → v5 split migration', () => {
     };
   }
 
+  it('rejects a split order that still lists a child moved to another container', () => {
+    const snap = v4WithSplit();
+    const container = snap.nodes[0]!.container!;
+    container.childOrder.push('other');
+    const nodes = [
+      ...snap.nodes,
+      {
+        ...snap.nodes[0]!,
+        id: 'other',
+        membership: { parentId: 'z', placement: {} },
+        container: { ...container, strategyId: 'strip', childOrder: ['c'] },
+      },
+    ];
+    snap.nodes[3]!.membership!.parentId = 'other';
+    const target = new Store();
+    const destination = asNodeId('destination');
+    target.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    const before = serialize(target);
+    for (const operation of [
+      deserialize,
+      (store: Store, input: unknown) => graft(store, input, destination),
+    ]) {
+      expect(() => operation(target, { ...snap, nodes })).toThrow(
+        expect.objectContaining({ code: 'broken-bidi-link' }),
+      );
+      expect(serialize(target)).toEqual(before);
+    }
+  });
+
   it('keeps a direct split leaf pinned behind an omitted sibling', () => {
     const snap = v4WithSplit();
     const container = snap.nodes[0]!.container!;

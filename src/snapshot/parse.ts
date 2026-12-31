@@ -4,6 +4,7 @@ import { foldLegacyPlacementLock, migrateToV4 } from './migrate/v4.js';
 import { migrateToV5 } from './migrate/v5.js';
 import { migratePlacementToV6, migrateToV6 } from './migrate/v6.js';
 import type { SerializedNode, SerializedStore } from './types.js';
+import { validateSnapshotLinks } from './validate.js';
 
 /** Older serializers kept links to destroyed records they omitted. */
 function omittedBranches(nodes: SerializedNode[], rootIds: readonly string[]): Set<string> {
@@ -80,6 +81,7 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
     }
   }
   if (version < 5) {
+    validateSnapshotLinks(nodes);
     if (focusedId !== null && !nodes.some(({ id }) => id === focusedId)) focusedId = null;
     migrateToV5(nodes, graftIds);
   }
