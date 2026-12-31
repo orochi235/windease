@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Apply landings triggered by a strategy hook after the hook writes its state.
+
 - Scope departure geometry to the strategy installation that captured it.
 
 - Keep replacement strategy state intact when an earlier seam drag is canceled.

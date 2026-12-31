@@ -674,3 +674,27 @@ it('does not pass departure geometry from a replaced strategy to its successor',
 
   expect(depart).toHaveBeenCalledWith('b', {}, undefined);
 });
+
+it.each(moves)(
+  'lands a pane returned by its own %s departure after writing strategy state',
+  (_name, move) => {
+    const store = new Store();
+    box(store, 'src');
+    box(store, 'dst');
+    pane(store, 'a', 'src');
+    store.setContainerState(id('src'), ['a']);
+    const strategy: LayoutStrategy<unknown, string, string[]> = {
+      ...(stripStrategy as AnyStrategy),
+      land: ({ ids, state }) => [...state, ...ids],
+      depart: (departing, state) => {
+        store.moveNode(id('a'), id('src'));
+        return state.filter((item) => item !== departing);
+      },
+    };
+    new ContainerHost(store, id('src'), new Map([['strip', strategy as AnyStrategy]]));
+
+    move(store, 'a', 'dst');
+
+    expect(store.truth.getContainerState(id('src'))).toEqual(['a']);
+  },
+);

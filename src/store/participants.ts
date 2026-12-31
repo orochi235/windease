@@ -1,7 +1,13 @@
 import type { DepartureLayout, LayoutStrategy } from '../layout-types.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { trace } from '../trace.js';
-import { isSameRecord, type RecordRef, type StoreCore } from './core.js';
+import {
+  arrivalVisit,
+  isLiveResident,
+  isSameRecord,
+  type RecordRef,
+  type StoreCore,
+} from './core.js';
 import { captureContainerStrategy } from './installation.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
@@ -110,6 +116,15 @@ export function departStrategies(store: Store, parentId: NodeId): AnyStrategy[] 
   return hosts ? Array.from(answering(hosts, 'depart'), ({ strategy }) => strategy) : [];
 }
 
+interface OwedLanding {
+  readonly arrivals: readonly { record: RecordRef; visit: object | undefined }[];
+  readonly promotedId: NodeId | undefined;
+  readonly previous: OwedLanding | undefined;
+}
+
+const activeHooks = new WeakMap<LifecycleCap, object>();
+const owedLandings = new WeakMap<object, OwedLanding>();
+
 function ask(
   c: StoreCore,
   parentId: NodeId,
@@ -122,14 +137,47 @@ function ask(
     const current = hostsOf(c, parentId);
     return (current && revisions.get(current)) === revision;
   });
-  if (!hosts) return;
-  for (const { host, strategy } of answering(hosts, hook)) {
-    try {
-      mutate(c, () => call(host, strategy));
-      return;
-    } catch (error) {
-      report(error);
+  const parent = c.nodes.get(parentId);
+  if (!hosts || !parent) return;
+  const lifecycle = parent.lifecycle;
+  const outer = activeHooks.get(lifecycle);
+  const frame = outer ?? {};
+  if (!outer) activeHooks.set(lifecycle, frame);
+  try {
+    for (const { host, strategy } of answering(hosts, hook)) {
+      try {
+        mutate(c, () => call(host, strategy));
+        break;
+      } catch (error) {
+        report(error);
+      }
     }
+    if (!outer) {
+      while (owedLandings.has(frame)) {
+        const pending: OwedLanding[] = [];
+        for (let item = owedLandings.get(frame); item; item = item.previous) pending.push(item);
+        writeIdentity(c, owedLandings, frame, undefined);
+        for (const { arrivals, promotedId } of pending.reverse()) {
+          const current = arrivals.filter(
+            ({ record, visit }) =>
+              isLiveResident(c, record, parent) && arrivalVisit(record.lifecycle) === visit,
+          );
+          if (current.length === 0) continue;
+          const ids = current.map(({ record }) => record.id);
+          for (const id of ids) departOwed(c, parentId, id);
+          const residents = current
+            .filter(
+              ({ record, visit }) =>
+                isLiveResident(c, record, parent) && arrivalVisit(record.lifecycle) === visit,
+            )
+            .map(({ record }) => record.id);
+          if (residents.length > 0)
+            ask(c, parentId, 'land', (host) => host.land(residents, promotedId));
+        }
+      }
+    }
+  } finally {
+    if (!outer) activeHooks.delete(lifecycle);
   }
 }
 
@@ -229,6 +277,24 @@ export function landOn(
   ids: readonly NodeId[],
   promotedId?: NodeId,
 ): void {
+  const parent = c.nodes.get(parentId);
+  const frame = parent && activeHooks.get(parent.lifecycle);
+  if (frame) {
+    // A hook computes its return value from the state it was given. Apply new landings after it.
+    const arrivals = ids.flatMap((id) => {
+      const record = c.nodes.get(id);
+      return record && isLiveResident(c, record, parent)
+        ? [{ record, visit: arrivalVisit(record.lifecycle) }]
+        : [];
+    });
+    if (arrivals.length > 0)
+      writeIdentity(c, owedLandings, frame, {
+        arrivals,
+        promotedId,
+        previous: owedLandings.get(frame),
+      });
+    return;
+  }
   const resides = (id: NodeId) => {
     const child = c.nodes.get(id);
     return child?.membership?.parentId === parentId && child.lifecycle.state !== 'destroyed';

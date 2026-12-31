@@ -131,6 +131,10 @@ export function isStillIn(
 
 const arrivals = new WeakMap<LifecycleCap, object>();
 
+export function arrivalVisit(lifecycle: LifecycleCap): object | undefined {
+  return arrivals.get(lifecycle);
+}
+
 /** A visit starts on registration or a change of parent. */
 export function recordArrival(c: StoreCore, lifecycle: LifecycleCap): object {
   const visit = {};
