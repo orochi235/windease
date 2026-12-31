@@ -286,12 +286,10 @@ export function previewLayout(
     return size;
   };
   const seed = (wrapper: Node, child: Node, measurement: Size) => {
-    const size = wrapperSlotNaturalSize(
-      store,
-      wrapper,
-      store.truth.getNode(child.id) ?? child,
-      measurement,
-    );
+    const incumbent = store.truth.getNode(child.id) ?? child;
+    const parent = incumbent.membership && store.truth.getNode(incumbent.membership.parentId);
+    const strategy = parent?.container && previewStrategyFor(parent.id, parent.container.strategyId, inputs);
+    const size = wrapperSlotNaturalSize(store, wrapper, incumbent, measurement, strategy);
     if (!size) return undefined;
     trace('layout', `preview: new wrapper ${wrapper.id} measured as ${child.id}`);
     seeded ??= new Map(natural);

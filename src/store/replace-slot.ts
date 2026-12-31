@@ -91,6 +91,7 @@ export function captureSlot(
   const hints = survivor
     ? undefined
     : replacementSizingHints(store, node, opts.strict, {
+        strategy: row?.strategy,
         natural: (row?.items.find(({ id }) => id === outgoing) ?? row?.itemOf(node))?.natural,
         size: () => {
           const viewport = row?.viewport();
