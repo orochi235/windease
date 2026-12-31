@@ -96,8 +96,8 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
   if (s.viewport?.w === v?.w && s.viewport?.h === v?.h) return;
   const measurementChanged = (s.viewport === null) !== (v === null);
   s.viewport = v && { ...v };
-  inputsChanged(s);
   const defaultChanged = measurementChanged && hostMeasurementChanged(s.store, s.parentId);
+  inputsChanged(s);
   if (defaultChanged || limitsReadViewport(s.store.truth, s.parentId))
     nestedHostChanged(s.store, s.parentId);
 }
@@ -198,7 +198,11 @@ export function setDrag(s: HostState, drag: CollapseDrag | null): void {
   s.drag = drag;
   recollapse(s);
   // Hosts hear of a drag one at a time, so one above may have looked before this one had it.
-  if (s.store.collapsePolicy) nestedHostChanged(s.store, s.parentId);
+  if (s.store.collapsePolicy) {
+    const core = coreOf(s.store);
+    if (!core.trial) core.publisher.layoutInputsChanged(s.parentId);
+    nestedHostChanged(s.store, s.parentId);
+  }
 }
 
 /** What a row's items hold that other containers decide: the extent the collapse policy keeps a

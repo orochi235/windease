@@ -203,14 +203,17 @@ export function registerFocusStrategies(
     containers.set(parentId, group);
   }
   const { hosts } = group;
+  const core = coreOf(store);
   hosts.add(host);
   hostMeasurementChanged(store, parentId);
+  if (!core.trial) core.publisher.layoutInputsChanged(parentId);
   nestedHostChanged(store, parentId);
   return () => {
     if (!hosts.delete(host)) return;
     const last = hosts.size === 0;
     if (last && containers.get(parentId) === group) containers.delete(parentId);
     hostMeasurementChanged(store, parentId);
+    if (!core.trial) core.publisher.layoutInputsChanged(parentId);
     nestedHostChanged(store, parentId, last ? 'last-detached' : 'updated');
   };
 }
@@ -497,7 +500,10 @@ export function noteHeadlessStrategy(
       };
     }
     nestedHostChanged(store, parent.id);
-    if (noted.inputIdentity !== previous?.inputIdentity) notifyHeadless();
+    if (!unchanged) {
+      core.publisher.layoutInputsChanged(parent.id);
+      notifyHeadless();
+    }
   };
   core.journal.note(entries, lifecycle, () => {
     restore();

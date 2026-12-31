@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Recheck pending publication groups when host layout inputs change, including during a publication wave.
+
 - Keep a new floating position when a docking hook floats the pane back into its source.
 
 - Measure max-content widths without starting CSS width transitions on the measurement element.
