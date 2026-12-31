@@ -271,6 +271,7 @@ describe('split slot handoff', () => {
     const s = seeded();
     s.registerNode(createNode({ id: first, parentId: root }));
     s.setStrategy(root, 'stack');
+    s.showNode(first);
     s.updateContainerConfig(root, { activeId: first, zoom: first });
     s.split(first, { direction: 'y', groupId: wrapper, newIds: [second] });
     expect(s.getContainerView(root)?.config).toMatchObject({ activeId: wrapper, zoom: wrapper });
@@ -400,6 +401,7 @@ describe('split slot handoff', () => {
       }),
     );
     s.moveNode(pane, group);
+    s.showNode(pane);
     s.patchPlacement(pane, { sticky: true, size: { w: 200 } });
     s.split(pane, { direction: 'y', groupId: wrapper, newIds: [first] });
     expect(s.getContainerView(group)?.childOrder).toEqual([wrapper]);
