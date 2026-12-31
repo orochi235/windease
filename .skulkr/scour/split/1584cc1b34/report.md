@@ -5,7 +5,7 @@ Repeated blind reviews of the area `split` (8 files, 1166 lines) at the frozen c
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D25 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.59. `skulkr ledger report split` rewrites this file from the ledger.
+Stopped: D33 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr ledger report split` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -31,6 +31,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  14 | codex  |        5 |   1 |       30 |  16 |   3 |       69.6 |   39.6 |    26.4% | $0.58 |    $0.24 |     5.3 |
 |  15 | codex  |        3 |   0 |       30 |  16 |   3 |       69.8 |   39.8 |    25.5% | $0.49 |    $0.25 |     3.5 |
 |  16 | codex  |        4 |   0 |       30 |  16 |   3 |       70.0 |   40.0 |    24.4% | $0.46 |    $0.27 |     2.6 |
+|  17 | codex  |        4 |   3 |       33 |  19 |   3 |       89.6 |   56.6 |    27.8% | $0.59 |    $0.26 |     3.3 |
+|  18 | codex  |        4 |   1 |       34 |  18 |   5 |       64.6 |   30.6 |    24.9% | $0.47 |    $0.27 |     2.8 |
+|  19 | codex  |        5 |   1 |       35 |  18 |   4 |       73.4 |   38.4 |    23.7% | $0.63 |    $0.28 |     3.3 |
+|  20 | codex  |        7 |   4 |       39 |  22 |   3 |      115.6 |   76.6 |    27.1% | $0.62 |    $0.26 |     3.5 |
+|  21 | codex  |        4 |   2 |       41 |  23 |   4 |      104.0 |   63.0 |    27.2% | $0.56 |    $0.27 |     3.1 |
+|  22 | codex  |        5 |   1 |       42 |  24 |   4 |      110.7 |   68.7 |    27.2% | $0.70 |    $0.28 |     3.6 |
 
 ## Estimates
 
@@ -39,8 +45,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |        8 |       16.3 |    8.3 |    22.7% |       – |
-| all sources | Chao2     |        16 |       30 |       16.0 |   40.0 |    24.4% |       – |
+| codex       | Chao2     |         6 |       12 |       23.7 |   11.7 |    33.1% |       – |
+| all sources | Chao2     |        22 |       42 |       22.0 |   68.7 |    27.2% |       – |
 
 ## Defects
 
@@ -69,7 +75,7 @@ Each source's column counts the occasions that found the defect.
 | D19 | Strict flatten overlooks a previously drawn sibling removed by the host filter                               | src/split/row.ts:85 (rowFlattenShortfall)                                   |     6 |     3 | medium   |
 | D20 | An unchanged floating pane can block a strict split of the tiled row                                         | src/split/row.ts:100 (rowFlattenShortfall)                                  |     7 |     4 | medium   |
 | D21 | A strict full-row split rejects a capacity slot it can reuse from an already withheld sibling                | src/split/fit.ts:289 (flattenShortfall)                                     |     7 |     2 | medium   |
-| D22 | A strict wrap can commit even when its parent collapses the new wrapper below the requested floor            | src/split/fit.ts:240 (assertSplitFits)                                      |     7 |     6 | medium   |
+| D22 | A strict wrap can commit even when its parent collapses the new wrapper below the requested floor            | src/split/fit.ts:240 (assertSplitFits)                                      |     7 |    12 | medium   |
 | D23 | Strict root reconfiguration can validate against a different strategy than the one the host renders          | src/split/fit.ts:253 (assertSplitFits)                                      |     8 |     3 | medium   |
 | D24 | A strict wrap can reject a replacement that fits beside measured content                                     | src/split/fit.ts:235 (holderLayout)                                         |    11 |     1 | medium   |
 | D25 | A strict split rejects a collapsed pane when the registered strip delegates to the built-in strip            | src/split/fit.ts:114 (customShortfall)                                      |    11 |     5 | medium   |
@@ -79,3 +85,15 @@ Each source's column counts the occasions that found the defect.
 | D29 | Strict wrapping can succeed after a departure hook moves the original pane elsewhere                         | src/split/fit.ts:334 (assertSplitFits)                                      |    13 |     1 | medium   |
 | D30 | Strict two-axis splits reuse the first column's capacity for later columns                                   | src/split/fit.ts:151 (columnsPlacementShortfall)                            |    13 |     1 | low      |
 | D31 | A carried zoom key vetoes a strict flatten even when the registered row draws every pane                     | src/split/fit.ts:381 (flattenShortfall)                                     |    14 |     1 | low      |
+| D32 | A headless strict flatten can pass without asking the registered row renderer                                | src/split/fit.ts:494 (flattenShortfall)                                     |    17 |     4 | medium   |
+| D33 | A strict two-axis split uses different measurements for its column widths and their contents                 | src/split/fit.ts:155 (columnsPlacementShortfall)                            |    17 |     5 | medium   |
+| D34 | A second view can veto a strict split on panes it never draws                                                | src/split/limits.ts:87 (shownChildren)                                      |    17 |     1 | medium   |
+| D35 | A departure hook can leave a non-strict split missing its original pane                                      | src/split/apply.ts:123 (applyWrap)                                          |    18 |     4 | medium   |
+| D36 | Wrapping clears a fresh pin set by a departure hook                                                          | src/split/group.ts:128 (moveIntoSplit)                                      |    19 |     1 | low      |
+| D37 | Slot-budget flattening ignores undersized panes in the known built-in row                                    | src/split/fit.ts:502 (flattenShortfall)                                     |    20 |     1 | medium   |
+| D38 | A strict two-axis split throws a TypeError when a hook hides a new column                                    | src/split/fit.ts:178 (columnsPlacementShortfall)                            |    20 |     1 | medium   |
+| D39 | Unsplit picks the wrong previous tab in a stack                                                              | src/split/apply.ts:231 (unsplitNode)                                        |    20 |     1 | medium   |
+| D40 | Unsplit can destroy an unrelated pane moved into the group by a depart hook                                  | src/split/apply.ts:234 (unsplitNode)                                        |    20 |     2 | high     |
+| D41 | A strict slot-budget flatten can reject a registered row using strip rules it does not implement             | src/split/fit.ts:491 (flattenShortfall)                                     |    21 |     1 | medium   |
+| D42 | Strict admission runs built-in grid geometry for a registered grid when a pane is collapsed                  | src/split/fit.ts:416 (assertSplitFits)                                      |    21 |     1 | low      |
+| D43 | Strict admission falls back to a renderer missing from the enclosing host's registry                         | src/split/fit.ts:96 (resolveSplitLayout)                                    |    22 |     1 | medium   |

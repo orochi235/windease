@@ -1,0 +1,196 @@
+{
+ "run": 650,
+ "areas": [
+  {
+   "area": "split",
+   "ledgerCommit": "1584cc1b3475ebc7ca50d635b27325cd99db6b9b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "baa87f623fac643b724e9b7aacecd12c00881343",
+     "defects": [
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/split/apply.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/split/apply.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts",
+        "src/store/options.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] Enclosing renderer registry (scour) — fixed ae0cfd557",
+       "sha": "ae0cfd557"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Column measurement overrides (scour) — fixed d83e831d4",
+       "sha": "d83e831d4"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] Missing column placement (scour) — fixed ec67f2320",
+       "sha": "ec67f2320"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] Registered grid collapse (scour) — fixed 7f751f2f6",
+       "sha": "7f751f2f6"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] Registered row slot budget (scour) — fixed 7f751f2f6",
+       "sha": "7f751f2f6"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] Headless registered row placement (scour) — fixed 7f751f2f6",
+       "sha": "7f751f2f6"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] Settled built-in row floors (scour) — fixed 7f751f2f6",
+       "sha": "7f751f2f6"
+      },
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Strict split view selection (scour) — fixed ae0cfd557",
+       "sha": "ae0cfd557"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Original pane moved by a wrap hook (scour) — fixed 25f098a47",
+       "sha": "25f098a47"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] Pane moved into a dissolving group (scour) — fixed 2dbb6a0c3",
+       "sha": "2dbb6a0c3"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] Stack fallback from the original group slot (scour) — fixed eea3dde5e",
+       "sha": "eea3dde5e"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Fresh pin set by a departure hook (scour) — fixed 7d81ab02c",
+       "sha": "7d81ab02c"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour650-split-b1",
+     "verify": {
+      "ok": true,
+      "files": 14,
+      "testFiles": {
+       "failed": 0,
+       "passed": 258,
+       "total": 258
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1862378999999998,
+     "minutes": 25.636733333333332
+    }
+   ]
+  }
+ ],
+ "commit": "baa87f623fac643b724e9b7aacecd12c00881343",
+ "on": "main",
+ "started": "2026-12-31T01:21:28.910Z"
+}
