@@ -285,6 +285,32 @@ describe('container element bindings', () => {
     expect(style.getPropertyPriority('transition-property')).toBe('important');
   });
 
+  it('never narrows the margin while asking which declaration wins', () => {
+    const written = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+    function Probe() {
+      const ref = useRef<HTMLDivElement>(null);
+      useLayoutEffect(() => {
+        ref.current!.style.setProperty('margin-left', '0px', 'important');
+      }, []);
+      useOverflowExtent(
+        {
+          overflow: { w: 40, h: 0, left: 40.25 },
+          viewport: { w: 100, h: 100 },
+          view: { x: 0, y: 0, scale: 1 },
+        },
+        ref,
+      );
+      return <div ref={ref} />;
+    }
+    render(<Probe />);
+    const margins = written.mock.calls
+      .filter(([property]) => property === '--windease-overflow-left')
+      .map(([, value]) => Number.parseFloat(value ?? ''));
+    // The probe and its restore, or this proves nothing.
+    expect(new Set(margins).size).toBeGreaterThan(1);
+    expect(Math.min(...margins)).toBe(40.25);
+  });
+
   it('keeps one viewport observation under a fresh ref wrapper on every render', () => {
     const store = new Store();
     store.registerNode(

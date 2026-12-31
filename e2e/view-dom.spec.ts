@@ -57,7 +57,9 @@ for (const [name, declarations] of placements) {
         const marker = slot.appendChild(document.createElement('div'));
         marker.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0';
         const from = marker.getBoundingClientRect();
-        marker.style.left = '32px';
+        // Long enough that Firefox rounding a position to 1/60 px stays under the precision asked for.
+        const span = 3200;
+        marker.style.left = `${span}px`;
         const right = marker.getBoundingClientRect();
         marker.remove();
 
@@ -71,7 +73,7 @@ for (const [name, declarations] of placements) {
         frame.remove();
         return {
           linear: [matrix.a, matrix.b],
-          measured: [(right.x - from.x) / 32, (right.y - from.y) / 32],
+          measured: [(right.x - from.x) / span, (right.y - from.y) / span],
           projected: [projected.x, projected.y, projected.w, projected.h],
           drawn: [drawn.x - parent.x - 8, drawn.y - parent.y - 8, drawn.width, drawn.height],
         };
