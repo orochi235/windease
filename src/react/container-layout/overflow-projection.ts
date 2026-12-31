@@ -8,7 +8,12 @@ import {
 } from 'react';
 import type { Overflow, Size } from '../../layout-types.js';
 import type { View } from '../../view.js';
-import { drawnBoxTransform, type ElementTransform, transformedBounds } from '../../view-dom.js';
+import {
+  cumulativeZoom,
+  drawnBoxTransform,
+  type ElementTransform,
+  transformedBounds,
+} from '../../view-dom.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 
@@ -29,10 +34,6 @@ interface Projection {
   zoom: number;
 }
 
-function cumulativeZoom(el: Element | null): number {
-  return (el as (Element & { currentCSSZoom?: number }) | null)?.currentCSSZoom || 1;
-}
-
 /** Read the drawn box's transform only while its layout reports overflow. */
 export function useOverflowProjection(
   ref: RefObject<Element | null>,
@@ -51,7 +52,7 @@ export function useOverflowProjection(
       const read = () => {
         const transform = drawnBoxTransform(el);
         if (!transform) return;
-        const zoom = cumulativeZoom(el) / cumulativeZoom(scroller);
+        const zoom = cumulativeZoom(el) / (scroller ? cumulativeZoom(scroller) : 1);
         setProjection((before) => {
           const old = before?.transform;
           return before?.zoom === zoom &&

@@ -96,6 +96,37 @@ it.each(['a window resize', 'a stylesheet edit'])(
   },
 );
 
+it.each(['with', 'without'])(
+  'scrolls by the zoom inside the scroller in a browser %s currentCSSZoom',
+  (support) => {
+    vi.stubGlobal('DOMMatrixReadOnly', class {});
+    const outer = document.body.appendChild(document.createElement('div'));
+    outer.style.zoom = '3';
+    const scroller = outer.appendChild(document.createElement('div'));
+    const shell = scroller.appendChild(document.createElement('div'));
+    shell.style.zoom = '200%';
+    const element = shell.appendChild(document.createElement('div'));
+    if (support === 'with') {
+      Object.assign(scroller, { currentCSSZoom: 3 });
+      Object.assign(element, { currentCSSZoom: 6 });
+    }
+    const ref = { current: element };
+    const layout = {
+      overflow: { w: 0, h: 0, left: 60 },
+      viewport: { w: 200, h: 100 },
+      view: { x: 0, y: 0, scale: 1 },
+    };
+    try {
+      const { result } = renderHook(
+        () => useOverflowExtent(layout, ref, undefined, undefined, true, scroller).origin,
+      );
+      expect(result.current?.marginLeft).toBe(120);
+    } finally {
+      outer.remove();
+    }
+  },
+);
+
 it('does not repeat compensation when a new ref object still binds the same scroller', () => {
   const element = document.createElement('div');
   const { rerender } = renderHook(() =>

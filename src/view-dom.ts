@@ -976,6 +976,18 @@ export function drawnBoxTransform(el: HTMLElement): ElementTransform | undefined
   );
 }
 
+/** The CSS `zoom` an element is drawn at, its ancestors' included. */
+export function cumulativeZoom(el: Element): number {
+  const measured = (el as Element & { currentCSSZoom?: number }).currentCSSZoom;
+  if (measured !== undefined) return measured || 1;
+  const win = el.ownerDocument.defaultView;
+  let zoom = 1;
+  // Not every engine reports `currentCSSZoom`: WebKit's Linux build doesn't.
+  for (let node: Element | null = win ? el : null; node; node = composedParent(node))
+    zoom *= fraction(win!.getComputedStyle(node).zoom);
+  return zoom || 1;
+}
+
 /** Compose the linear part of the element's own and ancestor transforms. */
 export function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;
