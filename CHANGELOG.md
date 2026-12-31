@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Raise panes against the siblings drawn in each view that admits them.
+
 - Honor the configured active tab when creating a stack through a layout wrapper.
 
 - Select arriving tabs through the stack view that displays them.

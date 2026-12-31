@@ -131,11 +131,12 @@ export function desktopStacking(
   child: Node,
   registry?: StrategyRegistry,
   departing?: Node['id'],
+  host?: AttachedHost,
 ) {
-  const desktops = desktopArrangement(view, parent, registry);
+  const desktops = desktopArrangement(view, parent, host?.registry ?? registry);
   const outer = desktops?.[0];
   if (!desktops || !outer?.holds(child)) return undefined;
-  const inputs = focusLayoutInputs(view.store, parent, registry);
+  const inputs = focusLayoutInputs(view.store, parent, registry, host);
   const { viewport, strategy } = inputs;
   const projected = (node: Node) =>
     node.membership?.placement.icon !== true &&

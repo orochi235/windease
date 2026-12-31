@@ -21,6 +21,7 @@ import {
   warp,
 } from './index.js';
 import { paintDepthsFor, paintRankOf } from './paint-rank.js';
+import { raiseOnClick } from './store/focus/focus.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 import { recordEvents } from './test-utils/record-events.js';
@@ -141,6 +142,16 @@ describe('raise in a flow container', () => {
     expect(rec.of('node.placementChanged')).toHaveLength(1);
   });
 
+  it('leaves the top flow pane alone when a later sibling is filtered out', () => {
+    const store = seeded({});
+    const host = new ContainerHost(store, Z, new Map(), {
+      includeChild: (child) => child.id !== id('c'),
+    });
+    store.raise(id('b'));
+    expect(rankOf(store, 'b')).toBeUndefined();
+    host.destroy();
+  });
+
   it('leaves the top visible pane alone when a higher-ranked sibling is hidden', () => {
     const store = seeded({ raise: 'focus' });
     store.patchPlacement(id('c'), { rank: 10 });
@@ -231,6 +242,34 @@ describe('raise in a flow container', () => {
 });
 
 describe('raise in a placed container', () => {
+  it.each(['focus', 'click', 'explicit'] as const)(
+    'raises from an admitting desktop even with another filtered view (%s)',
+    (how) => {
+      for (const filteredFirst of [false, true]) {
+        const store = seeded({ raise: how === 'click' ? 'click' : 'focus' }, 'placed');
+        store.showNode(Z);
+        const registry = new Map([['desktop', desktopStrategy() as never]]);
+        const filters = [false, true];
+        if (filteredFirst) filters.reverse();
+        const hosts = filters.map((filtered) => {
+          const host = new ContainerHost(store, Z, registry, {
+            includeChild: (child) => (filtered ? child.id === id('c') : child.id !== id('c')),
+          });
+          host.setViewport({ w: 500, h: 400 });
+          host.layout();
+          return host;
+        });
+
+        if (how === 'focus') store.focusNode(id('a'));
+        else if (how === 'click') raiseOnClick(store, Z, id('a'));
+        else store.raise(id('a'));
+
+        expect(rankOf(store, 'a')).toBe(1);
+        for (const host of hosts) host.destroy();
+      }
+    },
+  );
+
   it('keeps cascade order when raising before the desktop host attaches', () => {
     const store = seeded({}, 'placed');
     store.raise(id('a'));
