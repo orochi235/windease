@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutEvent, LayoutResult } from '../layout-types.js';
+import { DESKTOP_RESIZE_PLAN, type DesktopResizeAffordance } from './desktop/resize.js';
 import {
   AFFORDANCE_FIELDS,
   carryAffordance,
@@ -23,7 +24,7 @@ const FRAMES: [string, FrameSpec][] = [
 ];
 
 /** A seam with every field set. `Required` fails to compile when one is missing. */
-const seam: Required<GridSeam> = {
+const seam: Required<GridSeam & DesktopResizeAffordance> = {
   id: 'desktop:resize:nw:a',
   kind: 'resize-y',
   rect: { x: 10, y: 20, w: 30, h: 4, z: 2 },
@@ -53,6 +54,10 @@ const seam: Required<GridSeam> = {
   bury: { atMin: 'a', atMax: 'b', threshold: 8 },
   buryTravel: { min: 30, max: 50 },
   reveal: { id: 'h', threshold: 4, direction: 1 },
+  [DESKTOP_RESIZE_PLAN]: {
+    x: { side: 'w', now: 10, min: 0, max: 30 },
+    y: { side: 'n', now: 20, min: 5, max: 60 },
+  },
   [GRID_SEAM_BANDS]: [
     { x: 10, y: 20, w: 5, h: 4, z: 2, sticky: { x: 1, y: 2, trailingX: false, trailingY: true } },
   ],
