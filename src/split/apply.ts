@@ -29,13 +29,15 @@ import {
 import { applyStrictFloor } from './limits.js';
 import { assertSplitUnlocked, assertUnsplitUnlocked } from './locks.js';
 import { validateSplit } from './mode.js';
+import { judgingView } from './view.js';
 
 export function splitNode(c: StoreCore, id: NodeId, input: SplitInput): void {
   const store = c.store;
-  const mode = validateSplit(store, id, input);
+  const view = judgingView(store, id, input.strict);
+  const mode = validateSplit(store, id, input, view);
   assertSplitUnlocked(store, id, mode, input.force === true);
   const { strict } = input;
-  const before = strict && strictBefore(store, id, input, mode, strict);
+  const before = strict && strictBefore(store, id, input, mode, strict, view);
   store.transact(() => {
     if (mode === 'flatten') {
       applyStrictFloor(store, id, strict);

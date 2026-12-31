@@ -23,7 +23,7 @@ import {
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
-import { isElement } from '../../view-dom.js';
+import { composedParent, isElement } from '../../view-dom.js';
 import { containerControl } from '../container-controls.js';
 import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
@@ -251,9 +251,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     const focusFrom = (initial: Element | null) => {
       const target = applyingTarget.current;
-      if (initial === target || closestInComposedTree(initial, WITHHELD_ROOT)) return;
-      if (target && delegatesFocusTo(target, initial)) {
-        // Only the first delegated focusin is ours. An application may redirect it again.
+      if (closestInComposedTree(initial, WITHHELD_ROOT)) return;
+      if (target && (initial === target || delegatesFocusTo(target, initial))) {
+        // Consume the presentation event so subsequent redirects feed back into the model.
         applyingTarget.current = null;
         return;
       }
@@ -290,7 +290,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (!caretOurs.current || target?.matches('[data-affordance-hit]')) {
         presentation.current = null;
       }
-      if (event || store.truth.focusedId === null) focusFrom(target);
+      if ((event || store.truth.focusedId === null) && !target?.matches('[data-affordance-hit]')) {
+        focusFrom(target);
+      }
       if (event) recomputeEntry.current?.();
     };
     const blurWatches = new Set<ReturnType<typeof watchAncestry>>();
@@ -441,25 +443,63 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
 
   // A moved or replaced node can mount after the store publishes. Keep the
   // request until its wrapper is available or focus has moved somewhere else.
-  const presentPending = useCallback(() => {
-    const request = presentation.current;
-    const root = rootRef.current;
-    if (request?.store !== store || store.published.focusedId !== request.id || !root) return;
-    if (store.truth.focusedId !== request.id) {
-      presentation.current = null;
-      return;
-    }
-    const wrapper = visibleFocusWrapper(root, request.id);
-    if (inFocusScope(root, pendingBlur.current) || !wrapper) return;
-    adapter.present(request.id);
-    const active = activeElementFor(root);
-    if (
-      delegatesFocusTo(wrapper, active) ||
-      focusOwner(root, active, (id) => store.truth.canFocus(id)) === request.id
-    ) {
-      presentation.current = null;
-    }
-  }, [store, adapter]);
+  const pendingFrame = useRef<{ view: Window; id: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: replacing the store cancels a frame requested for the last one.
+  useEffect(
+    () => () => {
+      const frame = pendingFrame.current;
+      if (frame) frame.view.cancelAnimationFrame(frame.id);
+      pendingFrame.current = null;
+    },
+    [store],
+  );
+  const presentPending = useCallback(
+    function retryPresentation() {
+      const request = presentation.current;
+      const root = rootRef.current;
+      if (request?.store !== store || store.published.focusedId !== request.id || !root) return;
+      if (store.truth.focusedId !== request.id) {
+        presentation.current = null;
+        return;
+      }
+      const wrapper = visibleFocusWrapper(root, request.id);
+      if (inFocusScope(root, pendingBlur.current)) return;
+      if (!wrapper) {
+        const view = root.ownerDocument.defaultView;
+        if (!view || pendingFrame.current) return;
+        for (
+          let node: Element | null = focusWrapper(root, request.id);
+          node;
+          node = composedParent(node)
+        ) {
+          if (
+            !node
+              .getAnimations?.()
+              .some((effect) => effect.pending || effect.playState === 'running')
+          )
+            continue;
+          pendingFrame.current = {
+            view,
+            id: view.requestAnimationFrame(() => {
+              pendingFrame.current = null;
+              retryPresentation();
+            }),
+          };
+          break;
+        }
+        return;
+      }
+      adapter.present(request.id);
+      const active = activeElementFor(root);
+      if (
+        delegatesFocusTo(wrapper, active) ||
+        focusOwner(root, active, (id) => store.truth.canFocus(id)) === request.id
+      ) {
+        presentation.current = null;
+      }
+    },
+    [store, adapter],
+  );
   useEffect(() => {
     if (presentSeq !== 0) presentPending();
   }, [presentSeq, presentPending]);
@@ -733,6 +773,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }
       const active = activeElementFor(el);
       if (active !== targetWrapper && !delegatesFocusTo(targetWrapper, active)) return;
+      targetWrapper.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
     e.preventDefault();
     // Selecting the selected pane notifies nobody, so the caret moves here.

@@ -559,7 +559,7 @@ it('keeps the outer renderer’s rectangle when a nested copy refreshes', () => 
   expect(fixture.registry.rects.get(pane)?.x).toBe(10);
 });
 
-it('uses a cached alternate when the preferred view stops drawing a boxless group', () => {
+it('keeps a measured alternate when the preferred view draws a boxless group', () => {
   const store = makeStore();
   const parent = asNodeId('z');
   const group = asNodeId('a');
@@ -612,7 +612,7 @@ it('uses a cached alternate when the preferred view stops drawing a boxless grou
     .spyOn(view.getByTestId('alternate'), 'getBoundingClientRect')
     .mockReturnValue(new DOMRect(110, 0, 40, 40));
   fixture.registry.refreshFlowGeometry();
-  expect(fixture.registry.rects.has(group)).toBe(false);
+  expect(fixture.registry.rects.get(group)?.x).toBe(110);
   measure.mockClear();
   fireEvent.click(view.getByRole('button', { name: 'Hide group' }));
   expect(fixture.registry.rects.get(group)?.x).toBe(110);

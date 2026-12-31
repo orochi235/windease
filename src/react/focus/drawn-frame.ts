@@ -1,5 +1,4 @@
 import { isEmptyContainer } from '../../collapse.js';
-import { raiseModeFor } from '../../focus/arrangement.js';
 import type { Node, NodeId, Size, StrategyRegistry } from '../../index.js';
 import { limitHints } from '../../layout-node-adapter.js';
 import type { StoreView } from '../../store/view.js';
@@ -176,9 +175,7 @@ export function describesChild(
     parent.hints?.render === frame.render &&
     (excluded || frame.unplaced.has(id)
       ? childOrder === frame.order && childOrder.every(same)
-      : same(id) &&
-        (sameRelativeOrder(frame.order, childOrder, id) ||
-          raiseModeFor(view, parent, frame.strategies, view.getNode(id)) !== undefined))
+      : same(id) && sameRelativeOrder(frame.order, childOrder, id))
   );
 }
 
