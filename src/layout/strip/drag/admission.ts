@@ -234,10 +234,10 @@ export function trailingResize(row: StripRow, index: number, free: number) {
     base + Math.max(0, free),
     Math.max(base, effectiveMaxAxis(pane, axis) ?? Number.POSITIVE_INFINITY),
   );
-  const proposalsAt = (extent: number) => {
+  const proposalsAt = (extent: number, options = cfg) => {
     const writes = new Map([[pane.id, extent]]);
-    pinRest(placed, sizes, writes, cfg, axis, usableMain);
-    return placementWrites(placed, writes, cfg, axis, usableMain);
+    pinRest(placed, sizes, writes, options, axis, usableMain);
+    return placementWrites(placed, writes, options, axis, usableMain);
   };
   return { base, floor, cap, proposalsAt };
 }

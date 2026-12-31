@@ -102,8 +102,9 @@ export function extentForTravel(
   const reachable = reach(limit);
   if (reachable <= 1e-7) return base;
   const desired = Math.min(need, reachable);
-  const direct = base + travel;
-  if (need < reachable && (limit - direct) * direction >= 0 && reach(direct) === need) {
+  const toward = Math.sign(limit - base);
+  const direct = base + toward * need;
+  if (need < reachable && (limit - direct) * toward >= 0 && reach(direct) === need) {
     return direct;
   }
   // Choose the first extent that reaches the requested position. If travel
@@ -127,7 +128,37 @@ export function extentForTravel(
   return near + ((far - near) * (desired - nearTravel)) / (farTravel - nearTravel);
 }
 
-/** In overlap mode a width step can move the seam by a different distance. */
+/** Choose an extent using the seam as it draws before and after step rounding. */
+export function measuredResizeTarget(
+  base: number,
+  travel: number,
+  min: number,
+  max: number,
+  continuous: (extent: number) => number,
+  step: number | undefined,
+  measured = continuous,
+  increasing = true,
+): number {
+  const limit = travel > 0 === increasing ? max : min;
+  const target = extentForTravel(continuous, base, travel, limit);
+  if (step === undefined || target === base) return target;
+  const origin = measured(base);
+  const aim = origin + travel;
+  let best = base;
+  let error = Math.abs(travel);
+  for (const candidate of [stepDown(target, step), stepUp(target, step)]) {
+    const extent = resizeTarget(candidate, base, min, max, step);
+    const at = measured(extent);
+    const miss = Math.abs(at - aim);
+    if ((at - origin) * travel <= PACK_EPSILON || miss > error + PACK_EPSILON) continue;
+    if (miss < error - PACK_EPSILON || Math.abs(extent - base) < Math.abs(best - base)) {
+      best = extent;
+      error = miss;
+    }
+  }
+  return best;
+}
+
 export function overlapResizeTarget(
   cfg: StripConfig,
   sizes: number[],
@@ -140,18 +171,7 @@ export function overlapResizeTarget(
 ): number {
   const base = sizes[index]!;
   const seam = (width: number) => overlapSeamAt(cfg, sizes, index, usableMain, width, neighbor);
-  const target = extentForTravel(seam, base, travel, travel < 0 ? min : Math.max(base, max));
-  const step = stepOf(cfg);
-  if (step === undefined) return resizeTarget(target, base, min, max, step);
-  const lower = resizeTarget(stepDown(target, step), base, min, max, step);
-  const upper = resizeTarget(stepUp(target, step), base, min, max, step);
-  const origin = seam(base);
-  const aim = origin + travel;
-  const targetStep = Math.abs(seam(lower) - aim) < Math.abs(seam(upper) - aim) ? lower : upper;
-  const landed = seam(targetStep);
-  return Math.abs(landed - origin) <= PACK_EPSILON || Math.abs(landed - aim) > Math.abs(travel)
-    ? base
-    : targetStep;
+  return measuredResizeTarget(base, travel, min, max, seam, stepOf(cfg));
 }
 
 /** How much a pane grows for its trailing seam to travel `travel` while every

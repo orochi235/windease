@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Make strip seam travel follow the drawn layout through overlaps, fill reflow, and end-aligned limits.
+
 - Allow native selection and dragging from another pointer while a handle press is pending.
 
 - Honor calculated CSS gutters when choosing a drop insertion seam.

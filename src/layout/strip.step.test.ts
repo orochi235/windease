@@ -344,3 +344,69 @@ it.each(['squeeze', 'unplaced'])(
     }
   },
 );
+
+it.each([
+  {
+    label: 'end plateau before movement',
+    w: 300,
+    row: [sized('a', 200), sized('b', 40)],
+    after: 'a',
+    delta: -20,
+    options: { justify: 'end', gap: -80 },
+    stored: 100,
+    pane: 1,
+    at: 280,
+  },
+  {
+    label: 'end plateau after movement',
+    w: 200,
+    row: [sized('a', 100), sized('b', 100)],
+    after: 'a',
+    delta: 20,
+    options: { justify: 'end', gap: -80 },
+    stored: 80,
+    pane: 1,
+    at: 200,
+  },
+  {
+    label: 'earlier fill',
+    w: 300,
+    row: [
+      { id: 'fill', placement: { fill: true }, hints: { maxSize: { w: 150, h: 50 } } },
+      sized('a', 100),
+      sized('b', 100),
+    ],
+    after: 'a',
+    delta: -20,
+    options: { overflowMode: 'overlap' },
+    stored: 30,
+    pane: 1,
+    at: 180,
+  },
+  {
+    label: 'centered overlap',
+    w: 200,
+    row: [sized('a', 120), sized('b', 20), sized('c', 50)],
+    after: 'b',
+    delta: 4,
+    options: { justify: 'center', gap: -40 },
+    stored: 24,
+    pane: 1,
+    at: 144,
+  },
+])(
+  'lands on the measured seam for $label',
+  ({ w, row, options, after, delta, stored, pane, at }) => {
+    for (const config of [options, { ...options, step: Math.abs(delta) === 4 ? 2 : 10 }]) {
+      const result = drag(row, config, after, { dx: delta }, w);
+      expect((result[pane]?.placement?.size as { w: number } | undefined)?.w).toBeCloseTo(stored);
+      expect(seam(result, config, after, w).bounds?.valueNow).toBeCloseTo(at);
+      const bounds = seam(row, config, after, w).bounds!;
+      const end = delta < 0 ? bounds.valueMin! : bounds.valueMax!;
+      const endpoint = drag(row, config, after, { dx: end - bounds.valueNow! }, w);
+      expect(seam(endpoint, config, after, w).bounds?.valueNow).toBeCloseTo(end);
+      if (end === at)
+        expect((endpoint[pane]?.placement?.size as { w: number } | undefined)?.w).toBeCloseTo(stored);
+    }
+  },
+);
