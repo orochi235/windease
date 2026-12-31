@@ -194,36 +194,50 @@ export function StoreContainer({
     return children.filter((child) => !drawn.has(child)).map(({ id }) => id);
   }, [chrome, children, chromeChildren]);
   const markers = useRef(NO_MARKERS);
+  const baseMarkers = useRef(NO_MARKERS);
+  const markerPreview = useRef(layout.isPreview);
+  useLayoutEffect(() => {
+    markerPreview.current = layout.isPreview;
+  }, [layout.isPreview]);
   const syncMarkers = useRef<(() => void) | undefined>(undefined);
-  const bindMarkers = useCallback((box: Element) => {
-    const read = () => {
-      markers.current = overlayMarkers(box);
-    };
-    const Observer = box.ownerDocument.defaultView?.MutationObserver;
-    const observer = Observer && new Observer(read);
-    observer?.observe(box, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: [
-        'data-node',
-        'data-preview-source',
-        'data-node-container',
-        'data-node-container-root',
-      ],
-    });
-    read();
-    syncMarkers.current = () => {
-      if (!observer || observer.takeRecords().length) read();
-    };
-    return () => {
-      observer?.disconnect();
-      syncMarkers.current = undefined;
-      markers.current = NO_MARKERS;
-    };
-  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rebind when marker ownership changes.
+  const bindMarkers = useCallback(
+    (box: Element) => {
+      const read = () => {
+        markers.current = overlayMarkers(box);
+        if (!markerPreview.current) baseMarkers.current = markers.current;
+      };
+      const Observer = box.ownerDocument.defaultView?.MutationObserver;
+      const observer = Observer && new Observer(read);
+      observer?.observe(box, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: [
+          'data-node',
+          'data-preview-source',
+          'data-node-container',
+          'data-node-container-root',
+        ],
+      });
+      read();
+      syncMarkers.current = () => {
+        if (!observer || observer.takeRecords().length) read();
+      };
+      return () => {
+        observer?.disconnect();
+        syncMarkers.current = undefined;
+        markers.current = NO_MARKERS;
+        baseMarkers.current = NO_MARKERS;
+      };
+    },
+    [parentId],
+  );
   useElementBinding(ref, !chrome && overlay ? bindMarkers : null);
-  useLayoutEffect(() => syncMarkers.current?.());
+  useLayoutEffect(() => {
+    syncMarkers.current?.();
+    if (!layout.isPreview) baseMarkers.current = markers.current;
+  });
   const readOverlayMarkers = useCallback(() => markers.current, []);
   const geometryOwner = usePublishGeometry(
     parentId,
@@ -245,7 +259,7 @@ export function StoreContainer({
     const placements = new Map<NodeId, PlacedRect>();
     const marked = chrome ? undefined : readOverlayMarkers();
     for (const child of drawnChildren) {
-      if (marked && !marked.has(child.id)) continue;
+      if (marked && !marked.has(child.id) && !baseMarkers.current.has(child.id)) continue;
       const rect = base.placements.get(child.id);
       if (rect) placements.set(child.id, { ...rect, z: paint?.depths.get(child.id) ?? rect.z });
     }

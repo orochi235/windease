@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep hit-testing the original overlay panes while a drop preview moves them out of view.
+
 - Keep declared panes in the enclosing preset’s layout and drop boundary when a Container wraps the same node.
 
 - Clarify viewport sizing for both forms of React Container.

@@ -223,7 +223,10 @@ export type DeclarativeContainerProps = ContainerBoxProps & {
    */
   sort?: ChildSort;
 } & {
-  [K in Exclude<keyof StoreContainerProps, keyof ContainerBoxProps | 'children' | 'sort' | 'viewport'>]?: never;
+  [K in Exclude<
+    keyof StoreContainerProps,
+    keyof ContainerBoxProps | 'children' | 'sort' | 'viewport'
+  >]?: never;
 };
 
 /** Props for {@link Container}. */
