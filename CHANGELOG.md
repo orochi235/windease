@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore keyboard focus after a flow pane is reordered in place.
+
 - Keep a portaled container from borrowing the placement offset of an unrelated view.
 
 - Keep pane focus, caret ownership, and drag handling working after a layout moves between same-origin documents.

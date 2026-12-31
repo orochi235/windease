@@ -29,7 +29,7 @@ import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
-import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
+import { watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
   bindFocusRoot,
@@ -159,7 +159,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const recomputeEntry = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const rebindHome = useRef<(() => void) | null>(null);
-  const rootAncestry = useRef<{ watch: AncestryWatch; refresh: () => void } | null>(null);
+  const refreshAfterMove = useRef<(() => void) | null>(null);
   // The DOM reports neither a rule such as `:checked` hiding a pane, nor a
   // pane's host gaining a shadow root, nor a boxless root landing in a shadow
   // tree. So the scopes and geometry are re-read when the tab stop is used.
@@ -290,6 +290,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (event || store.truth.focusedId === null) focusFrom(target);
       if (event) recomputeEntry.current?.();
     };
+    const blurWatches = new Set<ReturnType<typeof watchAncestry>>();
     const onOut = (e: Event) => {
       if (handled.has(e)) return;
       const blurred = e.composedPath()[0] as Element | null;
@@ -308,16 +309,18 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         return;
       }
       pendingBlur.current = blurred;
-      const ancestry = rootAncestry.current;
-      const removals = ancestry?.watch.removals();
+      const ancestry = watchAncestry(blurred, () => {});
+      blurWatches.add(ancestry);
       // A removing element may still be connected when focusout fires.
       // If it remains after the event, this was an explicit blur.
       queueMicrotask(() => {
-        if (!blurred || pendingBlur.current !== blurred) return;
-        const rootMoved = ancestry && ancestry.watch.removals() !== removals;
+        if (!blurWatches.delete(ancestry)) return;
+        const moved = ancestry.removals() > 0;
+        ancestry.stop();
+        if (pendingBlur.current !== blurred) return;
         pendingBlur.current = null;
-        if (rootMoved) {
-          ancestry.refresh();
+        if (moved) {
+          refreshAfterMove.current?.();
           return;
         }
         if (
@@ -384,6 +387,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       for (const tree of boundTrees) unbind(tree);
       el.removeEventListener('focusin', onIn, true);
       el.removeEventListener('focusout', onOut, true);
+      for (const watch of blurWatches) watch.stop();
+      blurWatches.clear();
       pendingBlur.current = null;
     };
   }, [store, paneScopes]);
@@ -551,7 +556,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       registry?.refreshFlowGeometry();
       refreshVisible();
     });
-    rootAncestry.current = { watch: ancestry, refresh: refreshVisible };
+    refreshAfterMove.current = refreshVisible;
     const followDom = () => {
       if (ancestry.sync()) {
         rebindHome.current?.();
@@ -583,7 +588,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       settle.current = null;
       onWrapperMount.current = null;
       unwatch();
-      rootAncestry.current = null;
+      refreshAfterMove.current = null;
       ancestry.stop();
       visibility.stop();
       modalChanges?.disconnect();

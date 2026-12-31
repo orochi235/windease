@@ -2415,3 +2415,28 @@ it('finds pane wrappers after adoption into another document', () => {
     iframe.remove();
   }
 });
+
+it('restores the caret when a focused wrapper moves within the same parent', async () => {
+  const store = makeStore();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <div data-node="a" data-testid="first" tabIndex={-1} />
+          <div data-node="b" tabIndex={-1} />
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const pane = getByTestId('first');
+  await act(async () => pane.focus());
+  await act(async () => {
+    // Simulate the focusout some browsers fire during a keyed DOM move.
+    pane.blur();
+    pane.parentElement!.appendChild(pane);
+  });
+  expect(store.truth.focusedId).toBe('a');
+  expect(document.activeElement).toBe(pane);
+  await act(async () => pane.blur());
+  expect(document.activeElement).toBe(document.body);
+});
