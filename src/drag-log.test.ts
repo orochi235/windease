@@ -5,7 +5,6 @@ import {
   dragPanes,
   handOff,
   logConfig,
-
   logDragContainer,
   logPlacement,
   logState,
@@ -179,7 +178,10 @@ it('undoes a drag that writes an own prototype-named placement field', () => {
 
 it('restores the entire opaque config when canceling a track resize', () => {
   class Tracks {
-    constructor(readonly width: number, readonly height = 80) {}
+    constructor(
+      readonly width: number,
+      readonly height = 80,
+    ) {}
   }
   const { store, parent, log } = resizeHistory();
   const from = new Tracks(100);
@@ -189,4 +191,24 @@ it('restores the entire opaque config when canceling a track resize', () => {
   store.updateContainerConfig(parent, to);
   expect(undoDrag(store, parent, log)).toBe(true);
   expect(store.truth.getNode(parent)?.container?.config).toBe(from);
+});
+
+it('restores track widths while keeping an app edit in a cyclic config', () => {
+  const { store, parent, log } = resizeHistory();
+  function options(label: string, width: number) {
+    const inner: Record<string, unknown> = {};
+    inner.self = inner;
+    inner.label = label;
+    return { inner, widths: [width] };
+  }
+  store.updateContainerConfig(parent, options('before', 100));
+  const from = store.truth.getNode(parent)?.container?.config;
+  store.updateContainerConfig(parent, options('before', 120));
+  logConfig(log, from, store.truth.getNode(parent)?.container?.config);
+  store.updateContainerConfig(parent, options('app', 120));
+  expect(undoDrag(store, parent, log)).toBe(true);
+  const config = store.truth.getNode(parent)?.container?.config;
+  expect(config).toMatchObject({ widths: [100], inner: { label: 'app' } });
+  const { inner } = config as ReturnType<typeof options>;
+  expect(inner.self).toBe(inner);
 });

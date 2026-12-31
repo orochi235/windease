@@ -5,10 +5,11 @@ import {
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { isPlainRecord, sameConfig, samePlacementValue } from './same-config.js';
-import { isResizePatch } from './store/patches.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { captureContainerInstallation } from './store/installation.js';
+import { REPLACE_CONFIG } from './store/options.js';
+import { isResizePatch } from './store/patches.js';
 import { trace } from './trace.js';
 
 /** A placement one owner was asked for, and what it put in the store in answer. */
@@ -326,6 +327,47 @@ function rebase(base: unknown, ours: unknown, theirs: unknown): unknown {
   return ours === undefined && merged.length === 0 ? undefined : Object.fromEntries(merged);
 }
 
+/** Rebase strategy options as a graph, preserving cycles in merged records. */
+function restoreConfig({ from, to }: Written, current: unknown): unknown {
+  type Bag = Record<string, unknown>;
+  type Copies = Map<unknown, Map<Bag, Map<Bag, Bag>>>;
+  let copies: Copies | undefined;
+  const merge = (base: unknown, ours: unknown, theirs: unknown): unknown => {
+    if (sameConfig(base, theirs)) return ours;
+    if (
+      !isPlainRecord(base) ||
+      !isPlainRecord(theirs) ||
+      (ours !== undefined && !isPlainRecord(ours))
+    )
+      return theirs;
+    copies ??= new Map();
+    let byBase = copies.get(ours);
+    if (!byBase) copies.set(ours, (byBase = new Map()));
+    let byCurrent = byBase.get(base);
+    if (!byCurrent) byBase.set(base, (byCurrent = new Map()));
+    const existing = byCurrent.get(theirs);
+    if (existing) return existing;
+    const merged: Bag = {};
+    byCurrent.set(theirs, merged);
+    for (const key of new Set([...Object.keys(theirs), ...Object.keys(ours ?? {})])) {
+      const value = merge(own(base, key), own(ours, key), own(theirs, key));
+      if (value === undefined) continue;
+      Object.defineProperty(merged, key, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+    if (ours === undefined && !Object.keys(merged).length) {
+      byCurrent.delete(theirs);
+      return undefined;
+    }
+    return merged;
+  };
+  return merge(to, from, current);
+}
+
 /** Which of the values handed to an owner `current` is, or -1. */
 function handedAt(handoffs: readonly Offer[], key: string, current: unknown): number {
   return handoffs.findIndex(({ handoff }) => {
@@ -514,7 +556,7 @@ export function dragStrategyChanged(
   const configWrite = log[dragConfig];
   const stateWrite = log[dragState];
   return (
-    (configWrite !== undefined && !sameConfig(config, putBack(configWrite, 'config', config))) ||
+    (configWrite !== undefined && !sameConfig(config, restoreConfig(configWrite, config))) ||
     (stateWrite !== undefined &&
       Object.is(state, stateWrite.to) &&
       !sameConfig(state, stateWrite.from))
@@ -523,7 +565,8 @@ export function dragStrategyChanged(
 
 export function logConfig(log: DragLog, from: unknown, to: unknown): void {
   log[dragWrites]++;
-  log[dragConfig] = chain(log[dragConfig], 'config', { from, to });
+  const previous = log[dragConfig];
+  log[dragConfig] = { from: previous ? restoreConfig(previous, from) : from, to };
 }
 
 export function logState(log: DragLog, from: unknown, to: unknown): void {
@@ -741,17 +784,9 @@ function restoreDrag(
     if (parentId === undefined || !container || !sameContainer()) return;
     if (log[dragConfig]) {
       const now = container.config;
-      const back = putBack(log[dragConfig], 'config', now);
-      const patch =
-        isPlainRecord(now) && isPlainRecord(back)
-          ? Object.fromEntries(
-              [...new Set([...Object.keys(now), ...Object.keys(back)])]
-                .filter((key) => !samePlacementValue(now[key], back[key]))
-                .map((key) => [key, back[key]]),
-            )
-          : back;
-      if (!samePlacementValue(now, back))
-        store.updateContainerConfig(parentId, patch, { force: true });
+      const back = restoreConfig(log[dragConfig], now);
+      if (!sameConfig(now, back))
+        store.updateContainerConfig(parentId, back, { force: true, [REPLACE_CONFIG]: true });
     }
     if (log[dragState] && Object.is(container.state, log[dragState].to))
       store.setContainerState(parentId, log[dragState].from, { force: true });

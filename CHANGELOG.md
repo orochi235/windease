@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Cancel strategy track drags without losing concurrent edits in cyclic configuration.
+
 - Predict the same survivor sizing that an automatic unsplit commits, including temporary turned-pane extents.
 
 - Measure the assigned contents of a boxless shadow slot used as a drop target.
