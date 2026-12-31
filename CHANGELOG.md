@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the projected fallback tab when choosing focus in an unmeasured custom stack.
+
 - Keep drag-open panes out of focus navigation when their slots have no usable area.
 
 - Refresh headless visibility when the supplied registry changes nested size limits.

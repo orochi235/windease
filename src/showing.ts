@@ -366,8 +366,10 @@ function askHost(
           active,
           container.recentIds,
         );
-        if (selection)
+        if (selection) {
           options = mergeConfigRecord(options, stack.patch({ activeId: selection.activeId }));
+          arrangement = arranged(options);
+        }
       }
     }
 
@@ -467,12 +469,12 @@ function askHost(
         const query = { items: judge(asking), state, options, ...beside };
         if (strategy.shownChildren)
           return strategy.shownChildren(withLayoutPointer(query, pointerLayout, trackPointer));
-        if (!stack) return undefined;
-        const tabs = stack.items(query.items);
+        if (arrangement?.arranges !== 'stack') return undefined;
+        const tabs = arrangement.items(query.items);
         const front = stackStrategy.shownChildren?.({
           items: tabs,
           state: undefined,
-          options: stack.options,
+          options: arrangement.options,
         });
         const tabIds = new Set(tabs.map(({ id }) => id));
         return (
