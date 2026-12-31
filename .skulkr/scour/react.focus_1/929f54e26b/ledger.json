@@ -10,7 +10,9 @@
   "src/react/focus/drawn-frame.ts",
   "src/react/focus/geometry-moves.ts",
   "src/react/focus/geometry-owner.ts",
-  "src/react/focus/pane-scopes.ts"
+  "src/react/focus/geometry-watch.ts",
+  "src/react/focus/pane-scopes.ts",
+  "src/react/focus/pane-tree.ts"
  ],
  "occasions": [
   {
@@ -138,6 +140,66 @@
    "at": "2026-12-28T00:36:50.777Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.36787499999999995,
+   "minutes": 1.9487666666666668,
+   "at": "2026-12-30T20:33:00.173Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3541654,
+   "minutes": 1.7767666666666666,
+   "at": "2026-12-30T20:34:49.036Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.5355801,
+   "minutes": 3.63495,
+   "at": "2026-12-30T20:38:28.537Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.39749910000000005,
+   "minutes": 2.279583333333333,
+   "at": "2026-12-30T20:40:46.315Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.38006910000000005,
+   "minutes": 2.0227166666666667,
+   "at": "2026-12-30T20:42:48.716Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -889,12 +951,277 @@
      11
     ]
    }
+  },
+  {
+   "id": "D34",
+   "claim": "An adopted layout loses every pane wrapper in focus lookup",
+   "where": "src/react/focus/domFocusAdapter.ts:90 (findInDomScope)",
+   "severity": "medium",
+   "scenario": "Move a mounted layout from an iframe into its same-origin parent document with DOM adoption. Its wrappers keep the iframe's HTMLElement prototype, so wrapper lookup rejects the adopted elements against the parent document's HTMLElement constructor. Model focus can no longer reach those wrappers, and visibility-filtered keyboard navigation drops them.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "realm-sensitive DOM type checks",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Focus recovery misses a detached boxless tree arriving in a shadow root",
+   "where": "src/react/focus/ancestry-watch.ts:44 (watchArrival)",
+   "severity": "low",
+   "scenario": "Temporarily detach a mounted FocusProvider whose only child is a display:contents custom element with the pane rendered in its own open shadow root. After the removal is observed, attach the provider to a different shadow root in a later task. The document mutation observer cannot see the insertion, and the arrival observer measures only the boxless provider and light-DOM descendants. Nothing reports the visible pane acquiring its box, so the provider can retain its old home until an unrelated refresh.",
+   "size": "function",
+   "cause": "arrival observation follows light children only",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A sibling's CSS transition can leave published pane coordinates at their old position",
+   "where": "src/react/focus/geometry-watch.ts:47 (watchGeometryShell)",
+   "severity": "medium",
+   "scenario": "Place a fixed-width layout shell beside a sidebar in a fixed-width flex row. Transition the sidebar's width while the layout shell keeps its size and shifts sideways. The class mutation schedules a measurement near the start, and nothing observed by ResizeObserver changes size. The sidebar's transitionend is discarded because it is a sibling, leaving the published pane positions stale after the transition.",
+   "size": "function",
+   "cause": "movement event filter omits layout-affecting neighbors",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    13,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     13,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Arrow and Home keys can leave an editor whose element carries its own data-node",
+   "where": "src/react/focus/FocusProvider.tsx:601 (onKeyDown)",
+   "severity": "low",
+   "scenario": "Render a text input with an application data-node attribute inside a focusable pane. Focus the input and press Home with another sibling earlier in the layout. The handler treats the attribute as proof that the input is a pane wrapper, finds the real containing pane via focusOwner, prevents the input's default Home behavior and moves focus to the first pane.",
+   "size": "function",
+   "cause": "wrapper identity inferred from attribute presence",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Old exclusions remain current after a nested pane's size floor changes",
+   "where": "src/react/focus/drawn-frame.ts:113 (describesChild)",
+   "severity": "medium",
+   "scenario": "In an outer strip using overflowMode 'unplaced', an inner strip with a wide minimum on its only child crowds out the next pane. Lower that grandchild's minimum with setHints, then query the old geometry against store.truth before React redraws. The inner strip is still nonempty and its own hints and placement are identical, so isCurrent still treats the old exclusion as authoritative even though the reduced effective minimum lets the next pane fit.",
+   "size": "design",
+   "cause": "frame records direct hints without derived descendant limits",
+   "confidence": "sure",
+   "recurs": "D22",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14,
+    16
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Reordering a focused flow pane can drop DOM focus while leaving the pane selected",
+   "where": "src/react/focus/FocusProvider.tsx:324 (onOut)",
+   "severity": "medium",
+   "scenario": "In a CSS-flow Container, reorder the focused pane so React moves its existing keyed DOM wrapper within the same parent. On a browser that emits focusout during the move, the wrapper is back in scope and visible by the blur microtask, and the provider root never moved. The callback treats the removal as an explicit blur and clears caret ownership and the pending presentation. The model keeps the pane selected while the DOM caret falls back to the page.",
+   "fix": [
+    "src/react/focus/ancestry-watch.ts"
+   ],
+   "size": "function",
+   "cause": "blur distinguishes root removal but misses pane removal",
+   "confidence": "likely",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A sibling reorder leaves old pane coordinates marked current",
+   "where": "src/react/focus/drawn-frame.ts:121 (describesChild)",
+   "severity": "medium",
+   "scenario": "Reorder two visible siblings in a layout where child order determines their positions, then query useGeometrySource in a store listener before React commits the new layout. The already-drawn pane still has the same attributes, so isCurrent returns true even though its slot changed. A spatial navigation query using those coordinates can choose the pane on the old side.",
+   "size": "function",
+   "cause": "drawn-pane currency ignores sibling order",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "With stacked modal dialogs and no active control, focus lookup can pick the lower dialog",
+   "where": "src/react/focus/domFocusAdapter.ts:193 (nativeModalFor)",
+   "severity": "low",
+   "scenario": "Open a modal, open a confirmation modal after it, and blur the confirmation's focused control before a FocusProvider inside the confirmation mounts. The active element falls back to the body and there is no remembered modal for this new provider. querySelector returns the first modal in document order, so the confirmation's visible wrappers are rejected even though it is the interactive topmost dialog.",
+   "size": "design",
+   "cause": "document order used as modal stack order",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Focus in a nested provider inside a closed shadow root can select the enclosing pane",
+   "where": "src/react/focus/FocusProvider.tsx:279 (onIn)",
+   "severity": "low",
+   "scenario": "A focusable outer panel contains a widget that mounts a separate FocusProvider inside its closed shadow root. Focus an inner pane while the outer provider has another panel selected. The outer listener sees the widget host as the event origin and calls focusNode on the enclosing panel before the inner provider sees the real target. The outer selection changes even though the event came from a separate focus scope.",
+   "size": "design",
+   "cause": "ownership inferred from a retargeted event",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "A delayed visibility animation can leave the replacement pane out of the tab order",
+   "where": "src/react/focus/geometry-moves.ts:8 (MOVE_EVENTS)",
+   "severity": "low",
+   "scenario": "Use delayed CSS animations to hide the current pane and reveal a sibling at the same instant with visibility alone. At animationstart the visibility watcher recomputes the tab stop, but geometry still marks the now-visible sibling unplaced. Both panes can have tabIndex -1 through the animation until a Tab settlement or another measurement refreshes geometry.",
+   "size": "line",
+   "cause": "geometry refresh listens to effect ends only",
+   "confidence": "sure",
+   "recurs": "D16",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A first zero-width fragment can exclude a focusable wrapper whose later fragments are visible",
+   "where": "src/react/focus/domFocusAdapter.ts:221 (visibleFocusWrapper)",
+   "severity": "low",
+   "scenario": "Register a custom focusable inline pane wrapper whose first fragment is an empty line and whose next fragment contains visible text. Its first client rect can have zero width while a later fragment has positive width and height. The provider rejects the whole pane as invisible, so it cannot present model focus on the wrapper or choose it for the roving stop.",
+   "size": "line",
+   "cause": "visibility decided from only the first fragment",
+   "confidence": "likely",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "A pointer press inside an adopted focus root is treated as an outside press",
+   "where": "src/react/focus/FocusProvider.tsx:237 (onPointerDown)",
+   "severity": "medium",
+   "scenario": "Move a mounted workspace into a same-origin iframe document and press a drag grip inside the adopted focus root. The root still has its original realm's prototype, so the destination document's Element check misses it. The press clears caret ownership and pending presentation as if outside the layout, preventing restoration when dragging tears out the focused wrapper.",
+   "size": "line",
+   "cause": "destination-realm instanceof check on the event path",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react.focus",
  "lines": 1144,
- "reviewAt": "63eb7993eefe0afb79ab8b941979feb45b94aa68",
+ "reviewAt": "71206b1d28a40f6d9846b244ac5555f037cfed21",
  "fixMoves": [
   {
    "run": 365,
@@ -908,6 +1235,13 @@
    "after": 11,
    "from": "867bf4c52cba09c299e8e20ed56288a21ee0dddf",
    "to": "63eb7993eefe0afb79ab8b941979feb45b94aa68",
+   "changed": true
+  },
+  {
+   "run": 506,
+   "after": 11,
+   "from": "63eb7993eefe0afb79ab8b941979feb45b94aa68",
+   "to": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
    "changed": true
   }
  ],
@@ -953,6 +1287,13 @@
    "from": "1584cc1b3475ebc7ca50d635b27325cd99db6b9b",
    "to": "867bf4c52cba09c299e8e20ed56288a21ee0dddf",
    "kept": 0.985,
+   "gained": 1
+  },
+  {
+   "after": 11,
+   "from": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
+   "to": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "kept": 0.876,
    "gained": 1
   }
  ]

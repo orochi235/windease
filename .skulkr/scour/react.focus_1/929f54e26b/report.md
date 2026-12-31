@@ -1,11 +1,11 @@
 # react.focus_1: saturation
 
-Repeated blind reviews of the area `react.focus_1` (9 files, 1144 lines) at the frozen commit
+Repeated blind reviews of the area `react.focus_1` (11 files, 1144 lines) at the frozen commit
 `929f54e26b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.41, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.24. `skulkr ledger report react.focus_1` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
+Stopped: D34 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.27. `skulkr ledger report react.focus_1` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -26,6 +26,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   9 | codex  |        6 |   2 |       29 |  20 |   4 |       73.4 |   44.4 |    41.4% | $0.39 |    $0.10 |     2.4 |
 |  10 | codex  |        7 |   2 |       31 |  20 |   6 |       61.0 |   30.0 |    35.4% | $0.51 |    $0.11 |     3.9 |
 |  11 | codex  |        4 |   1 |       32 |  21 |   5 |       72.1 |   40.1 |    35.2% | $0.44 |    $0.12 |     4.5 |
+|  12 | codex  |        5 |   5 |       37 |  26 |   5 |       99.0 |   62.0 |    40.5% | $0.37 |    $0.12 |     1.9 |
+|  13 | codex  |        5 |   3 |       40 |  27 |   7 |       88.1 |   48.1 |    38.6% | $0.35 |    $0.12 |     1.8 |
+|  14 | codex  |        6 |   2 |       42 |  26 |   9 |       76.9 |   34.9 |    33.8% | $0.54 |    $0.12 |     3.6 |
+|  15 | codex  |        5 |   1 |       43 |  26 |   8 |       82.4 |   39.4 |    31.9% | $0.40 |    $0.13 |     2.3 |
+|  16 | codex  |        5 |   1 |       44 |  27 |   7 |       92.8 |   48.8 |    31.4% | $0.38 |    $0.14 |     2.0 |
 
 ## Estimates
 
@@ -34,7 +39,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        11 |       32 |       11.0 |   40.1 |    35.2% |       – |
+| codex       | Chao2     |         5 |       12 |       19.2 |    7.2 |    19.8% |       – |
+| all sources | Chao2     |        16 |       44 |       16.0 |   48.8 |    31.4% |       – |
 
 ## Defects
 
@@ -75,3 +81,15 @@ Each source's column counts the occasions that found the defect.
 | D31 | Focus ownership can carry across a store replacement after the old pane unmounts                        | src/react/focus/FocusProvider.tsx:349 (FocusProvider)                                                           |    10 |     1 | medium   |
 | D32 | A registered portaled pane can leave its slot projection without a focus scope update                   | src/react/focus/pane-scopes.ts:71 (createPaneScopes.observe)                                                    |    10 |     1 | low      |
 | D33 | A focused pane can lose its caret when the whole focus root is temporarily detached                     | src/react/focus/FocusProvider.tsx:282 (onOut)                                                                   |    11 |     1 | medium   |
+| D34 | An adopted layout loses every pane wrapper in focus lookup                                              | src/react/focus/domFocusAdapter.ts:90 (findInDomScope)                                                          |    12 |     5 | medium   |
+| D35 | Focus recovery misses a detached boxless tree arriving in a shadow root                                 | src/react/focus/ancestry-watch.ts:44 (watchArrival)                                                             |    12 |     2 | low      |
+| D36 | A sibling's CSS transition can leave published pane coordinates at their old position                   | src/react/focus/geometry-watch.ts:47 (watchGeometryShell)                                                       |    12 |     4 | medium   |
+| D37 | Arrow and Home keys can leave an editor whose element carries its own data-node                         | src/react/focus/FocusProvider.tsx:601 (onKeyDown)                                                               |    12 |     1 | low      |
+| D38 | Old exclusions remain current after a nested pane's size floor changes                                  | src/react/focus/drawn-frame.ts:113 (describesChild)                                                             |    12 |     3 | medium   |
+| D39 | Reordering a focused flow pane can drop DOM focus while leaving the pane selected                       | src/react/focus/FocusProvider.tsx:324 (onOut)                                                                   |    13 |     2 | medium   |
+| D40 | A sibling reorder leaves old pane coordinates marked current                                            | src/react/focus/drawn-frame.ts:121 (describesChild)                                                             |    13 |     1 | medium   |
+| D41 | With stacked modal dialogs and no active control, focus lookup can pick the lower dialog                | src/react/focus/domFocusAdapter.ts:193 (nativeModalFor)                                                         |    13 |     4 | low      |
+| D42 | Focus in a nested provider inside a closed shadow root can select the enclosing pane                    | src/react/focus/FocusProvider.tsx:279 (onIn)                                                                    |    14 |     1 | low      |
+| D43 | A delayed visibility animation can leave the replacement pane out of the tab order                      | src/react/focus/geometry-moves.ts:8 (MOVE_EVENTS)                                                               |    14 |     1 | low      |
+| D44 | A first zero-width fragment can exclude a focusable wrapper whose later fragments are visible           | src/react/focus/domFocusAdapter.ts:221 (visibleFocusWrapper)                                                    |    15 |     1 | low      |
+| D45 | A pointer press inside an adopted focus root is treated as an outside press                             | src/react/focus/FocusProvider.tsx:237 (onPointerDown)                                                           |    16 |     1 | medium   |

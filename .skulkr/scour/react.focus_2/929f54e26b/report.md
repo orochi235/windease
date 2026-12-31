@@ -1,11 +1,11 @@
 # react.focus_2: saturation
 
-Repeated blind reviews of the area `react.focus_2` (5 files, 1107 lines) at the frozen commit
+Repeated blind reviews of the area `react.focus_2` (6 files, 1107 lines) at the frozen commit
 `929f54e26b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D36 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr ledger report react.focus_2` rewrites this file from the ledger.
+Stopped: D47 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.18. `skulkr ledger report react.focus_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -32,6 +32,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  15 | codex  |        5 |   2 |       44 |  28 |   6 |      105.0 |   61.0 |    34.0% | $0.45 |    $0.13 |     2.6 |
 |  16 | codex  |        5 |   0 |       44 |  25 |   9 |       76.6 |   32.6 |    28.1% | $0.40 |    $0.14 |     2.3 |
 |  17 | codex  |        5 |   2 |       46 |  26 |  10 |       77.8 |   31.8 |    27.6% | $0.43 |    $0.14 |     2.5 |
+|  18 | codex  |        7 |   7 |       53 |  33 |  10 |      104.4 |   51.4 |    32.8% | $0.42 |    $0.13 |     2.1 |
+|  19 | codex  |        5 |   3 |       56 |  34 |  12 |      101.6 |   45.6 |    32.1% | $0.43 |    $0.13 |     2.4 |
+|  20 | codex  |        5 |   3 |       59 |  36 |  12 |      110.3 |   51.3 |    32.5% | $0.55 |    $0.13 |     3.4 |
+|  21 | codex  |        7 |   4 |       63 |  39 |  12 |      123.4 |   60.4 |    33.2% | $0.58 |    $0.13 |     3.9 |
+|  22 | codex  |        5 |   2 |       65 |  39 |  14 |      116.9 |   51.9 |    31.7% | $0.39 |    $0.14 |     1.9 |
 
 ## Estimates
 
@@ -40,8 +45,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |       13 |       15.9 |    2.9 |    16.3% |       – |
-| all sources | Chao2     |        17 |       46 |       17.0 |   31.8 |    27.6% |       – |
+| codex       | Chao2     |         5 |       19 |       35.9 |   16.9 |    38.9% |       – |
+| all sources | Chao2     |        22 |       65 |       22.0 |   51.9 |    31.7% |       – |
 
 ## Defects
 
@@ -95,3 +100,22 @@ Each source's column counts the occasions that found the defect.
 | D44 | A withheld move can leave an old parent's exclusion marked undated                                                                  | src/react/focus/useGeometrySource.ts:278 (useGeometrySource.isCurrent) |    15 |     1 | medium   |
 | D45 | A CSS transform on the placement slot is missing from directional focus geometry                                                    | src/react/focus/placement-scroll.ts:64 (placementScroll)               |    17 |     1 | medium   |
 | D46 | A mounted zero-size flow copy cannot cancel another view's exclusion                                                                | src/react/focus/useFlowGeometry.ts:143 (useFlowGeometry)               |    17 |     1 | low      |
+| D47 | Descendant changes inside a sibling can hide a pane without triggering an update                                                    | src/react/focus/surroundings.ts:17 (watchSurroundings)                 |    18 |     5 | medium   |
+| D48 | A placed descendant can grab a slot above its actual container when the shell has been portaled                                     | src/react/focus/placement-scroll.ts:118 (placementSlotBox)             |    18 |     1 | low      |
+| D49 | Flow geometry misses ancestor resizes that reposition fixed-size panes                                                              | src/react/focus/useFlowGeometry.ts:231 (useFlowGeometry)               |    18 |     1 | medium   |
+| D50 | A layout scroller offsets an absolute slot that escapes its scrolling                                                               | src/react/focus/usePublishGeometry.ts:424 (usePublishGeometry)         |    18 |     2 | medium   |
+| D51 | A shadow slot change leaves visibility observing the old query container                                                            | src/react/focus/visibility-watch.ts:104 (watchVisibility)              |    18 |     1 | medium   |
+| D52 | Directional focus in one view can use pane positions from a different focus scope                                                   | src/react/focus/useGeometrySource.ts:270 (useGeometrySource.rectOf)    |    18 |     2 | medium   |
+| D53 | A visibility-only hover rule can strand the sole tab stop                                                                           | src/react/focus/visibility-watch.ts:153 (watchVisibility)              |    18 |     2 | medium   |
+| D54 | Fixed placement slots inherit the shell's origin even when fixed to the viewport                                                    | src/react/focus/placement-scroll.ts:94 (placementScroll)               |    19 |     3 | medium   |
+| D55 | A placed shell loses its own scroll when an outer element supplies scrollRef                                                        | src/react/focus/usePublishGeometry.ts:425 (usePublishGeometry)         |    19 |     1 | medium   |
+| D56 | Flow geometry can retain old coordinates after a stylesheet edit                                                                    | src/react/focus/useFlowGeometry.ts:231 (useFlowGeometry)               |    19 |     1 | low      |
+| D57 | A duplicate renderer can keep a pane's rectangle suppressed after the preferred view stops drawing it                               | src/react/focus/useFlowGeometry.ts:164 (useFlowGeometry)               |    20 |     1 | medium   |
+| D58 | Flow pane rectangles keep their old positions after an adjacent toolbar finishes animating                                          | src/react/focus/useFlowGeometry.ts:233 (useFlowGeometry)               |    20 |     1 | low      |
+| D59 | A container query inside an overlay can hide a pane without updating focus visibility                                               | src/react/focus/visibility-watch.ts:30 (sizedAncestors)                |    20 |     1 | low      |
+| D60 | Nested renderers of the same pane reverse which rect wins during refresh                                                            | src/react/focus/usePublishGeometry.ts:430 (usePublishGeometry)         |    21 |     1 | medium   |
+| D61 | Native checkbox changes can leave the roving tab stop on a hidden pane                                                              | src/react/focus/visibility-watch.ts:153 (watchVisibility)              |    21 |     2 | medium   |
+| D62 | A pane that becomes visible at animation start can remain geometrically unplaced                                                    | src/react/focus/usePublishGeometry.ts:240 (usePublishGeometry)         |    21 |     1 | medium   |
+| D63 | A resized positioning wrapper can leave placed pane geometry stale                                                                  | src/react/focus/usePublishGeometry.ts:479 (usePublishGeometry)         |    21 |     1 | medium   |
+| D64 | Flow geometry can publish the coordinates of an inner pane wrapper                                                                  | src/react/focus/useFlowGeometry.ts:197 (useFlowGeometry)               |    22 |     1 | medium   |
+| D65 | Text-node edits can hide a pane without refreshing its tab stop                                                                     | src/react/focus/surroundings.ts:3 (CONTENTS)                           |    22 |     1 | low      |

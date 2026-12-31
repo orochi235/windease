@@ -1,0 +1,428 @@
+{
+ "run": 643,
+ "areas": [
+  {
+   "area": "react.focus_1",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4541b79dce2edab1dad330327cdd7f1a39743662",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": true,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D42",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/ancestry-watch.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/ancestry-watch.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/drawn-frame.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/drawn-frame.ts"
+       ]
+      },
+      {
+       "id": "D43",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-moves.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-watch.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Adopted pane wrappers disappear from focus lookup | scour | fixed a20753408",
+       "sha": "a20753408"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Pointer presses inside adopted roots clear caret ownership | scour | fixed a20753408",
+       "sha": "a20753408"
+      },
+      {
+       "id": "D42",
+       "verdict": "fixed",
+       "line": "[D42] Focus inside a closed shadow provider selects the enclosing pane | scour | fixed 653d09775",
+       "sha": "653d09775"
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] Pane navigation keys escape editors with application `data-node` attributes | scour | fixed 0a2f371f2",
+       "sha": "0a2f371f2"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Detached boxless layouts miss reattachment inside shadow trees | scour | fixed e47e2f05a",
+       "sha": "e47e2f05a"
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] Reordering a focused pane drops its caret | scour | fixed 6baed4781",
+       "sha": "6baed4781"
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] Modal lookup picks a lower dialog after blur | scour | fixed 03ad99fb8 | Resource-cost: Focus recomputation enumerates open modal candidates, and ambiguous stacks may force layout through hit-testing.",
+       "sha": "03ad99fb8"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] An empty first fragment hides a focusable wrapper | scour | fixed 387330588",
+       "sha": "387330588"
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] Nested size changes leave old exclusions current | scour | fixed cdd7c6ee7 | Resource-cost: Computing derived limits walks nested layout inputs when recording and checking container children.",
+       "sha": "cdd7c6ee7"
+      },
+      {
+       "id": "D40",
+       "verdict": "fixed",
+       "line": "[D40] Sibling reorders leave old coordinates current | scour | fixed 50adb8afa | Resource-cost: Comparing distinct child orders scans the sibling orders once and caches the moved IDs while both orders remain live.",
+       "sha": "50adb8afa"
+      },
+      {
+       "id": "D43",
+       "verdict": "fixed",
+       "line": "[D43] A delayed animation leaves the replacement pane out of the tab order | scour | fixed c13a50fbf | Resource-cost: Document and followed shadow subtree style inputs can invalidate all geometry and focus subscribers in the document. Flow style measurements coalesce per frame.",
+       "sha": "c13a50fbf"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Sibling transitions leave coordinates stale | scour | fixed c13a50fbf | Resource-cost: Document and followed shadow subtree style inputs can invalidate all geometry and focus subscribers in the document. Flow style measurements coalesce per frame.",
+       "sha": "c13a50fbf"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour643-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 212,
+       "total": 212
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.0609299555555556,
+     "minutes": 12.474659259259258
+    }
+   ]
+  },
+  {
+   "area": "react.focus_2",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "4541b79dce2edab1dad330327cdd7f1a39743662",
+     "defects": [
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-owner.ts",
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx",
+        "src/react/focus/geometry-owner.ts",
+        "src/react/focus/useFlowGeometry.ts",
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-owner.ts",
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useFlowGeometry.ts"
+       ]
+      },
+      {
+       "id": "D63",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts",
+        "src/react/container/store.tsx"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/surroundings.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-watch.ts",
+        "src/react/focus/visibility-watch.ts"
+       ]
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-watch.ts"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-watch.ts"
+       ]
+      },
+      {
+       "id": "D62",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-watch.ts",
+        "src/react/focus/geometry-moves.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Viewport-fixed slots inherit the shell origin | scour | fixed fd0edeb16",
+       "sha": "fd0edeb16"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] An escaped absolute slot inherits the inner layout scroll | scour | fixed fd0edeb16",
+       "sha": "fd0edeb16"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] A portaled shell borrows an unrelated placement slot | scour | fixed 608561f4d",
+       "sha": "608561f4d"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] A withdrawn boxless copy keeps alternate geometry suppressed | scour | fixed 8b6f41c14 | Resource-cost: The registry retains geometry and exclusion records per mounted renderer and checks competing records when resolving a pane.",
+       "sha": "8b6f41c14"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Directional focus uses another scope’s coordinates | scour | fixed 8b6f41c14 | Resource-cost: The registry retains geometry and exclusion records per mounted renderer and checks competing records when resolving a pane.",
+       "sha": "8b6f41c14"
+      },
+      {
+       "id": "D60",
+       "verdict": "fixed",
+       "line": "[D60] Refresh order changes which nested renderer supplies a rectangle | scour | fixed 8b6f41c14 | Resource-cost: The registry retains geometry and exclusion records per mounted renderer and checks competing records when resolving a pane.",
+       "sha": "8b6f41c14"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] Flow geometry misses ancestor resizes | scour | fixed ac66f6346 | Resource-cost: Size observers track distinct composed ancestors of pane markers and refresh the paths after DOM topology changes.",
+       "sha": "ac66f6346"
+      },
+      {
+       "id": "D63",
+       "verdict": "fixed",
+       "line": "[D63] Placement geometry misses positioning-wrapper resizes | scour | fixed ac66f6346 | Resource-cost: Size observers track distinct composed ancestors of pane markers and refresh the paths after DOM topology changes.",
+       "sha": "ac66f6346"
+      },
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "[D59] Overlay focus misses query-container resizes | scour | fixed ac66f6346 | Resource-cost: Size observers track distinct composed ancestors of pane markers and refresh the paths after DOM topology changes.",
+       "sha": "ac66f6346"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Re-slotting leaves visibility watching the old query container | scour | fixed ac66f6346 | Resource-cost: Size observers track distinct composed ancestors of pane markers and refresh the paths after DOM topology changes.",
+       "sha": "ac66f6346"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] Text-node edits leave the tab stop stale | scour | fixed c13a50fbf | Resource-cost: Document and followed shadow subtree style inputs can invalidate all geometry and focus subscribers in the document. Flow style measurements coalesce per frame.",
+       "sha": "c13a50fbf"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Changes inside a sibling leave pane visibility stale | scour | fixed c13a50fbf | Resource-cost: Document and followed shadow subtree style inputs can invalidate all geometry and focus subscribers in the document. Flow style measurements coalesce per frame.",
+       "sha": "c13a50fbf"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] Stylesheet edits leave flow coordinates stale | scour | fixed c13a50fbf | Resource-cost: Document and followed shadow subtree style inputs can invalidate all geometry and focus subscribers in the document. Flow style measurements coalesce per frame.",
+       "sha": "c13a50fbf"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "[D58] A sibling animation moves panes without refreshing their rectangles | scour | fixed c13a50fbf | Resource-cost: Document and followed shadow subtree style inputs can invalidate all geometry and focus subscribers in the document. Flow style measurements coalesce per frame.",
+       "sha": "c13a50fbf"
+      },
+      {
+       "id": "D62",
+       "verdict": "fixed",
+       "line": "[D62] Animation start leaves a newly visible pane unplaced | scour | fixed c13a50fbf | Resource-cost: Document and followed shadow subtree style inputs can invalidate all geometry and focus subscribers in the document. Flow style measurements coalesce per frame.",
+       "sha": "c13a50fbf"
+      }
+     ],
+     "commits": 17,
+     "branch": "scour643-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 212,
+       "total": 212
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3261624444444446,
+     "minutes": 15.593324074074076
+    }
+   ]
+  }
+ ],
+ "commit": "4541b79dce2edab1dad330327cdd7f1a39743662",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T00:10:04.332Z"
+}
