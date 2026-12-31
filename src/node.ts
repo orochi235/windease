@@ -186,9 +186,9 @@ export interface MembershipCap {
    *  - `cell?: { col: number; row: number }` — the zero-based grid cell this
    *     child's top-left corner holds; honored by grid only. A move or reorder
    *     clears it, since both commit an index the cell would override.
-   *  - `rank?: number` — paint rank in a flow parent (`hints.render: 'flow'`),
-   *     written by a raise there in place of moving the child; higher paints
-   *     on top, ties in childOrder.
+   *  - `rank?: number` — paint rank in a flow parent or desktop window layer.
+   *     Higher ranks paint on top, an unranked child counts as zero, and ties
+   *     follow childOrder. A raise writes rank in place of moving the child.
    *  Free-form keys are ignored by core; consumers may add their own. Use
    *  JSON-safe values when persisting snapshots as JSON.
    */

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Document how desktop window ranks control stacking and raising.
+
 - Recheck the destination focus scope when applying a pending keyboard move.
 
 - Keep focus geometry scoped to its renderer and reuse alternate measurements when another view withdraws.
