@@ -132,11 +132,11 @@ export function presetAffordances(
   drawn: ReadonlyMap<NodeId, Rect>,
   paint: ReturnType<typeof placedPaint>,
   previewSourceId: NodeId | undefined,
-  renders: (id: NodeId) => boolean,
+  renders: (id: NodeId, affordance: Affordance) => boolean,
 ): Affordance[] {
   return affordances.flatMap((a) => {
     const owner = childAffordanceOwner(a);
-    if (owner !== undefined && (!renders(owner) || owner === previewSourceId)) return [];
+    if (owner !== undefined && (!renders(owner, a) || owner === previewSourceId)) return [];
     const ownerRect = owner === undefined ? undefined : drawn.get(owner);
     const depth =
       owner !== undefined && !a.sharedPaint && ownerRect?.z === controlLayer(a)

@@ -13,6 +13,7 @@ import { readDropConfig } from '../../container-config.js';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { raiseModeFor } from '../../focus/arrangement.js';
 import { accessibleName, drawnSize, type NodeId, type PlacedRect, stuckRect } from '../../index.js';
+import { DESKTOP_MINIMIZE_PREFIX } from '../../layout/desktop-controls.js';
 import { placedPaint } from '../../paint-rank.js';
 import { declaresNoStrategy } from '../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
@@ -231,6 +232,7 @@ export function StoreContainer({
     if (!trackControls.current) return;
     const drawn = markers.current;
     setControlMarkers((previous) => {
+      if (previous === drawn) return previous;
       if (previous.size === drawn.size) {
         for (const id of drawn) if (!previous.has(id)) return drawn;
         return previous;
@@ -708,10 +710,14 @@ export function StoreContainer({
           renderedPlacements,
           paint,
           previewSourceId,
-          (id) =>
+          (id, handle) =>
             chrome
               ? live.has(id)
-              : controlMarkers.size === 0 || controlMarkers.has(id) || !layout.placements.has(id),
+              : controlMarkers.size === 0 ||
+                controlMarkers.has(id) ||
+                !layout.placements.has(id) ||
+                (handle.id.startsWith(DESKTOP_MINIMIZE_PREFIX) &&
+                  store.published.getNode(id)?.membership?.placement.minimized === true),
         )}
         dispatch={layout.dispatchAffordance}
         store={store}
