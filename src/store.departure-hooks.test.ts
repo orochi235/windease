@@ -111,6 +111,28 @@ describe('moves whose hooks change the tree', () => {
 
     expect(parentOf(store, 'a')).toBe('src');
   });
+  it.each(moves)('keeps a tab selected by a departure hook during %s', (_name, move) => {
+    const store = new Store();
+    box(store, 'src', undefined, { strategyId: 'stack', config: { fallback: 'next' } });
+    box(store, 'dst');
+    pane(store, 'a', 'src');
+    pane(store, 'b', 'src');
+    store.setActiveChild(id('src'), id('a'));
+    onDepart(
+      store,
+      'src',
+      'a',
+      () => {
+        pane(store, 'c', 'src');
+        store.setActiveChild(id('src'), id('c'));
+      },
+      stackStrategy,
+    );
+
+    move(store, 'a', 'dst');
+
+    expect(activeOf(store, 'src')).toBe('c');
+  });
 });
 
 describe('a removal whose departure hook changes the tree', () => {

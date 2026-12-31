@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve a surviving tab explicitly selected by a departure hook.
+
 - Preserve groups whose departure hooks return all the panes being moved out.
 
 - Run landing hooks once for the current visit and skip float placement for destroyed arrivals.

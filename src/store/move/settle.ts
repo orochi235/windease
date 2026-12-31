@@ -4,7 +4,7 @@ import { effectiveStack } from '../../focus/arrangement.js';
 import { viewOf } from '../../fsm.js';
 import type { LifecycleCap, Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { selectArrival, selectStackFallback } from '../container.js';
+import { selectArrival, selectionWrite, selectStackFallback } from '../container.js';
 import {
   configKey,
   isBeingRemoved,
@@ -208,6 +208,7 @@ type Standing = 'shown' | 'unshown' | 'excluded';
 
 /** Children about to leave a container, with what it showed until then. */
 export interface Departure {
+  readonly selection: object | undefined;
   readonly standings: ReadonlyMap<NodeId, Standing>;
   /** The tabs on the page showing, for a stack that chooses another when its active one goes. A
    *  pager may show another page afterwards. */
@@ -222,6 +223,7 @@ export function captureStandings(
   leaving: readonly Node[],
   wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
 ): Departure {
+  const selection = selectionWrite(parent.lifecycle);
   const stack = effectiveStack(view, parent);
   const standings = new Map<NodeId, Standing>();
   const shown = new Map<NodeId, Node>();
@@ -236,13 +238,13 @@ export function captureStandings(
     standings.set(child.id, stack && !stack.includes(asShown) ? 'excluded' : standing);
   }
   if (!stack || configKey(stack.options, 'fallback') === undefined)
-    return { standings, tabs: undefined };
+    return { selection, standings, tabs: undefined };
   const children = (parent.container?.childOrder ?? []).flatMap((id) => {
     if (standings.has(id)) return shown.get(id) ?? [];
     const child = view.getNode(id);
     return child && view.stateOf(child.lifecycle) === 'visible' ? child : [];
   });
-  return { standings, tabs: stack.members(children) };
+  return { selection, standings, tabs: stack.members(children) };
 }
 
 /**
@@ -273,6 +275,17 @@ export function fallback(
       ? { ...left, standings: new Map([...left.standings].filter(([id]) => !returned(id))) }
       : left;
   if (departed.standings.size === 0) return;
+  if (selectionWrite(parent.lifecycle) !== left.selection) {
+    const config = effectiveStack(c.store.truth, parent)?.options ?? parent.container?.config;
+    const named = configKey(config, 'activeId') as NodeId | undefined;
+    const tab = named === undefined ? undefined : c.nodes.get(named);
+    if (
+      tab?.membership?.parentId === parentId &&
+      tab.lifecycle.state !== 'destroyed' &&
+      !departed.standings.has(tab.id)
+    )
+      return;
+  }
   const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
   const selection = departureSelection(c.store.truth, parent, departed, siblings, departing);
   if (!selection) return;

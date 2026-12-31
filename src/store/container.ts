@@ -33,6 +33,10 @@ import { writeIdentity, writeNode, writePopulating } from './write.js';
 
 const activeSelectionWrites = new WeakMap<LifecycleCap, object>();
 
+export function selectionWrite(lifecycle: LifecycleCap): object | undefined {
+  return activeSelectionWrites.get(lifecycle);
+}
+
 export function updateContainerConfig(
   c: StoreCore,
   id: NodeId,
@@ -177,7 +181,7 @@ export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => b
   const parent = c.nodes.get(parentId);
   if (!parent?.container) return () => false;
   const { lifecycle } = parent;
-  const selection = activeSelectionWrites.get(lifecycle);
+  const selection = selectionWrite(lifecycle);
   const installation = containerInstallations.get(lifecycle);
   const strategy = strategyInstallations.get(lifecycle);
   return () => {
@@ -188,7 +192,7 @@ export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => b
       current.container !== undefined &&
       containerInstallations.get(lifecycle) === installation &&
       strategyInstallations.get(lifecycle) === strategy &&
-      activeSelectionWrites.get(lifecycle) === selection
+      selectionWrite(lifecycle) === selection
     );
   };
 }
