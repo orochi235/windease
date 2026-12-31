@@ -24,6 +24,11 @@ export function cancelOnEscape(
 /** The press a {@link startPointerSession} follows. A `PointerEvent` fits.
  *  @group Drag and drop */
 export interface PointerPress {
+  /** The press origin when supplying metadata instead of the pointerdown event. */
+  target?: EventTarget | null | undefined;
+  currentTarget?: EventTarget | null | undefined;
+  nativeEvent?: PointerEvent | undefined;
+  composedPath?: () => EventTarget[];
   pointerId?: number | undefined;
   pointerType?: string | undefined;
   /** The button that went down, as `PointerEvent.button` counts them. The press ends
@@ -120,7 +125,7 @@ export interface PointerSessionOptions {
   /** Whether losing the capture {@link PointerSession.capture} took cancels
    *  the session. Default `'cancel'`. */
   onLostCapture?: 'cancel' | 'continue';
-  /** Who prevents native drag and text selection during the press. Default 'session'. */
+  /** Who prevents native drag and text selection in the window and the press and capture shadow roots. Default 'session'. */
   nativeDrag?: 'session' | 'caller';
   move?(e: PointerEvent): void;
   release(e: PointerRelease): void;
@@ -160,6 +165,7 @@ function watchMouseUp(
   release: (event: MouseEvent) => void,
 ): () => void {
   const bit = buttonBit(button);
+  const unbound = followed.pointerId === undefined && !followed.pointerType;
   let pen: PointerEvent | undefined;
   let touched = false;
   let mouseId: number | undefined;
@@ -170,25 +176,22 @@ function watchMouseUp(
       pen = event;
   };
   const onMouseUp = (event: MouseEvent) => {
-    if (event.button !== button) return;
+    if (event.button !== button || (unbound && !event.buttons)) return;
     if (followed.pointerType && followed.pointerType !== 'mouse') return;
     if (followed.pointerId !== undefined && mouseId !== undefined && mouseId !== followed.pointerId)
       return;
-    if ('pointerType' in event && event.pointerType && event.pointerType !== 'mouse') return;
+    const type = 'pointerType' in event ? event.pointerType : undefined;
+    if (type && type !== 'mouse') return;
+    const identified = type === 'mouse';
     const capabilities = (
       event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } }
     ).sourceCapabilities;
     if (capabilities?.firesTouchEvents) return;
     // A legacy touch mouseup may be delayed. Zero buttons is ambiguous once
     // a touch ended, and the real mouse's final release already has pointerup.
+    if (!capabilities && !identified && touched && !event.buttons) return;
     if (
-      !capabilities &&
-      !('pointerType' in event && event.pointerType) &&
-      touched &&
-      !event.buttons
-    )
-      return;
-    if (
+      !identified &&
       pen &&
       // A legacy mouseup may omit the buttons the pen still holds.
       (!event.buttons || event.buttons === pen.buttons) &&
@@ -263,24 +266,37 @@ export function startPointerSession(
   let expiry: number | undefined;
 
   const guardNative = targetWindow && options.nativeDrag !== 'caller';
-  let nativeRoot: EventTarget | undefined;
+  const nativeRoots = guardNative ? new Set<ShadowRoot>() : undefined;
   const refuseNative = (event: Event) => event.preventDefault();
-  const watchNativeRoot = (root?: EventTarget) => {
-    if (!guardNative || root === nativeRoot) return;
-    nativeRoot?.removeEventListener('dragstart', refuseNative, true);
-    nativeRoot?.removeEventListener('selectstart', refuseNative, true);
-    nativeRoot = root;
-    root?.addEventListener('dragstart', refuseNative, true);
-    root?.addEventListener('selectstart', refuseNative, true);
+  const guardOrigin = (origin: EventTarget | null | undefined) => {
+    if (!nativeRoots || !origin || !('getRootNode' in origin)) return;
+    let root = (origin as Node).getRootNode();
+    while (root.nodeType === 11 && 'host' in root) {
+      const shadow = root as ShadowRoot;
+      if (!nativeRoots.has(shadow)) {
+        nativeRoots.add(shadow);
+        shadow.addEventListener('dragstart', refuseNative, true);
+        shadow.addEventListener('selectstart', refuseNative, true);
+      }
+      root = shadow.host.getRootNode();
+    }
   };
   if (guardNative) {
+    const path = press.composedPath?.() ?? press.nativeEvent?.composedPath();
+    if (path) for (const origin of path) guardOrigin(origin);
+    guardOrigin(press.currentTarget);
+    guardOrigin(press.target ?? press.nativeEvent?.target);
     targetWindow.addEventListener('dragstart', refuseNative, true);
     targetWindow.addEventListener('selectstart', refuseNative, true);
   }
 
   const detach = () => {
     if (guardNative) {
-      watchNativeRoot();
+      for (const root of nativeRoots!) {
+        root.removeEventListener('dragstart', refuseNative, true);
+        root.removeEventListener('selectstart', refuseNative, true);
+      }
+      nativeRoots!.clear();
       targetWindow.removeEventListener('dragstart', refuseNative, true);
       targetWindow.removeEventListener('selectstart', refuseNative, true);
     }
@@ -349,7 +365,7 @@ export function startPointerSession(
   const onMove = (e: PointerEvent) => {
     if (!ours(e)) return;
     const buttoned = e.pointerType === 'mouse' || e.pointerType === 'pen';
-    if (bound && buttoned && (e.buttons & bit) === 0) {
+    if (buttoned && (e.buttons & bit) === 0 && (bound || e.button === button)) {
       // A move that names the pressed button is a chord letting go of it. One
       // that names none came back from wherever the release went unseen.
       if (e.button === button) release(e);
@@ -384,10 +400,7 @@ export function startPointerSession(
     // A pointer id pressed again was let go, whatever type it has now.
     const again =
       pointerId !== undefined && (e.pointerId === undefined || e.pointerId === pointerId);
-    if (
-      again ||
-      (active && e.isPrimary && followed.pointerType && e.pointerType === followed.pointerType)
-    ) {
+    if (again || (e.isPrimary && followed.pointerType && e.pointerType === followed.pointerType)) {
       cancel('new pointer press', e);
     }
   };
@@ -403,10 +416,9 @@ export function startPointerSession(
     { up: onUp, cancel: (e) => cancel('pointercancel', e) },
     { targetWindow: targetWindow ?? null },
   );
-  const couldBeMouse = () =>
-    followed.pointerType === 'mouse' || (!followed.pointerType && pointerId !== undefined);
+  const couldBeMouse = !followed.pointerType || followed.pointerType === 'mouse';
   const stopMouseUp =
-    targetWindow && couldBeMouse() ? watchMouseUp(targetWindow, followed, button, release) : null;
+    targetWindow && couldBeMouse ? watchMouseUp(targetWindow, followed, button, release) : null;
   targetWindow?.addEventListener('pointermove', onMove, true);
   targetWindow?.addEventListener('lostpointercapture', onLostCapture, true);
   targetWindow?.addEventListener('pointerdown', onPress, true);
@@ -421,8 +433,7 @@ export function startPointerSession(
     },
     capture(el) {
       if (!active) return false;
-      const root = el.getRootNode();
-      watchNativeRoot(root === targetWindow?.document ? undefined : root);
+      guardOrigin(el);
       if (pointerId === undefined) return false;
       try {
         el.setPointerCapture(pointerId);

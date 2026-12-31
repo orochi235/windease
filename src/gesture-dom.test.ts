@@ -119,6 +119,13 @@ describe('startPointerSession', () => {
     },
   );
 
+  it.each([0, 2])('accepts identified mouseup with buttons %s after a pen release', (buttons) => {
+    const on = session();
+    send('pointermove', { pointerId: 8, pointerType: 'pen', button: 0, buttons: 2 });
+    send('mouseup', { button: 0, buttons });
+    expect(on.release).toHaveBeenCalledOnce();
+  });
+
   it('cancels a type-only session on a new primary mouse press', () => {
     const on = session({}, { pointerType: 'mouse' });
     send('pointerdown', { pointerType: 'pen', isPrimary: true });
@@ -126,6 +133,20 @@ describe('startPointerSession', () => {
     send('pointerdown', { isPrimary: true });
     expect(on.cancel).toHaveBeenCalledWith('new pointer press', expect.any(Event));
   });
+
+  it.each([{ pointerType: 'mouse' }, { pointerId: 7, pointerType: 'touch' }])(
+    'ends a late release wait when a new primary press replaces %o',
+    (press) => {
+      const on = session({}, press);
+      const after = vi.fn();
+      on.held.end(after);
+      send('pointerdown', { pointerId: 9, pointerType: 'pen', isPrimary: true });
+      send('pointerdown', { pointerId: 9, pointerType: press.pointerType, isPrimary: false });
+      send('pointerdown', { pointerId: 9, pointerType: press.pointerType, isPrimary: true });
+      send('pointerup', { ...press, buttons: 0 });
+      expect(after).not.toHaveBeenCalled();
+    },
+  );
 
   it('cancels when the document becomes hidden', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get');
@@ -159,6 +180,56 @@ describe('startPointerSession', () => {
     expect(dispatch(shadow)).toBe(true);
   });
 
+  it.each(['open', 'closed'] as const)(
+    'guards a press in a %s shadow root through capture transfers',
+    (mode) => {
+      const host = document.body.appendChild(document.createElement('div'));
+      onTestFinished(() => host.remove());
+      const grip = host.attachShadow({ mode }).appendChild(document.createElement('div'));
+      const replacement = grip
+        .appendChild(document.createElement('div'))
+        .attachShadow({ mode: 'closed' })
+        .appendChild(document.createElement('div'));
+      const check = (target: Element, prevented: boolean) => {
+        for (const type of ['dragstart', 'selectstart'])
+          expect(target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))).toBe(
+            !prevented,
+          );
+      };
+      const press = new PointerEvent('pointerdown', mouse);
+      let on!: ReturnType<typeof session>;
+      grip.addEventListener(
+        'pointerdown',
+        () => {
+          on = session({}, press);
+        },
+        { once: true },
+      );
+      grip.dispatchEvent(press);
+      const detached = document.createElement('div');
+      const before = ['dragstart', 'selectstart'].map((type) =>
+        grip.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),
+      );
+      grip.setPointerCapture = vi.fn();
+      expect(on.held.capture(grip)).toBe(true);
+      expect(on.held.capture(detached)).toBe(false);
+      const after = ['dragstart', 'selectstart'].map((type) =>
+        grip.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),
+      );
+      replacement.setPointerCapture = vi.fn();
+      expect(on.held.capture(replacement)).toBe(true);
+      check(grip, true);
+      check(replacement, true);
+      on.held.end();
+      check(grip, false);
+      check(replacement, false);
+      expect([before, after]).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+    },
+  );
+
   it('reports a silently refused capture and still follows the window', () => {
     const el = document.createElement('div');
     el.setPointerCapture = vi.fn();
@@ -167,6 +238,14 @@ describe('startPointerSession', () => {
     expect(on.held.capture(el)).toBe(false);
     send('pointerup');
     expect(on.release).toHaveBeenCalledOnce();
+  });
+
+  it.each(['mouseup', 'pointermove'])('releases an unbound mouse chord on %s', (type) => {
+    const on = session({}, {});
+    send(type, { button: 0, buttons: 2 });
+    expect(on.release).toHaveBeenCalledOnce();
+    send('pointerup', { button: 2, buttons: 0 });
+    expect(on.cancel).not.toHaveBeenCalled();
   });
 
   it('checks for button loss on a type-only press and ignores unbound hover', () => {

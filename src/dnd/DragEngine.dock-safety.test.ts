@@ -10,6 +10,7 @@ import {
   stackStrategy,
   stripStrategy,
 } from '../index.js';
+import type { AnyLayoutStrategy } from '../layout-types.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { effectiveStackActive } from '../store/fallback.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
@@ -76,7 +77,7 @@ describe('DragEngine — dock and controlled release', () => {
         createNode({ id: pane, parentId: stackId, placement: { floating: true } }),
       );
       for (const id of [stackId, first, pane]) store.showNode(id);
-      runStrategyForContainer(store, stackId, bounds, strategy, undefined);
+      runStrategyForContainer(store, stackId, bounds, strategy, strategy.initialState([]));
 
       if (entry === 'store') store.stackNodes(pane, first, { id: asNodeId('unused') });
       else {
@@ -95,10 +96,7 @@ describe('DragEngine — dock and controlled release', () => {
   );
 
   /** `pane` floats in `desktop` with a position; `stack` is drawn by `strategy` and tears. */
-  function layered(
-    strategy: ReturnType<typeof floatingStrategy> | ReturnType<typeof desktopStrategy>,
-    wrap?: object,
-  ) {
+  function layered(strategy: AnyLayoutStrategy, wrap?: object) {
     const store = new Store();
     const desktop = desktopStrategy();
     const strategies: Record<string, unknown> = {

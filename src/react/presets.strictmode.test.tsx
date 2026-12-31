@@ -63,7 +63,7 @@ describe('presets under StrictMode', () => {
     fireEvent.keyDown(getByRole('separator'), { key: 'ArrowDown' });
     expect(commit).toHaveBeenCalledWith(
       { size: { h: 108 } },
-      { affordanceId: 'resize-y-a', parentId },
+      { affordanceId: 'resize-y-a', parentId, acknowledge: expect.any(Function) },
     );
   });
 

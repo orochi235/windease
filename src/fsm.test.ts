@@ -467,6 +467,72 @@ describe('machine deliveries', () => {
     },
   );
 
+  it('does not replay detached sends through a later registration', () => {
+    const store = new Store();
+    const pane = createNode({ id: asNodeId('pane'), focus: true });
+    const other = createNode({ id: asNodeId('other'), focus: true });
+    store.registerNode(pane);
+    store.registerNode(other);
+    store.showNode(pane.id);
+    store.showNode(other.id);
+    store.focusNode(pane.id);
+    const focus = pane.focus!;
+    const replacement = { ...createNode({ id: asNodeId('replacement') }), focus };
+    const heard: string[] = [];
+    const replay: string[] = [];
+    focus.subscribe((next) => heard.push(next));
+    store.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (machine !== 'focus') return;
+      if (id === replacement.id) replay.push(to);
+      if (id !== pane.id || to !== 'blurred') return;
+      store.focusNode(other.id);
+      focus.send('focus');
+      focus.send('blur');
+      store.registerNode(replacement);
+      store.showNode(replacement.id);
+    });
+    store.unregisterNode(pane.id);
+    expect(store.truth.focusedId).toBe(other.id);
+    expect(replay).toEqual([]);
+    expect(heard).toEqual(['blurred', 'focused', 'blurred']);
+  });
+
+  it('refuses a cross-store registration until the old store delivers the owed transition', () => {
+    const first = new Store();
+    const second = new Store();
+    const pane = createNode({ id: asNodeId('pane'), focus: true });
+    first.registerNode(pane);
+    first.showNode(pane.id);
+    first.focusNode(pane.id);
+    const focus = pane.focus!;
+    const heard: string[] = [];
+    const next = { ...createNode({ id: asNodeId('next') }), focus };
+    const refused: unknown[] = [];
+    const registerElsewhere = () => {
+      try {
+        second.registerNode(next);
+      } catch (error) {
+        refused.push(error);
+      }
+    };
+    focus.subscribe((state) => {
+      heard.push(state);
+      registerElsewhere();
+    });
+    first.events.on('node.transitioned', ({ id, machine, to }) => {
+      if (id !== pane.id || machine !== 'focus' || to !== 'blurred') return;
+      registerElsewhere();
+    });
+    first.unregisterNode(pane.id);
+    expect(refused).toMatchObject([
+      { code: 'machine-already-owned' },
+      { code: 'machine-already-owned' },
+    ]);
+    expect(heard).toEqual(['blurred']);
+    second.registerNode(next);
+    expect(second.truth.getNode(next.id)?.focus).toBe(focus);
+  });
+
   it('clears a rolled-back delivery reservation before sending to a detached machine', () => {
     const store = new Store();
     const pane = createNode({ id: asNodeId('pane'), focus: true });
@@ -571,6 +637,20 @@ describe('machine deliveries', () => {
     abandon?.();
     expect(machine.send('toggle')).toBe(true);
     expect(heard).toHaveBeenCalledExactlyOnceWith('visible', 'hidden', 'toggle');
+  });
+
+  it('bounds branching machine feedback before it can exhaust the queue', () => {
+    const machine = new Machine<Shown, 'show' | 'hide' | 'toggle'>(shownDef);
+    let heard = 0;
+    const stops = [0, 1].map(() =>
+      machine.subscribe(() => {
+        if (++heard <= 200_005) machine.send('toggle');
+      }),
+    );
+    expect(() => machine.send('show')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+    expect(heard).toBeLessThanOrEqual(200_002);
+    for (const stop of stops) stop();
+    expect(machine.send('toggle')).toBe(true);
   });
 
   it('counts responses along a chain, not every change a subscriber makes', () => {

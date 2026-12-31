@@ -283,6 +283,78 @@
    "at": "2026-12-30T04:12:46.356Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.7268905999999999,
+   "minutes": 3.2027666666666668,
+   "at": "2026-12-30T17:14:20.947Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.6590269,
+   "minutes": 2.7334666666666667,
+   "at": "2026-12-30T17:17:08.553Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.6906913,
+   "minutes": 2.9658,
+   "at": "2026-12-30T17:20:13.377Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6846603,
+   "minutes": 3.198166666666667,
+   "at": "2026-12-30T17:23:29.499Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.6609328999999999,
+   "minutes": 3.237633333333333,
+   "at": "2026-12-30T17:26:46.244Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5231515,
+   "minutes": 2.3620833333333335,
+   "at": "2026-12-30T17:29:15.601Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -3854,8 +3926,14 @@
    "size": "function",
    "cause": "permission scan uses published descendants during dispatch",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   },
    "carried": {
     "area": "core.part1_3",
     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
@@ -3873,7 +3951,8 @@
    "movedTo": {
     "area": "core.part1_3",
     "id": "D262"
-   }
+   },
+   "firstOccasion": 29
   },
   {
    "id": "D114",
@@ -4295,8 +4374,14 @@
    "size": "design",
    "cause": "visibility inferred from arrangement membership and count alone",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   },
    "carried": {
     "area": "core.part1_3",
     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
@@ -4314,7 +4399,8 @@
    "movedTo": {
     "area": "core.part1_3",
     "id": "D275"
-   }
+   },
+   "firstOccasion": 29
   },
   {
    "id": "D127",
@@ -11068,7 +11154,8 @@
     20,
     21,
     22,
-    23
+    23,
+    24
    ],
    "sources": {
     "codex": [
@@ -11076,7 +11163,8 @@
      20,
      21,
      22,
-     23
+     23,
+     24
     ]
    }
   },
@@ -11296,6 +11384,278 @@
    "sources": {
     "codex": [
      23
+    ]
+   }
+  },
+  {
+   "id": "D324",
+   "claim": "History treats arrays of plain objects from an iframe as opaque",
+   "where": "src/history.ts:65 (sameSnapshotData)",
+   "severity": "low",
+   "scenario": "A browser app captures immutable snapshots with an editor running in a same-origin iframe. The iframe returns fresh arrays of ordinary section records on each capture. Ending a transaction with unchanged sections still appends an undo entry and clears any redo tail because the iframe's plain objects do not inherit the parent realm's Object.prototype.",
+   "size": "function",
+   "cause": "plain-object detection uses the importing realm's prototype",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D325",
+   "claim": "History ignores changes to whether Error fields can be enumerated",
+   "where": "src/history.ts:199 (sameErrorValue)",
+   "severity": "low",
+   "scenario": "A history client adds an explicit name to errors for an error panel that spreads own enumerable fields. A transaction replaces new Error(\"missing\") with an equivalent error carrying its copied stack and an own enumerable name of \"Error\". The error panel now receives a name from the spread, but history discards the change because both property reads return \"Error\".",
+   "size": "function",
+   "cause": "special Error field comparison discards descriptor enumerability",
+   "confidence": "sure",
+   "recurs": "D321",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26,
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26,
+     27,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D326",
+   "claim": "An unflushed row config can leave a resize seam active that dispatch refuses",
+   "where": "src/layout-node-adapter.ts:344 (stripOver)",
+   "severity": "medium",
+   "scenario": "Use a throttled store with a horizontal outer strip, an aspect-ratio group, and a vertical inner strip whose overflow withholds a locked pane. With the outer strip's default cross alignment, the seam is usable because the seam cannot bring that pane into the inner strip's fixed height. Set the outer config to crossAlign: 'center'. Before publication, rendering still projects locks with the old stretch options even though it reads the live subtree. Dispatch uses the new centered options, sees that the seam can change the inner height, and refuses a seam that still advertises travel.",
+   "size": "function",
+   "cause": "the live lock projection uses the published outer strategy options",
+   "confidence": "sure",
+   "recurs": "D323",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D327",
+   "claim": "Swell can resize a nested box along an axis the resize-lock walk treats as fixed",
+   "where": "src/layout-node-adapter.ts:572 (hasLockedStripDescendant)",
+   "severity": "medium",
+   "scenario": "In a horizontal warp(stripStrategy, [swell({ gain: 2 })]) row, give one pane a vertical inner strip with overflowMode: 'unplaced'. The locked second inner pane fits only when the group is magnified. Start with the measured height below that threshold and a stationary layout pointer near the group. Moving the outer seam shifts the group's center toward the pointer, so swell increases its height enough to place the locked pane. The lock walk uses the pre-drag height to exclude the pane because the ordinary strip has no turn or cross-axis shaping, leaving the seam usable.",
+   "fix": [
+    "src/layout/warp/swell.ts"
+   ],
+   "size": "design",
+   "cause": "resize-lock coupling ignores geometry changes from warp passes",
+   "confidence": "likely",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D328",
+   "claim": "History treats a fixed-length view and a length-tracking view of the same resizable buffer as equal, so a change between them is dropped",
+   "where": "src/history.ts:133 (sameSnapshotSlots)",
+   "severity": "low",
+   "scenario": "Give HistoryController two snapshots backed by separate resizable buffers of the same current length, maximum length, and bytes, as in the resizable-buffer coverage in src/history.test.ts. Use new Uint8Array(buffer, 0, 8) in the first and new Uint8Array(buffer) in the second, with both buffers initially eight bytes. Closing a transaction with the second snapshot skips it because both views currently have the same byte offset and length. A consumer that restores and grows the buffer to 16 bytes sees the second view grow to 16 elements while the first stays at eight. The transaction should preserve that change.",
+   "size": "design",
+   "cause": "current view extent omits length-tracking behavior",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    26,
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     25,
+     26,
+     27,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D329",
+   "claim": "History ignores changes to a snapshot property's writable or configurable descriptor, so no undo step is recorded for them",
+   "where": "src/history.ts:237 (sameSnapshotProperties)",
+   "severity": "low",
+   "scenario": "Extend the property-descriptor example in src/history.test.ts with two pane records whose enumerable label has the same string value. Make the first label nonwritable and the second writable with Object.defineProperty. Both are valid immutable history entries when kept by reference as documented. Ending a transaction with the writable-label snapshot keeps the first, even though a restore can read the changed descriptor or apply it when defining the live label.",
+   "size": "function",
+   "cause": "descriptor comparison checks only enumerability and value",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    28
+   ],
+   "sources": {
+    "codex": [
+     25,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D330",
+   "claim": "Desktop resize handles stay hidden after the live pane is unlocked",
+   "where": "src/layout-node-adapter.ts:411 (itemIn)",
+   "severity": "medium",
+   "scenario": "On a throttled store with a desktopStrategy() container and resizable enabled, publish a window with lock.resize set, then clear the lock while publication is delayed. ContainerHost invalidates on the lock change, but the desktop gets the old published item lock because the adapter only substitutes the truth lock inside the strip branch. Desktop resizeEdges emits no handles, even though dispatch and the host's permission filter already see the unlocked pane. The handles should return when the live resize permission changes.",
+   "size": "function",
+   "cause": "direct truth lock projection depends on strip selection",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D331",
+   "claim": "Ending a history transaction throws when a saved DataView falls outside its resized buffer",
+   "where": "src/history.ts:140 (sameSnapshotSlots)",
+   "severity": "low",
+   "scenario": "The history tests use both resizable buffers and DataView snapshots. Create an 8-byte resizable buffer, make a DataView over bytes 4 through 7, then shrink the buffer to 4 bytes before capturing the snapshot. Push that view and end a transaction with an independently captured equivalent view. The comparator reads DataView.byteOffset first, which throws for the out-of-bounds view. Ending the transaction should handle the snapshot and keep the redo step when the two snapshots are unchanged.",
+   "size": "function",
+   "cause": "DataView bounds accessors are called without handling out-of-bounds views",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27,
+    29
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27,
+     29
+    ]
+   }
+  },
+  {
+   "id": "D332",
+   "claim": "The public child adapter drops the strategy registry of a headless parent that was previously drawn",
+   "where": "src/layout-node-adapter.ts:264 (insideOf)",
+   "severity": "medium",
+   "scenario": "Use the public runStrategyForContainer helper to render a parent containing a group whose strategy ID is a custom alias for stripStrategy. Supply the alias only in that call's registry and give the group's visible child a minimum width. The headless layout receives that derived minimum on the group and records the parent's registry. Calling childToLayoutItem(store.published, group) afterward ignores the recorded registry because insideOf only falls back to a mounted host. Without the alias, derivedLimits finds no group strategy and drops the minimum. Both projections should reflect the group's child-derived minimum.",
+   "size": "function",
+   "cause": "registry fallback ignores the parent's headless layout",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D333",
+   "claim": "A rolled-up drag dependency invalidates a trial even when it cannot affect any child",
+   "where": "src/layout-node-adapter.ts:622 (hasLockedStripDescendant)",
+   "severity": "low",
+   "scenario": "Hover over a target containing an attached nested strip of ordinary leaf panes in a store with no collapse policy and no extent-based withholding. The resize-lock projection reads the nested host's drag when it starts building the row. That read records a trial dependency, so publishing the drag to the nested host makes the next acceptance check rerun the drop trial even though the projection only reads the leaves' resize locks. This drag input should only be recorded when a child's projection can consult it.",
+   "size": "line",
+   "cause": "drag read precedes the collapse policy and child checks",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D334",
+   "claim": "History skips a change in which retained object is a Map key, treating the snapshots as unchanged",
+   "where": "src/history.ts:45 (SnapshotPairs.keepIdentities)",
+   "severity": "medium",
+   "scenario": "Keep two distinct pane objects A and B with identical fields. Start with { active: A, inactive: B, labels: new Map([[A, 'red']]) } and end the transaction with { active: B, inactive: A, labels: new Map([[B, 'red']]) }. A caller holding A now gets undefined from labels.get(A), but the comparison maps A to B and B to A and skips the undo step. Both objects are retained in both snapshots. The identity check only intersects objects that are keys in both snapshots, missing keys promoted from or demoted to ordinary properties.",
+   "size": "function",
+   "cause": "retained identity checked only in matching lookup roles",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D335",
+   "claim": "A minimized window's old rotation can disable its icon-strip seam",
+   "where": "src/layout-node-adapter.ts:354 (stripOver)",
+   "severity": "medium",
+   "scenario": "Use desktopStrategy(stripStrategy) with horizontal icons. Minimize a turned container window to an icon beside another icon. The minimized container hosts a vertical strip in unplaced mode, with a resize-locked second pane that does not fit the icon's height. Desktop projects the window to an unturned icon, so moving the horizontal icon seam cannot make room for the locked pane. The adapter keeps only the IDs from the wrapper projection and passes the original turned window to the coupling test. The test treats both axes as movable, skips the viewport check and lets the unplaced pane disable the seam.",
+   "size": "function",
+   "cause": "wrapper-projected item discarded before checking axis coupling",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D336",
+   "claim": "History cannot compare separate detached buffers",
+   "where": "src/history.ts:182 (sameBufferBytes)",
+   "severity": "low",
+   "scenario": "A host transfers a buffer to a worker and captures its now-detached handle in a snapshot. A later transaction captures a different detached handle with the same reported lengths. Constructing Uint8Array over either detached buffer throws, so ending the transaction fails instead of recording or comparing the snapshot.",
+   "size": "function",
+   "cause": "Byte comparison assumes buffers always have readable backing storage",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
     ]
    }
   }
@@ -11728,7 +12088,7 @@
   "after": 38,
   "lines": 1470
  },
- "reviewAt": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+ "reviewAt": "56a27fdf509bfb50afaba07be5704e14b7d0838f",
  "drifts": [
   {
    "after": 0,
@@ -11754,6 +12114,12 @@
    "from": "26733477098102c744a3c8dc13f73130059bea34",
    "to": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
    "kept": 0.911
+  },
+  {
+   "after": 23,
+   "from": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
+   "to": "56a27fdf509bfb50afaba07be5704e14b7d0838f",
+   "kept": 0.993
   }
  ],
  "lines": 1012,
@@ -11777,6 +12143,13 @@
    "after": 18,
    "from": "3127306528d71dee1b0d580379936967985d7e4d",
    "to": "26733477098102c744a3c8dc13f73130059bea34",
+   "changed": true
+  },
+  {
+   "run": 593,
+   "after": 23,
+   "from": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+   "to": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
    "changed": true
   }
  ],

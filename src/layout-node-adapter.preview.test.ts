@@ -10,7 +10,7 @@ import { pageStrategy } from './layout/page.js';
 import { shelfStrategy } from './layout/shelf.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
-import type { HostPreview, LayoutItem, LayoutStrategy } from './layout-types.js';
+import type { AnyLayoutStrategy, HostPreview, LayoutItem, LayoutStrategy } from './layout-types.js';
 import { asNodeId, type Node, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
@@ -147,8 +147,8 @@ describe('a drop preview laid out from its outcome', () => {
     ['desktop', { strategyId: 'desktop', config: {} }, {}],
     ['floating grid', { strategyId: 'floating', config: { inner: { cols: 3 } } }, {}],
   ])('previews an arrival to a %s where the commit puts it', (_, container, extra) => {
-    const registry = new Map<string, LayoutStrategy<never, string, unknown>>([
-      ...(Object.entries(STRATEGIES) as [string, LayoutStrategy<never, string, unknown>][]),
+    const registry = new Map<string, AnyLayoutStrategy>([
+      ...(Object.entries(STRATEGIES) as [string, AnyLayoutStrategy][]),
       ['floating', floatingStrategy(gridStrategy) as never],
     ]);
     const { store, add, strip } = previewTree();

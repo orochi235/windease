@@ -7,7 +7,7 @@ import { focusHosts } from '../focus/strategy-visibility.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
-import type { HostPreview, LayoutStrategy, Overflow } from '../layout-types.js';
+import type { AnyLayoutStrategy, HostPreview, LayoutStrategy, Overflow } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { runTrial } from '../store/trial.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -15,7 +15,7 @@ import { ContainerHost } from './host.js';
 import { layoutOutcome, previewLayout } from './outcome-preview.js';
 
 const viewport = { w: 400, h: 100 };
-const registry = new Map<string, LayoutStrategy<unknown, string, unknown>>([
+const registry = new Map<string, AnyLayoutStrategy>([
   ['strip', stripStrategy as never],
   ['stack', stackStrategy as never],
   ['grid', gridStrategy as never],
@@ -141,7 +141,7 @@ describe('previewLayout', () => {
       atMin: false,
       atMax: false,
     }));
-    const strategy: LayoutStrategy<unknown, string, unknown> = {
+    const strategy: AnyLayoutStrategy = {
       ...stripStrategy,
       layout(input) {
         const result = stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
@@ -197,7 +197,7 @@ describe('previewLayout', () => {
     const outerBand = { x: 'outerX', y: 'outerY', w: 'outerW', h: 'outerH' };
     const innerBand = { x: 'innerX', y: 'innerY', w: 'innerW', h: 'innerH' };
     const band = { outerX: 10, outerY: 20, outerW: 30, outerH: 40 };
-    const outer: LayoutStrategy<unknown, string, unknown> = {
+    const outer: AnyLayoutStrategy = {
       name: 'outer',
       layout: ({ items }) => ({
         placements: new Map(
@@ -434,7 +434,7 @@ describe('previewLayout', () => {
   it('shows both halves in the filtered slot with its sticky inset and visual channels', () => {
     const { store, z, a, b, p } = sideBySide();
     store.setStrategy(z, 'outer');
-    const outer: LayoutStrategy<unknown, string, unknown> = {
+    const outer: AnyLayoutStrategy = {
       name: 'outer',
       layout: ({ items, preview }) => {
         const placements = new Map(
@@ -544,7 +544,7 @@ describe('previewLayout', () => {
       wrapperId,
       config: {},
     } as const;
-    const outer: LayoutStrategy<unknown, string, unknown> = {
+    const outer: AnyLayoutStrategy = {
       name: 'outer',
       layout: () => ({
         placements: new Map([[b, { x: 0, y: 0, z: 0, ...viewport }]]),
@@ -808,7 +808,7 @@ describe('which hosts lay out a trial outcome', () => {
   }
 
   /** A copy of `strategy` that records what each layout is handed. */
-  function spied(strategy: LayoutStrategy<unknown, string, unknown>) {
+  function spied(strategy: AnyLayoutStrategy) {
     const layout = vi.fn(strategy.layout);
     return { strategy: { ...strategy, layout }, layout };
   }
@@ -894,7 +894,7 @@ describe('the overflow of a split preview', () => {
     pane(store, a, z);
     pane(store, p, o);
     for (const id of [a, p]) store.setHints(id, { minSize: { w: floor, h: 0 } });
-    const fixed: LayoutStrategy<unknown, string, unknown> = {
+    const fixed: AnyLayoutStrategy = {
       name: 'fixed',
       layout: ({ items }) => ({
         placements: new Map(items.map(({ id }) => [id, { x, y: 0, w: 200, h: 100, z: 0 }])),

@@ -262,6 +262,78 @@
    "at": "2026-12-30T04:29:56.584Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.6005954,
+   "minutes": 2.4841166666666665,
+   "at": "2026-12-30T16:59:25.645Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5799163,
+   "minutes": 2.6889833333333333,
+   "at": "2026-12-30T17:02:09.832Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.47392769999999995,
+   "minutes": 1.9614,
+   "at": "2026-12-30T17:04:10.947Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5374232,
+   "minutes": 1.8208499999999999,
+   "at": "2026-12-30T17:06:02.599Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5280606999999999,
+   "minutes": 2.1441666666666666,
+   "at": "2026-12-30T17:08:14.939Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.5344394,
+   "minutes": 2.2984666666666667,
+   "at": "2026-12-30T17:10:37.090Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -12656,6 +12728,221 @@
      21
     ]
    }
+  },
+  {
+   "id": "D382",
+   "claim": "A transition queued while a machine is standalone can run observers that belong to a later registration",
+   "where": "src/fsm.ts:184 (Machine.send)",
+   "severity": "medium",
+   "scenario": "Subscribe to a focused pane's focus machine, then unregister the pane. In the store's blur-event listener, send focus and then blur on the detached machine and register a fresh visible node with that same focus machine. Both detached sends wait behind the owed blur delivery. When they run, the deferred callbacks look up the current observers and replay the detached transitions through the new store binding. The stale focus observer can take focus from another pane even though the re-registered machine was already blurred. Store observers should only handle transitions accepted under their binding.",
+   "size": "function",
+   "cause": "observer lookup at deferred delivery",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    24
+   ],
+   "sources": {
+    "codex": [
+     22,
+     24
+    ]
+   },
+   "fix": [
+    "src/fsm.ts"
+   ]
+  },
+  {
+   "id": "D383",
+   "claim": "A type-only pointer session waiting for a late release consumes the release of a new press",
+   "where": "src/gesture-dom.ts:383 (startPointerSession.onPress)",
+   "severity": "medium",
+   "scenario": "Start a mouse session with `{ pointerType: 'mouse' }` and call `end(afterRelease)` while the button is down. If the original release occurs outside the window and goes unseen, the next primary mouse pointerdown in the window proves it ended. The `active` guard ignores that evidence, so the new click's pointerup invokes the old callback. The wait should stop at the new press.",
+   "size": "line",
+   "cause": "replacement press check excludes late waits",
+   "confidence": "sure",
+   "recurs": "D369",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     25,
+     27
+    ]
+   },
+   "fix": [
+    "src/gesture-dom.ts"
+   ]
+  },
+  {
+   "id": "D384",
+   "claim": "A drag started without pointer metadata misses the release of a mouse button chord",
+   "where": "src/gesture-dom.ts:406 (startPointerSession)",
+   "severity": "medium",
+   "scenario": "Start a drag through `DragController.tryBegin(sourceId)` from a mouse press, using its optional metadata defaults. Hold the right button as well, then release the left one. The window can report the left release as mouseup or pointermove while the right button remains down. The unbound session installs no mouseup listener and skips the move's button check. It stays active until the right button comes up, then cancels on the wrong button instead of dropping on the left release.",
+   "size": "function",
+   "cause": "chord handling requires pointer metadata",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22,
+    23,
+    24,
+    27
+   ],
+   "sources": {
+    "codex": [
+     22,
+     23,
+     24,
+     27
+    ]
+   },
+   "fix": [
+    "src/gesture-dom.ts",
+    "src/dnd/DragController.ts"
+   ]
+  },
+  {
+   "id": "D385",
+   "claim": "A commit listener can arm a second target after the release has already acted",
+   "where": "src/gesture.ts:135 (Gesture.offer)",
+   "severity": "low",
+   "scenario": "A host uses a gesture to move a pane and refreshes its drop offer from a synchronous `node.moved` listener. Releasing over A commits the move to A. While the move's listeners run, `offer(B)` still succeeds and publishes B to subscribers and `onArm` as the release target, even though the gesture will immediately end as a commit of A and can never act on B. Once an interruptible release admits the write, or a non-interruptible commit starts, later offers should be refused.",
+   "size": "line",
+   "cause": "offer ignores the commit phase",
+   "confidence": "sure",
+   "recurs": "D371",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D386",
+   "claim": "Restarting and canceling a gesture from inside state subscribers recurses through notify without bound and can exhaust the stack",
+   "where": "src/gesture.ts:408 (Gesture.notify)",
+   "severity": "medium",
+   "scenario": "A host subscribes to idle notifications to retry a gesture while its trigger remains held, and another subscriber cancels active gestures when it discovers that their source has disappeared. The first cancellation synchronously notifies idle, the retry synchronously notifies active, and the second subscriber cancels again. These notifications bypass publishArm's response limit. The callbacks can recurse until a stack overflow is caught and traced as a subscriber failure, leaving the final state dependent on where the stack ran out.",
+   "size": "design",
+   "cause": "begin and end publish outside the bounded reentry path",
+   "confidence": "sure",
+   "recurs": "D380",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     25,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ]
+  },
+  {
+   "id": "D387",
+   "claim": "A pointer session without pointer capture leaves text selection inside a shadow root unguarded",
+   "where": "src/gesture-dom.ts:265 (startPointerSession)",
+   "severity": "low",
+   "scenario": "A custom grip inside a shadow root passes its pointerdown to startPointerSession with default nativeDrag handling and relies on the documented window tracking without calling capture. A non-composed selectstart from the grip stays within the shadow root. The window listener never prevents it, and the library installs the shadow-root guard only inside capture, so dragging can select the grip's text.",
+   "size": "function",
+   "cause": "native event suppression depends on an optional capture call",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D388",
+   "claim": "A failed capture transfer removes native event protection from the current grip",
+   "where": "src/gesture-dom.ts:422 (startPointerSession.capture)",
+   "severity": "low",
+   "scenario": "Capture on a grip in a shadow root, then attempt to transfer capture to a replacement element before it is connected. The browser refuses the transfer, so the original grip still has capture. The session has already moved its native-event listeners to the disconnected replacement's root, so a selectstart inside the original shadow tree can start text selection while the drag is still active.",
+   "size": "function",
+   "cause": "native listener root is switched before capture succeeds",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D389",
+   "claim": "A machine reused in a new store can miss that store's transaction-end boundary",
+   "where": "src/fsm.ts:253 (Machine.fulfillReservations)",
+   "severity": "low",
+   "scenario": "In store A's post-commit blur event for an unregistered pane, reuse its focus machine on a new, visible pane in store B and focus that pane in a labeled transaction. A has removed its ownership but still owes delivery of the blur to the machine subscriber. B marks its focus reservation ready, stops at A's unready reservation, and emits transaction.end and returns. The machine subscriber hears B's focus only once A resumes delivery, so B's machine subscriber runs outside the transaction delivery window that B's other listeners observed.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "design",
+   "cause": "per-machine delivery queue spanning independent store delivery sessions",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D390",
+   "claim": "A recent pen release can hide a real mouse chord release, so the release is missed",
+   "where": "src/gesture-dom.ts:192 (watchMouseUp)",
+   "severity": "low",
+   "scenario": "On a pen-and-mouse setup, follow a left-mouse press while the right button is also held. A pen lifts its tip while its barrel button remains down, then within 64 ms the mouse releases its left button at the same position while its right button remains down. The pen filter discards the mouseup even if the event explicitly identifies itself as mouse. In the chord fallback this leaves the gesture active after the followed button is up. A later hover move or right-button release cancels it instead of committing at the left-button release.",
+   "fix": [
+    "src/gesture-dom.ts"
+   ],
+   "size": "line",
+   "cause": "pen heuristic applied to mouse-identified events",
+   "confidence": "likely",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -13306,7 +13593,7 @@
   "after": 58,
   "lines": 1359
  },
- "reviewAt": "440760aa52af8dacfccf3ee46507ce96d8d12d85",
+ "reviewAt": "11d1e783a8ea33b18ff50897feb8b121957793dd",
  "drifts": [
   {
    "after": 0,
@@ -13333,6 +13620,12 @@
    "from": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
    "to": "440760aa52af8dacfccf3ee46507ce96d8d12d85",
    "kept": 1
+  },
+  {
+   "after": 21,
+   "from": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
+   "to": "11d1e783a8ea33b18ff50897feb8b121957793dd",
+   "kept": 1
   }
  ],
  "lines": 1265,
@@ -13356,6 +13649,13 @@
    "after": 15,
    "from": "fb19c355380edb18fac5525a29d4b3829d6942fc",
    "to": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
+   "changed": true
+  },
+  {
+   "run": 593,
+   "after": 21,
+   "from": "440760aa52af8dacfccf3ee46507ce96d8d12d85",
+   "to": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
    "changed": true
   }
  ],
@@ -13385,6 +13685,15 @@
    "after": 10,
    "from": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
    "to": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
+   "changed": false
+  },
+  {
+   "id": "D369",
+   "run": null,
+   "verdict": "fixed",
+   "after": 21,
+   "from": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
+   "to": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
    "changed": false
   }
  ]

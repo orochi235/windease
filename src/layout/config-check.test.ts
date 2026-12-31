@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import type { LayoutStrategy } from '../layout-types.js';
+import type { AnyLayoutStrategy, LayoutStrategy } from '../layout-types.js';
 import { columnStrategy } from './column.js';
 import {
   type ConfigConflict,
@@ -714,13 +714,13 @@ it('lets tracked columns supersede column options without blocking the row cap',
 });
 
 it('reports a malformed track list without letting it override other columns options', () => {
-  const problems = (options: Record<string, unknown>, strategy: LayoutStrategy<never>) =>
+  const problems = (options: Record<string, unknown>, strategy: AnyLayoutStrategy) =>
     checkStrategyConfig('s', options, strategy.configSpec!, strategy.configConflicts);
-  const desktop = desktopStrategy(gridStrategy) as LayoutStrategy<never>;
+  const desktop = desktopStrategy(gridStrategy) as AnyLayoutStrategy;
   const scalar = { tracks: { cols: 3 }, maxCols: 2, orientation: 'wide' };
   const text = { tracks: { cols: '100, 100' }, maxCols: 4, maxItems: 6 };
   for (const [strategy, wrap, at] of [
-    [gridStrategy as LayoutStrategy<never>, (o: object) => o, ''],
+    [gridStrategy as AnyLayoutStrategy, (o: object) => o, ''],
     [desktop, (o: object) => o, ''],
     [desktop, (inner: object) => ({ inner }), 'inner.'],
   ] as const) {

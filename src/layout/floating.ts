@@ -14,6 +14,7 @@ import type {
   StickyInset,
   VisibleRect,
 } from '../layout-types.js';
+import { drawnResizeLock } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
 import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
@@ -252,7 +253,7 @@ export function rectOf(
 ): Rect {
   const filled = fill && place.fill !== undefined ? panes?.get(place.fill) : undefined;
   if (filled) return { x: filled.x, y: filled.y, z: FLOATING_Z, w: filled.w, h: filled.h };
-  const size = (item.lock?.resize && place.detachedSize) || sizeOf(item);
+  const size = ((item[drawnResizeLock] ?? item.lock?.resize) && place.detachedSize) || sizeOf(item);
   // The seed has a corner and has never acquired free coordinates.
   const seeded =
     place.anchor !== null && place.anchoredAt === undefined && place.x === 0 && place.y === 0;
@@ -853,7 +854,8 @@ export function floatingStrategy<TInner>(
       const inset = cfg.inset ?? DEFAULT_INSET;
       const threshold = cfg.snapThreshold ?? DEFAULT_SNAP_THRESHOLD;
       const place = savedPlacement(state.at, id, context.options);
-      const size = (item.lock?.resize && place.detachedSize) || sizeOf(item);
+      const size =
+        ((item[drawnResizeLock] ?? item.lock?.resize) && place.detachedSize) || sizeOf(item);
       const fill = cfg.snap === 'fill';
 
       // Pane corners are the inner strategy's placements, which only it can

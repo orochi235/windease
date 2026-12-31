@@ -92,6 +92,52 @@ section below.
 
 - Honor caret moves made by show listeners during a keyboard reveal.
 
+- Hold nested resize locks when tilt, swell, or a custom warp can change a pane’s cross-axis size.
+
+- Reuse drop trials when a nested host’s drag cannot affect its child projection.
+
+- Resolve nested resize locks against live row options and wrapper-projected pane shapes.
+
+- Let controlled placement owners acknowledge delayed changes to gesture proposals, and preserve unrelated application edits when a gesture is canceled.
+
+- Update desktop resize handles from live move and resize permissions while publication is held.
+
+- Require custom strategy hooks to handle the full range of inputs their types declare, including optional context and uninitialized state.
+
+- Use the last headless parent registry when resolving child limits through the public adapters.
+
+- Report an event-loop error for branching listener feedback before its delivery queue can grow without bound.
+
+- Compare cross-realm snapshot data and handle detached buffers and out-of-bounds views in history.
+
+- Refuse cross-store machine registration until the previous store delivers owed transitions.
+
+- Keep detached machine transitions from replaying through a later node registration.
+
+- Report an event-loop error when gesture subscribers repeatedly restart and cancel a gesture.
+
+- Record undo when an Error field becomes enumerable or stops being enumerable.
+
+- Record undo when a retained object changes its role as a history snapshot lookup key.
+
+- Document that hosted departure hooks run only for persisted strategy state outside flow mode.
+
+- Document the strategy inputs for hosted split previews and direct layout calls.
+
+- Clarify which panes custom resize affordances should list in affects.
+
+- Explain how strip seams persist proportional sizes in placement shares.
+
+- Keep the release target fixed once a gesture commit can no longer be interrupted.
+
+- Prevent native drag and text selection in the press’s shadow roots throughout a pointer session, including across refused capture transfers.
+
+- Recognize mouse chord releases for drags started without pointer metadata.
+
+- Stop waiting for a missed release when a new primary press of the same pointer type arrives.
+
+- Honor explicitly identified mouse releases even immediately after a pen release.
+
 - Use the original peer hints and placements when announcing reordered panes and return moves.
 
 - Keep announcement geometry current across transient hides and refresh it when an enclosing branch becomes visible.

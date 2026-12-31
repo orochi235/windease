@@ -1,6 +1,15 @@
 import { InvariantViolationError } from './errors.js';
 import type { NodeId } from './node.js';
-import { RESPONSE_LIMIT } from './response-limit.js';
+import {
+  enterResponseDelivery,
+  leaveResponseDelivery,
+  noteDeliveryResponse,
+  RESPONSE_DELIVERY_LIMIT,
+  RESPONSE_LIMIT,
+  type ResponseSource,
+  responseDeliveryExceeded,
+  setResponseSource,
+} from './response-limit.js';
 import { trace } from './trace.js';
 
 function catchRejection(result: unknown, report: (error: unknown) => void): void {
@@ -38,7 +47,7 @@ export type MachineObserver<S extends string, E extends string> = (
 
 const nothing = () => {};
 
-interface Transition<S extends string, E extends string> {
+interface Transition<S extends string, E extends string> extends ResponseSource {
   identity: object;
   next: S;
   prev: S;
@@ -49,11 +58,16 @@ interface Transition<S extends string, E extends string> {
 }
 
 /** Subscribers kept answering each other: what was accepted stands, and the rest goes unheard. */
-function loopError<S extends string, E extends string>({ prev, next }: Transition<S, E>) {
-  trace('store', `machine loop: stopped after ${RESPONSE_LIMIT} responses at ${prev} → ${next}`);
+function loopError<S extends string, E extends string>({
+  prev,
+  next,
+  responses,
+}: Transition<S, E>) {
+  const limit = responses > RESPONSE_LIMIT ? RESPONSE_LIMIT : RESPONSE_DELIVERY_LIMIT;
+  trace('store', `machine loop: stopped after ${limit} responses at ${prev} → ${next}`);
   return new InvariantViolationError(
     'event-loop',
-    `machine subscribers kept answering each other past ${RESPONSE_LIMIT} changes: … → ${prev} → ${next}`,
+    `machine subscribers kept answering each other past ${limit} changes: … → ${prev} → ${next}`,
     { prev, next },
   );
 }
@@ -66,6 +80,7 @@ interface Reservation {
 }
 
 interface Reservations {
+  owner: MachineOwner;
   queue: Reservation[];
   at: number;
 }
@@ -147,6 +162,7 @@ export class Machine<S extends string, E extends string = string> {
   private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
   private reservations: Reservations | undefined;
+  private deliveringOwner: MachineOwner | undefined;
   private readonly entries: Transition<S, E>[] = [];
   private entering: Transition<S, E> | undefined;
   /** Keep only the identity, so completed deliveries can release their subscriber snapshots. */
@@ -176,10 +192,12 @@ export class Machine<S extends string, E extends string = string> {
       return true;
     }
     const transition = this.accept(next, event);
+    const observers = [...this.observers];
     const announce = () =>
       this.deliver(transition, () => {
         const { prev } = transition;
-        for (const observer of [...this.observers]) {
+        for (const observer of observers) {
+          if (!this.observers.has(observer)) continue;
           const report = (error: unknown) =>
             trace('store', `machine observer threw after ${prev} → ${next}`, error);
           try {
@@ -197,6 +215,7 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   private accept(next: S, event: E): Transition<S, E> {
+    noteDeliveryResponse();
     const prev = this.#state;
     this.#state = next;
     const identity = {};
@@ -214,7 +233,7 @@ export class Machine<S extends string, E extends string = string> {
   private advance(owner: MachineOwner, next: S, event: E): void {
     const transition = this.accept(next, event);
     const owed = this.def.onEnter !== undefined || transition.subscribers.length > 0;
-    const reservation = owed ? this.reserve(transition) : undefined;
+    const reservation = owed ? this.reserve(owner, transition) : undefined;
     let announced = false;
     const announce = () => {
       if (!reservation || announced) return;
@@ -232,16 +251,22 @@ export class Machine<S extends string, E extends string = string> {
     announce();
   }
 
-  private reserve(transition: Transition<S, E>): Reservation {
+  private reserve(owner: MachineOwner, transition: Transition<S, E>): Reservation {
     const reservation: Reservation = {
       owned: true,
       ready: false,
       run: (responses) => {
         transition.responses = Math.max(transition.responses, responses ?? 0);
-        this.deliver(transition, () => this.runEntry(transition));
+        const previousOwner = this.deliveringOwner;
+        this.deliveringOwner = owner;
+        try {
+          this.deliver(transition, () => this.runEntry(transition));
+        } finally {
+          this.deliveringOwner = previousOwner;
+        }
       },
     };
-    this.reservations ??= { queue: [], at: 0 };
+    this.reservations ??= { owner, queue: [], at: 0 };
     this.reservations.queue.push(reservation);
     return reservation;
   }
@@ -291,6 +316,7 @@ export class Machine<S extends string, E extends string = string> {
     const parent = responseChain;
     const chain = parent ?? { respondingTo: undefined };
     if (chain.error) return;
+    enterResponseDelivery();
     responseChain = chain;
     this.pending.push(transition);
     const outermost = !this.delivering;
@@ -302,6 +328,7 @@ export class Machine<S extends string, E extends string = string> {
     } finally {
       if (outermost) this.clearDelivery();
       responseChain = parent;
+      leaveResponseDelivery();
     }
   }
 
@@ -310,12 +337,21 @@ export class Machine<S extends string, E extends string = string> {
     try {
       for (const transition of this.pending) {
         if (chain.error) return;
-        if (transition.responses > RESPONSE_LIMIT) {
+        if (responseDeliveryExceeded(transition.responses)) {
           chain.error = loopError(transition);
           return;
         }
         chain.respondingTo = transition.responses;
-        this.tell(transition);
+        const source = setResponseSource(transition);
+        try {
+          this.tell(transition);
+        } finally {
+          setResponseSource(source);
+        }
+        if (!chain.error && responseDeliveryExceeded(transition.responses)) {
+          chain.error = loopError(transition);
+          return;
+        }
       }
     } finally {
       chain.respondingTo = previous;
@@ -338,12 +374,21 @@ export class Machine<S extends string, E extends string = string> {
     this.entering = transition;
     try {
       for (let i = 0; this.entering && !chain.error; i++) {
-        if (this.entering.responses > RESPONSE_LIMIT) {
+        if (responseDeliveryExceeded(this.entering.responses)) {
           chain.error = loopError(this.entering);
           return;
         }
         chain.respondingTo = this.entering.responses;
-        this.enter(this.entering);
+        const source = setResponseSource(this.entering);
+        try {
+          this.enter(this.entering);
+        } finally {
+          setResponseSource(source);
+        }
+        if (responseDeliveryExceeded(this.entering.responses)) {
+          chain.error ??= loopError(this.entering);
+          return;
+        }
         this.entering = this.entries[i];
       }
     } finally {
@@ -385,6 +430,13 @@ export class Machine<S extends string, E extends string = string> {
 
   [ASSERT_OWNER](owner: MachineOwner, id: NodeId): void {
     const binding = this.ownership;
+    const deliveryOwner = this.reservations?.owner ?? this.deliveringOwner;
+    if (deliveryOwner && deliveryOwner !== owner)
+      throw new InvariantViolationError(
+        'machine-already-owned',
+        'The node machine still has transitions to deliver in another store',
+        { id },
+      );
     if (binding && (binding.owner !== owner || binding.id !== id)) {
       throw new InvariantViolationError(
         'machine-already-owned',

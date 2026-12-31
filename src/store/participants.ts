@@ -1,4 +1,4 @@
-import type { DepartureLayout, LayoutStrategy } from '../layout-types.js';
+import type { AnyLayoutStrategy, DepartureLayout } from '../layout-types.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { isSameRecord, type RecordRef, type StoreCore } from './core.js';
@@ -7,7 +7,7 @@ import { mutate } from './transaction.js';
 import { recordTrialInput } from './trial.js';
 import { writeIdentity } from './write.js';
 
-type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+type AnyStrategy = AnyLayoutStrategy;
 type Hook = 'depart' | 'land';
 
 /**

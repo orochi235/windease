@@ -5,7 +5,7 @@ Repeated blind reviews of the area `core.part1_3` (7 files, 1265 lines) at the f
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D369 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.31. `skulkr ledger report core.part1_3` rewrites this file from the ledger.
+Stopped: D383 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.39. `skulkr ledger report core.part1_3` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -36,6 +36,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  19 | codex  |        4 |   2 |       44 |  27 |   6 |      101.6 |   57.6 |    32.5% | $0.65 |    $0.24 |     3.7 |
 |  20 | codex  |        4 |   1 |       45 |  26 |   8 |       85.1 |   40.1 |    29.6% | $0.50 |    $0.24 |     2.2 |
 |  21 | codex  |        3 |   2 |       47 |  28 |   8 |       93.7 |   46.7 |    30.9% | $0.57 |    $0.24 |     3.0 |
+|  22 | codex  |        4 |   4 |       51 |  32 |   8 |      112.1 |   61.1 |    34.0% | $0.60 |    $0.24 |     2.5 |
+|  23 | codex  |        4 |   2 |       53 |  32 |  10 |      102.0 |   49.0 |    32.4% | $0.58 |    $0.24 |     2.7 |
+|  24 | codex  |        3 |   0 |       53 |  31 |   9 |      104.2 |   51.2 |    30.5% | $0.47 |    $0.25 |     2.0 |
+|  25 | codex  |        3 |   1 |       54 |  31 |  10 |      100.1 |   46.1 |    29.6% | $0.54 |    $0.25 |     1.8 |
+|  26 | codex  |        3 |   2 |       56 |  33 |   9 |      114.2 |   58.2 |    30.8% | $0.53 |    $0.25 |     2.1 |
+|  27 | codex  |        3 |   0 |       56 |  33 |   9 |      114.3 |   58.3 |    29.9% | $0.53 |    $0.26 |     2.3 |
 
 ## Estimates
 
@@ -44,8 +50,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       13 |       19.7 |    6.7 |    31.7% |       – |
-| all sources | Chao2     |        79 |      367 |       21.0 |  405.0 |    31.9% |       – |
+| codex       | Chao2     |         6 |        9 |       13.2 |    4.2 |    23.1% |       – |
+| all sources | Chao2     |        85 |      376 |       27.0 |  416.9 |    31.7% |       – |
 
 ## Defects
 
@@ -434,3 +440,12 @@ Each source's column counts the occasions that found the defect.
 | D379 | A native selection drag can strand a custom pointer session, leaving it active                                                                                                              | src/gesture-dom.ts:361 (startPointerSession)                                                                     |    20 |     1 | medium   |
 | D380 | Refreshing an equivalent offer from inside a gesture subscriber recurses through notify without bound and can exhaust the stack                                                             | src/gesture.ts:366 (Gesture.notify)                                                                              |    21 |     1 | low      |
 | D381 | A machine reused after its node is replaced can deliver one store transition to its subscribers twice                                                                                       | src/fsm.ts:198 (Machine.advance)                                                                                 |    21 |     1 | medium   |
+| D382 | A transition queued while a machine is standalone can run observers that belong to a later registration                                                                                     | src/fsm.ts:184 (Machine.send)                                                                                    |    22 |     2 | medium   |
+| D383 | A type-only pointer session waiting for a late release consumes the release of a new press                                                                                                  | src/gesture-dom.ts:383 (startPointerSession.onPress)                                                             |    22 |     5 | medium   |
+| D384 | A drag started without pointer metadata misses the release of a mouse button chord                                                                                                          | src/gesture-dom.ts:406 (startPointerSession)                                                                     |    22 |     4 | medium   |
+| D385 | A commit listener can arm a second target after the release has already acted                                                                                                               | src/gesture.ts:135 (Gesture.offer)                                                                               |    22 |     1 | low      |
+| D386 | Restarting and canceling a gesture from inside state subscribers recurses through notify without bound and can exhaust the stack                                                            | src/gesture.ts:408 (Gesture.notify)                                                                              |    23 |     4 | medium   |
+| D387 | A pointer session without pointer capture leaves text selection inside a shadow root unguarded                                                                                              | src/gesture-dom.ts:265 (startPointerSession)                                                                     |    23 |     1 | low      |
+| D388 | A failed capture transfer removes native event protection from the current grip                                                                                                             | src/gesture-dom.ts:422 (startPointerSession.capture)                                                             |    25 |     1 | low      |
+| D389 | A machine reused in a new store can miss that store's transaction-end boundary                                                                                                              | src/fsm.ts:253 (Machine.fulfillReservations)                                                                     |    26 |     1 | low      |
+| D390 | A recent pen release can hide a real mouse chord release, so the release is missed                                                                                                          | src/gesture-dom.ts:192 (watchMouseUp)                                                                            |    26 |     1 | low      |

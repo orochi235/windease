@@ -3,6 +3,7 @@ import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
 import type {
   Affordance,
+  AnyLayoutStrategy,
   HiddenItem,
   LayoutItem,
   LayoutStrategy,
@@ -169,14 +170,14 @@ describe('floatingStrategy over a strip', () => {
 });
 
 describe('floatingStrategy over a grid', () => {
-  it.each([floatingStrategy(gridStrategy), floatingStrategy()])(
+  it.each<AnyLayoutStrategy>([floatingStrategy(gridStrategy), floatingStrategy()])(
     'previews incoming floats directly in $name',
     (strategy) => {
       const items = [{ id: 'tile', natural: { w: 40, h: 30 } }];
       const insertItem = { id: 'float', placement: { floating: true }, natural: { w: 40, h: 30 } };
       const container = { w: 200, h: 100 };
       const options = { inner: { cols: 2 } };
-      const state = strategy.initialState(items);
+      const state = strategy.initialState?.(items);
       const input = { container, options, state };
       const preview = { insertId: insertItem.id, insertItem, cursor: { x: 25, y: 25 } };
       const direct = strategy.layout({ ...input, items, preview });

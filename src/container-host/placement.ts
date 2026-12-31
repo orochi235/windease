@@ -217,7 +217,22 @@ export function applyPlacements(
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
       const handoff = log && handOff(s.store, { id, lifecycle }, patch, log, control);
-      control.commit(next, { affordanceId, parentId: s.parentId });
+      const acknowledge = handoff?.acknowledge;
+      control.commit(next, {
+        affordanceId,
+        parentId: s.parentId,
+        ...(acknowledge ? { acknowledge } : {}),
+      });
+      if (handoff && acknowledge && !handoff.answer) {
+        const after = currentMembership(id, lifecycle)?.placement;
+        if (
+          after &&
+          Object.keys(patch).some(
+            (key) => !samePlacementValue(after[key], membership.placement[key]),
+          )
+        )
+          acknowledge(after);
+      }
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);
       if (log && handoff)
