@@ -17,6 +17,23 @@ export function watchVisibility(
   const sized = new Set<Element>();
   /** Panes mounted outside the root, whose own ancestors the host can change. */
   const outside = new Map<Element, AncestryWatch>();
+  let pendingStyle = false;
+  let topology = false;
+  const onStyle = (changed: boolean) => {
+    topology ||= changed;
+    if (pendingStyle) return;
+    pendingStyle = true;
+    queueMicrotask(() => {
+      if (!pendingStyle) return;
+      pendingStyle = false;
+      if (topology) {
+        topology = false;
+        followDom();
+        follow();
+      }
+      refresh();
+    });
+  };
   let moving = false;
   const onPaneMove = () => {
     // One mount can carry many panes.
@@ -31,6 +48,8 @@ export function watchVisibility(
     });
   };
   const stop = () => {
+    pendingStyle = false;
+    topology = false;
     resizes?.disconnect();
     sized.clear();
     styles?.stop();
@@ -44,13 +63,7 @@ export function watchVisibility(
       document = root.ownerDocument;
       const view = document.defaultView;
       resizes = view?.ResizeObserver ? new view.ResizeObserver(responsive) : undefined;
-      styles = watchFocusStyles(document, (topologyChanged) => {
-        if (topologyChanged) {
-          followDom();
-          follow();
-        }
-        refresh();
-      });
+      styles = watchFocusStyles(document, onStyle);
       view?.addEventListener('resize', responsive);
     }
     const shadows = new Set(panes.trees());

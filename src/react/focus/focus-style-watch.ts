@@ -13,25 +13,24 @@ function watchDocument(document: Document) {
   const readers = new Set<Reader>();
   const pending = new Set<Reader>();
   let request: number | undefined;
-  let topology = false;
   const view = document.defaultView;
   const flush = () => {
     request = undefined;
-    const changed = topology;
-    topology = false;
     const next = [...pending];
     pending.clear();
-    for (const reader of next) if (readers.has(reader)) reader.report(changed);
+    for (const reader of next) if (readers.has(reader)) reader.report(false);
   };
   const watch = watchStyleInputs(
     document,
     (changed) => {
       for (const reader of readers) {
-        if (reader.deferred) pending.add(reader);
-        else reader.report(changed);
+        if (reader.deferred && !changed) pending.add(reader);
+        else {
+          pending.delete(reader);
+          reader.report(changed);
+        }
       }
       if (pending.size === 0) return;
-      topology ||= changed;
       if (request === undefined) {
         if (view?.requestAnimationFrame) request = view.requestAnimationFrame(flush);
         else flush();
@@ -39,6 +38,10 @@ function watchDocument(document: Document) {
     },
     ({ target, attributeName }) =>
       attributeName !== 'tabindex' || !(target as Element).hasAttribute('data-node'),
+    [],
+    [],
+    undefined,
+    false,
   );
   const follow = () => {
     const trees = new Set<ShadowRoot>();
