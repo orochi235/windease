@@ -62,7 +62,8 @@ export function createAncestryWatch(
 
 /** Listen for scrolls on a surface and in its composed ancestry, including shadow trees. */
 export function surfaceScrollListeners(el: Element, read: (scroller: Node) => void) {
-  const doc = el.ownerDocument;
+  // An element stand-in outside any document still reports its own scrolls.
+  const doc = el.ownerDocument as Document | undefined;
   const roots = new Set<Document | ShadowRoot>();
   const ancestors = new Set<Node>();
   const scroll = (event: Event) => {
@@ -79,7 +80,7 @@ export function surfaceScrollListeners(el: Element, read: (scroller: Node) => vo
   return {
     follow(nodes: readonly Node[]) {
       clear();
-      roots.add(doc);
+      if (doc) roots.add(doc);
       for (const node of nodes) {
         if (node.nodeType === 11) roots.add(node as ShadowRoot);
         else if (node !== el) ancestors.add(node);
