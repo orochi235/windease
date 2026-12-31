@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Enable pane wrapper keyboard commands in every visible copy of a pane.
+
 - Keep blocked panes out of the tab ring after an editor blurs inside an open shadow modal.
 
 - Preserve pane selection when a nested separator takes keyboard focus.
