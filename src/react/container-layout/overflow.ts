@@ -420,6 +420,29 @@ export function useOverflowOrigin(
   // read it, so the read alone would compensate twice.
   const known = useRef(new WeakMap<Element, { left: number; top: number }>());
 
+  /**
+   * Record where the scroll and its range stand. The range can shrink a frame before
+   * the margin does, as when a zoom comes off, and the browser cuts the scroll short to
+   * fit. The offset and range from before the cut stay until the margin follows, the
+   * scroll leaves the far end, or the range grows back.
+   */
+  const note = useCallback((el: Element) => {
+    const offset = { left: el.scrollLeft, top: el.scrollTop };
+    const previous = applied.current.get(el);
+    const k = known.current.get(el);
+    if (previous) {
+      const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
+      const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
+      const fromX = unclamped(offset.left, k?.left, rangeX, previous.rangeX, previous.reversedX);
+      const fromY = unclamped(offset.top, k?.top, rangeY, previous.rangeY, previous.reversedY);
+      if (previous.left === 0 || fromX === offset.left) previous.rangeX = rangeX;
+      else offset.left = fromX;
+      if (previous.top === 0 || fromY === offset.top) previous.rangeY = rangeY;
+      else offset.top = fromY;
+    }
+    known.current.set(el, offset);
+  }, []);
+
   const margins = useRef({ left, top });
   useLayoutEffect(() => {
     margins.current = { left, top };
@@ -434,8 +457,7 @@ export function useOverflowOrigin(
       const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
       const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
       if (previous && dx === 0 && dy === 0) {
-        previous.rangeX = rangeX;
-        previous.rangeY = rangeY;
+        note(el);
         return;
       }
       const k = known.current.get(el);
@@ -474,7 +496,7 @@ export function useOverflowOrigin(
         `overflow origin: margin Δ(${dx}, ${dy}) → scroll (${offset.left}, ${offset.top})`,
       );
     },
-    [surface],
+    [note, surface],
   );
 
   /** Give back what the margin added to the scroll, for content that outlives the margin's box. */
@@ -500,24 +522,17 @@ export function useOverflowOrigin(
 
   const trackScroll = useCallback(
     (el: Element) => {
-      const note = () => {
-        known.current.set(el, { left: el.scrollLeft, top: el.scrollTop });
-        const previous = applied.current.get(el);
-        if (previous) {
-          previous.rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
-          previous.rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-        }
-      };
+      const onChange = () => note(el);
       known.current.set(el, { left: el.scrollLeft, top: el.scrollTop });
       compensate(el);
       const doc = el.ownerDocument;
       const scrollTarget = doc.scrollingElement === el ? doc : el;
-      scrollTarget.addEventListener('scroll', note, { passive: true });
+      scrollTarget.addEventListener('scroll', onChange, { passive: true });
       // A resource can grow overflow without changing the scroller's own size.
-      el.addEventListener('load', note, true);
+      el.addEventListener('load', onChange, true);
       const view = el.ownerDocument.defaultView;
       const Observer = view?.ResizeObserver;
-      const observer = Observer && new Observer(note);
+      const observer = Observer && new Observer(onChange);
       observer?.observe(el);
       const children = new Set<Element>();
       const observeChildren = () => {
@@ -533,18 +548,18 @@ export function useOverflowOrigin(
         Mutation &&
         new Mutation(() => {
           observeChildren();
-          note();
+          onChange();
         });
       changes?.observe(el, { childList: true, subtree: true });
       return () => {
         observer?.disconnect();
         changes?.disconnect();
-        scrollTarget.removeEventListener('scroll', note);
-        el.removeEventListener('load', note, true);
+        scrollTarget.removeEventListener('scroll', onChange);
+        el.removeEventListener('load', onChange, true);
         release(el);
       };
     },
-    [compensate, release],
+    [compensate, note, release],
   );
   useElementBinding(scrollRef ?? null, trackScroll);
   useLayoutEffect(() => {

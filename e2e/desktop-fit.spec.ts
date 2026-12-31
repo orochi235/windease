@@ -360,6 +360,13 @@ test('reserves leading scroll room in the drawn box coordinates', async ({ page 
   await box.evaluate((el) => el.classList.replace('cascade-rotate', 'cascade-zoom'));
   await expect(box).toHaveCSS('margin-left', '80px');
   await expect.poll(scroll).toBe(160);
+  // The browser cuts the scroll short as the zoom goes, before the margin follows.
+  await box.evaluate((el) => el.classList.remove('cascade-zoom'));
+  await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).toBe(280);
+  await box.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect.poll(scroll).toBe(80);
 });
 
 test('compensates Panel overflow as a logical margin token is removed and restored', async ({

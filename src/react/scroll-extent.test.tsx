@@ -137,6 +137,72 @@ it('does not repeat compensation when a new ref object still binds the same scro
   expect(element.scrollLeft).toBe(60);
 });
 
+describe('a range that shrinks before the margin does', () => {
+  /** A scroller 200px wide that holds its offset inside `range`, as a browser does. */
+  function clampedScroller(initial: number) {
+    const element = document.createElement('div');
+    let range = initial;
+    let offset = 0;
+    Object.defineProperty(element, 'clientWidth', { value: 200 });
+    Object.defineProperty(element, 'scrollWidth', { get: () => 200 + range });
+    Object.defineProperty(element, 'scrollLeft', {
+      get: () => {
+        offset = Math.min(Math.max(0, offset), range);
+        return offset;
+      },
+      set: (value: number) => {
+        offset = value;
+      },
+    });
+    const scrollTo = (value: number) => {
+      element.scrollLeft = value;
+      element.dispatchEvent(new Event('scroll'));
+    };
+    const resize = (value: number) => {
+      range = value;
+      scrollTo(element.scrollLeft);
+    };
+    return { element, scrollTo, resize };
+  }
+
+  function origin(element: HTMLElement, marginLeft: number) {
+    const ref = { current: element };
+    return renderHook(({ marginLeft }) => useOverflowOrigin(ref, { marginLeft }), {
+      initialProps: { marginLeft },
+    });
+  }
+
+  it('takes the margin off the offset the browser cut short', () => {
+    // Zoom 2 comes off: the drawn range halves a frame before the margin follows.
+    const { element, resize } = clampedScroller(360);
+    const { rerender } = origin(element, 160);
+    expect(element.scrollLeft).toBe(160);
+    resize(80);
+    expect(element.scrollLeft).toBe(80);
+    rerender({ marginLeft: 160 });
+    rerender({ marginLeft: 80 });
+    expect(element.scrollLeft).toBe(80);
+  });
+
+  it('goes by where the user scrolled after the cut', () => {
+    const { element, scrollTo, resize } = clampedScroller(360);
+    const { rerender } = origin(element, 160);
+    resize(80);
+    scrollTo(70);
+    rerender({ marginLeft: 120 });
+    expect(element.scrollLeft).toBe(30);
+  });
+
+  it('forgets the cut once the range grows back', () => {
+    const { element, resize } = clampedScroller(360);
+    const { rerender } = origin(element, 160);
+    resize(80);
+    resize(200);
+    rerender({ marginLeft: 120 });
+    expect(element.scrollLeft).toBe(40);
+  });
+});
+
 it('keeps an RTL origin still after content independently extends the scroll range', () => {
   const element = document.createElement('div');
   const image = element.appendChild(document.createElement('img'));
