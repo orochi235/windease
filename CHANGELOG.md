@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep declared panes in the enclosing preset’s layout and drop boundary when a Container wraps the same node.
+
 - Clarify viewport sizing for both forms of React Container.
 
 - Avoid retaining IDs from abandoned React renders in mounted child registries.

@@ -9,8 +9,7 @@ import { type LayoutInfo, LayoutScope, useLayoutContext } from '../LayoutContext
 import {
   ChildRegistryScope,
   ParentScope,
-  useChildRegistryFromContext,
-  useParentId,
+  useChildRegistryOwner,
   usePresetChildRegistry,
 } from '../ParentContext.js';
 import { Context, useStore } from '../Provider.js';
@@ -29,7 +28,12 @@ const DECLARATIVE_LAYOUT: LayoutInfo = {
 
 export function DeclarativeContainer(props: DeclarativeContainerProps) {
   const { parentId } = props;
-  if (useContext(Context)) return <DeclarativeStoreContainer {...props} />;
+  const provider = useContext(Context);
+  const ownerId = useChildRegistryOwner();
+  if (provider && ownerId === parentId) {
+    return <div {...declarativeBox(props, false)}>{props.children}</div>;
+  }
+  if (provider) return <DeclarativeStoreContainer {...props} />;
   return (
     <div {...declarativeBox(props)}>
       <LayoutScope value={{ ...DECLARATIVE_LAYOUT, containerId: parentId }}>
@@ -39,7 +43,10 @@ export function DeclarativeContainer(props: DeclarativeContainerProps) {
   );
 }
 
-function declarativeBox({ parentId, viewport, className, style }: DeclarativeContainerProps) {
+function declarativeBox(
+  { parentId, viewport, className, style }: DeclarativeContainerProps,
+  root = true,
+) {
   const size = viewport
     ? { width: viewport.w, height: viewport.h }
     : { width: '100%', height: '100%' };
@@ -47,7 +54,7 @@ function declarativeBox({ parentId, viewport, className, style }: DeclarativeCon
     className,
     style: { ...CONTAINER_BASE, ...size, ...style } as CSSProperties,
     'data-node-container': parentId,
-    'data-node-container-root': '',
+    'data-node-container-root': root ? '' : undefined,
   };
 }
 
@@ -64,13 +71,9 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
   const state = parent?.lifecycle.state;
   const hidden = state === 'hidden' || state === 'destroyed';
 
-  // Inside a preset for the same node, that preset already collects the children.
-  const ownRegistry = usePresetChildRegistry();
-  const enclosingRegistry = useChildRegistryFromContext();
-  const nested = useParentId() === parentId;
-  const registry = nested ? enclosingRegistry : ownRegistry;
-  useLayoutEffect(() => (ref.current ? ownRegistry.bind(ref.current) : undefined), [ownRegistry]);
-  useSiblingOrder(parentId, ref, nested ? null : ownRegistry, sort);
+  const registry = usePresetChildRegistry();
+  useLayoutEffect(() => (ref.current ? registry.bind(ref.current) : undefined), [registry]);
+  useSiblingOrder(parentId, ref, registry, sort);
 
   const parentLayout = useLayoutContext();
   const undrawn = children.filter(({ id }) => !registry.drawsHere(id)).map(({ id }) => id);
@@ -83,8 +86,7 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
   useFlowGeometry(
     parentId,
     ref,
-    // A preset that places this same node publishes its children's rects itself.
-    parent?.container !== undefined && !hidden && !(nested && parentLayout.mode === 'placed'),
+    parent?.container !== undefined && !hidden,
     undefined,
     parentLayout.mode === 'placed',
     geometryOwner,
@@ -106,7 +108,7 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
           ...(flowDepth ? { flowDepth } : {}),
         }}
       >
-        <ChildRegistryScope registry={registry}>
+        <ChildRegistryScope registry={registry} ownerId={parentId}>
           <GeometryOwnership.Provider value={geometryOwner}>
             <ParentScope parentId={parentId}>{props.children}</ParentScope>
           </GeometryOwnership.Provider>

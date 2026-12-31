@@ -102,6 +102,11 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
 };
 
 const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTRY);
+const ChildRegistryOwnerContext = createContext<NodeId | undefined>(undefined);
+
+export function useChildRegistryOwner(): NodeId | undefined {
+  return useContext(ChildRegistryOwnerContext);
+}
 /** Counts the times a registry has asked its children to report again. Context reaches the
  *  children `React.memo` would keep from rendering. */
 const ReportPassContext = createContext(0);
@@ -109,9 +114,11 @@ const ReportPassContext = createContext(0);
 /** Collect the children below in `registry`, which may be the one already collecting them. */
 export function ChildRegistryScope({
   registry,
+  ownerId,
   children,
 }: {
   registry: ChildRegistryAPI;
+  ownerId?: NodeId;
   children: ReactNode;
 }) {
   const inherited = useContext(ChildRegistryContext) === registry;
@@ -126,7 +133,9 @@ export function ChildRegistryScope({
   return (
     <ChildRegistryContext.Provider value={registry}>
       <ReportPassContext.Provider value={inherited ? inheritedPass : pass}>
-        {children}
+        <ChildRegistryOwnerContext.Provider value={ownerId}>
+          {children}
+        </ChildRegistryOwnerContext.Provider>
       </ReportPassContext.Provider>
     </ChildRegistryContext.Provider>
   );
