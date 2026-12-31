@@ -4,7 +4,7 @@ import { ContainerHost } from '../container-host/index.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { asNodeId } from '../node.js';
 import { Store } from '../store/index.js';
-import { commitDrop, withDropOutcome } from './drop-outcome.js';
+import { commitDrop, planOf, withDropOutcome } from './drop-outcome.js';
 import { captureStoreState } from './store-state.js';
 
 describe('drop outcomes and commits', () => {
@@ -35,6 +35,12 @@ describe('drop outcomes and commits', () => {
     expect(() => commitDrop(store, destination, request, registry)).toThrow('refused');
     expect(land).not.toHaveBeenCalled();
     host.destroy();
+  });
+
+  it('refuses to plan an ordinary insert for a move-locked source', () => {
+    const store = fixture();
+    store.setLock(source, { move: true });
+    expect(() => planOf(store, destination, request)).toThrow('the drop of source is refused');
   });
 
   it.each(['hidden source', 'refusing destination'])(
