@@ -2372,3 +2372,31 @@ it('accepts a focus wrapper with a visible fragment after an empty one', () => {
     root.remove();
   }
 });
+
+it('leaves navigation keys to an editor with an application data-node', async () => {
+  const policy = vi.fn(() => asNodeId('a'));
+  const store = makeStore(new Store({ navigationPolicy: policy }));
+  const { getByRole } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <div data-node="a" tabIndex={-1} />
+          <div data-node="b" tabIndex={-1}>
+            <input data-node="editor" />
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const editor = getByRole('textbox');
+  await act(async () => editor.focus());
+  expect(store.truth.focusedId).toBe('b');
+  for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight']) {
+    expect(fireEvent.keyDown(editor, { key })).toBe(true);
+    expect(fireEvent.keyDown(editor, { key, shiftKey: true })).toBe(true);
+  }
+  expect(document.activeElement).toBe(editor);
+  expect(policy).not.toHaveBeenCalled();
+  fireEvent.keyDown(editor, { key: 'F6' });
+  expect(store.truth.focusedId).toBe('a');
+});

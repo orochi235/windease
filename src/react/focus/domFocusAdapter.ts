@@ -248,8 +248,17 @@ export function activeElementFor(root: HTMLElement): Element | null {
 const shadowHosts =
   /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
 
-export function isOpaqueFocusHost(target: Element | null): boolean {
-  if (!target || target.shadowRoot || target.hasAttribute('data-node')) return false;
+export function focusWrapperId(root: HTMLElement, target: Element | null): NodeId | null {
+  const raw = target?.getAttribute('data-node');
+  if (raw == null) return null;
+  const id = asNodeId(raw);
+  const store = focusRoots.get(root)?.store;
+  if (!store?.truth.getNode(id)) return null;
+  return focusWrapper(root, id) === target ? id : null;
+}
+
+export function isOpaqueFocusHost(root: HTMLElement, target: Element | null): boolean {
+  if (!target || target.shadowRoot || focusWrapperId(root, target) !== null) return false;
   const { localName } = target;
   return localName.includes('-') || shadowHosts.test(localName);
 }

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep arrow, Home, and End keys in editors that use their own data-node attributes.
+
 - Keep multi-line pane wrappers reachable when a later fragment has a visible box.
 
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.

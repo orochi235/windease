@@ -38,6 +38,7 @@ import {
   findInFocusScope,
   focusOwner,
   focusWrapper,
+  focusWrapperId,
   inFocusScope,
   isOpaqueFocusHost,
   isVisibleFocusTarget,
@@ -598,12 +599,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const target = (path[0] ?? e.target) as Element | null;
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
       return;
-    const wrapperId = target?.getAttribute('data-node');
+    const wrapperId = focusWrapperId(el, target);
     const canFocus = (candidate: NodeId) => store.truth.canFocus(candidate);
     // A key pressed in content leaves the pane holding it. A separator belongs
     // to its container, so navigation from one starts at the selection.
     const from =
-      wrapperId !== null && wrapperId !== undefined
+      wrapperId !== null
         ? focusOwner(el, target, canFocus)
         : ((e.key === 'F6' && !target?.matches('[data-affordance-hit]')
             ? focusOwner(el, target, canFocus)
@@ -705,7 +706,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (!targetWrapper) return;
     // A modal inside a closed tree is opaque here, but the browser still
     // refuses to move focus out of it. Ask the browser before selecting.
-    const probe = cycling && target === activeElementFor(el) && isOpaqueFocusHost(target);
+    const probe = cycling && target === activeElementFor(el) && isOpaqueFocusHost(el, target);
     if (probe) {
       const prior = applying.current;
       const priorTarget = applyingTarget.current;
