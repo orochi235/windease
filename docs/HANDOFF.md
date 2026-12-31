@@ -12,24 +12,20 @@ stop listing simple fixes there", "we're not releasing another fucking major", "
 and "actually do all of those things" (split the engines workflow, run the three-engine suite on current `main`, and look into its
 `zoom-frame` and WebKit `desktop` failures).
 
-The number to move is failures in the three-engine suite, which `release.yml` waits on: 82 at defdc82fa (2026-12-31 nightly). Read it
-with `gh run list --workflow e2e-engines.yml`, then `gh run view <id>`.
+The number to move is failures in the three-engine suite, which `release.yml` waits on: 82 at defdc82fa (2026-12-31 nightly), 3 at
+1269c08b8. Read it with `gh run list --workflow e2e-engines.yml`, then `gh run view <id>`.
 
-- **On local `main`, unpushed:** the engines workflow with a runner per engine, two WebKit fixes (hovering a desktop shifted its
-  windows; fitted font-relative spacing jumped to its end value during a font transition), and a longer measuring span in
-  `view-dom.spec.ts`. The merge gate passed, and on Mac fleet nodes so did the WebKit specs for desktop, desktop-fit, and
-  capabilities and the Firefox specs for zoom-frame, view-dom, and desktop-fit.
-- **Next: a three-engine run on the commit to be released.** That needs `main` pushed, and pushing needs the maintainer's word: the
-  earlier push was for that moment. A tag names one commit, so the drain can keep running; the commit needs its own green CI run.
-- **Run 53030215036 is the split's trial**, on `main` without the WebKit fixes, so WebKit failures in desktop, desktop-fit, and
-  capabilities, and Firefox failures in `view-dom`, are expected there. What it settles is `zoom-frame` in Firefox on Linux: 66 of the 82 were `ZoneShell` throwing
-  and unmounting the page, which no longer happens on a Mac. If it still throws there, `.playwright-mcp/engines-repro.mjs`
-  prints the error.
+- **The last 3 are fixed by the `release-test-fixes` merge** and pass on Linux runners: Firefox's two `content-sizing` specs, and WebKit's
+  `desktop-fit` one, a real bug where the browser has no `currentCSSZoom`. The branch also gives the `strip.seam-reach` sweeps a
+  longer limit, which failed CI at 1269c08b8, and holds a desktop still as a zoom comes off it.
+- **Next: a three-engine run and CI on the commit to be released,** both green. The maintainer okayed pushing `main` with that branch
+  merged (2026-12-31). A tag names one commit, so the drain can keep running. Tagging waits for the maintainer's word.
+- **To check one spec on a Linux runner,** push the branch and run the `E2E probe` workflow on it. It always reports success: read the
+  counts in its log. A Mac can pass what Linux fails, as WebKit's zoom did.
+- **Fix what turns up before the release** instead of putting it off; the maintainer wants a very good reason to defer a fix.
 - **Before tagging,** remove any plain fix lines that fix runs already under way added to the changelog's `Unreleased`.
 - **`npx playwright test --project webkit <files>` reads the files as projects.** Write `--project=webkit`. Browser runs go through
   `onto do --gui`, never on this machine, scripts included.
-- A Ladle of ours may still be up on port 61007.
-- Scour questions D340, D343, and D346 on `core.part1_4` await a ruling. D346 leaves undo's cursor out of step after a rollback.
 
 - **`main` moves by itself.** A skulkr fix drain and triage drain run on this repo and commit to local `main`. The maintainer okayed pushing
   the build fix and the 2026-12-30 push, not the ledger commits that keep arriving: read `git log --oneline @{u}..HEAD` and ask
