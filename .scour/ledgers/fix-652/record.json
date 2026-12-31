@@ -1,0 +1,155 @@
+{
+ "run": 652,
+ "areas": [
+  {
+   "area": "test-utils",
+   "ledgerCommit": "b04fe7a457e6763a4030580a0157ee336fe9eb2d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+     "defects": [
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.test.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.test.ts"
+       ]
+      },
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.ts"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/store-state.test.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/pack-contract.ts"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/dispatch-strategy-affordance.test.ts"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/test-utils/drop-outcome.test.ts"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] Live Map keys in snapshots (scour) | fixed 0e1b77af2. Resource-cost: Snapshot work and memory grow with the plain object graph reachable through collection keys, members, and own properties.",
+       "sha": "0e1b77af2"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] Shared identity lost between Map keys and values (scour) | fixed 0e1b77af2. Resource-cost: Snapshot work and memory grow with the plain object graph reachable through collection keys, members, and own properties.",
+       "sha": "0e1b77af2"
+      },
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] Strategy installation identity omitted from rollback captures (scour) | fixed c1469b94f",
+       "sha": "c1469b94f"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] Turn generation omitted from rollback captures (scour) | fixed c1469b94f",
+       "sha": "c1469b94f"
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] Pocket channels unchecked when rotation is enabled (scour) | fixed 8404122d7",
+       "sha": "8404122d7"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] Packing contract uses the wrong size source (scour) | fixed b70158bea",
+       "sha": "b70158bea"
+      },
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] Refused affordance commits its config change (scour) | fixed 1f3fcf55b",
+       "sha": "1f3fcf55b"
+      },
+      {
+       "id": "D139",
+       "verdict": "fixed",
+       "line": "[D139] Fixture plans drops for refused sources (scour) | fixed cc0c2227c",
+       "sha": "cc0c2227c"
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] Recorded strategy events lose the previous container (scour) | fixed dc54e2b96",
+       "sha": "dc54e2b96"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour652-test-utils-b1",
+     "verify": {
+      "ok": true,
+      "files": 12,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4491152,
+     "minutes": 11.423133333333332
+    }
+   ]
+  }
+ ],
+ "commit": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+ "on": "main",
+ "started": "2026-12-31T01:51:12.815Z"
+}

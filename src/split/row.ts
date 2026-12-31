@@ -3,6 +3,7 @@ import { layoutInput, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutResult, PlacedRect, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
+import { shownChildren } from '../showing.js';
 import {
   placementShortfall,
   rowShortfall,
@@ -60,12 +61,23 @@ export function layOutRow(
       : strictNatural(strict),
   });
   const parentOptions = strategyOptions(parent.container?.config);
-  const options = slotPanes ? { ...parentOptions, padding: 0, zoom: undefined } : parentOptions;
+  const options = slotPanes ? { ...parentOptions, padding: 0 } : parentOptions;
+  const shown =
+    slotPanes &&
+    strategy.shownChildren &&
+    shownChildren(store.truth, parent, {
+      strategy,
+      host: inputs.host,
+      navigation: { drag: context.drag },
+    });
   const { items } = row;
   const state = containerStateFor(store.truth, parent.id, strategy, { items, options });
   return {
     items: items.map((item) => withStrictFloor(item, limits)),
-    layout: strategy.layout(layoutInput(row, context, { container: size, state, options })),
+    layout:
+      shown && slotPanes?.some((id) => !shown.has(id))
+        ? { placements: new Map() }
+        : strategy.layout(layoutInput(row, context, { container: size, state, options })),
   };
 }
 
@@ -155,12 +167,10 @@ export function rowFlattenShortfall(
   if (padding) return padding;
   const { placements } = after.layout;
   const isOwn = new Set<string>(own);
-  const was = before.layout.placements;
-  const siblings = drawnSiblings(own, before, tiledBefore);
   const withheld = flattenWithheldShortfall(own, after, before, tiled, tiledBefore, axis);
   if (withheld) return withheld;
 
-  const [main, cross] = axis === 'x' ? (['w', 'h'] as const) : (['h', 'w'] as const);
+  const main = axis === 'x' ? 'w' : 'h';
   const room = area.size[main];
   let start = 0;
   let end = 0;
@@ -194,9 +204,25 @@ export function rowFlattenShortfall(
   );
   if (short) return short;
 
+  const sibling = siblingFloorShortfall(own, after, before, tiledBefore, axis);
+  if (sibling) return sibling;
+  return excess > EPSILON ? { axis, needed: room + excess, available: room } : null;
+}
+
+/** A sibling that met its floor before the split must still meet it afterward. */
+export function siblingFloorShortfall(
+  own: readonly NodeId[],
+  after: LaidRow,
+  before: LaidRow,
+  tiledBefore: ReadonlySet<string>,
+  axis: 'x' | 'y',
+): SplitShortfall | null {
+  const [main, cross] = axis === 'x' ? (['w', 'h'] as const) : (['h', 'w'] as const);
+  const { placements } = after.layout;
+  const was = before.layout.placements;
   const floor = stripFloor(axis);
   const current = new Map(after.items.map((item) => [item.id, item]));
-  for (const old of siblings) {
+  for (const old of drawnSiblings(own, before, tiledBefore)) {
     const item = current.get(old.id)!;
     const rect = placements.get(old.id)!;
     for (const key of [main, cross]) {
@@ -205,5 +231,5 @@ export function rowFlattenShortfall(
       return { axis: key === 'w' ? 'x' : 'y', needed, available: rect[key] };
     }
   }
-  return excess > EPSILON ? { axis, needed: room + excess, available: room } : null;
+  return null;
 }

@@ -28,7 +28,7 @@ export interface Participant {
   answers(hook: Hook): AnyStrategy | undefined;
   /** Drop what the container's state holds for `id`, which is leaving. */
   captureDeparture?(): DepartureLayout | undefined;
-  depart(id: NodeId, context?: DepartureLayout): void;
+  depart(id: NodeId, context?: DepartureLayout): true | void;
   /** Place `ids`, which have arrived, among children shown by any view. */
   land(ids: NodeId[], promotedId: NodeId | undefined): void;
   /** A raise changed only the paint order; `previousOrder` is the one before it. */
@@ -111,9 +111,24 @@ function* answering(hosts: ReadonlySet<Participant>, hook: Hook) {
  *
  * @internal
  */
-export function departStrategies(store: Store, parentId: NodeId): AnyStrategy[] {
+export function* projectedDepartures(store: Store, parentId: NodeId) {
   const hosts = participants.get(store)?.get(parentId);
-  return hosts ? Array.from(answering(hosts, 'depart'), ({ strategy }) => strategy) : [];
+  if (!hosts) return;
+  for (const { host, strategy } of answering(hosts, 'depart')) {
+    let context: DepartureLayout | undefined;
+    try {
+      context = host.captureDeparture?.();
+    } catch (error) {
+      trace('layout', 'Could not capture projected departure layout', error);
+    }
+    yield { strategy, context };
+  }
+}
+
+/** Whether `departFrom` may ask `strategy`, without reading any host's layout. @internal */
+export function mayDepart(store: Store, parentId: NodeId, strategy: AnyStrategy): boolean {
+  const hosts = participants.get(store)?.get(parentId);
+  return !!hosts && [...answering(hosts, 'depart')].some((asked) => asked.strategy === strategy);
 }
 
 interface OwedLanding {
@@ -129,8 +144,8 @@ function ask(
   c: StoreCore,
   parentId: NodeId,
   hook: Hook,
-  call: (host: Participant, strategy: AnyStrategy) => void,
-): void {
+  call: (host: Participant, strategy: AnyStrategy) => true | void,
+): AnyStrategy | undefined {
   const hosts = hostsOf(c, parentId);
   const revision = hosts && revisions.get(hosts);
   recordTrialInput(c.store, () => {
@@ -138,15 +153,16 @@ function ask(
     return (current && revisions.get(current)) === revision;
   });
   const parent = c.nodes.get(parentId);
-  if (!hosts || !parent) return;
+  if (!hosts || !parent) return undefined;
   const lifecycle = parent.lifecycle;
   const outer = activeHooks.get(lifecycle);
   const frame = outer ?? {};
   if (!outer) activeHooks.set(lifecycle, frame);
+  let answered: AnyStrategy | undefined;
   try {
     for (const { host, strategy } of answering(hosts, hook)) {
       try {
-        mutate(c, () => call(host, strategy));
+        if (mutate(c, () => call(host, strategy))) answered = strategy;
         break;
       } catch (error) {
         report(error);
@@ -179,6 +195,7 @@ function ask(
   } finally {
     if (!outer) activeHooks.delete(lifecycle);
   }
+  return answered;
 }
 
 /** What each host of a container was laid out with, read before a child leaves it. */
@@ -209,11 +226,11 @@ export function departFrom(
   parentId: NodeId | undefined,
   id: NodeId,
   before?: DepartureLayouts,
-): void {
-  if (parentId === undefined) return;
-  ask(c, parentId, 'depart', (host, strategy) => {
+): AnyStrategy | undefined {
+  if (parentId === undefined) return undefined;
+  return ask(c, parentId, 'depart', (host, strategy) => {
     const context = before?.isCurrent() ? before.contexts.get(host) : undefined;
-    host.depart(id, context?.strategy === strategy ? context.layout : undefined);
+    return host.depart(id, context?.strategy === strategy ? context.layout : undefined);
   });
 }
 

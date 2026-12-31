@@ -3,7 +3,7 @@ import { arrangementOf } from './focus/arrangement.js';
 import { drawnBox, explicitAxis } from './layout/strip/extent.js';
 import { turnedExtent, turns } from './layout/turn.js';
 import { limitHints } from './layout-node-adapter.js';
-import type { LayoutItem, LayoutResult, Size } from './layout-types.js';
+import type { AnyLayoutStrategy, LayoutItem, LayoutResult, Size } from './layout-types.js';
 import type { Node, NodeHints } from './node.js';
 import type { SplitStrict } from './split-types.js';
 import type { Store } from './store/index.js';
@@ -17,18 +17,24 @@ export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
 }
 
 /** The row that tiles `node` in its parent, the one arrangement that turns a child. */
-function rowOf(store: Store, node: Node | undefined) {
+function rowOf(store: Store, node: Node | undefined, strategy?: AnyLayoutStrategy) {
   const parent = node?.membership && store.truth.getNode(node.membership.parentId);
-  const selection = parent && parent.hints?.render !== 'flow' && arrangementOf(store.truth, parent);
-  return selection && selection.arranges === 'row' && node && selection.includes(node)
+  const selection =
+    parent && arrangementOf(store.truth, parent, parent.container?.config, strategy);
+  return selection && selection.arranges === 'row' && node && selection.takesTab(node)
     ? selection
     : undefined;
 }
 
 /** What `node`, measured at `natural`, measures from outside its slot: in a row, its turned footprint. */
-export function outerNaturalSize(store: Store, node: Node, natural: Size): Size {
+function outerNaturalSize(
+  store: Store,
+  node: Node,
+  natural: Size,
+  strategy?: AnyLayoutStrategy,
+): Size {
   const turn = node.hints?.turn;
-  if (!turns(turn) || !rowOf(store, node)) return natural;
+  if (!turns(turn) || !rowOf(store, node, strategy)) return natural;
   const box = drawnBox({ id: node.id, hints: node.hints!, natural }) ?? natural;
   return turnedExtent(box.w, box.h, turn!);
 }
@@ -39,8 +45,11 @@ export function wrapperSlotNaturalSize(
   wrapper: Node,
   incumbent: Node,
   natural: Size | undefined,
+  strategy?: AnyLayoutStrategy,
 ): Size | undefined {
-  return wrapper.hints?.sizing && natural ? outerNaturalSize(store, incumbent, natural) : undefined;
+  return wrapper.hints?.sizing && natural
+    ? outerNaturalSize(store, incumbent, natural, strategy)
+    : undefined;
 }
 
 /** The sizing hints that describe a replacement's outer slot. Its limits are not among them: a
@@ -50,10 +59,14 @@ export function replacementSizingHints(
   store: Store,
   node: Node | undefined,
   strict?: SplitStrict,
-  slot?: { natural: Size | undefined; size: () => Size | undefined },
+  slot?: {
+    strategy?: AnyLayoutStrategy | undefined;
+    natural: Size | undefined;
+    size: (strip: NonNullable<ReturnType<typeof rowOf>>) => Size | undefined;
+  },
 ): NodeHints | undefined {
   const { preferredSize, minSize, aspect, sizing } = node?.hints ?? {};
-  const strip = rowOf(store, node);
+  const strip = rowOf(store, node, slot?.strategy);
   const declaredTurn = node?.hints?.turn;
   const turn = strip && Number.isFinite(declaredTurn) ? declaredTurn : undefined;
   const measured = node && (strict?.naturalSizes?.get(node.id) ?? slot?.natural);
@@ -91,14 +104,17 @@ export function replacementSizingHints(
         id: node.id,
         ...(node.membership && { parentId: node.membership.parentId }),
       }) !== null;
-    const drawn = reshaped ? undefined : (strict?.size ?? slot?.size())?.[key];
+    const drawn = reshaped
+      ? undefined
+      : (strip.undeformedStrategy ? slot?.size(strip) : (strict?.size ?? slot?.size(strip)))?.[key];
     const asked = () => {
       const fixed = explicitAxis(
         { id: node.id, placement: node.membership?.placement ?? {} },
         axis,
       );
-      const floored = Math.max(crossShape[key], outerMin?.[key] ?? 0);
-      return Math.min(limitHints(store.truth, node)?.maxSize?.[key] ?? Infinity, fixed ?? floored);
+      const limits = limitHints(store.truth, node);
+      const floored = Math.max(crossShape[key], outerMin?.[key] ?? 0, limits?.minSize?.[key] ?? 0);
+      return Math.min(limits?.maxSize?.[key] ?? Infinity, fixed ?? floored);
     };
     // A turned pane's cross extent stops growing at its footprint, where an aspect's does not.
     crossShape[key] = Math.max(crossShape[key], drawn ?? asked());
@@ -168,7 +184,9 @@ export function placementShortfall<Item extends LayoutItem>(
       start = Math.min(start, rect[a]);
       end = Math.max(end, rect[a] + rect[key]);
     }
-    const needed = Math.max(end - start, available + (overflow?.[key] ?? 0));
+    start = Math.min(start, -(overflow?.[a === 'x' ? 'left' : 'top'] ?? 0));
+    end = Math.max(end, available + (overflow?.[key] ?? 0));
+    const needed = end - start;
     if (needed > available + EPSILON) return { axis: a, needed, available };
   }
   return null;

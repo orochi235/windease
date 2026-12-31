@@ -41,10 +41,32 @@ A decision here changes only by a new ruling; add its date.
   content, and an inline pane that wraps has the box around its lines, holes included. A `visibility: hidden` pane
   takes no drop, even with a visible child. Seams come from those boxes, so blank space can go to another line's
   panes than CSS would say. Following each fragment took hundreds of lines for layouts no app has asked for; a
-  scour defect about one is a dismissal. The browser's paint stack says which of several overlapping panes is on top.
+  scour defect about one is a dismissal, as is one asking back the reverted fixes for `react.dnd_2` D235, D240, D242, and D246.
+  The browser's paint stack says which of several overlapping panes is on top.
 - **A split's wrapper is not held to a turned pane's cross extent** (2026-12-30). A turned pane stops at
   its footprint, and the wrapper that replaces it carries only an aspect, so it grows with its slot. It
   now holds several panes, and a cap would take a new hint (scour `core.part2_2` D259).
+
+- **Choices made while building transactions** (2026-12-15).
+  - A loop stopped by `event-loop` still delivers the owed `transaction.end`, or a history listener would never record again.
+  - A turn's frame is written without a transaction, since it cannot fail; a finished turn gets one.
+  - A drop refused at commit emits no begin/end pair (it used to emit an empty one).
+  - `flushNow` from a policy is refused too, since it runs subscribers.
+  - A placement owner that a listener locks, moves or replaces mid-drag is still skipped.
+  - `container-host/placement.ts` keeps its rechecks: owners run inside the transaction and may write.
+
+- **Beside a fill pane, an unsized pane splits the rest with it** rather than claiming a mean share (2026-12-24). In a
+  squeezed row, only a seam touching the fill pane still pins the other panes; nothing else can keep the row still.
+
+- **A nested container is hit where it belongs, not where a preview pushed it** (2026-12-24): `hitTargetAt` applies each
+  container's `childPoints` map down the tree. A tear still aims at the raw pointer. A CSS transform on a pane is not
+  displacement, so such a pane is hit where it is drawn. Flow containers have no layout to compare with and map nothing.
+
+- **What a canceled drag puts back** (2026-12-24, `src/drag-log.ts`). It covers everything the built-in handle drags: seams, grid
+  tracks and spans, desktop windows (moves too), and workspace roots. A value the app changed mid-drag is kept,
+  key by key inside a config or a size. For a pane its owner commits, the drag's values are those it handed over and the owner's first
+  change after a handoff, which can be a clamped one. A drag cut short by a changed tree or a vanished seam keeps its sizes
+  and sends `seam.resized`. Arrow keys are not undone by Escape. An app's own seam calls `restoreSeam`.
 
 ## Exotic presets
 
@@ -71,6 +93,10 @@ A decision here changes only by a new ruling; add its date.
   from a call that never resolves (starvation; a bigger budget only makes it slow), and a geometry read
   mid-layout, the one that looks like a real regression. The rule against that last one is on `boxOf` in
   `e2e/fixtures.ts` and enforced by `e2e/raw-geometry.grit`.
+- On a Mac, WebKit fails five tests that GitHub's Linux passes: `grid-sticky:26`, `pages:226`, `strip-oversize:11`,
+  `strip-seam-reach:99`, `strip-sticky:33` (2026-12-29). Linux WebKit runs on a Mac in the
+  `mcr.microsoft.com/playwright` image (arm64), against Ladle on the host. Copy `e2e/` in rather than mounting it, since a
+  mount served a cut-off file. A Ladle left running can serve old code: start a new one after an edit.
 
 ## Shared workspace ceiling suppliers
 
@@ -107,6 +133,15 @@ and can roll back the store-backed writes before passing the prepared orders
 to the host. Once host callbacks start, their own writes are actions of the
 host, whose state is outside the drop transaction's rollback.
 
+Host-backed order callbacks are queued after admission and run before the drag's
+end notification once the outermost transaction stands. A rollback of the drop's
+savepoint discards the callback. Recipients are taken from the admitted result,
+including the requested destination when its order changed. If a redirect has
+no host recipient, the store applies the admitted drop. If later work changes
+the pane's membership, a relevant order, or an owner registration, the proposal
+is discarded. Callback writes share a separate transaction. If a callback throws,
+those writes roll back and the error is traced.
+
 ### Compact grid admission with fixed columns
 
 Admission skips packing when every explicit cell is in range, the item cap
@@ -135,6 +170,40 @@ order. This keeps recurring hover samples from redoing identical trials.
 ## Raising a pane in multiple views
 
 Only views admitting the pane participate in its raise. The default admitting view supplies the raise mode when configured. A pane already on top in every admitting view keeps its rank. Otherwise the shared rank clears the peers in all participating layers, including held ranks of hidden siblings.
+
+## Focus cycling with stale branches
+
+A stale leaf uses the smallest ancestor with a current rectangle as its cycle
+block. The block participates in the spatial order at that rectangle, and its
+leaves follow the local layout traversal. If the branch has no current ancestor
+rectangle, its root follows the spatial entries in traversal order.
+
+### 2026-12-30 — Placement when a child takes over a slot
+
+A strategy can return a placement patch from its pure `renameChild` hook.
+The patch carries the slot through a split, stack, or unsplit without a
+viewport and takes precedence over repositioning with `float.place`.
+Unsplit projections apply the same patch to the survivor.
+
+### Child order after late shadow attachment
+
+Browsers do not report an open shadow root being attached. A child registry
+rediscovers roots at its next snapshot, shell resize notification, or host
+interaction. An idle page can keep the previous order until one of those
+signals. Once the root is found, mutation and slotchange listeners follow it.
+
+### Collapse acceptance uses frozen rounds
+
+A probe can ask whether a sibling accepts the drag. Every probe in a round
+reads the verdicts the preceding round kept, with unanswered targets treated
+as refusing. Newly discovered and invalidated targets share one worklist.
+The round publishes its answers together. A verdict that would change twice
+in one settle holds at refused until an external input invalidates it.
+Hover, preview, direct acceptance questions, and release settle by this rule.
+
+A split uses the default host when more than one view places its target. If the
+default host does not place it, the newest view that does supplies the split
+mode and strict geometry.
 
 ## 2026-12-30 — A boxless grip claims its touch on press
 

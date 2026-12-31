@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { applyDrop } from '../drag-engine/commit/apply.js';
+import { DragEngine } from '../drag-engine/index.js';
 import {
   asNodeId,
   ContainerHost,
@@ -13,8 +15,6 @@ import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { DragController } from './DragController.js';
-import { applyDrop } from './DragEngine/commit/apply.js';
-import { DragEngine } from './DragEngine/index.js';
 
 function makeFakeElement(x: number, y: number, w: number, h: number): Element {
   return {
@@ -323,6 +323,47 @@ describe('controlled child order', () => {
     );
   });
 
+  it('skips the bare landing host when a store owner sends the pane elsewhere', () => {
+    const store = buildStore();
+    const moved = asNodeId('b');
+    const bare = asNodeId('bare');
+    const overflow = asNodeId('overflow');
+    for (const id of [bare, overflow]) {
+      store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+    }
+    const routing: typeof stackStrategy = {
+      ...stackStrategy,
+      land: ({ store: landing, state }) => {
+        landing.moveNode(moved, bare);
+        return state;
+      },
+    };
+    const host = new ContainerHost(store, Z2, new Map([['stack', routing]]));
+    try {
+      const engine = new DragEngine(store);
+      const untouched = vi.fn();
+      const source = vi.fn();
+      engine.registerOrderControl(bare, untouched);
+      engine.registerOrderControl(Z1, source);
+      engine.registerOrderControl(
+        Z2,
+        storeOrderCommit(() => store.moveNode(moved, overflow)),
+      );
+      engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+      engine.tryBegin(moved);
+      engine.drop({ x: 50, y: 50 });
+
+      expect(store.getParent(moved)?.id).toBe(overflow);
+      expect(source).toHaveBeenCalledExactlyOnceWith(
+        [asNodeId('a'), asNodeId('c')],
+        expect.objectContaining({ toParentId: overflow }),
+      );
+      expect(untouched).not.toHaveBeenCalled();
+    } finally {
+      host.destroy();
+    }
+  });
+
   it.each(['unregister', 'mixed unregister', 'unrelated', 'live', 'store live'] as const)(
     'refuses a controlled callback that changes the transfer (%s)',
     (mode) => {
@@ -581,6 +622,62 @@ describe('controlled child order', () => {
     expect(orderOf(s, Z1)).toEqual(['a', 'b', 'c']);
     expect(orderOf(s, Z2)).toEqual([]);
   });
+
+  it.each(['commit', 'rollback', 'savepoint rollback', 'changed order'])(
+    'delivers a controlled cell proposal only if its transaction and baseline stand (%s)',
+    (outcome) => {
+      const store = buildStore();
+      const engine = new DragEngine(store);
+      const moved = asNodeId('b');
+      const owner = vi.fn();
+      const ended = vi.fn();
+      engine.subscribe((state) => {
+        if (state === null) ended(owner.mock.calls.length);
+      });
+      engine.registerOrderControl(Z2, owner);
+      engine.addDropTarget(Z2, {
+        bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }),
+        getDropIntent: () => ({ kind: 'cell', cell: { col: 1, row: 2 } }),
+      });
+      engine.tryBegin(moved);
+
+      const release = () => {
+        engine.drop({ x: 50, y: 50 });
+        expect(engine.state()?.hover?.accepted).toBe(true);
+        expect(owner).not.toHaveBeenCalled();
+      };
+      const rollback = new Error('rollback');
+      const transact = () =>
+        store.transact(() => {
+          if (outcome === 'savepoint rollback') {
+            expect(() =>
+              store.transact(() => {
+                release();
+                throw rollback;
+              }),
+            ).toThrow(rollback);
+            return;
+          }
+          release();
+          if (outcome === 'rollback') throw rollback;
+          if (outcome === 'changed order') store.moveNode(asNodeId('a'), Z2);
+        });
+      if (outcome === 'rollback') expect(transact).toThrow(rollback);
+      else transact();
+
+      expect(ended).toHaveBeenCalledExactlyOnceWith(outcome === 'commit' ? 1 : 0);
+      if (outcome === 'commit') {
+        expect(owner).toHaveBeenCalledExactlyOnceWith(
+          [moved],
+          expect.objectContaining({
+            cell: { col: 1, row: 2 },
+          }),
+        );
+      } else {
+        expect(owner).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('rolls back destination writes when a controlled transfer callback throws', async () => {
     const s = buildStore();

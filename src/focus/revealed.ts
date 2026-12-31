@@ -1,51 +1,35 @@
 import { resolveCollapse } from '../collapse.js';
-import type { ContainerCap, Node, NodeId } from '../node.js';
-import { childrenShowing, measuredCollapsed, measuredUnplaced, usableRect } from '../showing.js';
+import type { Node, NodeId } from '../node.js';
+import { childrenShowing, geometryRefusal, measuredCollapsed, rootShowing } from '../showing.js';
 import type { Store } from '../store/index.js';
 import { ProjectedView } from '../store/view.js';
 import {
   focusLayoutInputs,
-  type HeadlessLayout,
   hasCurrentFocusLayout,
   type VisibilityProjection,
 } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
-export type ArrangementChanges = Pick<
-  UndrawnChanges,
-  'strategies' | 'configs' | 'states' | 'records'
->;
+export type ArrangementChanges = Pick<UndrawnChanges, 'frames' | 'records'>;
 
-/** A strategy a container had, and the headless layout that drew it, if one did. */
-export interface PreviousStrategy {
-  container: ContainerCap;
-  layouts: readonly HeadlessLayout[];
+export interface PreviousFrame {
+  parent: Node;
+  layouts: NonNullable<VisibilityProjection['retired']>;
 }
 
 /** `parent` as it was before `changes`, and what else to project its children with. */
 export function previousArrangement(
   parent: Node,
-  { strategies: strategyChanges, configs, states, records }: ArrangementChanges,
+  { frames, records }: ArrangementChanges,
 ): { parent: Node; projection: Pick<VisibilityProjection, 'records' | 'retired'> } {
-  const { id, container } = parent;
-  const strategy = strategyChanges.get(id);
-  const projection = { records, retired: strategy?.layouts };
-  if (!container || !(strategy || configs.has(id) || states.has(id))) return { parent, projection };
-  const before: Pick<ContainerCap, 'strategyId' | 'config' | 'state'> = {
-    strategyId: strategy?.container.strategyId ?? container.strategyId,
-    config: configs.has(id) ? configs.get(id) : container.config,
-    state: states.has(id) ? states.get(id) : container.state,
-  };
+  const frame = frames.get(parent.id);
+  const before = records.get(parent.id) ?? frame?.parent;
   return {
-    parent: {
-      ...parent,
-      container: {
-        ...(strategy?.container ?? container),
-        childOrder: container.childOrder,
-        ...before,
-      },
-    },
-    projection,
+    parent:
+      before?.container && parent.container
+        ? { ...before, container: { ...before.container, childOrder: parent.container.childOrder } }
+        : parent,
+    projection: { records, retired: frame?.layouts },
   };
 }
 
@@ -57,19 +41,15 @@ export interface UndrawnChanges {
   /** The first record and machine state written during the undrawn burst. */
   records: Map<NodeId, Node | undefined>;
   lifecycle: Map<object, string>;
-  /** Each container's strategy, config, and state before its first change, and each placement. */
-  strategies: Map<NodeId, PreviousStrategy>;
-  configs: Map<NodeId, unknown>;
-  states: Map<NodeId, unknown>;
+  /** Each container's frame before its first arrangement change. */
+  frames: Map<NodeId, PreviousFrame>;
 }
 
 export function createUndrawnChanges(): UndrawnChanges {
   return {
     records: new Map(),
     lifecycle: new Map(),
-    strategies: new Map(),
-    configs: new Map(),
-    states: new Map(),
+    frames: new Map(),
   };
 }
 
@@ -113,7 +93,7 @@ export function undrawnGeometry(
 ): GeometrySource {
   // All panes in a branch share the same old tree and parent layout comparisons.
   const drawn = new DrawnView(store, changes);
-  const { strategies: retiredLayouts } = changes;
+  const { frames: retiredLayouts } = changes;
   const affected = new Set<NodeId>();
   for (const [id] of changes.records) {
     for (const view of [drawn, store.truth]) {
@@ -122,13 +102,6 @@ export function undrawnGeometry(
   }
   const navigation = { drag: geometry.activeDrag?.() };
   const rearranged = new Map<NodeId, (id: NodeId) => boolean>();
-  const refusal = (id: NodeId, explicitOnly: boolean) => {
-    if (measuredUnplaced(geometry, id)) return 'unplaced';
-    if (measuredCollapsed(geometry, id) === true) return 'collapsed';
-    if (explicitOnly) return undefined;
-    const rect = geometry.rectOf(id);
-    return rect !== null && !usableRect(rect) ? 'small' : undefined;
-  };
   const pastLayouts = new Map<NodeId, ReturnType<typeof childrenShowing>>();
   const oldLayout = (parent: Node) => {
     let layout = pastLayouts.get(parent.id);
@@ -152,7 +125,9 @@ export function undrawnGeometry(
       before !== undefined &&
       now?.lifecycle === before.lifecycle &&
       now.membership?.parentId === before.membership?.parentId &&
-      drawn.stateOf(before.lifecycle) === 'visible';
+      (parent
+        ? drawn.stateOf(before.lifecycle) === 'visible'
+        : rootShowing(drawn, before) === 'open');
     let visible = locallyVisible;
     if (visible && parent) {
       visible = drawnBranch(parent.id);
@@ -174,7 +149,7 @@ export function undrawnGeometry(
       revealed = (child) => {
         if (now.get(child) !== 'open') return false;
         const prior = old?.get(child);
-        if (prior === 'unknown') return refusal(child, false) !== undefined;
+        if (prior === 'unknown') return geometryRefusal(geometry, child) !== undefined;
         if (prior !== 'open') return true;
         // A drag can hold an empty branch open while its box still records the resting collapse.
         return (
@@ -201,7 +176,7 @@ export function undrawnGeometry(
     if (shown || arrived) {
       const { host, noted, strategy } = parent ? focusLayoutInputs(store, parent) : {};
       if (host || noted || (parent && hasCurrentFocusLayout(store, parent))) return false;
-      const old = refusal(id, true);
+      const old = geometryRefusal(geometry, id, true);
       // A known destination lays out its arrivals anew, even before it has a viewport.
       // A newly shown resident, or an arrival in an opaque layout, can still be collapsed.
       return old === 'unplaced' || (old === 'collapsed' && (shown || !strategy))

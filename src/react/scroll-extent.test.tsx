@@ -9,6 +9,7 @@ import {
   stripStrategy,
   type View,
 } from '../index.js';
+import { drawnMargin } from '../test-utils/drawn-margin.js';
 import { Container } from './Container.js';
 import { ScrollExtent } from './measure.js';
 import { Provider } from './Provider.js';
@@ -78,7 +79,7 @@ it.each(['a window resize', 'a stylesheet edit'])(
     };
     try {
       const { result } = renderHook(
-        () => useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }).css,
+        () => useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }).origin,
       );
       expect(result.current?.marginLeft).toBeUndefined();
       direction = 'rtl';
@@ -95,6 +96,37 @@ it.each(['a window resize', 'a stylesheet edit'])(
   },
 );
 
+it.each(['with', 'without'])(
+  'scrolls by the zoom inside the scroller in a browser %s currentCSSZoom',
+  (support) => {
+    vi.stubGlobal('DOMMatrixReadOnly', class {});
+    const outer = document.body.appendChild(document.createElement('div'));
+    outer.style.zoom = '3';
+    const scroller = outer.appendChild(document.createElement('div'));
+    const shell = scroller.appendChild(document.createElement('div'));
+    shell.style.zoom = '200%';
+    const element = shell.appendChild(document.createElement('div'));
+    if (support === 'with') {
+      Object.assign(scroller, { currentCSSZoom: 3 });
+      Object.assign(element, { currentCSSZoom: 6 });
+    }
+    const ref = { current: element };
+    const layout = {
+      overflow: { w: 0, h: 0, left: 60 },
+      viewport: { w: 200, h: 100 },
+      view: { x: 0, y: 0, scale: 1 },
+    };
+    try {
+      const { result } = renderHook(
+        () => useOverflowExtent(layout, ref, undefined, undefined, true, scroller).origin,
+      );
+      expect(result.current?.marginLeft).toBe(120);
+    } finally {
+      outer.remove();
+    }
+  },
+);
+
 it('does not repeat compensation when a new ref object still binds the same scroller', () => {
   const element = document.createElement('div');
   const { rerender } = renderHook(() =>
@@ -103,6 +135,72 @@ it('does not repeat compensation when a new ref object still binds the same scro
   expect(element.scrollLeft).toBe(60);
   rerender();
   expect(element.scrollLeft).toBe(60);
+});
+
+describe('a range that shrinks before the margin does', () => {
+  /** A scroller 200px wide that holds its offset inside `range`, as a browser does. */
+  function clampedScroller(initial: number) {
+    const element = document.createElement('div');
+    let range = initial;
+    let offset = 0;
+    Object.defineProperty(element, 'clientWidth', { value: 200 });
+    Object.defineProperty(element, 'scrollWidth', { get: () => 200 + range });
+    Object.defineProperty(element, 'scrollLeft', {
+      get: () => {
+        offset = Math.min(Math.max(0, offset), range);
+        return offset;
+      },
+      set: (value: number) => {
+        offset = value;
+      },
+    });
+    const scrollTo = (value: number) => {
+      element.scrollLeft = value;
+      element.dispatchEvent(new Event('scroll'));
+    };
+    const resize = (value: number) => {
+      range = value;
+      scrollTo(element.scrollLeft);
+    };
+    return { element, scrollTo, resize };
+  }
+
+  function origin(element: HTMLElement, marginLeft: number) {
+    const ref = { current: element };
+    return renderHook(({ marginLeft }) => useOverflowOrigin(ref, { marginLeft }), {
+      initialProps: { marginLeft },
+    });
+  }
+
+  it('takes the margin off the offset the browser cut short', () => {
+    // Zoom 2 comes off: the drawn range halves a frame before the margin follows.
+    const { element, resize } = clampedScroller(360);
+    const { rerender } = origin(element, 160);
+    expect(element.scrollLeft).toBe(160);
+    resize(80);
+    expect(element.scrollLeft).toBe(80);
+    rerender({ marginLeft: 160 });
+    rerender({ marginLeft: 80 });
+    expect(element.scrollLeft).toBe(80);
+  });
+
+  it('goes by where the user scrolled after the cut', () => {
+    const { element, scrollTo, resize } = clampedScroller(360);
+    const { rerender } = origin(element, 160);
+    resize(80);
+    scrollTo(70);
+    rerender({ marginLeft: 120 });
+    expect(element.scrollLeft).toBe(30);
+  });
+
+  it('forgets the cut once the range grows back', () => {
+    const { element, resize } = clampedScroller(360);
+    const { rerender } = origin(element, 160);
+    resize(80);
+    resize(200);
+    rerender({ marginLeft: 120 });
+    expect(element.scrollLeft).toBe(40);
+  });
 });
 
 it('keeps an RTL origin still after content independently extends the scroll range', () => {
@@ -482,8 +580,8 @@ describe('scroll extent past the left and top edges', () => {
   it('puts a margin before the box for content at negative coordinates', () => {
     const { getByTestId } = mount(desktopAt(-100, -30));
     const el = box(getByTestId('scroller'));
-    expect(el.style.marginLeft).toBe('100px');
-    expect(el.style.marginTop).toBe('30px');
+    expect(drawnMargin(el, 'left')).toBe('100px');
+    expect(drawnMargin(el, 'top')).toBe('30px');
   });
 
   describe('with no scroller attached', () => {
@@ -546,7 +644,7 @@ describe('scroll extent past the left and top edges', () => {
   it('reads an undefined style entry as one left out', () => {
     const { getByTestId } = mount(desktopAt(-100, 0), undefined, { marginLeft: undefined });
     const scroller = getByTestId('scroller');
-    expect([box(scroller).style.marginLeft, scroller.scrollLeft]).toEqual(['100px', 100]);
+    expect([drawnMargin(box(scroller), 'left'), scroller.scrollLeft]).toEqual(['100px', 100]);
   });
 
   it('leaves a margin its class declares in place, and takes the side back when the class goes', async () => {
@@ -557,14 +655,14 @@ describe('scroll extent past the left and top edges', () => {
       const { getByTestId } = mount(store);
       const scroller = getByTestId('scroller');
       const el = box(scroller);
-      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['100px', 100]);
+      expect([drawnMargin(el, 'left'), scroller.scrollLeft]).toEqual(['100px', 100]);
       await act(async () => el.classList.add('inset'));
-      expect([el.style.marginLeft, el.style.marginTop]).toEqual(['', '30px']);
+      expect([drawnMargin(el, 'left'), drawnMargin(el, 'top')]).toEqual(['24px', '30px']);
       expect(scroller.scrollLeft).toBe(0);
       act(() => store.patchPlacement(W, { x: -160 }));
-      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['', 0]);
+      expect([drawnMargin(el, 'left'), scroller.scrollLeft]).toEqual(['24px', 0]);
       await act(async () => el.classList.remove('inset'));
-      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['160px', 160]);
+      expect([drawnMargin(el, 'left'), scroller.scrollLeft]).toEqual(['160px', 160]);
     } finally {
       sheet.remove();
     }
@@ -574,8 +672,8 @@ describe('scroll extent past the left and top edges', () => {
     const { getByTestId } = mount(desktopAt(-100, -30), { x: 0, y: 0, scale: 2 });
     const scroller = getByTestId('scroller');
     const el = box(scroller);
-    expect(el.style.marginLeft).toBe('200px');
-    expect(el.style.marginTop).toBe('60px');
+    expect(drawnMargin(el, 'left')).toBe('200px');
+    expect(drawnMargin(el, 'top')).toBe('60px');
     expect(scroller.scrollLeft).toBe(200);
     expect(scroller.scrollTop).toBe(60);
   });
@@ -642,7 +740,7 @@ describe('overflow origin against a scroller that clamps', () => {
     const extent = () => {
       const b = box();
       if (!b) return CLIENT_W;
-      const w = (Number.parseFloat(b.style.marginLeft) || 0) + Number.parseFloat(b.style.width);
+      const w = (Number.parseFloat(drawnMargin(b, 'left')) || 0) + Number.parseFloat(b.style.width);
       return Math.max(CLIENT_W, w);
     };
     const maxLeft = () => extent() - CLIENT_W;
@@ -708,7 +806,7 @@ describe('overflow origin against a scroller that clamps', () => {
     scroller.scrollLeft = 150;
     scroller.dispatchEvent(new Event('scroll'));
     const origin = () =>
-      (Number.parseFloat(box(scroller).style.marginLeft) || 0) - scroller.scrollLeft;
+      (Number.parseFloat(drawnMargin(box(scroller), 'left')) || 0) - scroller.scrollLeft;
     expect(origin()).toBe(-50);
 
     // The margin goes and the range drops to 50, so the browser has clamped

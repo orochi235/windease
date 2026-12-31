@@ -1,0 +1,3414 @@
+{
+ "area": "snapshot",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/snapshot/build-node.ts",
+  "src/snapshot/deserialize.ts",
+  "src/snapshot/graft.ts",
+  "src/snapshot/index.ts",
+  "src/snapshot/migrate/renames.ts",
+  "src/snapshot/migrate/v4.ts",
+  "src/snapshot/migrate/v5.ts",
+  "src/snapshot/migrate/v6.ts",
+  "src/snapshot/parse.ts",
+  "src/snapshot/serialize.ts",
+  "src/snapshot/types.ts",
+  "src/snapshot/validate.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3893372,
+   "minutes": 2.31795,
+   "at": "2026-12-15T04:47:30.891Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.3294681,
+   "minutes": 1.90885,
+   "at": "2026-12-15T04:49:25.711Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.4416223,
+   "minutes": 2.5640666666666667,
+   "at": "2026-12-15T04:52:00.052Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 13
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.3553389,
+   "minutes": 2.116983333333333,
+   "at": "2026-12-15T04:54:07.386Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 12
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3559581,
+   "minutes": 2.0984333333333334,
+   "at": "2026-12-15T04:56:13.699Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 14
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.43868080000000004,
+   "minutes": 2.498683333333333,
+   "at": "2026-12-15T11:24:59.264Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.5750019000000001,
+   "minutes": 2.87195,
+   "at": "2026-12-15T11:27:51.870Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.5056224,
+   "minutes": 2.7492666666666667,
+   "at": "2026-12-15T11:30:37.317Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.5495236,
+   "minutes": 2.903966666666667,
+   "at": "2026-12-15T11:33:31.798Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.49883560000000005,
+   "minutes": 3.0248,
+   "at": "2026-12-15T11:36:33.807Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.4747619,
+   "minutes": 2.5716833333333335,
+   "at": "2026-12-16T00:48:25.168Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5804046,
+   "minutes": 3.4913166666666666,
+   "at": "2026-12-16T00:51:55.692Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 9
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5373878999999999,
+   "minutes": 3.0670333333333333,
+   "at": "2026-12-16T00:55:01.293Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.45294370000000006,
+   "minutes": 2.5795000000000003,
+   "at": "2026-12-16T00:57:37.207Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.44241889999999995,
+   "minutes": 2.598183333333333,
+   "at": "2026-12-16T01:00:14.019Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.5704226,
+   "minutes": 2.7544666666666666,
+   "at": "2026-12-17T03:25:31.364Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.39483920000000006,
+   "minutes": 2.2614666666666667,
+   "at": "2026-12-17T03:27:47.788Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.6081274,
+   "minutes": 3.7601666666666667,
+   "at": "2026-12-17T03:31:34.063Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 7
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5108986,
+   "minutes": 2.75375,
+   "at": "2026-12-17T03:34:24.121Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.6184611,
+   "minutes": 4.166716666666667,
+   "at": "2026-12-17T23:12:00.859Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.5549314999999999,
+   "minutes": 2.9010333333333334,
+   "at": "2026-12-17T23:14:55.492Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 22,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/22-codex.md",
+   "costUsd": 0.584867,
+   "minutes": 2.410483333333333,
+   "at": "2026-12-17T23:17:20.512Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.6865024,
+   "minutes": 3.5315833333333333,
+   "at": "2026-12-17T23:20:52.856Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 24,
+   "source": "claude",
+   "kind": "review",
+   "file": "reviews/24-claude.md",
+   "costUsd": 2.8487134000000003,
+   "minutes": 2.9817666666666667,
+   "at": "2026-12-18T00:57:03.118Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 2
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5734943,
+   "minutes": 2.572366666666667,
+   "at": "2026-12-18T00:57:08.454Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 6
+  },
+  {
+   "n": 26,
+   "source": "claude",
+   "kind": "review",
+   "file": "reviews/26-claude.md",
+   "costUsd": 2.9603745999999993,
+   "minutes": 2.9025833333333333,
+   "at": "2026-12-18T01:00:39.536Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6973222000000001,
+   "minutes": 3.48795,
+   "at": "2026-12-18T01:00:42.484Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.3906645,
+   "minutes": 2.5758833333333335,
+   "at": "2026-12-18T22:23:45.496Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.4664252,
+   "minutes": 2.3455,
+   "at": "2026-12-18T22:26:06.930Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 4
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.4893119000000001,
+   "minutes": 2.59955,
+   "at": "2026-12-18T22:28:45.608Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.43760140000000003,
+   "minutes": 1.9781333333333333,
+   "at": "2026-12-26T06:32:48.286Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.5186734000000001,
+   "minutes": 2.6003666666666665,
+   "at": "2026-12-26T06:35:27.313Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.6497158000000001,
+   "minutes": 3.4775500000000004,
+   "at": "2026-12-26T06:38:58.648Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.42507780000000006,
+   "minutes": 2.214916666666667,
+   "at": "2026-12-26T06:41:15.058Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.5752558000000001,
+   "minutes": 3.383183333333333,
+   "at": "2026-12-26T06:44:43.029Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.5048486999999999,
+   "minutes": 2.86765,
+   "at": "2026-12-26T06:47:40.547Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.4851274,
+   "minutes": 2.734566666666667,
+   "at": "2026-12-26T06:50:33.183Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 38,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/38-codex.md",
+   "costUsd": 0.5797566,
+   "minutes": 3.2776833333333335,
+   "at": "2026-12-26T06:53:54.966Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 39,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/39-codex.md",
+   "costUsd": 0.5154064,
+   "minutes": 2.89485,
+   "at": "2026-12-26T06:56:51.922Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 40,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/40-codex.md",
+   "costUsd": 0.5689197,
+   "minutes": 3.2932833333333336,
+   "at": "2026-12-26T07:00:24.894Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 41,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/41-codex.md",
+   "costUsd": 0.5878969000000001,
+   "minutes": 3.23435,
+   "at": "2026-12-26T07:03:48.638Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 42,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/42-codex.md",
+   "costUsd": 0.5707255,
+   "minutes": 3.3218,
+   "at": "2026-12-26T07:07:13.798Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.5168172,
+   "minutes": 2.5564666666666667,
+   "at": "2026-12-30T19:50:48.791Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.573299,
+   "minutes": 2.6512333333333333,
+   "at": "2026-12-30T19:53:31.001Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.5398252,
+   "minutes": 2.696183333333333,
+   "at": "2026-12-30T19:56:17.735Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.5313435000000001,
+   "minutes": 2.528883333333333,
+   "at": "2026-12-30T19:58:52.161Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.4903485000000001,
+   "minutes": 2.375183333333333,
+   "at": "2026-12-30T20:01:15.767Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Indexed graft leaves a locked subtree attached after throwing",
+   "where": "src/snapshot.ts:244 (graft)",
+   "severity": "high",
+   "scenario": "Serialize a panel with `lock.move: true` as a subtree and graft it with `{ at: 0 }` into an unlocked parent with one child. The root is registered with its restored move lock, so the reorder throws after registration. The subtree remains attached at the end and retrying fails with a duplicate ID. The requested graft should either finish at the requested slot or reject before attachment.",
+   "size": "function",
+   "cause": "restored root lock checked after registration",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "core.split-snapshot",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D2",
+   "claim": "Indexed graft drops the saved grid cell while append preserves it",
+   "where": "src/snapshot.ts:244 (graft)",
+   "severity": "medium",
+   "scenario": "Save a grid panel whose subtree root has an explicit `placement.cell`, then graft into a compatible grid containing another child. Grafting with `{ at: 0 }` reorders the newly registered root and clears its cell, whereas appending keeps it. The documented subtree placement transfer should preserve the saved cell when specifying a child-order index.",
+   "size": "function",
+   "cause": "landing reorder releases a restored placement key",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "core.split-snapshot",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D11",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D3",
+   "claim": "Legacy split migration keeps pins in the old parent's index space",
+   "where": "src/snapshot.ts:509 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Restore a v4 split whose direct children are `[a, b, c]`, with `c` pinned at index 2 and the binary tree grouping `b` and `c`. Hydration puts `c` at index 1 inside the new nested group but leaves the pin at 2. Register another child in that group and reorder it to index 1. The stale pin now holds slot 2 and moves `c` there, although the migrated pane should hold its local slot 1.",
+   "size": "function",
+   "cause": "migration reparents leaves without translating their pin indices",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.split-snapshot",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D12",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A saved snapshot shares nested placement objects with the live store",
+   "where": "src/snapshot.ts:93 (serializeNode)",
+   "severity": "medium",
+   "scenario": "Save a pane with `placement.size: { w: 240 }`. A host edits the snapshot's nested size to 320 before using it as a layout preset. Because the placement bag was only shallow-copied, the live pane's size changes to 320 without any placement mutation, event, or notification. The saved value and live value should be independent.",
+   "size": "function",
+   "cause": "serialized data retains nested references to live records",
+   "confidence": "sure",
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   },
+   "carried": {
+    "area": "core.split-snapshot",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D14",
+    "sightings": [
+     1
+    ]
+   },
+   "firstOccasion": 3
+  },
+  {
+   "id": "D5",
+   "claim": "Split snapshot migration loses the configured direction when no tree was saved",
+   "where": "src/snapshot.ts:472 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a v4 headless store with a split container configured with direction: 'vertical', two visible children, and no persisted container.state. The old strategy builds its initial layout vertically from the config. Hydrating it under v5 creates a horizontal strip, changing which way the panes are tiled even though the saved direction is available.",
+   "size": "function",
+   "cause": "stateless fallback hard-codes a horizontal axis",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     5
+    ]
+   },
+   "carried": {
+    "area": "core.split-snapshot",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D19",
+    "sightings": [
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D6",
+   "claim": "Migrating v4 split trees drops the configured pane gap",
+   "where": "src/snapshot.ts:407 (stripConfigFor)",
+   "severity": "medium",
+   "scenario": "A v4 split tree saves gutterSize: 16. The old layout gives every pair of branches 16px of space between their rectangles. Migration writes strips with no gap on either the root or its nested groups, so the panes abut even though strip has a corresponding gap option.",
+   "size": "function",
+   "cause": "strip config reconstruction never translates gutterSize",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     5
+    ]
+   },
+   "carried": {
+    "area": "core.split-snapshot",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D20",
+    "sightings": [
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D7",
+   "claim": "Legacy split conversion can hide broken parent-child links before snapshot validation runs",
+   "where": "src/snapshot.ts:509 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "An edited v4 snapshot lists B in a split container's childOrder and tree, but B's membership still names its old parent. The matching test checks the leaf's existence and order entry only. Conversion overwrites B's membership before hydrate validates it, so an invalid snapshot can replace the current store instead of being rejected.",
+   "size": "function",
+   "cause": "migration rewrites the links that the later validator needs to check",
+   "confidence": "sure",
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "carried": {
+    "area": "core.split-snapshot",
+    "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+    "id": "D23",
+    "sightings": [
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/snapshot/parse.ts",
+    "src/snapshot/validate.ts"
+   ]
+  },
+  {
+   "id": "D8",
+   "claim": "Hydration can reject an admitted extra root after it has already replaced the live tree",
+   "where": "src/snapshot/deserialize.ts:71 (hydrate)",
+   "severity": "medium",
+   "scenario": "Save a tree with a child that was registered before its current parent (move it from an earlier container), then omit that parent's ID from `rootIds` while leaving both nodes in the snapshot. Validation admits the unlisted parent as an extra root. The restoration loop sees its child first and throws `unreachable-node` after wiping the target. It should restore the extra root before visiting its children regardless of the node array order.",
+   "size": "function",
+   "cause": "restoration scans all nodes before visiting all roots",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Saving and then restoring a whole-store snapshot changes the order of the node array",
+   "where": "src/snapshot/serialize.ts:69 (serialize)",
+   "severity": "medium",
+   "scenario": "Register roots `left` and `right` and then add a child to `left`. A whole-store snapshot writes `[left, right, child]`. Saving after hydration writes `[left, child, right]` with the same tree and values, so the guide's `JSON.stringify` history equality check treats them as different. A snapshot of an unchanged layout should have stable ordering across a round trip.",
+   "size": "function",
+   "cause": "serialization uses insertion order and hydration uses tree order",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Snapshot validation accepts conflicting focus fields, so hydration focuses the wrong pane",
+   "where": "src/snapshot/validate.ts:115 (validateSnapshot)",
+   "severity": "medium",
+   "scenario": "In a typed snapshot with focused pane `a`, edit `focusedId` to point to another focus-capable pane `b` while leaving the per-node states in place → validation accepts it, then the builder blurs both panes and hydration focuses `b`. The file declares two different focus answers. It should fail validation before replacing an existing store.",
+   "size": "function",
+   "cause": "focus validation ignores the top-level focused ID",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/snapshot/graft.ts"
+   ]
+  },
+  {
+   "id": "D11",
+   "claim": "The SerializedStore API docs wrongly say that older snapshot versions throw",
+   "where": "src/snapshot/types.ts:38 (SerializedStore)",
+   "severity": "low",
+   "scenario": "A caller loading a v4 saved layout follows this type's documented version behavior and treats the file as unsupported, even though `deserialize` explicitly migrates v2 through v4. The type docs should identify which versions migrate and which throw.",
+   "fix": [
+    "src/guide/09-02-snapshot.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "version documentation predates migration",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "A snapshot taken during a destroy transition contains a dangling node ID",
+   "where": "src/snapshot/serialize.ts:70 (serialize)",
+   "severity": "medium",
+   "scenario": "A persistence listener saves the store on the documented `node.transitioned` event, and the user closes a pane with `unregisterNode` → the synchronous destroy transition fires after the pane becomes destroyed but before its ID is removed from its parent's order. Serialization omits the pane while retaining its ID, so reloading the save throws `missing-child`. A destroyed root similarly leaves `rootIds` pointing at an omitted record.",
+   "size": "design",
+   "cause": "destroyed records filtered without filtering their references",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "A registration listener can disable pinning partway through a graft, which then throws after the subtree is attached",
+   "where": "src/snapshot/graft.ts:97 (graft)",
+   "severity": "low",
+   "scenario": "Graft a saved pinned pane into a container whose synchronous `node.registered` listener disables pinning when a new pane arrives. Graft decides to restore the pin from the parent record it read before registration, then `setPinned` checks the current record and throws `pinning-not-allowed`. The subtree remains attached. It should land without a pin, as when the destination already disallows pinning.",
+   "size": "line",
+   "cause": "stale parent record used for the pinning decision",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Hydrate drops focus when the focused node ID is an empty string",
+   "where": "src/snapshot/deserialize.ts:85 (hydrate)",
+   "severity": "low",
+   "scenario": "Create a focus-capable node with asNodeId(''), focus it, then serialize and restore it. The serializer writes focusedId as the empty string, but hydrate skips restoreFocus and leaves the node blurred. The empty string is a valid ID at the public constructor and null is the serialized no-focus value.",
+   "size": "line",
+   "cause": "truthiness check on a nullable ID",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Multi-focus validation misses a second focused node when an earlier focused ID is an empty string",
+   "where": "src/snapshot/validate.ts:118 (validateSnapshot)",
+   "severity": "low",
+   "scenario": "An imported document marks the node with ID '' focused, followed by a node with ID 'editor' also marked focused. The first ID is stored in focusedSeen, but the truthiness check fails on the second record and allows the conflicting document through. Validation should reject both focus claims before changing the store.",
+   "size": "line",
+   "cause": "truthiness check on a nullable ID",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Migrating a legacy split tree that omits a hidden pane loses that pane's nested layout",
+   "where": "src/snapshot/migrate/v5.ts:122 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "In v4 start with three visible panes and a fourth hidden, then drag a gutter so the initialized split state is saved. The old host initialized the split state from visible items only, so its valid nested tree covers three panes while childOrder includes all four. Migration interprets the hidden pane as an invalid tree and replaces the nested layout with a horizontal row. It should preserve the saved topology and keep the hidden pane available.",
+   "size": "function",
+   "cause": "migration assumes legacy strategy state covers hidden children",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "After migration, a strict legacy split no longer enforces its pane limit and accepts a third pane",
+   "where": "src/snapshot/migrate/v5.ts:126 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Restore a v4 split with two panes and `recursive: false`. The old split strategy rejects a drop that would bring the count to three. The replacement strip has no `maxItems` cap and accepts that same drop, losing the saved binary dock limit.",
+   "size": "function",
+   "cause": "legacy capacity option is discarded",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "After a nested split is migrated, an outer seam can resize a pane that is locked",
+   "where": "src/snapshot/migrate/v5.ts:153 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "In a horizontal split A | (B above C), give B `lock.resize` and save the layout. The old outer gutter lists A, B and C in its affects list, so B blocks the resize. The migrated root seam sees A and a generated unlocked group, with no reference to B. Widening that group changes B's width despite the saved lock.",
+   "size": "design",
+   "cause": "generated groups hide descendant resize locks from the outer seam",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "A snapshot taken during a claiming transition can export a membership whose parent is missing",
+   "where": "src/snapshot/serialize.ts:69 (serialize)",
+   "severity": "medium",
+   "scenario": "When a panel moves between containers, a synchronous `node.transitioned` listener captures the layout at transit `claiming`. The panel has already been removed from the source childOrder but still names that source as its parent. The full snapshot saves the inconsistent links and cannot be loaded. Serialization should capture a consistent state or reject the capture before returning an unusable snapshot.",
+   "size": "design",
+   "cause": "serialization can read truth between the two halves of a move",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Old vertical stacks migrate to tab stacks, so after hydration only one pane is shown",
+   "where": "src/snapshot/migrate/v5.ts:104 (migrateToV5)",
+   "severity": "high",
+   "scenario": "Load a v4 snapshot of two panes using the legacy vertical `stackStrategy` with default options. It stores strategy ID `stack`. Migration only handles `split`, so the current registry resolves `stack` to the tab strategy, which withholds one of the two panes. The documented replacement is a vertical strip with fill enabled and the saved compatible options.",
+   "size": "function",
+   "cause": "legacy and current strategies share an ID but have different semantics",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A synthetic group ID created by migration can collide with existing IDs and block grafting a legacy snapshot whose own IDs are all unique",
+   "where": "src/snapshot/migrate/v5.ts:128 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Graft a v4 subtree rooted at `z` with a nested split on branch 1 into a store that already has an unrelated node called `z:s1`. None of the saved IDs collide. Migration invents `z:s1` because its reserved set contains only IDs in the snapshot, then graft rejects the invented collision. Migration can choose a different synthetic ID while still preserving every saved ID.",
+   "fix": [
+    "src/snapshot/graft.ts",
+    "src/snapshot/parse.ts"
+   ],
+   "size": "function",
+   "cause": "synthetic ID allocation does not account for the graft destination",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "In-place hydrate can keep an extra root that an unregister listener adds during the hydrate",
+   "where": "src/snapshot/deserialize.ts:47 (hydrate)",
+   "severity": "medium",
+   "scenario": "An app has a `node.unregistered` listener that creates a default workspace when the last root closes. Hydrate a nonempty saved workspace into that store. The old root is removed and the listener registers a default root, which is absent from the captured teardown list. Hydrate then installs the saved workspace alongside that extra root. If the default uses an ID in the snapshot, registration throws after teardown has already changed the store.",
+   "size": "design",
+   "cause": "wholesale replacement exposes intermediate removal to synchronous mutation listeners",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    20,
+    21,
+    23,
+    31,
+    32,
+    34,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42
+   ],
+   "sources": {
+    "codex": [
+     3,
+     20,
+     21,
+     23,
+     31,
+     32,
+     34,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42
+    ]
+   },
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/participants.ts"
+   ]
+  },
+  {
+   "id": "D23",
+   "claim": "A pinned graft reorders the children of a parent whose arrangement is locked, without needing force",
+   "where": "src/snapshot/graft.ts:97 (graft)",
+   "severity": "medium",
+   "scenario": "Save a normally pinned child and graft it without at into a parent with allowsPinning and lock.arrange. Graft bypasses the arrange preflight and then forces setPinned, permanently reserving the child's new slot. The append is allowed under accept, but establishing a pin is an arrangement and should require force or be refused before mutation.",
+   "size": "function",
+   "cause": "the arrange preflight covers explicit indexes but omits pin restoration",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "The serialized config and state objects are shared with the live store, so changing one changes the other",
+   "where": "src/snapshot/serialize.ts:24 (serializeNode)",
+   "severity": "medium",
+   "scenario": "Capture a stack with a plain config object, then set the saved snapshot's config.activeId to a different child before importing it elsewhere. This mutates the live stack's config with no store change event. The same alias exists for strategy state and nested members of placement, hints, activity and meta. A captured snapshot should be editable without changing the source store.",
+   "size": "function",
+   "cause": "serialization reuses config and state references and makes only shallow copies of other bags",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "A standalone restore applies the legacy root placement locks that it promises to ignore",
+   "where": "src/snapshot/parse.ts:36 (parseSnapshot)",
+   "severity": "low",
+   "scenario": "Pass the v3 rootPlacement.locked subtree fixture from src/snapshot.subtree.test.ts to deserialize instead of graft. The standalone root should ignore its old parent-relative placement, but parse folds locked into the node's intrinsic lock. Move is filtered out on the root, while resize and destroy survive and block later operations.",
+   "fix": [
+    "src/snapshot/graft.ts"
+   ],
+   "size": "function",
+   "cause": "parsing folds root placement into node locks before it knows whether the root will regain membership",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "A graft ignores destination locks that were set when the transaction began",
+   "where": "src/snapshot/graft.ts:93 (graft)",
+   "severity": "medium",
+   "scenario": "A transaction.begin listener sets lock.accept on the destination, as the listener in src/tear.test.ts does for a tear. Graft checks the old lock before transact, then snapshot registration attaches the subtree even though the parent now refuses arrivals. An indexed graft likewise bypasses a newly set arrange lock. Graft should recheck the destination after the begin event and before attaching anything.",
+   "fix": [
+    "src/snapshot/graft.ts"
+   ],
+   "size": "function",
+   "cause": "destination preflight precedes synchronous transaction.begin",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "After an indexed graft's root moves, the graft can reorder the children of a different parent",
+   "where": "src/snapshot/graft.ts:103 (graft)",
+   "severity": "medium",
+   "scenario": "A node.registered listener routes the incoming root to a different container with moveNode. Graft then applies the original destination's at index to that second parent using forced reorder, even if that parent has lock.arrange. If the listener removes the incoming leaf instead, the same call throws NodeNotFoundError after registration. The requested slot should only apply to the same root while it remains in the original destination.",
+   "fix": [
+    "src/snapshot/graft.ts"
+   ],
+   "size": "function",
+   "cause": "forced post-registration reorder lacks a live identity and parent check",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Hydration can wipe the old store and then abort while it restores children, so the store is left erased",
+   "where": "src/snapshot/deserialize.ts:64 (hydrate)",
+   "severity": "medium",
+   "scenario": "Restore a saved container with children into a live store whose node.registered listener removes the container capability from that ID. removeContainer succeeds because hydration registers the parent with an empty childOrder. The next child registration throws parent-not-container after the old tree has been wiped. The replacement needs to establish its parent-child links before registration callbacks can invalidate those links.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "synchronous registration events expose unpopulated parents during wholesale replacement",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "The v4 migration keeps the obsolete placement.locked key on panes that are explicitly unlocked",
+   "where": "src/snapshot/migrate/v4.ts:11 (foldLegacyPlacementLock)",
+   "severity": "low",
+   "scenario": "Hydrate a v3 pane with placement.locked set to false, a value used by the old nodeToLayoutItem fixture visible in commit 2248655b. The pane remains unlocked, but its old key survives in placement and in subsequent v5 saves. CLAUDE.md says hydration drops that key. Legacy subtree grafts retain the same stale key in rootPlacement.",
+   "fix": [
+    "src/snapshot/migrate/v4.ts"
+   ],
+   "size": "line",
+   "cause": "obsolete key deletion is conditional on creating a lock",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Migrating a strict split can hide panes that the old layout displayed",
+   "where": "src/snapshot/migrate/v5.ts:44 (stripConfigFor)",
+   "severity": "medium",
+   "scenario": "A legacy container with recursive: false has three shown panes registered by the host and no persisted split state. The old split strategy applied its pair restriction in canAccept and still built a tree and placed all three panes from initialState. Migration falls back to a flat strip with maxItems: 2, which leaves one already saved pane unplaced. Preserve the distinction between refusing incoming drops and rendering children already in the tree.",
+   "fix": [
+    "src/snapshot/migrate/v5.ts",
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "drop admission rule converted to a placement cap",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6
+   ],
+   "sources": {
+    "codex": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A graft can throw partway through registering the snapshot when a listener removes a container, leaving the graft half-applied",
+   "where": "src/snapshot/graft.ts:99 (graft)",
+   "severity": "medium",
+   "scenario": "A snapshot contains a group with two children. A node.registered listener removes the group's still-empty container to enforce the host's current layout policy. The first child registration throws because its parent no longer has a container, after the group was already added. In-place deserialize has the same walk and can also lose the old tree before this throw. Registration needs to complete the group before announcing it, or account for the observer invalidating the record.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "traversal assumes registered parents survive synchronous registration observers",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "Migrating a nested split loses pane size limits at the outer seam",
+   "where": "src/snapshot/migrate/v5.ts:198 (convert)",
+   "severity": "medium",
+   "scenario": "A horizontal legacy split has a vertical split on its left, with both left panes declaring hints.minSize.w of 200. The old outer seam respected the 200px floor through subtreeMin. The migrated outer strip sees an unhindered group and can resize it below 200px. The inner vertical strip stretches both panes across that narrower group, so the limit is lost even though both original hints survive.",
+   "size": "function",
+   "cause": "generated groups do not carry subtree sizing constraints",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Split migration drops the configured gutter travel limits",
+   "where": "src/snapshot/migrate/v5.ts:44 (stripConfigFor)",
+   "severity": "medium",
+   "scenario": "A saved two-pane split configured with minRatio: 0.25 and maxRatio: 0.75 opens as a strip. The new seam can be dragged past either quarter-width boundary, which the old reducer enforced on every drag. These are bounds on future gestures, independent of resetting the saved pane ratio.",
+   "fix": [
+    "src/layout/strip/config.ts",
+    "src/layout/strip/drag/travel.ts",
+    "src/layout/strip/drag/dispatch.ts",
+    "src/snapshot/migrate/v5.ts",
+    "src/layout/strip/bounds.ts"
+   ],
+   "size": "design",
+   "cause": "migration has no representation for proportional seam bounds",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    9,
+    17,
+    18,
+    19,
+    22,
+    27
+   ],
+   "sources": {
+    "codex": [
+     7,
+     9,
+     17,
+     18,
+     19,
+     22,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "In-place hydrate records the teardown of the old tree as separate history steps instead of one",
+   "where": "src/snapshot/deserialize.ts:49 (hydrate)",
+   "severity": "medium",
+   "scenario": "Use the history wiring from src/history.test.ts that captures a snapshot on transaction.end and on store subscription. Load another saved workspace directly with deserialize(store, snap) as in the README. Each old root's unregister transaction commits an intermediate history entry, including an empty tree, before subscriptions capture the restored tree. The first undo after a load restores the empty tree instead of the previous workspace.",
+   "size": "function",
+   "cause": "teardown transactions close before snapshot registration",
+   "confidence": "sure",
+   "firstOccasion": 7,
+   "sightings": [
+    7,
+    8,
+    10
+   ],
+   "sources": {
+    "codex": [
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A graft checks node IDs before transaction listeners run, so it can fail after it has already added nodes",
+   "where": "src/snapshot/graft.ts:69 (graft)",
+   "severity": "medium",
+   "scenario": "Graft a root with a child whose ID is initially free. A transaction.begin listener registers a node with that child ID before the graft callback runs. The graft registers its root, then throws DuplicateNodeError at the child. The documented collision guarantee requires rejection before any graft node is attached.",
+   "size": "function",
+   "cause": "ID validation and registration are separated by a synchronous callback boundary",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "A saved pin can point past the end of the saved child order",
+   "where": "src/snapshot/serialize.ts:42 (serializeNode)",
+   "severity": "low",
+   "scenario": "Set a pin on B at index 1 in a parent ordered [A, B], then invoke A's lifecycle destroy transition as in src/snapshot.test.ts. serialize filters A from the parent's order but copies B's pin as 1. The output has only B at index 0 and disagrees with the deserialized store, which restores B's pin at 0.",
+   "size": "function",
+   "cause": "pin slots are copied before accounting for omitted siblings",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Migrated split groups keep an inherited resize lock after the pane it came from is unlocked",
+   "where": "src/snapshot/migrate/v5.ts:204 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Restore a legacy split whose nested pair contains a resize-locked panel. After migration, unlock that panel with store.setLock(panelId, {}). The generated group still has its own resize lock, so its parent's seam continues treating the group as locked despite all original panes now being unlocked.",
+   "size": "design",
+   "cause": "a descendant's resize lock is copied into independent persistent state",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "A migrated strict split accepts a single pane into an empty container",
+   "where": "src/snapshot/migrate/v5.ts:53 (stripConfigFor)",
+   "severity": "low",
+   "scenario": "Restore an empty legacy split with recursive: false, or empty a restored strict split by removing its panes. The old strategy's canAccept required exactly two items. The migrated strip uses maxItems: 2, so it accepts a drop of one pane into the empty container.",
+   "fix": [
+    "src/layout/strip/config.ts",
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "an exact-count admission rule is translated into an upper bound",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "An indexed graft throws partway through when a registration listener removes the node being grafted, leaving the graft half-applied",
+   "where": "src/snapshot/graft.ts:103 (graft)",
+   "severity": "medium",
+   "scenario": "A host handling node.registered rejects the newly attached leaf and unregisters it, as structural observers can do. An indexed graft still calls ORDER_GRAFT_ROOT and throws NodeNotFoundError after the registration and removal. With a subtree, continuing the walk under a removed root can throw on a missing parent or attach a child to a replacement with the same ID.",
+   "size": "function",
+   "cause": "traversal and final reorder assume registrations survive synchronous observers",
+   "confidence": "sure",
+   "firstOccasion": 9,
+   "sightings": [
+    9
+   ],
+   "sources": {
+    "codex": [
+     9
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "Split migration leaves nested seams unlocked when the legacy layout's arrangement was locked",
+   "where": "src/snapshot/migrate/v5.ts:199 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a v4 recursive split containing three visible panes with lock.arrange on its container. Before migration every seam belongs to that container, so the lock prevents resizing from any seam. Migration keeps the lock on the outer strip but gives its synthetic inner strip only a possible resize lock. The inner seam now dispatches against an unlocked container and can write pane sizes.",
+   "size": "function",
+   "cause": "generated groups inherit descendant resize restrictions but omit the source arrange restriction",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A registration listener can cause a duplicate-ID throw partway through graft or hydrate, leaving it half-applied",
+   "where": "src/snapshot/graft.ts:109 (visit)",
+   "severity": "medium",
+   "scenario": "A node.registered listener creates a default child under the arriving root using the ID of a child still queued in the snapshot. Initial validation passes and the root is attached. The later saved child registration throws DuplicateNodeError and leaves the graft partially applied. In-place hydrate has the same sequence after discarding the old tree. The loader needs to account for incoming IDs throughout registration so an ordinary initialization listener cannot cause this partial failure.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/store/lifecycle.ts",
+    "src/snapshot/build-node.ts",
+    "src/snapshot/graft.ts"
+   ],
+   "size": "design",
+   "cause": "ID validation ends before synchronous registration callbacks",
+   "confidence": "sure",
+   "recurs": "D35",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "In-place hydrate restores focus onto a replacement node that rejected the saved node",
+   "where": "src/snapshot/deserialize.ts:84 (hydrate)",
+   "severity": "medium",
+   "scenario": "The saved focused node arrives and a node.registered listener unregisters it and installs a different, focus-capable node with the same ID. Hydrate applies the rejected node's saved focus to the replacement and can blur the listener's chosen focus. It should restore focus only to the surviving saved node.",
+   "size": "function",
+   "cause": "focus restoration checks the ID without checking the restored lifecycle",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Migrated nested split groups bypass the saved split's drop and drag-out locks",
+   "where": "src/snapshot/migrate/v5.ts:246 (convert)",
+   "severity": "medium",
+   "scenario": "Save a legacy split with a nested branch containing B and C, and lock dragOut and accept on the split container. Before migration, B and C were direct members of the locked container. After migration, moving B to an outside container succeeds because its immediate parent is the new unlocked strip group. A move into the new group also bypasses the original accept lock.",
+   "size": "function",
+   "cause": "synthetic containers inherit arrange but omit membership permissions",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A container removed and reinstalled during registration still has the rejected container's children loaded",
+   "where": "src/snapshot/build-node.ts:64 (isLiveSnapshotContainer)",
+   "severity": "medium",
+   "scenario": "A node.registered listener replaces an arriving parent's empty saved strip with a grid by calling removeContainer and ensureContainer on the same node. Hydrate and graft load the strip's saved children into the listener's grid because the node's lifecycle object survives both calls. A replacement container should receive the same treatment as a removed container.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/snapshot/graft.ts",
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "lifecycle identity does not identify a container installation",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Migrated split groups leave out their own gutter when computing the pane's size limits",
+   "where": "src/snapshot/migrate/v5.ts:111 (splitGroupHints)",
+   "severity": "medium",
+   "scenario": "Load a horizontal split with a nested horizontal pair, gutterSize 8, and both nested panes at a 100px minimum. The new group tells its outer strip that 200px is sufficient, although its own strip needs 208px to fit both panes. The outer seam can shrink it to 200px and leave its contents overflowing. The same missing gutter in the upper bound can cap the group before both children reach their saved maximum sizes.",
+   "size": "function",
+   "cause": "parallel group bounds sum pane extents without the inner gap",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/snapshot.test.ts"
+   ]
+  },
+  {
+   "id": "D46",
+   "claim": "A mounted pane can inflate a migrated strict split's capacity, so it accepts extra panes",
+   "where": "src/snapshot/migrate/v5.ts:176 (flatten)",
+   "severity": "low",
+   "scenario": "Save a strict split with two visible panes and a third pane registered but still mounted, before its next showNode call. When the split has no initialized state, migration sets maxItems to three even though the old strategy only admitted a pair and the mounted child did not participate in layout. A third visible pane can now be dropped into the row.",
+   "size": "line",
+   "cause": "mounted children are counted as shown when deriving the cap",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A deep tree serializes without error but overflows the stack when it is validated or loaded",
+   "where": "src/snapshot/validate.ts:98 (walk)",
+   "severity": "low",
+   "scenario": "A host represents deeply nested imported groups by registering one container per level, then saves the tree. The serializer walks an explicit stack, and each saved node contains only its immediate links, so neither serialization nor JSON encoding requires deep recursion. Loading the resulting valid file eventually throws RangeError in recursive validation or registration, depending on the runtime stack limit.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/snapshot/graft.ts"
+   ],
+   "size": "function",
+   "cause": "recursive walks over an unbounded snapshot hierarchy",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Split migration can turn pinning back on for panes inside a converted branch",
+   "where": "src/snapshot/migrate/v5.ts:254 (migrateToV5)",
+   "severity": "low",
+   "scenario": "A v4 recursive split opts out of pinning with allowsPinning: false. After migration setPinned still refuses panes directly under the strip but accepts panes reparented into a synthetic group. Those panes were subject to the same no-pinning policy before migration.",
+   "size": "line",
+   "cause": "generated groups hardcode allowsPinning",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Loading later snapshot children during hydrate can overwrite the tab that a registration observer selected",
+   "where": "src/snapshot/deserialize.ts:54 (hydrate)",
+   "severity": "medium",
+   "scenario": "Restore a stack with show: 'dropped' and visible saved tabs A and B. An in-place registration listener selects A when A registers, using setActiveChild. That write clears the stack's populating flag. Registering saved tab B then runs the drop-arrival behavior and selects B, overriding the listener's selection even though B is part of the same restore.",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "restoring saved children invokes the same stack activation as ordinary arrivals",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Parsing a legacy snapshot keeps links to destroyed nodes that the old serializer left out, so the restored tree references nodes that do not exist",
+   "where": "src/snapshot/parse.ts:23 (parseSnapshot)",
+   "severity": "low",
+   "scenario": "In v4, destroy a leaf through its public lifecycle machine and save the store. The v4 serializer at 38902093 skips the destroyed node but copies its parent's childOrder verbatim. The current parser passes that old order through, so validateSnapshot rejects the saved workspace with missing-child instead of restoring its surviving panes. The same old serializer can write a missing-root reference when the destroyed node is a root.",
+   "size": "design",
+   "cause": "legacy parsing does not account for the old serializer's stale destroyed-node links",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Validation rejects legacy snapshots for dangling links that the old serializer itself wrote",
+   "where": "src/snapshot/validate.ts:56 (validateSnapshot)",
+   "severity": "medium",
+   "scenario": "A v4 app destroys a child with lifecycle.send('destroy') and saves the store. The old serializer omitted the destroyed record but kept its ID in the parent's childOrder, and the old hydrate walk skipped that missing record. Current hydrate throws missing-child. The same regression applies to a directly destroyed root left in rootIds. The documented legacy read path needs to handle these previously loadable saves.",
+   "fix": [
+    "src/snapshot/parse.ts"
+   ],
+   "size": "function",
+   "cause": "strict link validation applied without legacy link normalization",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "Validating a container with many children rescans the same child order over and over, so the cost grows quadratically",
+   "where": "src/snapshot/validate.ts:42 (validateSnapshot)",
+   "severity": "low",
+   "scenario": "Hydrating or grafting a saved gallery with thousands of items under one grid searches the full child order separately for every child. This performs quadratic work on the calling thread. The second validation pass already builds per-container child sets and can support linear validation in both directions.",
+   "size": "function",
+   "cause": "linear child-order search per membership",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Snapshot metadata values that are not JSON-safe change type when the snapshot is saved as documented JSON and read back",
+   "where": "src/snapshot/serialize.ts:49 (serializeNode)",
+   "severity": "low",
+   "scenario": "A caller stores a Date in a panel's free-form meta to track when its document opened. The snapshot keeps a Date when passed directly to deserialize, but the snapshot guide's JSON.stringify and JSON.parse path silently restores a string. Make the JSON-safe restriction explicit and enforce it at the serialization boundary, or give the value a consistent persisted representation.",
+   "fix": [
+    "src/snapshot/types.ts",
+    "src/guide/09-02-snapshot.stories.mdx"
+   ],
+   "size": "design",
+   "cause": "structured cloning accepts values outside the JSON data model",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Hydrating a container with very many children can exceed the JavaScript argument limit",
+   "where": "src/snapshot/build-node.ts:79 (registerSnapshotTree)",
+   "severity": "low",
+   "scenario": "Serialize a flat container with enough children to exceed the engine's argument limit, such as a bulk-generated grid of 150,000 records on V8. Both deserialize and graft spread every child ID into one push call and throw a RangeError instead of restoring the tree.",
+   "size": "line",
+   "cause": "variadic push over an unbounded child list",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "In-place hydration can overflow the stack while clearing an existing tree that a fresh hydration would accept",
+   "where": "src/snapshot/deserialize.ts:52 (hydrate)",
+   "severity": "low",
+   "scenario": "Load a deeply nested snapshot using the same one-child-per-level pattern as the snapshot depth regression test, then load an empty snapshot into that store. Fresh hydration walks the chain iteratively. Replacement calls unregisterNode on the old root, which recursively walks the chain in destroyBlockedBy even under lock suspension, then again in collectDescendants. A sufficiently deep tree throws a RangeError during the clear.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/lock.ts"
+   ],
+   "size": "function",
+   "cause": "recursive traversal during the replacement cascade",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "Legacy cleanup drops omitted destroyed nodes but leaves their descendants orphaned",
+   "where": "src/snapshot/parse.ts:30 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "In a v4 store, register a root with a child and send destroy directly to the root's lifecycle while its child stays registered. The v4 serializer skips the destroyed root, retains the child with its original parentId, and still lists the root in rootIds. Migration removes the root ID but retains the unreachable child, so deserialize throws orphan-child instead of omitting the destroyed branch as current serialization does.",
+   "size": "function",
+   "cause": "legacy dangling-link cleanup only filters forward links",
+   "confidence": "sure",
+   "recurs": "D50",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     19
+    ]
+   },
+   "fix": [
+    "src/snapshot/parse.ts"
+   ]
+  },
+  {
+   "id": "D57",
+   "claim": "Grafting selects an arriving tab before that tab's subtree is registered",
+   "where": "src/snapshot/build-node.ts:78 (registerSnapshotTree)",
+   "severity": "medium",
+   "scenario": "Graft a visible group with saved children into an existing stack using show: 'dropped' and a ContainerHost includeChild filter that admits only nonempty groups. The root is registered with empty childOrder, so selectArrival sees a group that fails the filter. The children are registered afterward and arrival selection is never retried. The group is eligible in the final tree, but the old tab remains active.",
+   "fix": [
+    "src/snapshot/graft.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "arrival selection runs before subtree assembly",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Migrated split groups keep stale pane limits after the child hints change",
+   "where": "src/snapshot/migrate/v5.ts:239 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Migrate a horizontal split with a nested vertical split containing two panes that each declare minSize.w = 200. Lower both panes' minimum widths to 100 with setHints and drag the outer seam. The synthetic group's own minSize.w remains 200, so the seam still stops there despite the current descendants fitting at 100.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host/wire.ts",
+    "src/layout/strip/extent.ts",
+    "src/layout/strip/bounds.ts",
+    "src/container-host/state.ts",
+    "src/container-host/strategy-calls.ts",
+    "src/node.ts"
+   ],
+   "size": "design",
+   "cause": "derived descendant bounds are persisted as static group hints",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    19,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     16,
+     19,
+     21,
+     22,
+     23,
+     25
+    ],
+    "claude": [
+     24,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "Snapshots that released v5 serializers wrote can fail the new v5 link checks and be rejected",
+   "where": "src/snapshot/parse.ts:28 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "In v2.5.0, directly send destroy to a registered pane's lifecycle machine and save its parent. The v5 serializer omits the destroyed pane but copies the parent's childOrder verbatim. Current deserialize or graft rejects that actual released snapshot with missing-child. A directly destroyed root similarly leaves a stale rootIds entry. The compatibility repair is gated to versions before v5, even though the released v5 writer produced the same stale links.",
+   "fix": [
+    "src/snapshot/types.ts",
+    "src/snapshot/serialize.ts",
+    "src/snapshot/validate.ts"
+   ],
+   "size": "design",
+   "cause": "a stricter link format reused the old writer's version",
+   "confidence": "sure",
+   "recurs": "D51",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Split migration moves pinned panes that the saved tree left out away from the slots they held",
+   "where": "src/snapshot/migrate/v5.ts:264 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a legacy split with childOrder [hidden, a, b], where hidden is pinned at 0 and the saved two-leaf tree covers visible panes a and b. Migration writes [a, b, hidden], and snapshot registration restores the pin at 2. A hidden pane's pin still holds its slot, and inserting it back at 0 would preserve the visible split's leaf order.",
+   "size": "function",
+   "cause": "omitted children are appended without considering their held positions",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Split migration loses the priority of the first pane's explicit size",
+   "where": "src/snapshot/migrate/v5.ts:224 (migrateToV5, convert)",
+   "severity": "medium",
+   "scenario": "A v4 horizontal split has a 4px gutter and both leaves have placement.size.w set to 240. At 800px wide the old split gives the first pane 240px and the second the remaining 556px. Migration copies both explicit requests into a strip, which gives each pane 240px and leaves 316px unused. This changes a persisted pixel-size rule independently of the documented loss of split ratios.",
+   "size": "function",
+   "cause": "migration copies both pixel requests between strategies with different precedence",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "Unlocking a migrated split does not unlock the nested seam groups that migration generated, because they keep a copied lock",
+   "where": "src/snapshot/migrate/v5.ts:240 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a v4 split with a nested seam and lock.arrange on the split container. After migration, call setLock on the original container to clear arrange. The outer seam becomes usable, but the nested seam remains locked because migration wrote an independent arrange lock on the generated group. In the legacy layout, clearing the original lock unlocked both seams.",
+   "size": "design",
+   "cause": "copied owner permission becomes independent on generated groups",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    25
+   ],
+   "sources": {
+    "codex": [
+     19,
+     25
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "Legacy split migration reverses the order of pinned hidden siblings when their pinned slots converge",
+   "where": "src/snapshot/migrate/v5.ts:303 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A v4 split has child order [a, b, c, H1, H2], with H1 and H2 hidden and pinned at 3 and 4. Its saved tree is a beside a split of b and c, so migration leaves four direct children. Both pins clamp to 3 in placeRunRespectingPins. H1 wins that slot, H2 fills slot 2, and registration rewrites the pin values in the reversed order. The remaining pinned siblings should retain their relative order, with H1 at 2 and H2 at 3, as when the store removes siblings and runs preservePinsAfterRemoval.",
+   "size": "function",
+   "cause": "independent clamping of converging pin indices",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    22,
+    23,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     22,
+     23,
+     25,
+     27
+    ]
+   },
+   "fix": [
+    "src/pinning.ts"
+   ]
+  },
+  {
+   "id": "D64",
+   "claim": "A v5 snapshot resaved through 1.0 can turn a legacy vertical stack into tabs on parse",
+   "where": "src/snapshot/parse.ts:87 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "Save a two-pane vertical stack in v0.9.0 and load and resave its store through v1.0.0, for example during a persisted-data upgrade before any UI mounts. The 1.0 hydrator leaves the legacy stack strategy ID and config in place, and its serializer writes version 5. Loading that file today skips the legacy stack mapping and interprets the node as a native tab stack, withholding one of the two panes. Loading the same original v4 file directly gives a vertical strip with both panes.",
+   "fix": [
+    "src/snapshot/migrate/v5.ts"
+   ],
+   "size": "design",
+   "cause": "snapshot version cannot distinguish the two stack meanings",
+   "confidence": "sure",
+   "recurs": "D20",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D65",
+   "claim": "Migrated split panes can leave a blank region when the flexible pane reaches its size cap",
+   "where": "src/snapshot/migrate/v5.ts:224 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A legacy horizontal split is 800px wide, with a 4px gutter, a left pane requesting 240px and a right pane with maxSize.w of 400px. The legacy walk raises the left pane to 396px so the right pane can honor its cap and the pair fills the row. The migrated strip holds the left at 240px and caps the right at 400px, leaving 156px unused. This happens regardless of the saved ratio.",
+   "fix": [
+    "src/layout/strip/row.ts",
+    "src/layout/resize.ts"
+   ],
+   "size": "design",
+   "cause": "strip sizing cannot compensate for a capped remainder beside a fixed pane",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21,
+    35
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Legacy split migration loses explicit size precedence before the first drag",
+   "where": "src/snapshot/migrate/v5.ts:205 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Create a horizontal two-pane legacy split, give both panes a 240px placement width and save before any container state is persisted. The legacy strategy builds a default split from the children, so when measured at 800px with a 4px gutter, the first explicit width wins and the second pane takes 556px. Migration flattens the snapshot with both fixed widths intact, rendering 240px each and leaving 316px unused. A snapshot of the same layout with a persisted split tree gets the intended first-size precedence.",
+   "size": "function",
+   "cause": "fixed-size precedence is applied only for persisted split trees",
+   "confidence": "sure",
+   "recurs": "D61",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    26
+   ],
+   "sources": {
+    "codex": [
+     20
+    ],
+    "claude": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Hydration drops focus from a round-tripped pane that was moved under a hidden container",
+   "where": "src/snapshot/deserialize.ts:60 (hydrate)",
+   "severity": "medium",
+   "scenario": "Focus a visible pane, then move it into an already-hidden container. The move accepts the hidden destination and preserves the focused ID and machine state. Serialization records both, and validation accepts their agreement. Hydration calls restoreFocus, whose hidden-ancestor guard leaves the new machine blurred and focusedId null. Restoring a snapshot should reproduce the saved focus, or the store should enforce the same focus rule when moving the pane so it cannot emit that state.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/store/move/settle.ts",
+    "src/snapshot/validate.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "move and hydration apply different focus eligibility rules",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21,
+    23,
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     21,
+     23,
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Legacy split migration's capacity cap can permanently hide panes that the snapshot retained",
+   "where": "src/snapshot/migrate/v5.ts:201 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A legacy split with recursive:false already has three registered panes, which the legacy strategy permits the host to register and lays out when they are visible. Hide the third and save with no initialized split state. The flat migration counts only two visible panes and writes maxItems:2. Showing the third after reload changes its lifecycle to visible, but strip keeps it unplaced. The higher cap used to preserve already-saved panes needs to account for those that can be shown again.",
+   "size": "line",
+   "cause": "migration counts current visibility instead of saved panes",
+   "confidence": "sure",
+   "recurs": "D30",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "Migrating a legacy split drops its container drop policy",
+   "where": "src/snapshot/migrate/v5.ts:205 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A v4 split zone saves `config.accepts: { kinds: ['panel'] }` to exclude other node kinds. Both the flat and tree conversions replace the entire config with axis, fill, gap and an optional capacity. After restoring the zone, the drop engine no longer sees its kind filter and can admit a kind the host excluded.",
+   "size": "function",
+   "cause": "split conversion replaces shared container options",
+   "confidence": "sure",
+   "firstOccasion": 22,
+   "sightings": [
+    22
+   ],
+   "sources": {
+    "codex": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D70",
+   "claim": "A hidden first pane makes split migration erase the visible pane's fixed size",
+   "where": "src/snapshot/migrate/v5.ts:151 (preserveFirstExplicitSize)",
+   "severity": "medium",
+   "scenario": "In v4, drag a horizontal split gutter to persist the tree, give both leaves explicit widths, then hide the first before saving. The old layout looks up explicit sizes in visible items, so the second pane still uses its own width. Migration looks up both saved records regardless of visibility and deletes the visible pane's width. In the migrated strip it fills the available width instead.",
+   "size": "function",
+   "cause": "explicit-size priority ignores the visibility of the saved leaves",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "An in-place deserialize (every undo) hands focus on from panes it is about to restore, so it reports and announces them as closed",
+   "where": "src/snapshot/deserialize.ts:49 (hydrate, the unregisterNode loop in restore)",
+   "severity": "medium",
+   "scenario": "One root zone with focusable panes `a` and `b`, `b` focused, `bindAnnouncer` attached. The user undoes a resize with `history.undo((s) => deserialize(store, s))`, and `b` is focused in the snapshot too. The wipe calls `target.unregisterNode(root)` while `b` still holds focus, so `succeedFocusLeaving` runs and queues `focus.successor { from: b, to: null, reason: 'destroyed' }`. `restoreFocus(b)` then puts focus back, but the queued event is still delivered at commit, and the announcer says \"b closed. Nothing left to focus\" although `b` is open and focused. With two roots, the wipe also consults the host's `successorPolicy` and briefly focuses a pane in the second root before destroying that root as well, giving one false succession per root. Expected: a wholesale replacement chooses no successor and announces no closed pane when the pane is still there. Clearing focus before the wipe (`target.blurAll()` inside the transaction) makes `succeedFocusLeaving` return early.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/store/lifecycle.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "design",
+   "cause": "wipe runs the ordinary focus-succession path",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "claude": [
+     24,
+     26
+    ],
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "Migrated splits use preferred sizes in place of the documented equal division",
+   "where": "src/snapshot/migrate/v5.ts:46 (stripConfigFor)",
+   "severity": "medium",
+   "scenario": "Save a v4 horizontal split at its default ratio with two visible panes, no placement sizes, and a 200px preferred width on the first pane. At 800px with a 4px gutter, the old split gives each pane 398px. The migrated strip gives the first pane 200px and the second 596px. The README promises that a split whose ratios are discarded comes back evenly divided.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "strip fill treats preferred extents as pixel requests while legacy split layout ignored them",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "A grafted mounted tab never becomes the active tab when first shown",
+   "where": "src/snapshot/graft.ts:106 (graft)",
+   "severity": "medium",
+   "scenario": "Save a mounted subtree root before its first show, graft it into an established tab stack with show: 'dropped', then call showNode on the incoming root. Graft opts out of normal registration activation and its explicit selectArrival call supplies no deferral callback. The mounted root is excluded from the stack at that call, so the subsequent show leaves the old tab active. A normally registered mounted tab records its arrival and activates on first show.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "missing deferred arrival",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    29,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     29,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "Legacy split migration lets preferred sizes override the flexible pane's extent",
+   "where": "src/snapshot/migrate/v5.ts:169 (restoreSplitSizing)",
+   "severity": "medium",
+   "scenario": "Load a v4 horizontal split in an 800px viewport with a 4px gutter. The first pane stores size.w = 240 and the second has only hints.preferredSize.w = 200. Legacy split gives the second pane the remaining 556px. Migration sees the first pane's explicit size and skips adding shares to the entire row, so strip takes the second pane's preferred 200px as a pixel request and leaves 356px empty. A hidden saved pane with size.w also prevents shares from being assigned to otherwise equal visible panes.",
+   "size": "function",
+   "cause": "row-wide early return on a pixel request",
+   "confidence": "sure",
+   "recurs": "D72",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    30
+   ],
+   "sources": {
+    "codex": [
+     28,
+     30
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "Saving a recursive split before its first layout loses its nested seams on migration",
+   "where": "src/snapshot/migrate/v5.ts:245 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A v4 app registers a recursive split and three visible children, then saves before any layout initializes container.state. The legacy strategy can initialize this snapshot directly from the saved children, yielding a split between the first pane and a nested split holding the other two. Migration sends absent state through the invalid-tree fallback and creates one flat strip. Its seams now operate on a single row instead of independently controlling the outer and nested divisions.",
+   "size": "function",
+   "cause": "absent lazy state treated as malformed state",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D76",
+   "claim": "Split migration permanently erases the second pane's fixed extent",
+   "where": "src/snapshot/migrate/v5.ts:155 (preserveFirstExplicitSize)",
+   "severity": "medium",
+   "scenario": "Open a saved horizontal split with two visible panes, both fixed at 240px, then clear the first pane's size with patchPlacement. The legacy split now honors the second pane's 240px request. Migration permanently deletes that request while establishing first-pane precedence, so clearing the first request leaves two equally sized panes instead.",
+   "size": "design",
+   "cause": "a precedence rule between two active requests becomes a permanent placement deletion",
+   "confidence": "sure",
+   "recurs": "D70",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    31,
+    34
+   ],
+   "sources": {
+    "codex": [
+     29,
+     31,
+     34
+    ]
+   },
+   "fix": [
+    "src/layout/strip/extent.ts",
+    "src/snapshot/migrate/v5.ts",
+    "src/layout/strip/layout.ts"
+   ]
+  },
+  {
+   "id": "D77",
+   "claim": "A hidden fixed-size pane makes migrated visible panes use unequal preferred widths instead of equal division",
+   "where": "src/snapshot/migrate/v5.ts:170 (restoreSplitSizing)",
+   "severity": "medium",
+   "scenario": "Save a horizontal split in an 800px viewport with a 4px gutter and a 50/50 tree over two visible panes with preferred widths of 100px and 300px. A third, hidden pane omitted from the tree has placement.size.w of 200px. Migration sees the hidden pane's fixed width and skips setting equal shares. The strip sizes the visible pair from their preferred widths instead of dividing their 796px of available width equally.",
+   "size": "function",
+   "cause": "the explicit-size check includes panes outside the visible row",
+   "confidence": "sure",
+   "recurs": "D72",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D78",
+   "claim": "Nested split migration loses the drag admission filter on generated drop targets",
+   "where": "src/snapshot/migrate/v5.ts:317 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a recursive split whose config has accepts: false and whose tree has a nested seam. After migration, register drop targets for the rendered containers, including the generated group. A drop that targets the group can pass config admission even though the legacy split refused all drops. The root retains the filter, but the group becomes the destination for its panes and receives no filter.",
+   "size": "function",
+   "cause": "shared drop config is only assigned to the migrated root",
+   "confidence": "sure",
+   "recurs": "D69",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    31
+   ],
+   "sources": {
+    "codex": [
+     29,
+     31
+    ]
+   },
+   "fix": [
+    "src/snapshot/migrate/v5.ts"
+   ]
+  },
+  {
+   "id": "D79",
+   "claim": "Legacy stack migration shrinks the flexible pane beside a pixel-sized pane",
+   "where": "src/snapshot/migrate/v5.ts:199 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a v4 vertical stack with a 100 px fixed-height pane and a second pane with preferred height 150 px. For a 500 px container with no gap or padding, the old stack's explicit-size path gives the second pane 400 px. Migration copies the config and placements to strip, where the second pane's preferred height instead acts as a 150 px request and leaves 250 px unused even with fill enabled.",
+   "size": "design",
+   "cause": "strategy rename omits the old stack's remainder-sizing rule",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    35,
+    36,
+    37,
+    38,
+    41,
+    44
+   ],
+   "sources": {
+    "codex": [
+     30,
+     35,
+     36,
+     37,
+     38,
+     41,
+     44
+    ]
+   },
+   "fix": [
+    "src/layout/strip/row.ts"
+   ]
+  },
+  {
+   "id": "D80",
+   "claim": "Leaves reparented into generated groups by split migration lose the drag handles configured on the original split container",
+   "where": "src/snapshot/migrate/v5.ts:309 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Migrate the three-pane legacy split used by src/snapshot.test.ts with the tested config `{ accepts: { kinds: ['panel'] }, reorder: 'handle' }`. The outer strip keeps these keys, but the inner strip becomes the direct parent of the two nested panes and has neither key. Without individual DragHandles, their marked grips stop starting drags. If the inner group is a drop target, its filter also no longer rejects non-panel sources as the legacy parent did.",
+   "fix": [
+    "src/snapshot/migrate/v5.ts"
+   ],
+   "size": "function",
+   "cause": "shared container config applied only to the outer strip",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D81",
+   "claim": "Grafting a visible tab into a just-loaded stack ignores the stack's arrival selection policy",
+   "where": "src/snapshot/graft.ts:106 (graft)",
+   "severity": "medium",
+   "scenario": "Deserialize a destination with an existing active tab and `show: 'dropped'`, then graft a visible saved tab into it in the next synchronous statement. Graft calls the registered-child selection path, which suppresses selection during the destination's initial microtask build window. The previous tab stays active even though the destination snapshot was already populated. Grafting after a microtask activates the same tab.",
+   "fix": [
+    "src/store/container.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "explicit graft classified as initial population",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    45
+   ],
+   "sources": {
+    "codex": [
+     31,
+     45
+    ]
+   }
+  },
+  {
+   "id": "D82",
+   "claim": "V4 split migration preserves the gutter spacing but shrinks the draggable gutter",
+   "where": "src/snapshot/migrate/v5.ts:67 (stripConfigFor)",
+   "severity": "low",
+   "scenario": "Restore a legacy split configured with gutterSize 16. The panes still have a 16px gap, but the strip draws a 4px resize affordance centered on the end of the first pane. A press near the second pane's end of the old 16px gutter no longer starts a resize, even with the default 4px hit padding. Legacy split made the full configured gutter draggable.",
+   "fix": [
+    "src/layout/strip/config.ts",
+    "src/layout/strip/strategy.ts",
+    "src/layout/strip/layout.ts"
+   ],
+   "size": "design",
+   "cause": "gutterSize maps only to spacing",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D83",
+   "claim": "Migrating an uninitialized recursive split flattens panes that have yet to be shown",
+   "where": "src/snapshot/migrate/v5.ts:231 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Register three children under a v4 recursive split, save before calling showNode or initializing strategy state, then hydrate and show the children. Migration excludes all three mounted children from initialSplitTree and produces one flat strip with three equal shares. The legacy strategy's first layout after the same show calls builds A beside a nested split of B and C. With a zero gutter, the migrated widths are thirds where the recursive layout gives a half and two quarters. The absent state should be rebuilt with the pending panes represented.",
+   "fix": [
+    "src/snapshot/migrate/v5.ts"
+   ],
+   "size": "function",
+   "cause": "mounted children excluded from default tree reconstruction",
+   "confidence": "sure",
+   "recurs": "D75",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D84",
+   "claim": "Snapshot cloning breaks URL-valued container config",
+   "where": "src/snapshot/serialize.ts:49 (serializeNode)",
+   "severity": "medium",
+   "scenario": "Use a URL as a custom container option, as src/reconcile.test.ts does with config.tiles, then save that store for in-memory undo or JSON export. structuredClone cannot preserve URL objects and can throw DataCloneError on Node. The snapshot should retain the URL value in memory and let JSON encoding write its href, as it does for Date values and their JSON representation. The parsing clone has the same issue for supplied in-memory snapshots.",
+   "fix": [
+    "src/snapshot/parse.ts"
+   ],
+   "size": "function",
+   "cause": "snapshot cloning omits URL handling supported by store config",
+   "confidence": "sure",
+   "recurs": "D53",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D85",
+   "claim": "Hiding every pane in a migrated lazy split branch leaves a blank tile where the generated group still takes up space",
+   "where": "src/snapshot/migrate/v5.ts:301 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save an untouched recursive horizontal split with visible panes A, B, and C before any gutter drag, so its v4 snapshot has no saved split state. After migration, hide B and C from the application's View menu. The generated group containing B and C stays visible and keeps its half of the outer strip. The v4 host rebuilt the unstored split from visible children on each layout, so A filled the entire container in that sequence.",
+   "fix": [
+    "src/snapshot/migrate/v5.ts",
+    "src/layout/strip/layout.ts"
+   ],
+   "size": "design",
+   "cause": "visibility of a generated group is independent of its panes",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D86",
+   "claim": "Migrating a v4 split saved after a null state reset loses its recursive layout",
+   "where": "src/snapshot/migrate/v5.ts:231 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Reset a v4 recursive horizontal split with three visible panes using `setContainerState(id, null)` and save it. The old ContainerHost used `state ?? initialState(...)`, so null built the same A | (B | C) layout as an omitted state. Migration rebuilds that tree for undefined only. Null produces a flat A | B | C strip with different widths and seam scope.",
+   "size": "line",
+   "cause": "migration tests undefined where the old host tested nullish state",
+   "confidence": "sure",
+   "recurs": "D75",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D87",
+   "claim": "Revealing the hidden first pane of a migrated split can leave both panes with fixed widths",
+   "where": "src/snapshot/migrate/v5.ts:127 (preserveFirstExplicitSize)",
+   "severity": "medium",
+   "scenario": "Save an initialized horizontal split with its first pane hidden and a 240px explicit width on each pane. Migration correctly preserves the visible second pane's 240px width on load. Then call `showNode` on the first pane. At 800px with a 4px gutter, the old split would give the first pane 240px and the second 556px. The migrated strip gives each 240px and leaves 316px empty. Keeping the second size while the first is hidden is necessary here, but its priority must change when the first becomes visible.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "one-time sizing precedence depends on lifecycle at load",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    40,
+    43,
+    44,
+    45,
+    47
+   ],
+   "sources": {
+    "codex": [
+     35,
+     40,
+     43,
+     44,
+     45,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D88",
+   "claim": "Migration squeezes a legacy stack's preferred heights when they exceed the viewport",
+   "where": "src/snapshot/migrate/v5.ts:186 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a legacy vertical stack with two panes each preferring 300px, neither with a stored height or a minimum. In a 400px body with zero gaps the old stack lays out two 300px panes. The migrated strip lays out two 200px panes, because the migration takes strip's default squeeze mode. The legacy layout's requested heights should carry over.",
+   "size": "design",
+   "cause": "legacy preferred-height overflow mapped to strip squeeze",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36,
+    37,
+    44
+   ],
+   "sources": {
+    "codex": [
+     36,
+     37,
+     44
+    ]
+   },
+   "fix": [
+    "src/layout/strip/row.ts"
+   ]
+  },
+  {
+   "id": "D89",
+   "claim": "A migrated split with one fixed-size child no longer fills its container",
+   "where": "src/snapshot/migrate/v5.ts:247 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a legacy split with a single visible pane, a bare-leaf state, and placement.size.w = 180, such as a pane moved from a strip into an empty recursive split. In a 600px container, the legacy strategy placed its only leaf across all 600px. Migration keeps the 180px request and adds a share, but strip gives the pixel request priority, so the restored pane occupies 180px. The same regression applies to an uninitialized recursive split with one visible child.",
+   "size": "function",
+   "cause": "flat fallback carries pixel sizes the legacy leaf layout ignored",
+   "confidence": "sure",
+   "firstOccasion": 37,
+   "sightings": [
+    37
+   ],
+   "sources": {
+    "codex": [
+     37
+    ]
+   }
+  },
+  {
+   "id": "D90",
+   "claim": "Split migration moves a pinned pane that remains under its original parent",
+   "where": "src/snapshot/migrate/v5.ts:326 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Initialize a v4 split with child order [hidden, A, B] and pin visible A at index 1. The saved split tree contains A and B in that order because the hidden pane is absent from layout. Migration rebuilds the order as [A, B, hidden], preserving slots only for pins outside the tree. A still has the same parent and is now pinned at index 0. Keeping the hidden pane before A would preserve both A's held slot and the visible split order.",
+   "size": "function",
+   "cause": "surviving direct leaves are excluded from pin slot preservation",
+   "confidence": "sure",
+   "recurs": "D60",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    42
+   ],
+   "sources": {
+    "codex": [
+     38,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D91",
+   "claim": "A destroyed pane flattens surviving perpendicular splits during migration",
+   "where": "src/snapshot/migrate/v5.ts:250 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "In v4, save a horizontal split of A and a vertical branch whose children are the vertical split of B and C, and pane D. Send destroy directly to D's lifecycle before saving. The old serializer omits D's record but retains its order link and the split state. Parsing recognizes and removes the dangling order link, yet migration finds D in the tree and falls back to a single flat row. A and the vertical B/C split can still be rebuilt by dropping the known omitted leaf and collapsing its now unary branch.",
+   "fix": [
+    "src/snapshot/parse.ts"
+   ],
+   "size": "function",
+   "cause": "omitted child links are repaired without repairing legacy split state",
+   "confidence": "sure",
+   "firstOccasion": 38,
+   "sightings": [
+    38,
+    41
+   ],
+   "sources": {
+    "codex": [
+     38,
+     41
+    ]
+   }
+  },
+  {
+   "id": "D92",
+   "claim": "A departure hook that removes another root during in-place teardown can abort an otherwise valid restore",
+   "where": "src/snapshot/deserialize.ts:73 (hydrate)",
+   "severity": "medium",
+   "scenario": "The target has roots A and B in that order. A's attached strategy closes an auxiliary workspace B from its synchronous departure hook when A's child is destroyed, using the same nested store mutation allowed by the departure-hook tests. The restore then calls unregisterNode(B) on the captured ID, throws NodeNotFoundError, and rolls back the load. Removing B already satisfied that part of the wipe.",
+   "size": "line",
+   "cause": "unregister uses a root ID captured before strategy hooks run",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D93",
+   "claim": "Unmounting a React preset at transaction.begin can strand its restored node",
+   "where": "src/snapshot/deserialize.ts:62 (hydrate)",
+   "severity": "medium",
+   "scenario": "Save a mounted JSX-owned panel, then restore it in place while a transaction.begin listener synchronously unmounts that panel, for example through React flushSync. Commit delivers transaction.begin before the queued restore observer adopts the replacement lifecycle. The preset cleanup unsubscribes that observer and compares the restored record to the old lifecycle, so it skips unregistering the panel. The restored panel remains in the store after its owning JSX is gone.",
+   "fix": [
+    "src/store/transaction.ts",
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "restore ownership handoff runs after the first public transaction listener",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39
+   ],
+   "sources": {
+    "codex": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "D94",
+   "claim": "Restoring a wide container repeatedly copies its entire child order",
+   "where": "src/snapshot/build-node.ts:76 (registerSnapshotTree)",
+   "severity": "medium",
+   "scenario": "Load a saved justified gallery with 20,000 photos under one parent. The walk registers each photo independently, and each registration appends by copying the parent's accumulated child order. That copies roughly 200 million child references on the calling thread before the gallery can render. Fresh hydrate, in-place hydrate, and graft share this path. The saved order is already available and could be installed in bulk.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/store.ts",
+    "src/store/move/order.ts"
+   ],
+   "size": "design",
+   "cause": "per-child immutable appends during bulk registration",
+   "confidence": "sure",
+   "firstOccasion": 39,
+   "sightings": [
+    39,
+    42
+   ],
+   "sources": {
+    "codex": [
+     39,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D95",
+   "claim": "Showing a pane before saving a legacy split can erase its existing nested layout on migration",
+   "where": "src/snapshot/migrate/v5.ts:115 (childrenOutsideTree)",
+   "severity": "medium",
+   "scenario": "In v4, arrange a split with A beside a vertical B/C pair while D is hidden, then show D and save without dragging a gutter again. The old ContainerHost continues using the persisted tree, which still names A, B and C. Migration sees visible D outside that tree and flattens all four into one row, losing the vertical B/C pair. The saved branches can still be rebuilt while keeping D as an extra child, as migration already does if D stays hidden through the save.",
+   "size": "function",
+   "cause": "visible children omitted from saved state invalidate otherwise coherent branches",
+   "confidence": "sure",
+   "recurs": "D16",
+   "firstOccasion": 40,
+   "sightings": [
+    40
+   ],
+   "sources": {
+    "codex": [
+     40
+    ]
+   }
+  },
+  {
+   "id": "D96",
+   "claim": "A hidden pane expands a migrated strict split's drop capacity, so it accepts extra panes",
+   "where": "src/snapshot/migrate/v5.ts:257 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "A legacy recursive:false split has two visible panes in its saved tree and a third registered pane that was hidden when the tree was built. Migration sets maxItems to 3. The drag engine passes visible prospective items to strip, so it accepts an external pane as the third visible pane. The legacy drag controller counted every non-destroyed child and the strict strategy rejected that drop. The larger render capacity lets the saved hidden pane be shown later, but should not admit a new pane into the already full pair.",
+   "fix": [
+    "src/layout/strip/strategy.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "design",
+   "cause": "one capacity controls both rendering saved panes and admitting new panes",
+   "confidence": "sure",
+   "recurs": "D46",
+   "firstOccasion": 42,
+   "sightings": [
+    42
+   ],
+   "sources": {
+    "codex": [
+     42
+    ]
+   }
+  },
+  {
+   "id": "D97",
+   "claim": "Repeated restores retain every intermediate lifecycle identity while a JSX binding stays mounted",
+   "where": "src/snapshot/deserialize.ts:79 (hydrate)",
+   "severity": "medium",
+   "scenario": "Keep a declarative Panel mounted and repeatedly undo and redo snapshots that contain it. The binding keeps its original lifecycle in mountedLifecycle.current. Each restore adds an old-to-new WeakMap entry whose value strongly holds the next key, so holding the original lifecycle retains the full chain, and followsSnapshotRestore walks the whole chain on each ownership check. Retained identities and check time grow with the number of restores instead of staying bounded per binding.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "strong values form a forward chain from a retained key",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    44,
+    45,
+    46,
+    47
+   ],
+   "sources": {
+    "codex": [
+     43,
+     44,
+     45,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Split migration can erase a broken parent-child link before validation runs",
+   "where": "src/snapshot/migrate/v5.ts:248 (migrateToV5)",
+   "severity": "low",
+   "scenario": "A hand-edited v4 snapshot moves pane C to another root by updating C's membership and adding it to that root's order, but leaves C in the original split's order. If A and B still form a usable split tree, migration drops C from savedChildren and writes a new order containing just A and B. Validation accepts the snapshot even though its saved parent-child links disagreed. The stale strategy-state reference can be pruned independently of validating the actual childOrder.",
+   "fix": [
+    "src/snapshot/parse.ts",
+    "src/snapshot/validate.ts"
+   ],
+   "size": "function",
+   "cause": "migration filters inconsistent structural links before validation",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "In-place hydration copies the shrinking root list once per old root, so teardown cost grows quadratically",
+   "where": "src/snapshot/deserialize.ts:70 (hydrate)",
+   "severity": "low",
+   "scenario": "Replace a store containing thousands of independently registered root panes, as when loading a different saved workspace into an existing store. The teardown repeatedly removes the first root, and each unregister copies the entire remaining root list. A full replacement does quadratic array work before installing even an empty snapshot, so load time grows disproportionately with the size of the old workspace.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "bulk teardown uses one immutable root-order edit per root",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A damaged v6 save is accepted on parse and can replace the live layout with a silently shortened tree",
+   "where": "src/snapshot/parse.ts:70 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "An app removes a retired panel's record from a persisted v6 save and misses the ID in its parent's childOrder. The documented missing-child check should reject the save and preserve the live store. The parser instead treats the absent record as an omission from an old serializer, deletes the evidence before validation, and allows in-place hydrate to replace the store. A missing root similarly bypasses missing-root. The legacy repair is needed for released saves that omitted destroyed nodes, whereas serialize at v6 already filters those links.",
+   "size": "line",
+   "cause": "legacy missing-link repair applied to v6",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Restoring a preset after one snapshot omits it leaves the restored node orphaned from its still-mounted React owner",
+   "where": "src/snapshot/deserialize.ts:58 (hydrate)",
+   "severity": "medium",
+   "scenario": "Save a store containing a mounted declarative Panel. In one React act, restore a snapshot without that panel and then restore the original snapshot, keeping the same Panel mounted throughout. The second hydrate finds no previous lifecycle for the panel ID, so followsSnapshotRestore cannot connect the saved replacement to the mounted binding. The restored node stops following the panel's props and survives when the Panel unmounts.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "restore lineage requires the node to exist in every intermediate snapshot",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    46
+   ],
+   "sources": {
+    "codex": [
+     45,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A fixed-height legacy stack with a default pane size leaves unused space after migration",
+   "where": "src/snapshot/migrate/v5.ts:219 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Load an old vertical stack saved with fill: false, defaultItemSize: 80, a 100px placement.size.h on its first pane, and a second pane without sizing hints. In a 500px viewport with no gap, the old stack's explicit-size branch gave the second pane the remaining 400px. The migrated strip's unhinted sizing uses defaultItemSize for that pane even beside stored pixels, giving it 80px and leaving 320px empty.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "the old default size policy applied only in the absence of explicit pane heights",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "A strict split with no saved tree shrinks its only visible pane on migration",
+   "where": "src/snapshot/migrate/v5.ts:119 (resolveSplitTree)",
+   "severity": "medium",
+   "scenario": "Save a v4 horizontal split configured with `recursive: false`, with a visible 180px pane, its sibling hidden, and no `container.state` because no gutter has been dragged. The old host lazily builds a one-leaf tree from the visible pane and the leaf fills the viewport. Migration skips lazy tree construction for strict mode, so its single-leaf sizing correction never runs and the resulting strip leaves the pane at 180px in a 600px viewport.",
+   "size": "function",
+   "cause": "strict admission flag also suppresses lazy layout",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Version 2 saves can keep split strategy IDs that the current library no longer provides after migration",
+   "where": "src/snapshot/migrate/v5.ts:228 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Load a version 2 save from the code before e92876a6e. That revision's snapshot test serializes a zone with strategyId 'binarySplit' and ratio state, and its RecursiveSplit story creates 'recursiveSplit' with a saved tree. The v2 serializer writes those IDs verbatim. Hydrate accepts the save but leaves either obsolete ID untouched, so a current registry cannot lay out its children. Both historical split IDs need migration to a supported strategy.",
+   "size": "function",
+   "cause": "split migration recognizes only the final legacy strategy ID",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "core.split-snapshot",
+  "commit": "47810625ac05fef20515efa92473d53c0495aa56",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.3423892,
+    "minutes": 2.6551,
+    "at": "2026-12-14T01:43:11.051Z",
+    "findings": 15
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5611520000000001,
+    "minutes": 3.11415,
+    "at": "2026-12-14T01:46:17.986Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 19
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.5830566,
+    "minutes": 2.9727833333333336,
+    "at": "2026-12-14T01:49:16.475Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 19
+   }
+  ],
+  "after": 3,
+  "lines": 1531
+ },
+ "lines": 876,
+ "spotFixes": [
+  {
+   "id": "D1",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "changed": true
+  },
+  {
+   "id": "D2",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "changed": false
+  },
+  {
+   "id": "D7",
+   "run": null,
+   "verdict": "fixed",
+   "after": 5,
+   "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "changed": false
+  },
+  {
+   "id": "D12",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 5,
+   "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "to": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "changed": false
+  },
+  {
+   "id": "D26",
+   "run": null,
+   "verdict": "fixed",
+   "after": 10,
+   "from": "5f76fb389d0dbf61f9d79b3983a3b3414a47d3c0",
+   "to": "4268240484e811dd1b3b17ad52e93eecbb96d41e",
+   "changed": false
+  },
+  {
+   "id": "D41",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "e997b7d33e73f081085857de8967f128b8b1cc04",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D42",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D43",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D45",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "changed": false
+  },
+  {
+   "id": "D33",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 19,
+   "from": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
+   "to": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
+   "changed": false
+  },
+  {
+   "id": "D58",
+   "run": null,
+   "verdict": "filed",
+   "after": 23,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "changed": false
+  },
+  {
+   "id": "D63",
+   "run": null,
+   "verdict": "fixed",
+   "after": 27,
+   "from": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "to": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "changed": false
+  },
+  {
+   "id": "D97",
+   "run": null,
+   "verdict": "fixed",
+   "after": 47,
+   "from": "fa44ba2aee489702bbf609249e494fc4b60fdf14",
+   "to": "fa44ba2aee489702bbf609249e494fc4b60fdf14",
+   "changed": false
+  }
+ ],
+ "reviewAt": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+ "fixMoves": [
+  {
+   "run": 176,
+   "after": 5,
+   "from": "6dba6eaf3741b8d51f69d5a189585f6681ac1bb8",
+   "to": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+   "changed": true
+  },
+  {
+   "run": 184,
+   "after": 5,
+   "from": "137c2e9b8c658195a6a74478f20cc4ee1226da84",
+   "to": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "changed": true
+  },
+  {
+   "run": 201,
+   "after": 10,
+   "from": "d6e4314b901005b4c98b65dd62b2a56099a75c8f",
+   "to": "5f76fb389d0dbf61f9d79b3983a3b3414a47d3c0",
+   "changed": true
+  },
+  {
+   "run": 205,
+   "after": 10,
+   "from": "4268240484e811dd1b3b17ad52e93eecbb96d41e",
+   "to": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "changed": true
+  },
+  {
+   "run": 251,
+   "after": 15,
+   "from": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "to": "e997b7d33e73f081085857de8967f128b8b1cc04",
+   "changed": true
+  },
+  {
+   "run": 284,
+   "after": 19,
+   "from": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
+   "to": "be6a900317e18014e23aa0749687eafb12c48838",
+   "changed": true
+  },
+  {
+   "run": 294,
+   "after": 19,
+   "from": "be6a900317e18014e23aa0749687eafb12c48838",
+   "to": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "changed": true
+  },
+  {
+   "run": 312,
+   "after": 27,
+   "from": "5fe5fb69c17dd3be193844942ead62d1a5e5d7e1",
+   "to": "6f337b8b73b5f73ee82cc8d097b957d61625dd88",
+   "changed": true
+  },
+  {
+   "run": 361,
+   "after": 30,
+   "from": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "changed": true
+  },
+  {
+   "run": 499,
+   "after": 42,
+   "from": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
+   "to": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
+   "changed": true
+  },
+  {
+   "run": 653,
+   "after": 47,
+   "from": "8d13fcba8f99e4ba6c30955af5aade8162c16d50",
+   "to": "fa44ba2aee489702bbf609249e494fc4b60fdf14",
+   "changed": true
+  },
+  {
+   "run": 667,
+   "after": 47,
+   "from": "fa44ba2aee489702bbf609249e494fc4b60fdf14",
+   "to": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "changed": false
+  }
+ ],
+ "drifts": [
+  {
+   "after": 10,
+   "from": "13aa00dc29b51623b19449b4c83694dfaf01e768",
+   "to": "9b58b0c4df58d8408d0b24aa235c1715a3a5a9f2",
+   "kept": 1
+  },
+  {
+   "after": 15,
+   "from": "764ce4c981f7d2429df51704984ba90c8f9a282e",
+   "to": "8cae7ddbe085abc343b3e041a05adb83f726ab57",
+   "kept": 0.959
+  },
+  {
+   "after": 19,
+   "from": "a17362a49572480ca1bbca45033dcb8ff595f7f1",
+   "to": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "kept": 1
+  },
+  {
+   "after": 23,
+   "from": "d676a19f9bb5396244df931519bdbc78ab178dda",
+   "to": "5fe5fb69c17dd3be193844942ead62d1a5e5d7e1",
+   "kept": 0.963,
+   "gained": 1
+  },
+  {
+   "after": 27,
+   "from": "9e756f2a0e1d1bf53821c0faad0dfe85fa11e102",
+   "to": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
+   "kept": 1
+  },
+  {
+   "after": 30,
+   "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
+   "to": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
+   "kept": 1
+  },
+  {
+   "after": 42,
+   "from": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
+   "to": "8d13fcba8f99e4ba6c30955af5aade8162c16d50",
+   "kept": 1
+  }
+ ]
+}

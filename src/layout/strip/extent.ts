@@ -124,7 +124,9 @@ export function effectiveMinAxis(item: LayoutItem, axis: 'x' | 'y'): number {
   const held = collapseOf(item);
   if (held !== undefined) return held;
   const m = item.hints?.minSize;
-  return sane(axis === 'x' ? m?.w : m?.h, item, 'minSize') ?? 0;
+  const intrinsic = sane(axis === 'x' ? m?.w : m?.h, item, 'minSize') ?? 0;
+  const slot = sane(placementOf(item).minMain, item, 'placement.minMain');
+  return slot === undefined ? intrinsic : Math.max(slot, intrinsic);
 }
 
 export function effectiveMaxAxis(item: LayoutItem, axis: 'x' | 'y'): number | undefined {

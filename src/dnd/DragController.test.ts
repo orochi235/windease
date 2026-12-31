@@ -191,6 +191,44 @@ describe('DragController', () => {
     expect(store.getParent(asNodeId('p'))?.id).toBe(innerId);
   });
 
+  it('schedules drag frames in the window that started the drag', () => {
+    const request = vi.fn(() => 1);
+    const cancel = vi.fn();
+    const targetWindow = Object.assign(new EventTarget(), {
+      requestAnimationFrame: request,
+      cancelAnimationFrame: cancel,
+    }) as unknown as Window;
+    const controller = new DragController(buildStore());
+    expect(controller.tryBegin(asNodeId('p'), { targetWindow })).toBe(true);
+    controller.updateHoverByPoint(50, 50);
+    expect(request).toHaveBeenCalledTimes(2);
+    controller.cancel();
+    expect(cancel).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the visible mirror when an ancestor hides the newer drop registration', () => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const destination = asNodeId('z2');
+    const ancestor = makeFakeElement(0, 0, 100, 100);
+    const hidden = Object.assign(makeFakeElement(200, 0, 0, 0), { parentElement: ancestor });
+    const document = {
+      defaultView: {
+        getComputedStyle: (element: Element) => ({
+          display: element === ancestor ? 'none' : 'block',
+          visibility: 'visible',
+        }),
+      },
+    };
+    Object.assign(ancestor, { ownerDocument: document });
+    Object.assign(hidden, { ownerDocument: document });
+    controller.registerDropTarget(destination, makeFakeElement(0, 0, 100, 100));
+    controller.registerDropTarget(destination, hidden);
+    expect(controller.tryBegin(asNodeId('p'))).toBe(true);
+    controller.drop({ x: 50, y: 50 });
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe(destination);
+  });
+
   it('ignores foreign targets during a drag in the default window', () => {
     const local = {};
     vi.stubGlobal('window', Object.assign(new EventTarget(), { document: local }));
@@ -755,6 +793,28 @@ describe('DragController', () => {
       [root, true],
       [root, false],
     ]);
+  });
+
+  it('replays each shadow attachment once when replay replaces the drag', () => {
+    const controller = new DragController(buildStore());
+    const root = Object.assign(new EventTarget(), { host: makeFakeElement(0, 0, 100, 100) });
+    const source = Object.assign(makeFakeElement(0, 0, 100, 100), { getRootNode: () => root });
+    const begin = () => controller.tryBegin(asNodeId('p'), { [pointerDragSource]: source });
+    expect(begin()).toBe(true);
+    let replaced = false;
+    const seen = vi.fn((_root: ShadowRoot, present: boolean) => {
+      if (!present || replaced) return;
+      replaced = true;
+      controller.cancel();
+      expect(begin()).toBe(true);
+    });
+    controller.watchDragShadows(seen);
+    expect(seen.mock.calls).toEqual([
+      [root, true],
+      [root, false],
+      [root, true],
+    ]);
+    controller.cancel();
   });
 
   it('reports a shadow root only while a registered target or scroller uses the root', () => {
@@ -2166,3 +2226,57 @@ function makeFakeElement(x: number, y: number, w: number, h: number): Element {
     parentElement: null,
   } as unknown as Element;
 }
+
+it('keeps nested drop targets with the moving view even when their parent has a portal', () => {
+  const store = buildStore();
+  const outer = asNodeId('z2');
+  const middle = asNodeId('middle');
+  const originalChild = asNodeId('original-child');
+  const portalChild = asNodeId('portal-child');
+  for (const [id, parentId] of [
+    [middle, outer],
+    [originalChild, middle],
+    [portalChild, middle],
+  ] as const) {
+    store.registerNode(
+      createNode({ id, parentId, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(id);
+  }
+  store.showNode(outer);
+  const document = {
+    defaultView: { getComputedStyle: () => ({ position: 'static', overflow: 'visible' }) },
+  };
+  const view = (y: number, parentElement: Element | null = null) =>
+    Object.assign(makeFakeElement(0, y, 100, 50), { parentElement, ownerDocument: document });
+  const outerView = view(0);
+  const originalView = view(100, outerView);
+  const portalView = view(300);
+  const controller = new DragController(store);
+  controller.registerDropTarget(outer, outerView, {
+    childPoints:
+      () =>
+      (_, { x, y }) =>
+        onScreen({ x, y: y + 100 }),
+  });
+  controller.registerDropTarget(middle, originalView, {
+    childPoints:
+      () =>
+      (_, { x, y }) =>
+        onScreen({ x, y: y + 30 }),
+  });
+  const removePortal = controller.registerDropTarget(middle, portalView);
+  controller.registerDropTarget(originalChild, view(130, originalView));
+  controller.registerDropTarget(portalChild, view(300, portalView));
+  const dropAt = (y: number) => {
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 50, y });
+    const parent = store.truth.getParent(asNodeId('p'))?.id;
+    store.moveNode(asNodeId('p'), asNodeId('z1'));
+    return parent;
+  };
+  expect(dropAt(20)).toBe(originalChild);
+  expect(dropAt(320)).toBe(portalChild);
+  removePortal();
+  expect(dropAt(20)).toBe(originalChild);
+});

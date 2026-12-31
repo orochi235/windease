@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { ChildSort } from '../../child-sort.js';
-import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { DropIntent } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
+import type { AcceptPolicy } from '../../drag-engine/index.js';
 import type { ChildOrderCommit, FitMode, NodeId, View } from '../../index.js';
 import type { ElementInput } from '../../view-dom.js';
 import type { AffordanceRenderer } from '../affordances.js';
@@ -24,13 +24,13 @@ export type OverlayRenderer = (ctx: OverlayContext) => ReactNode;
 interface ContainerBoxProps {
   /** The container node whose children to render. */
   parentId: NodeId;
-  /** Fixed viewport; omit to auto-measure via ResizeObserver. */
-  viewport?: { w: number; h: number };
   className?: string;
   style?: CSSProperties;
 }
 
 export interface StoreContainerProps extends ContainerBoxProps {
+  /** Fixed viewport. Omit to auto-measure via ResizeObserver. */
+  viewport?: { w: number; h: number };
   /** A `(args) => ReactNode` handler, or a role-keyed map (see `Chrome`). */
   chrome?: Chrome;
   children?: never;
@@ -211,6 +211,8 @@ export interface StoreContainerProps extends ContainerBoxProps {
 }
 
 export type DeclarativeContainerProps = ContainerBoxProps & {
+  /** Fixed CSS size. Omit to fill the parent. This form measures and publishes no viewport. */
+  viewport?: { w: number; h: number };
   /** Renders a declarative tree of Panel and Zone presets under parentId. */
   children: Exclude<ReactNode, undefined>;
   /**
@@ -221,10 +223,21 @@ export type DeclarativeContainerProps = ContainerBoxProps & {
    */
   sort?: ChildSort;
 } & {
-  [K in Exclude<keyof StoreContainerProps, keyof ContainerBoxProps | 'children' | 'sort'>]?: never;
+  [K in Exclude<
+    keyof StoreContainerProps,
+    keyof ContainerBoxProps | 'children' | 'sort' | 'viewport'
+  >]?: never;
 };
 
-/** Props for {@link Container}. */
+/**
+ * Props for {@link Container}.
+ *
+ * In the store-driven form, `viewport` fixes the layout size. With no
+ * viewport, the container measures its box with ResizeObserver.
+ *
+ * In the declarative children form, `viewport` fixes the CSS size. Without
+ * it, the box fills its parent. This form measures and publishes no viewport.
+ */
 export type ContainerProps = StoreContainerProps | DeclarativeContainerProps;
 
 export const CONTAINER_BASE: CSSProperties = { position: 'relative' };

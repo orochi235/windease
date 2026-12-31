@@ -216,7 +216,14 @@ test('resolves moved and composed CSS in the authored box scope', async ({ page 
   await expect(frame('font-margin')).toHaveCSS('margin-left', '52px');
   await expect(box('origin')).toHaveCSS('transform-origin', '400px 100px');
   await expect(box('origin')).not.toHaveCSS('transform', 'none');
-  await expect(box('no-transform')).toHaveCSS('transform', 'matrix(2, 0, 0, 2, 0, 0)');
+  const drawn = await box('no-transform').evaluate((el) => {
+    const css = getComputedStyle(el);
+    const [x = 0, y = 0] = css.transformOrigin.split(' ').map(Number.parseFloat);
+    const matrix = new DOMMatrixReadOnly(css.transform);
+    const topLeft = matrix.transformPoint(new DOMPoint(-x, -y));
+    return { scale: matrix.a, left: topLeft.x + x, top: topLeft.y + y };
+  });
+  expect(drawn).toEqual({ scale: 2, left: 0, top: 0 });
 });
 
 test('resolves fitted font lengths and interaction state in the box scope', async ({ page }) => {
@@ -249,6 +256,31 @@ test('resolves fitted font lengths and interaction state in the box scope', asyn
   await expect(frame).toHaveCSS('left', '12px');
 });
 
+test('moves fitted font-relative spacing throughout a font transition', async ({ page }) => {
+  await page.goto('/?story=desktop--scoped-fit-styles');
+  const box = page.locator('[data-node-container="font-margin"]');
+  await expect(box.locator('..')).toHaveCSS('margin-left', '52px', { timeout: 25_000 });
+  const offsets = await box.evaluate(async (el) => {
+    const box = el as HTMLElement;
+    const frame = box.parentElement!;
+    const rules = document.createElement('style');
+    rules.textContent =
+      '.font-transition { transition: font-size 500ms linear; } .font-transition.grow-font { font-size: 36px !important; }';
+    document.head.append(rules);
+    box.classList.add('font-transition');
+    getComputedStyle(box).fontSize;
+    box.classList.add('grow-font');
+    const offsets: number[] = [];
+    while (offsets.length < 5) {
+      await new Promise((resolve) => setTimeout(resolve, 55));
+      offsets.push(Number.parseFloat(getComputedStyle(frame).marginLeft));
+    }
+    return offsets;
+  });
+  expect(offsets.at(-1)!).toBeGreaterThan(offsets[0]! + 5);
+  await expect(box.locator('..')).toHaveCSS('margin-left', '76px');
+});
+
 test('hides and restores a fitted frame across a display media query', async ({ page }) => {
   await page.goto('/?story=desktop--scoped-fit-styles');
   const box = page.locator('[data-node-container="font-margin"]');
@@ -277,6 +309,81 @@ test('lets class margins override overflow compensation and beats a universal re
   await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(0);
   await scroller.evaluate((el) => el.classList.remove('cascade-flush'));
   await expect(box).toHaveCSS('margin-left', '80px');
+});
+
+test('owns overflow margins before the baseline arrives in a shadow root', async ({ page }) => {
+  await page.goto('/?story=desktop--overflow-cascade&shadow');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  const scroll = () => scroller.evaluate((el) => el.scrollLeft);
+  await expect(box).toHaveCSS('margin-left', '80px', { timeout: 25_000 });
+  await expect.poll(scroll).toBe(80);
+  await scroller.evaluate((el) => el.classList.add('cascade-flush'));
+  await expect(box).toHaveCSS('margin-left', '0px');
+  await expect.poll(scroll).toBe(0);
+  await scroller.evaluate((el) => el.classList.remove('cascade-flush'));
+  await expect.poll(scroll).toBe(80);
+
+  await box.evaluate((el) => {
+    const baseline = document.createElement('style');
+    baseline.textContent =
+      'div:where([data-windease-overflow-left]) { --windease-overflow-rule: var(--windease-overflow-token); margin-left: var(--windease-overflow-left); }';
+    (el.getRootNode() as ShadowRoot).append(baseline);
+  });
+  await expect(box).toHaveCSS('margin-left', '80px');
+  await expect.poll(scroll).toBe(80);
+
+  await box.evaluate((el) => el.classList.add('cascade-all'));
+  await expect(box).toHaveCSS('transition-duration', '20s');
+  await page.getByRole('button', { name: 'Shrink leading overflow' }).click();
+  await expect(box).toHaveCSS('margin-left', '40px');
+  await expect.poll(scroll).toBe(40);
+});
+
+test('reserves leading scroll room in the drawn box coordinates', async ({ page }) => {
+  await page.goto('/?story=desktop--overflow-cascade');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  const scroll = () => scroller.evaluate((el) => el.scrollLeft);
+  await expect(box).toHaveCSS('margin-left', '80px', { timeout: 25_000 });
+  await page.addStyleTag({
+    content: `.cascade-scale { scale: 2; transform-origin: 0 0; }
+    .cascade-rotate { rotate: 90deg; transform-origin: 0 0; }
+    .cascade-zoom { zoom: 2; }`,
+  });
+  await box.evaluate((el) => el.classList.add('cascade-scale'));
+  await expect(box).toHaveCSS('margin-left', '160px');
+  await expect.poll(scroll).toBe(160);
+  await box.evaluate((el) => el.classList.replace('cascade-scale', 'cascade-rotate'));
+  await expect(box).toHaveCSS('margin-left', '100px');
+  await expect(box).toHaveCSS('margin-top', '80px');
+  await box.evaluate((el) => el.classList.replace('cascade-rotate', 'cascade-zoom'));
+  await expect(box).toHaveCSS('margin-left', '80px');
+  await expect.poll(scroll).toBe(160);
+  // The browser cuts the scroll short as the zoom goes, before the margin follows.
+  await box.evaluate((el) => el.classList.remove('cascade-zoom'));
+  await expect.poll(() => scroller.evaluate((el) => el.scrollWidth)).toBe(280);
+  await box.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect.poll(scroll).toBe(80);
+});
+
+test('compensates Panel overflow as a logical margin token is removed and restored', async ({
+  page,
+}) => {
+  await page.goto('/?story=desktop--panel-overflow-scope');
+  const box = page.locator('[data-node="panel-desktop"]');
+  const scroller = page.getByTestId('panel-scroller');
+  const toggle = page.getByRole('button', { name: 'Toggle margin token' });
+  const scroll = () => scroller.evaluate((el) => el.scrollLeft);
+  await expect(box).toHaveCSS('margin-left', '0px', { timeout: 25_000 });
+  await toggle.click();
+  await expect(box).toHaveCSS('margin-left', '80px');
+  await expect.poll(scroll).toBe(80);
+  await toggle.click();
+  await expect(box).toHaveCSS('margin-left', '0px');
+  await expect.poll(scroll).toBe(0);
 });
 
 test('keeps an authored margin equal to the overflow extent visible', async ({ page }) => {
@@ -346,3 +453,51 @@ test('keeps an opacity transition running during overflow style refresh', async 
   });
   expect(await opacityRunning()).toBe(true);
 });
+
+for (const preset of [false, true]) {
+  for (const fitted of [false, true]) {
+    test(`composes authored transforms with a ${fitted ? 'fitted' : 'viewed'} ${preset ? 'Zone' : 'Container'}`, async ({
+      page,
+    }) => {
+      await page.goto('/?story=desktop--view-cascade');
+      const box = (mode: string) =>
+        page.locator(
+          `[data-node-container="cascade-view-${mode}-${fitted ? 'fit' : 'view'}${preset ? '-zone' : ''}"]`,
+        );
+      const shape = (target: ReturnType<typeof box>) =>
+        target.evaluate((el) => {
+          const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+          return {
+            scale: Math.hypot(matrix.a, matrix.b),
+            turn: Math.atan2(matrix.b, matrix.a),
+            y: matrix.f,
+          };
+        });
+      await expect(box('animation')).toBeAttached({ timeout: 25_000 });
+      await expect.poll(async () => (await shape(box('animation'))).scale).toBeCloseTo(2);
+      expect((await shape(box('animation'))).y).toBeGreaterThan(0);
+      await expect.poll(async () => (await shape(box('important'))).scale).toBeCloseTo(2);
+      expect((await shape(box('important'))).turn).toBeCloseTo(Math.PI / 18);
+      await expect.poll(async () => (await shape(box('inherit'))).scale).toBeCloseTo(2);
+      expect(
+        (await shape(fitted ? box('inherit').locator('..') : box('inherit'))).turn,
+      ).toBeCloseTo(Math.PI / 18);
+      const transition = box('transition');
+      await expect.poll(async () => (await shape(transition)).scale).toBeCloseTo(1.5);
+      const intermediate = await transition.evaluate(async (el) => {
+        Array.from(document.querySelectorAll('button'))
+          .find((button) => button.textContent === 'Increase view scale')!
+          .click();
+        for (let i = 0; i < 16; i++) {
+          await new Promise(requestAnimationFrame);
+          const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+          const scale = Math.hypot(matrix.a, matrix.b);
+          if (scale > 1.55 && scale < 1.95) return scale;
+        }
+        return null;
+      });
+      expect(intermediate).not.toBeNull();
+      await expect.poll(async () => (await shape(transition)).scale).toBeCloseTo(2);
+    });
+  }
+}

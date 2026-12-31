@@ -13,12 +13,15 @@ import { readDropConfig } from '../../container-config.js';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { raiseModeFor } from '../../focus/arrangement.js';
 import { accessibleName, drawnSize, type NodeId, type PlacedRect, stuckRect } from '../../index.js';
+import { DESKTOP_MINIMIZE_PREFIX } from '../../layout/desktop-controls.js';
 import { placedPaint } from '../../paint-rank.js';
 import { declaresNoStrategy } from '../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
 import { AffordanceLayer } from '../affordances.js';
 import { registerContainerControls } from '../container-controls.js';
+import { useEffectiveFit } from '../container-layout/binding.js';
 import { useScopedStyles } from '../container-layout/scoped-styles.js';
+import { useViewEffect } from '../container-layout/view-effect.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
 import { splitPreviewPane, splitPreviewStyle, useDropPreview } from '../dnd/useDropPreview.js';
 import { useReorderSources } from '../dnd/useReorderSources.js';
@@ -79,6 +82,31 @@ function overlayMarkers(box: Element): ReadonlySet<NodeId> {
   for (const { id, element } of childElementsForContainer(box))
     if (!element.hasAttribute('data-preview-source')) ids.add(id as NodeId);
   return ids;
+}
+
+function OverlaySplitShade({
+  box,
+  id,
+  ontoId,
+  style,
+}: {
+  box: HTMLDivElement | null;
+  id: NodeId;
+  ontoId: NodeId | undefined;
+  style: CSSProperties;
+}) {
+  const shade = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const view = box?.ownerDocument.defaultView;
+    if (!box || !view || !shade.current) return;
+    const panes = childElementsForContainer(box);
+    const marked = (id: NodeId | undefined) =>
+      panes.find((pane) => pane.id === id && !pane.element.hasAttribute('data-preview-source'));
+    const carrier = marked(id) ?? marked(ontoId);
+    const layer = carrier && view.getComputedStyle(carrier.element).zIndex;
+    shade.current.style.zIndex = layer && layer !== 'auto' ? layer : String(style.zIndex ?? 0);
+  });
+  return <div ref={shade} className="windease-split-preview" style={style} aria-hidden="true" />;
 }
 
 /** Keep the overlay subtree mounted when its caller supplies an inline renderer. */
@@ -149,7 +177,7 @@ export function StoreContainer({
     !hidden,
     ref,
   );
-  const effectiveFit = viewport ? fit : undefined;
+  const effectiveFit = useEffectiveFit(fit, viewport);
   useViewBinding(layout.setView, view, effectiveFit, frameRef, viewport);
   const zoomedScroll =
     scroller !== null &&
@@ -157,6 +185,7 @@ export function StoreContainer({
     (layout.mode === 'flow' || layout.viewport !== null) &&
     layout.view.scale < 1;
   // Before anything below measures where the box is drawn.
+  useViewEffect(ref, layout.view, style);
   useZoomedFootprint(ref, layout.view, zoomedScroll);
 
   const renderedPlacements = useMemo(() => {
@@ -193,37 +222,88 @@ export function StoreContainer({
     const drawn = new Set(chromeChildren);
     return children.filter((child) => !drawn.has(child)).map(({ id }) => id);
   }, [chrome, children, chromeChildren]);
+  const {
+    settleMs: effectiveSettleMs,
+    resizing,
+    draggingAffordanceId,
+    setDraggingAffordanceId,
+  } = useSettle(settleMs, layout.viewport);
   const markers = useRef(NO_MARKERS);
-  const syncMarkers = useRef<(() => void) | undefined>(undefined);
-  const bindMarkers = useCallback((box: Element) => {
-    const read = () => {
-      markers.current = overlayMarkers(box);
-    };
-    const Observer = box.ownerDocument.defaultView?.MutationObserver;
-    const observer = Observer && new Observer(read);
-    observer?.observe(box, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: [
-        'data-node',
-        'data-preview-source',
-        'data-node-container',
-        'data-node-container-root',
-      ],
+  const [controlMarkers, setControlMarkers] = useState(NO_MARKERS);
+  const trackControls = useRef(false);
+  const syncControlMarkers = useCallback(() => {
+    if (!trackControls.current) return;
+    const drawn = markers.current;
+    setControlMarkers((previous) => {
+      if (previous === drawn) return previous;
+      if (previous.size === drawn.size) {
+        for (const id of drawn) if (!previous.has(id)) return drawn;
+        return previous;
+      }
+      return drawn;
     });
-    read();
-    syncMarkers.current = () => {
-      if (!observer || observer.takeRecords().length) read();
-    };
-    return () => {
-      observer?.disconnect();
-      syncMarkers.current = undefined;
-      markers.current = NO_MARKERS;
-    };
   }, []);
+  useLayoutEffect(() => {
+    trackControls.current = !!affordances && !chrome && !layout.isPreview && !draggingAffordanceId;
+  }, [affordances, chrome, layout.isPreview, draggingAffordanceId]);
+  const baseMarkers = useRef(NO_MARKERS);
+  const targetMarkers = useRef(NO_MARKERS);
+  const markerPreview = useRef(layout.isPreview);
+  useLayoutEffect(() => {
+    markerPreview.current = layout.isPreview;
+  }, [layout.isPreview]);
+  const syncMarkers = useRef<(() => void) | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rebind when marker ownership changes.
+  const bindMarkers = useCallback(
+    (box: Element) => {
+      const read = () => {
+        markers.current = overlayMarkers(box);
+        if (markerPreview.current && baseMarkers.current.size > 0) {
+          const present = new Set(baseMarkers.current);
+          for (const id of markers.current) present.add(id);
+          targetMarkers.current = present;
+        } else {
+          if (!markerPreview.current) baseMarkers.current = markers.current;
+          targetMarkers.current = markers.current;
+        }
+        syncControlMarkers();
+      };
+      const Observer = box.ownerDocument.defaultView?.MutationObserver;
+      const observer = Observer && new Observer(read);
+      observer?.observe(box, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: [
+          'data-node',
+          'data-preview-source',
+          'data-node-container',
+          'data-node-container-root',
+        ],
+      });
+      read();
+      syncMarkers.current = () => {
+        if (!observer || observer.takeRecords().length) read();
+      };
+      return () => {
+        observer?.disconnect();
+        syncMarkers.current = undefined;
+        markers.current = NO_MARKERS;
+        baseMarkers.current = NO_MARKERS;
+        targetMarkers.current = NO_MARKERS;
+      };
+    },
+    [parentId, syncControlMarkers],
+  );
   useElementBinding(ref, !chrome && overlay ? bindMarkers : null);
-  useLayoutEffect(() => syncMarkers.current?.());
+  useLayoutEffect(() => {
+    syncMarkers.current?.();
+    if (!layout.isPreview) {
+      baseMarkers.current = markers.current;
+      targetMarkers.current = markers.current;
+    }
+    syncControlMarkers();
+  });
   const readOverlayMarkers = useCallback(() => markers.current, []);
   const geometryOwner = usePublishGeometry(
     parentId,
@@ -243,14 +323,14 @@ export function StoreContainer({
       (raises ? presetPlacedPaint(base.placements, children, base.affordances) : undefined) ??
       placedPaint(base.placements, base.affordances);
     const placements = new Map<NodeId, PlacedRect>();
-    const marked = chrome ? undefined : readOverlayMarkers();
+    const marked = chrome ? undefined : targetMarkers.current;
     for (const child of drawnChildren) {
       if (marked && !marked.has(child.id)) continue;
       const rect = base.placements.get(child.id);
       if (rect) placements.set(child.id, { ...rect, z: paint?.depths.get(child.id) ?? rect.z });
     }
     return { ...base, placements };
-  }, [chrome, drawnChildren, children, raises, readBaseLayout, readOverlayMarkers]);
+  }, [chrome, drawnChildren, children, raises, readBaseLayout]);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
@@ -262,8 +342,6 @@ export function StoreContainer({
     parentLayout.mode === 'placed',
     geometryOwner,
   );
-
-  useScrollOffset(scroller, layout.observeScroll);
 
   useEffect(() => {
     if (!active || !onChildOrderChange) return;
@@ -317,14 +395,10 @@ export function StoreContainer({
     ref,
     effectiveFit,
     scopedStyle,
+    true,
+    scroller,
   );
   const leadingOverflow = !viewport && !scroller ? overflowExtent : undefined;
-  const {
-    settleMs: effectiveSettleMs,
-    resizing,
-    draggingAffordanceId,
-    setDraggingAffordanceId,
-  } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
   const extent = viewport || scroller ? overflowExtent : undefined;
@@ -349,7 +423,9 @@ export function StoreContainer({
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
         ...viewedStyle(layout.view, scopedStyle, composedStyle),
       };
-  useOverflowOrigin(scroller, viewport || scroller ? overflowOrigin : undefined, style);
+  const scrollMargin = viewport || scroller ? overflowOrigin : undefined;
+  useOverflowOrigin(scroller, scrollMargin, style, ref);
+  useScrollOffset(scroller, layout.observeScroll, layout.setScrollOrigin, scrollMargin);
   const framed = (box: ReactNode) => (
     <div
       ref={frameRef}
@@ -494,8 +570,8 @@ export function StoreContainer({
               </Fragment>
             );
           })}
-        {chrome && ids.some((id) => id === shadedId) ? null : shade}
         {renderedOverlay}
+        {chrome && ids.some((id) => id === shadedId) ? null : shade}
       </>,
     );
   }
@@ -638,7 +714,14 @@ export function StoreContainer({
           renderedPlacements,
           paint,
           previewSourceId,
-          (id) => !chrome || live.has(id),
+          (id, handle) =>
+            chrome
+              ? live.has(id)
+              : controlMarkers.size === 0 ||
+                controlMarkers.has(id) ||
+                !layout.placements.has(id) ||
+                (handle.id.startsWith(DESKTOP_MINIMIZE_PREFIX) &&
+                  store.published.getNode(id)?.membership?.placement.minimized === true),
         )}
         dispatch={layout.dispatchAffordance}
         store={store}
@@ -659,13 +742,14 @@ export function StoreContainer({
       {renderedOverlay}
       {/* Over the pane it splits, which here is the overlay's to draw. */}
       {splitStyle && shadeId !== undefined && !paneCarriesShade ? (
-        <div
-          className="windease-split-preview"
+        <OverlaySplitShade
+          box={ref.current}
+          id={shadeId}
+          ontoId={ontoId}
           style={{
             ...splitStyle,
             zIndex: depthOf(shadeId, layout.placements.get(shadeId)?.z ?? 0),
           }}
-          aria-hidden="true"
         />
       ) : null}
     </>,

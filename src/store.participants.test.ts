@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { projectedDepartureState } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { LockedError } from './errors.js';
@@ -6,7 +7,7 @@ import { desktopStrategy } from './layout/desktop/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { Store } from './store/index.js';
-import { departStrategies } from './store/participants.js';
+import { projectedDepartures } from './store/participants.js';
 import { naturalSizeFromHosts } from './tear.js';
 import { recordEvents } from './test-utils/record-events.js';
 
@@ -152,7 +153,7 @@ describe('container hosts taking part in a move', () => {
     const depart = vi.fn(() => ({ held: [] }));
     host(store, FROM, holding({ depart }));
     store.setHints(FROM, { render: 'flow' });
-    expect(departStrategies(store, FROM)).toEqual([]);
+    expect([...projectedDepartures(store, FROM)]).toEqual([]);
 
     store.moveNode(PANE, TO);
     store.moveNodes([PEER], TO);
@@ -641,4 +642,46 @@ describe('container hosts taking part in a raise', () => {
     expect(positioned).toEqual([true]);
     host.destroy();
   });
+});
+
+it('projects departure using the same participating host as a committed move', () => {
+  const store = build();
+  const strategy = holding({ depart: (_id, _state, layout) => layout?.container.w });
+  const first = host(store, FROM, strategy);
+  const second = host(store, FROM, strategy);
+  first.setViewport({ w: 120, h: 100 });
+  second.setViewport({ w: 340, h: 100 });
+  const parent = store.truth.getNode(FROM)!;
+  expect(projectedDepartureState(store.truth, parent, parent.container?.state, PANE)).toBe(120);
+  store.moveNode(PANE, TO);
+  expect(store.truth.getNode(FROM)?.container?.state).toBe(120);
+  first.destroy();
+  second.destroy();
+});
+
+it('captures the live drag when projecting a departing pane', () => {
+  const dock = asNodeId('dock');
+  const store = new Store({
+    collapsePolicy: ({ id, drag }) => (id === dock ? { extent: drag ? 32 : 0 } : null),
+  });
+  store.registerNode(createNode({ id: FROM, container: { strategyId: 'holding', config: {} } }));
+  store.registerNode(createNode({ id: TO, container: { strategyId: 'holding', config: {} } }));
+  store.registerNode(
+    createNode({ id: dock, parentId: FROM, container: { strategyId: 'holding', config: {} } }),
+  );
+  store.registerNode(createNode({ id: PANE, parentId: FROM }));
+  store.showNode(dock);
+  store.showNode(PANE);
+  store.setContainerState(FROM, 0);
+  const strategy = holding({
+    depart: (_id, _state, layout) => layout?.items.find(({ id }) => id === dock)?.collapse?.extent,
+  });
+  const participant = host(store, FROM, strategy);
+  participant.setViewport({ w: 120, h: 100 });
+  participant.setDrag({ ids: [PANE], accepts: () => true });
+  const parent = store.truth.getNode(FROM)!;
+  expect(projectedDepartureState(store.truth, parent, parent.container?.state, PANE)).toBe(32);
+  store.moveNode(PANE, TO);
+  expect(store.truth.getNode(FROM)?.container?.state).toBe(32);
+  participant.destroy();
 });

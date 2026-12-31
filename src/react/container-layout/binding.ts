@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type RefObject,
   useCallback,
   useEffect,
@@ -185,6 +186,17 @@ export function useAttachedElement(
  * A layout effect, so the first paint is already at the fitted scale rather
  * than a frame at full size.
  */
+export function useEffectiveFit(
+  fit: FitMode | undefined,
+  viewport: { w: number; h: number } | undefined,
+): FitMode | undefined {
+  const hasViewport = viewport !== undefined;
+  useLayoutEffect(() => {
+    if (fit && !hasViewport) trace('layout', `fit="${fit}" ignored: no designed viewport to fit`);
+  }, [fit, hasViewport]);
+  return hasViewport ? fit : undefined;
+}
+
 export function useViewBinding(
   setView: (view: View) => void,
   view: View | undefined,
@@ -206,19 +218,13 @@ export function useViewBinding(
   );
   useElementBinding(frameRef, observeFrame);
   useLayoutEffect(() => {
-    if (fit) {
-      if (!observeFrame) {
-        trace('layout', `fit="${fit}" ignored: no designed viewport to fit`);
-        setView(IDENTITY_VIEW);
-      }
-      return;
-    }
+    if (observeFrame) return;
     setView(
       vx === undefined || vy === undefined || vs === undefined
         ? IDENTITY_VIEW
         : { x: vx, y: vy, scale: vs },
     );
-  }, [setView, fit, observeFrame, vx, vy, vs]);
+  }, [setView, observeFrame, vx, vy, vs]);
 }
 
 /**
@@ -228,6 +234,13 @@ export function useViewBinding(
 export function useScrollOffset(
   scrollRef: ElementInput | undefined,
   observeScroll: (el: Element) => () => void,
+  setOrigin?: (x: number, y: number) => void,
+  origin?: Pick<CSSProperties, 'marginLeft' | 'marginTop'>,
 ): void {
+  const x = typeof origin?.marginLeft === 'number' ? origin.marginLeft : 0;
+  const y = typeof origin?.marginTop === 'number' ? origin.marginTop : 0;
+  useLayoutEffect(() => {
+    setOrigin?.(x, y);
+  }, [setOrigin, x, y]);
   useElementBinding(scrollRef ?? null, observeScroll);
 }

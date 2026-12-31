@@ -1,9 +1,10 @@
 import { DuplicateNodeError, InvariantViolationError, NodeNotFoundError } from '../errors.js';
-import { arrangementOf } from '../focus/arrangement.js';
 import type { NodeId } from '../node.js';
 import type { SplitInput } from '../split-types.js';
 import type { Store } from '../store/index.js';
 import { createPane } from './group.js';
+import type { StrictView } from './limits.js';
+import { judgingView, splitArrangement } from './view.js';
 
 export type SplitMode = 'wrap' | 'flatten' | 'reconfigure';
 
@@ -25,13 +26,18 @@ function mintedIds(input: SplitInput, mode: SplitMode): NodeId[] {
   return [...group, ...input.newIds];
 }
 
-export function resolveMode(store: Store, id: NodeId, input: SplitInput): SplitMode {
+export function resolveMode(
+  store: Store,
+  id: NodeId,
+  input: SplitInput,
+  view: StrictView | undefined = judgingView(store, id, input.strict),
+): SplitMode {
   const node = store.truth.getNode(id);
   if (!node?.membership) return 'reconfigure';
   if (input.direction === 'x' || input.direction === 'y') {
     const { parentId } = node.membership;
     const parent = store.truth.getNode(parentId);
-    const row = parent && arrangementOf(store.truth, parent);
+    const row = parent && splitArrangement(store, parent, view);
     if (
       row?.arranges === 'row' &&
       (row.options.axis ?? 'x') === input.direction &&
@@ -48,7 +54,12 @@ export function resolveMode(store: Store, id: NodeId, input: SplitInput): SplitM
   return 'wrap';
 }
 
-export function validateSplit(store: Store, id: NodeId, input: SplitInput): SplitMode {
+export function validateSplit(
+  store: Store,
+  id: NodeId,
+  input: SplitInput,
+  view: StrictView | undefined = judgingView(store, id, input.strict),
+): SplitMode {
   const node = store.truth.getNode(id);
   if (!node) throw new NodeNotFoundError(id);
   if (node.lifecycle.state === 'destroyed') {
@@ -59,7 +70,7 @@ export function validateSplit(store: Store, id: NodeId, input: SplitInput): Spli
     );
   }
 
-  const mode = resolveMode(store, id, input);
+  const mode = resolveMode(store, id, input, view);
 
   const total = totalChildren(input);
   if (input.direction === 'both') {

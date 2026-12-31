@@ -1,0 +1,337 @@
+{
+ "run": 661,
+ "areas": [
+  {
+   "area": "focus_1",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "bfe0606e087a8adea8e5f3b88a4a979ce10e187a",
+     "defects": [
+      {
+       "id": "D214",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D213",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D212",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts",
+        "src/layout/desktop/layout.ts",
+        "src/layout/page/strategy.ts"
+       ]
+      },
+      {
+       "id": "D211",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D215",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D219",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D210",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D216",
+       "recurrent": false,
+       "files": [
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D218",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D214",
+       "verdict": "fixed",
+       "line": "[D214] Hide followed by close (scour) | fixed b74d15a61 | Resource-cost: Resolving a departed lifecycle under a different ID scans registered panes when the original ID no longer matches.",
+       "sha": "b74d15a61"
+      },
+      {
+       "id": "D213",
+       "verdict": "fixed",
+       "line": "[D213] Throwing scope query interrupts deferred moves (scour) | fixed c661df56e",
+       "sha": "c661df56e"
+      },
+      {
+       "id": "D212",
+       "verdict": "fixed",
+       "line": "[D212] Ancestor reorder announces out-of-scope focus (scour) | fixed c661df56e",
+       "sha": "c661df56e"
+      },
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "[D220] Discarded pagination probe changes icon stacking (scour) | fixed 03483b371 | Resource-cost: Results that shade minimized icons retain a map that grows with the number of nested desktops that shade icons.",
+       "sha": "03483b371"
+      },
+      {
+       "id": "D211",
+       "verdict": "fixed",
+       "line": "[D211] Bottom-mirrored desktop selects the wrong page (scour) | fixed 052b6387c",
+       "sha": "052b6387c"
+      },
+      {
+       "id": "D215",
+       "verdict": "fixed",
+       "line": "[D215] Right-mirrored desktop selects the wrong page (scour) | fixed 052b6387c",
+       "sha": "052b6387c"
+      },
+      {
+       "id": "D219",
+       "verdict": "fixed",
+       "line": "[D219] Stale cycling uses the wrong host (scour) | fixed c7f3f9c3a | Resource-cost: Stale keyboard cycling adds ancestor walks per candidate and a sort over measured leaves and fallback blocks.",
+       "sha": "c7f3f9c3a"
+      },
+      {
+       "id": "D210",
+       "verdict": "fixed",
+       "line": "[D210] A stale branch reorders current branches (scour) | fixed c7f3f9c3a | Resource-cost: Stale keyboard cycling adds ancestor walks per candidate and a sort over measured leaves and fallback blocks.",
+       "sha": "c7f3f9c3a"
+      },
+      {
+       "id": "D216",
+       "verdict": "fixed",
+       "line": "[D216] Reorder counts an explicitly unplaced peer (scour) | fixed df096edc8",
+       "sha": "df096edc8"
+      },
+      {
+       "id": "D218",
+       "verdict": "fixed",
+       "line": "[D218] Render-mode change overwrites the old arrangement (scour) | fixed dbadd60d2 | Resource-cost: Arrangement writes with focus can copy natural measurements before commit, growing with measured children and renderer count.",
+       "sha": "dbadd60d2"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour661-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 279,
+       "total": 279
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6862475,
+     "minutes": 10.08055
+    }
+   ]
+  },
+  {
+   "area": "focus_2",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "bfe0606e087a8adea8e5f3b88a4a979ce10e187a",
+     "defects": [
+      {
+       "id": "D141",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D137",
+       "recurrent": false,
+       "files": [
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D135",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D142",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts",
+        "src/focus/successor.ts",
+        "src/focus/revealed.ts"
+       ]
+      },
+      {
+       "id": "D138",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D136",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts",
+        "src/layout-node-adapter.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D141",
+       "verdict": "fixed",
+       "line": "[D141] Redraw replaces the old arrangement inputs (scour) | fixed dbadd60d2 | Resource-cost: Arrangement writes with focus can copy natural measurements before commit, growing with measured children and renderer count.",
+       "sha": "dbadd60d2"
+      },
+      {
+       "id": "D137",
+       "verdict": "fixed",
+       "line": "[D137] Reorder uses the current render mode for its old order (scour) | fixed dbadd60d2 | Resource-cost: Arrangement writes with focus can copy natural measurements before commit, growing with measured children and renderer count.",
+       "sha": "dbadd60d2"
+      },
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] Outgoing capture skips an unmeasured host (scour) | fixed dbadd60d2 | Resource-cost: Arrangement writes with focus can copy natural measurements before commit, growing with measured children and renderer count.",
+       "sha": "dbadd60d2"
+      },
+      {
+       "id": "D135",
+       "verdict": "fixed",
+       "line": "[D135] Outgoing capture suppresses initial layout state (scour) | fixed dbadd60d2 | Resource-cost: Arrangement writes with focus can copy natural measurements before commit, growing with measured children and renderer count.",
+       "sha": "dbadd60d2"
+      },
+      {
+       "id": "D142",
+       "verdict": "not a defect",
+       "line": "[D142] Historical projection shares the live visibility memo (scour) | not a defect (no longer applies) | The memo already requires the view to be `store.truth` by object identity.",
+       "sha": null
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] Mounted root makes drawn descendants appear newly shown (scour) | fixed f29fbea25",
+       "sha": "f29fbea25"
+      },
+      {
+       "id": "D138",
+       "verdict": "fixed",
+       "line": "[D138] Registry replacement leaves a cached projection valid (scour) | fixed 922b82947 | Resource-cost: Captured trials retain registry entries and structural state snapshots for inputs they read, with validation work proportional to their size.",
+       "sha": "922b82947"
+      },
+      {
+       "id": "D136",
+       "verdict": "fixed",
+       "line": "[D136] Scrolling leaves a cached departure valid (scour) | fixed 922b82947 | Resource-cost: The shared trial fix retains registry entries and structural state snapshots for inputs it reads, with validation work proportional to their size.",
+       "sha": "922b82947"
+      },
+      {
+       "id": "D139",
+       "verdict": "fixed",
+       "line": "[D139] In-place page state changes leave a cached trial valid (scour) | fixed 922b82947 | Resource-cost: Captured trials retain registry entries and structural state snapshots for inputs they read, with validation work proportional to their size.",
+       "sha": "922b82947"
+      },
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] Stable headless callbacks trigger repeated subscriptions (scour) | fixed ccd1796d7",
+       "sha": "ccd1796d7"
+      }
+     ],
+     "commits": 12,
+     "branch": "scour661-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 23,
+      "testFiles": {
+       "failed": 0,
+       "passed": 279,
+       "total": 279
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6862475,
+     "minutes": 10.08055
+    }
+   ]
+  }
+ ],
+ "commit": "bfe0606e087a8adea8e5f3b88a4a979ce10e187a",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T02:50:13.715Z"
+}

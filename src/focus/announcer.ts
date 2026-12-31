@@ -1,6 +1,6 @@
 import { machineIdentity } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
-import { ENTERABLE, firstRefused } from '../showing.js';
+import { captureOutgoingLayouts, ENTERABLE, firstRefused } from '../showing.js';
 import { historyOperationOf, watchCommittedHistory, watchStoreChanges } from '../store/changes.js';
 import {
   beforeStrategyChange,
@@ -20,12 +20,11 @@ import {
   carryUndrawnChanges,
   clearUndrawnChanges,
   createUndrawnChanges,
-  type PreviousStrategy,
+  type PreviousFrame,
   previousArrangement,
   type UndrawnChanges,
   undrawnGeometry,
 } from './revealed.js';
-import { captureOutgoingLayouts } from './strategy-visibility.js';
 import { isWithin } from './successor.js';
 import type { FocusAdapter, GeometrySource } from './types.js';
 
@@ -51,6 +50,7 @@ function shownBranch(
     view: store.truth,
     geometry: undrawnGeometry(store, geometry, undrawn),
     drag: navigation.drag,
+    requireCurrentForUnknown: true,
   };
   return firstRefused(store.truth, id, ENTERABLE, { navigation }, query) === null;
 }
@@ -134,9 +134,7 @@ export function bindAnnouncer(
     }
   });
   const arrangementChanges = (): ArrangementChanges => ({
-    strategies: new Map(),
-    configs: new Map(),
-    states: new Map(),
+    frames: new Map(),
     records: new Map(),
   });
   interface PendingMove {
@@ -149,42 +147,54 @@ export function bindAnnouncer(
   let moved = new Map<NodeId, PendingMove>();
   let draining: { moves: Map<NodeId, PendingMove>; changes: UndrawnChanges } | undefined;
   let transactionChanges: ArrangementChanges | undefined;
-  const noteArrangement = <K extends keyof ArrangementChanges>(
-    field: K,
-    id: NodeId,
-    from: ArrangementChanges[K] extends Map<NodeId, infer T> ? T : never,
-  ) => {
+  const retired = new WeakMap<object, PreviousFrame>();
+  const offChanges = watchStoreChanges(store, {
+    changed(change) {
+      const { name, payload } = change;
+      if (
+        name !== 'container.strategyChanged' &&
+        name !== 'container.configChanged' &&
+        name !== 'container.stateChanged' &&
+        name !== 'node.hintsChanged'
+      )
+        return;
+      if (name === 'node.hintsChanged' && !payload.changes.render) return;
+      const node =
+        name === 'container.strategyChanged'
+          ? beforeStrategyChange(payload)
+          : store.truth.getNode(payload.id);
+      if (!node?.container || store.truth.focusedId === null) return;
+      let parent = node;
+      if (name === 'container.configChanged')
+        parent = { ...node, container: { ...node.container, config: payload.from } };
+      if (name === 'container.stateChanged')
+        parent = { ...node, container: { ...node.container, state: payload.from } };
+      if (name === 'node.hintsChanged') {
+        const { render: _render, ...hints } = node.hints ?? {};
+        const render = payload.changes.render?.from;
+        parent = {
+          ...node,
+          hints: render === 'flow' || render === 'placed' ? { ...hints, render } : hints,
+        };
+      }
+      retired.set(payload, { parent, layouts: captureOutgoingLayouts(store, parent) });
+    },
+  });
+  const publishFrame = (event: { id: NodeId }) => {
+    const frame = retired.get(event);
+    if (!frame) return;
     const keep = (changes: ArrangementChanges | undefined) => {
-      const prior = changes?.[field] as Map<NodeId, typeof from> | undefined;
-      if (prior && !prior.has(id)) prior.set(id, from);
+      if (changes && !changes.frames.has(event.id)) changes.frames.set(event.id, frame);
     };
     keep(transactionChanges);
     for (const origin of moved.values()) keep(origin.changes);
     for (const origin of draining?.moves.values() ?? []) keep(origin.changes);
-    noteChange(undrawn[field] as Map<NodeId, typeof from>, id, from);
+    noteChange(undrawn.frames, event.id, frame);
   };
-  const retired = new WeakMap<StoreEvents['container.strategyChanged'], PreviousStrategy>();
-  const offChanges = watchStoreChanges(store, {
-    changed(change) {
-      if (change.name !== 'container.strategyChanged') return;
-      const node = beforeStrategyChange(change.payload);
-      if (node?.container)
-        retired.set(change.payload, {
-          container: node.container,
-          layouts: captureOutgoingLayouts(store, node),
-        });
-    },
-  });
-  const offStrategy = store.events.on('container.strategyChanged', (event) => {
-    const before = retired.get(event);
-    if (before) noteArrangement('strategies', event.id, before);
-  });
-  const offConfig = store.events.on('container.configChanged', ({ id, from }) =>
-    noteArrangement('configs', id, from),
-  );
-  const offState = store.events.on('container.stateChanged', ({ id, from }) =>
-    noteArrangement('states', id, from),
-  );
+  const offStrategy = store.events.on('container.strategyChanged', publishFrame);
+  const offConfig = store.events.on('container.configChanged', publishFrame);
+  const offState = store.events.on('container.stateChanged', publishFrame);
+  const offHints = store.events.on('node.hintsChanged', publishFrame);
   const offUnregistered = store.events.on('node.unregistered', ({ id }) => {
     moved.delete(id);
     draining?.moves.delete(id);
@@ -196,27 +206,35 @@ export function bindAnnouncer(
     if (!departure) return;
     const identity = machineIdentity(departure.lifecycle);
     if (spokenDepartures?.has(identity)) return;
-    const live = store.truth.getNode(from);
-    if (
-      live &&
-      machineIdentity(live.lifecycle) === identity &&
-      live.lifecycle.state !== 'destroyed'
-    ) {
-      if (
-        reason === 'destroyed' ||
-        !store.truth
-          .getAncestors(from)
-          .some(({ lifecycle }) => lifecycle.state === 'hidden' || lifecycle.state === 'destroyed')
-      )
-        return;
+    let live = store.truth.getNode(from);
+    if (!live || machineIdentity(live.lifecycle) !== identity) {
+      live = undefined;
+      for (const node of store.truth.nodes.values()) {
+        if (machineIdentity(node.lifecycle) !== identity) continue;
+        live = node;
+        break;
+      }
     }
+    const survives = live?.lifecycle.state !== 'destroyed' ? live : undefined;
+    if (
+      survives &&
+      (reason === 'destroyed' ||
+        !store.truth
+          .getAncestors(survives.id)
+          .some(({ lifecycle }) => lifecycle.state === 'hidden' || lifecycle.state === 'destroyed'))
+    )
+      return;
     spokenDepartures?.add(identity);
-    const name = departure.name;
-    const what = `${name} ${DEPARTURE[reason]}`;
+    const what = `${departure.name} ${DEPARTURE[survives ? 'hidden' : 'destroyed']}`;
     // `to` is what the close itself found. Its operation may have focused another pane since.
     const emptied = to === null && !refused && store.truth.focusedId === null;
     say(emptied ? `${what}. Nothing left to focus` : what);
   });
+
+  const speaksForFocus = () => {
+    const focused = store.truth.focusedId;
+    return focused !== null && geometry?.isInFocusScope?.(focused) !== false;
+  };
 
   let queued = false;
   const offMoved = store.events.on('node.moved', (event) => {
@@ -240,55 +258,62 @@ export function bindAnnouncer(
         moved = new Map();
         draining = { moves: ready, changes };
         undrawn = createUndrawnChanges();
-        for (const [child, origin] of ready) {
-          if (!bound) break;
-          ready.delete(child);
-          if (
-            store.truth.getNode(child)?.lifecycle !== origin.lifecycle ||
-            !isFocusInside(store, child) ||
-            (store.truth.focusedId !== null &&
-              geometry?.isInFocusScope?.(store.truth.focusedId) === false)
-          )
-            continue;
-          guarded(() => {
-            const parent = store.truth.getParent(child);
-            if (!parent?.container || !shownBranch(store, parent.id, geometry, changes)) return;
-            // Arrival handlers have now committed placement and active tab.
-            const sameParent =
-              parent.id === origin.parent &&
-              machineIdentity(parent.lifecycle) === machineIdentity(origin.before.parent.lifecycle);
-            const order = reachableArrivals(
-              store,
-              parent,
-              geometry && undrawnGeometry(store, geometry, changes),
-            );
-            if (sameParent) {
-              const baseline = previousArrangement(
-                origin.fromTransaction ? parent : origin.before.parent,
-                origin.changes,
-              );
-              const source = origin.fromTransaction ? baseline.parent : origin.before.parent;
-              const { oldOrder, comparisonOrder } = reorderedPeers(
+        try {
+          for (const [child, origin] of ready) {
+            if (!bound) break;
+            ready.delete(child);
+            if (
+              store.truth.getNode(child)?.lifecycle !== origin.lifecycle ||
+              !isFocusInside(store, child)
+            )
+              continue;
+            guarded(() => {
+              if (!speaksForFocus()) return;
+              const parent = store.truth.getParent(child);
+              if (!parent?.container || !shownBranch(store, parent.id, geometry, changes)) return;
+              // Arrival handlers have now committed placement and active tab.
+              const sameParent =
+                parent.id === origin.parent &&
+                machineIdentity(parent.lifecycle) ===
+                  machineIdentity(origin.before.parent.lifecycle);
+              const order = reachableArrivals(
                 store,
                 parent,
-                { order: origin.before.order, peers: origin.before.peers, ...baseline.projection },
-                geometry && undrawnGeometry(store, geometry, changes, true),
-                source,
+                geometry && undrawnGeometry(store, geometry, changes),
               );
-              if (
-                oldOrder &&
-                comparisonOrder &&
-                oldOrder.length === comparisonOrder.length &&
-                oldOrder.indexOf(child) === comparisonOrder.indexOf(child)
-              )
-                return;
-            }
-            const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
-            const where = `${accessibleName(store.truth, parent.id)}${position}`;
-            say(`${accessibleName(store.truth, child)} moved to ${where}`);
-          });
+              if (sameParent) {
+                const baseline = previousArrangement(
+                  origin.fromTransaction ? parent : origin.before.parent,
+                  origin.changes,
+                );
+                const source = origin.fromTransaction ? baseline.parent : origin.before.parent;
+                const { oldOrder, comparisonOrder } = reorderedPeers(
+                  store,
+                  parent,
+                  {
+                    order: origin.before.order,
+                    peers: origin.before.peers,
+                    ...baseline.projection,
+                  },
+                  geometry && undrawnGeometry(store, geometry, changes, true),
+                  source,
+                );
+                if (
+                  oldOrder &&
+                  comparisonOrder &&
+                  oldOrder.length === comparisonOrder.length &&
+                  oldOrder.indexOf(child) === comparisonOrder.indexOf(child)
+                )
+                  return;
+              }
+              const position = order.includes(child) ? `, ${describePosition(order, child)}` : '';
+              const where = `${accessibleName(store.truth, parent.id)}${position}`;
+              say(`${accessibleName(store.truth, child)} moved to ${where}`);
+            });
+          }
+        } finally {
+          draining = undefined;
         }
-        draining = undefined;
       });
     }
     if (!before?.containedFocus || !isFocusInside(store, id) || moved.has(id)) return;
@@ -329,7 +354,7 @@ export function bindAnnouncer(
   };
   const announceReorder = (event: Reordered, changes?: ArrangementChanges) => {
     const { parentId } = event;
-    if (!bound || !shownBranch(store, parentId, geometry, undrawn)) return;
+    if (!bound || !speaksForFocus() || !shownBranch(store, parentId, geometry, undrawn)) return;
     const parent = store.truth.getNode(parentId);
     const finalOrder = parent?.container?.childOrder;
     const id = finalOrder?.find((child) => isFocusInside(store, child));
@@ -410,6 +435,7 @@ export function bindAnnouncer(
     offHistory();
     offConfig();
     offState();
+    offHints();
     offUnregistered();
     offSuccessor();
     offMoved();

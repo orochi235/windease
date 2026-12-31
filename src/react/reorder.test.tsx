@@ -535,6 +535,31 @@ describe('config.reorder on <Container>', () => {
     },
   );
 
+  it('starts a whole-pane reorder inside a modal after replacing the pressed icon', () => {
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.open = true;
+    const matches = dialog.matches.bind(dialog);
+    vi.spyOn(dialog, 'matches').mockImplementation((selector) =>
+      selector === 'dialog:modal' ? dialog.open : matches(selector),
+    );
+    try {
+      const { getByTestId, controller, container } = containerTree(makeStore(true), ({ node }) => (
+        <div>
+          <span data-testid={`icon-${node.id}`} />
+        </div>
+      ));
+      dialog.append(container);
+      const icon = getByTestId('icon-a');
+      fireEvent.pointerDown(icon, { clientX: 30, clientY: 25, pointerId: 1, button: 0 });
+      icon.replaceWith(document.createElement('span'));
+      fireEvent.pointerMove(window, { clientX: 70, clientY: 25, pointerId: 1, buttons: 1 });
+      expect(controller().state()?.draggingId).toBe('a');
+      fireEvent.pointerUp(window, { clientX: 70, clientY: 25, pointerId: 1 });
+    } finally {
+      dialog.remove();
+    }
+  });
+
   it.each([false, true])(
     'refuses a stale wrapper before publication (DragHandle=%s)',
     async (explicit) => {

@@ -91,6 +91,10 @@ export function barSize(cfg: PageConfig): number {
   return typeof bar === 'number' && Number.isFinite(bar) && bar > 0 ? bar : 0;
 }
 
+export function pageBarHeight(cfg: PageConfig, height: number): number {
+  return Math.min(barSize(cfg), height);
+}
+
 /** The pager's frame around its inner strategy: the bar is a margin above or below. */
 export function pageFrame(cfg: PageConfig, container: Size): FrameSpec {
   const { size, dy } = areaOf(container, cfg);
@@ -99,7 +103,7 @@ export function pageFrame(cfg: PageConfig, container: Size): FrameSpec {
 
 /** The area `inner` lays out in, and how far down it starts. @internal */
 export function areaOf(container: Size, cfg: PageConfig): { size: Size; dy: number } {
-  const bar = Math.min(barSize(cfg), container.h);
+  const bar = pageBarHeight(cfg, container.h);
   return {
     size: { w: container.w, h: container.h - bar },
     dy: cfg.barSide === 'top' ? bar : 0,

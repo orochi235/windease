@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { projectDeparture } from './drop-departure.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -9,13 +10,15 @@ import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { warp } from './layout/warp.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { serialize } from './snapshot/index.js';
+import { screenPoint } from './space.js';
 import { assertSplitFits, strictBefore } from './split/fit.js';
-import { columnsShortfall, gridShortfall, rowShortfall } from './split-fit.js';
+import { columnsShortfall, gridShortfall, placementShortfall, rowShortfall } from './split-fit.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -2874,3 +2877,224 @@ it.each([
   expect(order(s, id('z'))).toEqual(['a', 'b', 'n', 'c']);
   expect(s.truth.getNode(id('z'))?.container?.config).toMatchObject({ activeId: active });
 });
+
+it.each([
+  ['x', 'size'],
+  ['x', 'share'],
+  ['y', 'size'],
+  ['y', 'share'],
+] as const)('keeps a turned footprint on %s beside a sibling with %s', (axis, mode) => {
+  const key = axis === 'x' ? 'w' : 'h';
+  const s = seeded({ axis, gap: 0 });
+  s.patchPlacement(id('a'), { [mode]: { [key]: 100 } });
+  s.setHints(id('b'), { turn: 90, preferredSize: { w: 120, h: 60 } });
+  const draw = () =>
+    runStrategyForContainer(s, id('z'), { w: 500, h: 500 }, stripStrategy, undefined);
+  const before = draw().placements.get(id('b'))![key];
+  s.split(id('b'), { direction: axis === 'x' ? 'y' : 'x', groupId: id('g'), newIds: [id('n')] });
+  expect(draw().placements.get(id('g'))?.[key]).toBe(before);
+  s.unsplit(id('g'));
+  expect(s.truth.getPlacement(id('b'))?.size).toBeUndefined();
+});
+
+it.each([
+  ['left', 'x'],
+  ['top', 'y'],
+] as const)('counts reported %s spill when placements themselves fit', (edge, axis) => {
+  const items = [{ id: 'a' }];
+  const size = { w: 100, h: 100 };
+  const layout = {
+    placements: new Map([['a', { ...size, x: 0, y: 0, z: 0 }]]),
+    overflow: { w: 0, h: 0, [edge]: 24 },
+  };
+  expect(placementShortfall(items, layout, size, axis)).toEqual({
+    axis,
+    needed: 124,
+    available: 100,
+  });
+});
+
+it('accepts layout coordinate literals for headless pointers', () => {
+  const s = seeded();
+  const draw = (pointer: Parameters<typeof runStrategyForContainer>[7]) =>
+    runStrategyForContainer(
+      s,
+      id('z'),
+      { w: 100, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      pointer,
+    );
+  expect(draw({ x: 20, y: 20 }).placements.size).toBe(2);
+  const checkScreenPoint = () => {
+    // @ts-expect-error Screen coordinates must be converted before they reach the layout.
+    draw(screenPoint({ clientX: 20, clientY: 20 }));
+  };
+  void checkScreenPoint;
+});
+
+it.each([false, true])('keeps a turned slot under Warp with strict fit %s', (checkFit) => {
+  const warped = warp(stripStrategy, [
+    {
+      name: 'stretch-x',
+      moves: true,
+      invert: (point) => ({ x: point.x / 2, y: point.y }),
+      apply: (result) => ({
+        ...result,
+        placements: new Map(
+          [...result.placements].map(([id, rect]) => [
+            id,
+            { ...rect, x: rect.x * 2, w: rect.w * 2 },
+          ]),
+        ),
+      }),
+    },
+  ]);
+  const store = seeded(
+    { axis: 'x', crossAlign: 'center', gap: 0 },
+    new Store({
+      strategies: new Map([
+        ['warped', warped as never],
+        ['strip', stripStrategy as never],
+      ]),
+    }),
+  );
+  store.setStrategy(id('z'), 'warped');
+  store.setHints(id('b'), { turn: 90, preferredSize: { w: 120, h: 60 } });
+  store.patchPlacement(id('b'), { size: { w: 100 } });
+  const viewport = { w: 500, h: 300 };
+  const draw = () =>
+    runStrategyForContainer(store, id('z'), viewport, warped, undefined).placements;
+  const before = draw().get(id('b'))!;
+  expect(before).toMatchObject({ w: 200, h: 120 });
+  store.split(id('b'), {
+    direction: 'y',
+    groupId: id('g'),
+    newIds: [id('n')],
+    ...(checkFit && { strict: { size: { w: before.w, h: before.h } } }),
+  });
+  expect(draw().get(id('g'))).toMatchObject({ w: before.w, h: before.h });
+});
+
+it('keeps the footprint of a turned pane split on an inactive assigned page', () => {
+  const page = pageStrategy(stripStrategy);
+  const store = seeded(
+    {},
+    new Store({
+      strategies: new Map([
+        ['page', page as never],
+        ['strip', stripStrategy as never],
+      ]),
+    }),
+  );
+  store.setStrategy(id('z'), 'page');
+  store.updateContainerConfig(id('z'), { pages: 2, inner: { fill: false } });
+  store.patchPlacement(id('b'), { page: 1 });
+  store.setHints(id('b'), { turn: 90, preferredSize: { w: 120, h: 60 } });
+  const draw = (index: number) =>
+    runStrategyForContainer(store, id('z'), { w: 500, h: 300 }, page, {
+      page: index,
+      inner: undefined,
+    }).placements;
+  expect(draw(1).get(id('b'))?.w).toBe(60);
+  expect(draw(0).has(id('b'))).toBe(false);
+  store.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+  expect(draw(1).get(id('g'))?.w).toBe(60);
+});
+
+it('keeps the cross extent of an undrawn turned container with a derived floor', () => {
+  const store = seeded({ axis: 'x', crossAlign: 'center', gap: 0 });
+  store.ensureContainer(id('b'), 'strip', { axis: 'x', gap: 0 });
+  store.setHints(id('b'), { turn: 0, preferredSize: { w: 100, h: 100 } });
+  const nested = id('nested');
+  store.registerNode(
+    createNode({
+      id: nested,
+      parentId: id('b'),
+      hints: { minSize: { w: 180, h: 0 } },
+    }),
+  );
+  store.showNode(nested);
+  store.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+  const layout = runStrategyForContainer(
+    store,
+    id('z'),
+    { w: 500, h: 300 },
+    stripStrategy,
+    undefined,
+  );
+  expect(layout.placements.get(id('g'))).toMatchObject({ w: 180, h: 100 });
+});
+
+it('holds a measured copy of strip to the original slot budget', () => {
+  const registry = new Map([['strip', { ...stripStrategy } as never]]);
+  const s = seeded({ axis: 'x', fill: true }, new Store({ strategies: registry }));
+  const host = new ContainerHost(s, id('z'), registry);
+  host.setViewport({ w: 400, h: 100 });
+  expect(
+    catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('new')],
+        strict: { size: { w: 200, h: 100 }, minSize: { w: 120, h: 0 } },
+      }),
+    ),
+  ).toMatchObject({ code: 'no-space', axis: 'x' });
+  host.destroy();
+});
+
+it.each([
+  ['page', pageStrategy(stripStrategy), { bar: 30 }],
+  ['floating', floatingStrategy(stripStrategy), {}],
+] as const)('shares the supplied slot inside a %s wrapper', (name, strategy, config) => {
+  const s = seeded(
+    { ...config, inner: { axis: 'x', fill: true, padding: 20 } },
+    new Store({ strategies: new Map([[name, strategy as never]]) }),
+  );
+  s.setStrategy(id('z'), name);
+  s.split(id('b'), {
+    direction: 'x',
+    newIds: [id('new')],
+    strict: { size: { w: 100, h: 80 }, minSize: { w: 50, h: 60 } },
+  });
+  expect(order(s, id('z'))).toEqual(['a', 'b', 'new']);
+});
+
+it('protects the floors of siblings when the row size comes from the renderer', () => {
+  const s = seeded({ axis: 'x', crossAlign: 'center', fill: true });
+  s.setHints(id('a'), { aspect: 2, minSize: { w: 0, h: 80 } });
+  const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport({ w: 400, h: 100 });
+  expect(
+    catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('new')],
+        strict: { size: { w: 200, h: 100 }, minSize: { w: 100, h: 0 } },
+      }),
+    ),
+  ).toMatchObject({ code: 'no-space', axis: 'y' });
+  host.destroy();
+});
+
+it.each([false, true])(
+  'projects the survivor’s actual split slot (extent edited: %s)',
+  (edited) => {
+    const s = seeded({ axis: 'x', fill: false, gap: 0 });
+    s.patchPlacement(id('a'), { size: { w: 100 } });
+    s.setHints(id('b'), { preferredSize: { w: 160, h: 80 }, turn: 90 });
+    s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+    expect(s.getPlacement(id('g')).size).toEqual({ w: 80 });
+    if (edited) s.patchPlacement(id('g'), { size: { w: 120 } });
+    s.showNode(id('n'));
+    s.setAutoUnsplit(id('g'), true);
+
+    const projected = projectDeparture(s.truth, id('n')).replacement?.survivor;
+    s.unregisterNode(id('n'));
+    const live = s.getPlacement(id('b'));
+    expect(live.size).toEqual(edited ? { w: 120 } : undefined);
+    expect(projected?.membership?.placement).toEqual(live);
+  },
+);

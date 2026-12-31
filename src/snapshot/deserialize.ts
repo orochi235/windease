@@ -2,20 +2,59 @@ import { machineIdentity } from '../fsm.js';
 import { asNodeId, type LifecycleCap, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
+import { unregisterRoots } from '../store/lifecycle.js';
 import { writeIdentity } from '../store/write.js';
 import { registerSnapshotTree } from './build-node.js';
 import { parseSnapshot } from './parse.js';
 import type { SerializedNode, SerializedStore } from './types.js';
 import { validateSnapshot } from './validate.js';
 
-const replacements = new WeakMap<object, object>();
+interface RestoreLineage {
+  omitted?: WeakRef<RestoreLineage>;
+}
 
-/** @internal Whether both lifecycles belong to the same chain of snapshot restores. */
+type OmittedLineages = Map<NodeId, WeakRef<RestoreLineage>>;
+const lineages = new WeakMap<object, RestoreLineage>();
+const omittedByStore = new WeakMap<Store, OmittedLineages>();
+const released = new FinalizationRegistry<{
+  store: WeakRef<Store>;
+  id: NodeId;
+  entry: WeakRef<RestoreLineage>;
+}>(({ store, id, entry }) => {
+  const owner = store.deref();
+  const omitted = owner && omittedByStore.get(owner);
+  if (omitted?.get(id) === entry) omitted.delete(id);
+});
+
+/** @internal Whether both lifecycles belong to the same lineage of snapshot restores. */
 export function followsSnapshotRestore(previous: LifecycleCap, current: LifecycleCap): boolean {
-  const expected = machineIdentity(current);
-  let identity: object | undefined = machineIdentity(previous);
-  while (identity !== undefined && identity !== expected) identity = replacements.get(identity);
-  return identity === expected;
+  const from = machineIdentity(previous);
+  const to = machineIdentity(current);
+  if (from === to) return true;
+  const lineage = lineages.get(from);
+  return lineage !== undefined && lineage === lineages.get(to);
+}
+
+function writeOmitted(
+  store: Store,
+  omitted: OmittedLineages,
+  id: NodeId,
+  lineage: RestoreLineage | undefined,
+): void {
+  if (lineage && !lineage.omitted) {
+    const entry = new WeakRef(lineage);
+    released.register(lineage, { store: new WeakRef(store), id, entry });
+    lineage.omitted = entry;
+  }
+  const next = lineage?.omitted;
+  const prior = omitted.get(id);
+  if (prior === next) return;
+  coreOf(store).journal.note(omitted, id, () => {
+    if (prior) omitted.set(id, prior);
+    else omitted.delete(id);
+  });
+  if (next) omitted.set(id, next);
+  else omitted.delete(id);
 }
 
 /**
@@ -55,35 +94,48 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
   const store = target ?? new Store();
 
   const restore = () => {
-    const previous = new Map<NodeId, LifecycleCap>();
+    const previous = new Map<NodeId, RestoreLineage>();
+    let omitted = omittedByStore.get(store);
     if (target) {
-      for (const { id } of nodes) {
-        const node = target.truth.getNode(asNodeId(id));
-        if (node) previous.set(node.id, node.lifecycle);
+      if (!omitted) {
+        omitted = new Map();
+        omittedByStore.set(store, omitted);
       }
+      const core = coreOf(store);
+      for (const node of target.truth.nodes.values()) {
+        const identity = machineIdentity(node.lifecycle);
+        let lineage = lineages.get(identity);
+        if (!lineage) {
+          lineage = {};
+          writeIdentity(core, lineages, identity, lineage);
+        }
+        if (byId.has(node.id)) previous.set(node.id, lineage);
+        else writeOmitted(store, omitted, node.id, lineage);
+      }
+    }
+
+    if (target) {
       // Wholesale replacement: drop every existing node (cascading from each
       // root) before repopulating from the snapshot. Truth reads only — the
       // published view is meaningless mid-hydrate and gets resynced below.
       // Suspend locks so a destroy-locked root doesn't abort the restore.
       target.withLocksSuspended(() => {
         target.blurAll();
-        while (target.truth.rootIds.length > 0) {
-          const rootId = target.truth.rootIds[0]!;
-          target.unregisterNode(rootId);
-        }
+        unregisterRoots(coreOf(target));
       });
     }
 
     registerSnapshotTree(store, byId, roots);
-    for (const [id, lifecycle] of previous) {
-      const replacement = store.truth.getNode(id);
-      if (replacement) {
-        writeIdentity(
-          coreOf(store),
-          replacements,
-          machineIdentity(lifecycle),
-          machineIdentity(replacement.lifecycle),
-        );
+    if (omitted) {
+      const core = coreOf(store);
+      for (const { id: savedId } of nodes) {
+        const id = asNodeId(savedId);
+        const lineage = previous.get(id) ?? omitted.get(id)?.deref();
+        const replacement = store.truth.getNode(id);
+        if (replacement && lineage) {
+          writeIdentity(core, lineages, machineIdentity(replacement.lifecycle), lineage);
+        }
+        writeOmitted(store, omitted, id, undefined);
       }
     }
 

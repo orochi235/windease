@@ -3,7 +3,7 @@ import { type CollapseDrag, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { storeOrderCommit } from './dnd/controlledOrder.js';
-import type { AcceptPolicy } from './dnd/DragEngine/types.js';
+import type { AcceptPolicy } from './drag-engine/types.js';
 import type { GeometrySource } from './focus/types.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
@@ -1427,3 +1427,24 @@ describe('live keyboard move admission', () => {
     expect(resolveMove(input)).toBeNull();
   });
 });
+
+it.each([
+  { setup: row, from: 'a', target: 'b', parent: 'z', kind: 'reorder' },
+  { setup: twoZones, from: 'b', target: 'c', parent: 'z2', kind: 'reparent' },
+] as const)(
+  'rechecks focus scope before a delayed $kind',
+  ({ setup, from, target, parent, kind }) => {
+    const { store, geometry: rects } = setup();
+    let inScope = true;
+    const geometry = { ...rects, isInFocusScope: (pane: NodeId) => pane !== id(target) || inScope };
+    const plan = resolveMove({ store, from: id(from), direction: 'right', geometry })!;
+    expect(plan).toMatchObject({ kind, occupant: id(target) });
+    const before = order(store, parent);
+    inScope = false;
+    applyMove(store, plan, { geometry });
+    expect(order(store, parent)).toEqual(before);
+    inScope = true;
+    applyMove(store, plan, { geometry });
+    expect(order(store, parent)).not.toEqual(before);
+  },
+);

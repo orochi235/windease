@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { previewLayout } from '../container-host/outcome-preview.js';
+import { splitDockingFrom } from '../drag-engine/tree.js';
 import {
   asNodeId,
   createNode,
@@ -13,7 +14,6 @@ import { stripStrategy } from '../layout/strip/index.js';
 import { limitHints } from '../layout-node-adapter.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { commitDrop, withDropOutcome } from '../test-utils/drop-outcome.js';
-import { splitDockingFrom } from './DragEngine/tree.js';
 import { dropSplit } from './structuralDrop.js';
 
 const id = asNodeId;

@@ -1,4 +1,8 @@
-import { affectsResizeLocked, applyPlacements } from '../container-host/placement.js';
+import {
+  affectsResizeLocked,
+  applyPlacements,
+  mutateAffordance,
+} from '../container-host/placement.js';
 import { createHostState } from '../container-host/state.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
@@ -10,7 +14,6 @@ import type { NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { captureContainerStrategy } from '../store/installation.js';
-import { mutate } from '../store/transaction.js';
 
 /** Drive a strategy directly against fixture geometry, applying its proposed patches. */
 export function dispatchStrategyAffordance<TState, TMeta>(
@@ -18,7 +21,7 @@ export function dispatchStrategyAffordance<TState, TMeta>(
   context: Parameters<NonNullable<typeof strategy.dispatchAffordance>>[0] & { store: Store },
 ): void {
   const run = () => dispatch(strategy, context);
-  if (context.store instanceof Store) mutate(coreOf(context.store), run);
+  if (context.store instanceof Store) mutateAffordance(coreOf(context.store), run);
   else run();
 }
 
@@ -42,7 +45,7 @@ function dispatch<TState, TMeta>(
     const isInstalled = captureContainerStrategy(realStore, parentId);
     const order = parent()?.container?.childOrder;
     const isRunning = () => isInstalled() && parent()?.hints?.render !== 'flow';
-    if (!isRunning()) return;
+    if (!isRunning() || realStore.truth.isLocked(parentId, 'arrange')) return;
     // The hook can add a lock, so what is drawn is read before it whatever is locked now.
     const rendered = strategy.layout({
       items,
@@ -53,7 +56,7 @@ function dispatch<TState, TMeta>(
       ...(context.event.layoutPointer ? { pointer: context.event.layoutPointer } : {}),
     });
     const proposals = strategy.dispatchAffordance?.(resolved) ?? [];
-    if (!isRunning()) return;
+    if (!isRunning() || realStore.truth.isLocked(parentId, 'arrange')) return;
     // The hook's own config write is part of the dispatch; a later one supersedes it.
     const config = parent()?.container?.config;
     applyPlacements(

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { components } from '../css-length.js';
+import { components } from '../../css-length.js';
 
 /** The computed CSS that decides which physical side a logical one is. */
 export interface WritingAxes {
@@ -29,6 +29,43 @@ function startSides({ direction, writingMode }: WritingAxes): { Inline: Side; Bl
     Inline: rtl === (writingMode === 'sideways-lr') ? 'Top' : 'Bottom',
     Block: writingMode.endsWith('-lr') ? 'Left' : 'Right',
   };
+}
+
+const SELF_ALIGNMENT = /\bself-(start|end)\b/i;
+
+export function resolvesSelfAlignment(style: CSSProperties | undefined): boolean {
+  return SELF_ALIGNMENT.test(`${style?.alignSelf} ${style?.justifySelf} ${style?.placeSelf}`);
+}
+
+/** Resolve self-alignment on the frame's physical axis using the box's start side. */
+export function physicalSelfAlignment(
+  key: string,
+  value: unknown,
+  axes: WritingAxes | null,
+  parentAxes: WritingAxes | null,
+): unknown {
+  if (
+    (key !== 'alignSelf' && key !== 'justifySelf' && key !== 'placeSelf') ||
+    typeof value !== 'string' ||
+    !SELF_ALIGNMENT.test(value) ||
+    !axes ||
+    !parentAxes
+  )
+    return value;
+  const box = startSides(axes);
+  const parent = startSides(parentAxes);
+  const horizontal = (side: Side) => side === 'Left' || side === 'Right';
+  const resolve = (keyword: string, start: Side) => {
+    const own = horizontal(start) === horizontal(box.Inline) ? box.Inline : box.Block;
+    return keyword.replace(SELF_ALIGNMENT, (_match, edge: string) =>
+      (edge.toLowerCase() === 'start') === (own === start) ? 'start' : 'end',
+    );
+  };
+  if (key === 'alignSelf') return resolve(value, parent.Block);
+  if (key === 'justifySelf') return resolve(value, parent.Inline);
+  const [first = value, second = first] =
+    value.match(/(?:(?:safe|unsafe|first|last)\s+)?\S+/gi) ?? [];
+  return `${resolve(first, parent.Block)} ${resolve(second, parent.Inline)}`;
 }
 
 const longhand = (family: string, side: Side) =>

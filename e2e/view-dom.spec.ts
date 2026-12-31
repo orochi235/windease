@@ -9,6 +9,9 @@ const source = `/@fs/${sourcePath.replace(/^\//, '')}`;
 
 const placements = [
   ['calc translate', 'translate:calc(50% + 8px) 0'],
+  ['rounded translate', 'translate:round(down, 50%, 10px)'],
+  ['modulo transform', 'transform:translateX(mod(50%, 23px)) rotate(20deg)'],
+  ['remainder transform origin', 'rotate:90deg;transform-origin:rem(50%, 23px) 0'],
   ['percentage transform', 'transform:translateX(50%) rotate(20deg)'],
   ['origin without Typed OM', 'transform:rotate(90deg)'],
   [
@@ -54,7 +57,9 @@ for (const [name, declarations] of placements) {
         const marker = slot.appendChild(document.createElement('div'));
         marker.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0';
         const from = marker.getBoundingClientRect();
-        marker.style.left = '32px';
+        // Long enough that Firefox rounding a position to 1/60 px stays under the precision asked for.
+        const span = 3200;
+        marker.style.left = `${span}px`;
         const right = marker.getBoundingClientRect();
         marker.remove();
 
@@ -68,7 +73,7 @@ for (const [name, declarations] of placements) {
         frame.remove();
         return {
           linear: [matrix.a, matrix.b],
-          measured: [(right.x - from.x) / 32, (right.y - from.y) / 32],
+          measured: [(right.x - from.x) / span, (right.y - from.y) / span],
           projected: [projected.x, projected.y, projected.w, projected.h],
           drawn: [drawn.x - parent.x - 8, drawn.y - parent.y - 8, drawn.width, drawn.height],
         };
@@ -101,5 +106,98 @@ test('measures nested SVG CSS percentages in the enclosing viewport', async ({ p
   expect(sizes).toEqual([
     { w: 200, h: 90 },
     { w: 100, h: 45 },
+  ]);
+});
+
+test('drops over the rendered children of a display contents target', async ({ page }) => {
+  await page.goto('/');
+  const entry = fileURLToPath(new URL('../src/index.ts', import.meta.url)).replaceAll(
+    '\u005c',
+    '/',
+  );
+  const parent = await page.evaluate(
+    async (entry) => {
+      const { asNodeId, createNode, DragController, Store }: typeof import('../src/index.js') =
+        await import(entry);
+      const store = new Store();
+      const origin = asNodeId('origin');
+      const destination = asNodeId('destination');
+      const pane = asNodeId('pane');
+      for (const id of [origin, destination])
+        store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+      store.registerNode(createNode({ id: pane, parentId: origin }));
+      store.showNode(pane);
+      const target = document.body.appendChild(document.createElement('section'));
+      target.style.display = 'contents';
+      const child = target.appendChild(document.createElement('div'));
+      child.style.cssText = 'position:fixed;left:200px;top:100px;width:100px;height:100px';
+      const controller = new DragController(store);
+      const off = controller.registerDropTarget(destination, target);
+      controller.tryBegin(pane);
+      controller.drop({ x: 250, y: 150 });
+      off();
+      target.remove();
+      return store.truth.getParent(pane)?.id;
+    },
+    `/@fs/${entry.replace(/^\//, '')}`,
+  );
+  expect(parent).toBe('destination');
+});
+
+test('SVG hit clipping agrees with rendered view boxes and nested graphic bounds', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const clipPath = fileURLToPath(new URL('../src/clip-box.ts', import.meta.url)).replaceAll(
+    '\\',
+    '/',
+  );
+  const results = await page.evaluate(
+    async (modulePath) => {
+      const { pointInVisibleBox }: typeof import('../src/clip-box.js') = await import(modulePath);
+      const cases = [
+        {
+          tag: 'g',
+          close: 'g',
+          clip: 'inset(0 50% 0 0) view-box',
+          x: 10,
+          w: 120,
+          samples: [75, 105],
+        },
+        {
+          tag: 'svg x="0" y="0" width="50%" height="100%"',
+          close: 'svg',
+          clip: 'inset(0 50% 0 0)',
+          x: 10,
+          w: 60,
+          samples: [35, 45],
+        },
+      ];
+      return cases.map(({ tag, close, clip, x, w, samples }) => {
+        document.body.style.margin = '0';
+        document.body.innerHTML = `
+        <svg width="200" height="100" viewBox="0 0 200 100" style="overflow: visible">
+          <${tag} style="clip-path: ${clip}">
+            <rect id="pane" x="${x}" y="0" width="${w}" height="60" fill="red" />
+          </${close}>
+        </svg>`;
+        const pane = document.getElementById('pane')!;
+        return samples.map((x) => ({
+          browser: document.elementFromPoint(x, 25) === pane,
+          library: pointInVisibleBox({ x, y: 25 } as import('../src/space.js').ScreenPoint, pane),
+        }));
+      });
+    },
+    `/@fs/${clipPath.replace(/^\//, '')}`,
+  );
+  expect(results).toEqual([
+    [
+      { browser: true, library: true },
+      { browser: false, library: false },
+    ],
+    [
+      { browser: true, library: true },
+      { browser: false, library: false },
+    ],
   ]);
 });

@@ -15,6 +15,8 @@ import { DragContext } from './dnd/DragContext.js';
 import { FocusBindingContext } from './focus/FocusBindingContext.js';
 import { BuryArmContext, EMPTY_LAYOUT, LayoutScope } from './LayoutContext.js';
 
+import { ResizeGestureContext } from './resize-gesture.js';
+
 export const ParentContext = createContext<NodeId | null>(null);
 
 type DeferInitialHide = (hide: () => void) => void;
@@ -100,6 +102,11 @@ const NOOP_REGISTRY: ChildRegistryAPI = {
 };
 
 const ChildRegistryContext = createContext<ChildRegistryAPI>(NOOP_REGISTRY);
+const ChildRegistryOwnerContext = createContext<NodeId | undefined>(undefined);
+
+export function useChildRegistryOwner(): NodeId | undefined {
+  return useContext(ChildRegistryOwnerContext);
+}
 /** Counts the times a registry has asked its children to report again. Context reaches the
  *  children `React.memo` would keep from rendering. */
 const ReportPassContext = createContext(0);
@@ -107,9 +114,11 @@ const ReportPassContext = createContext(0);
 /** Collect the children below in `registry`, which may be the one already collecting them. */
 export function ChildRegistryScope({
   registry,
+  ownerId,
   children,
 }: {
   registry: ChildRegistryAPI;
+  ownerId?: NodeId;
   children: ReactNode;
 }) {
   const inherited = useContext(ChildRegistryContext) === registry;
@@ -124,7 +133,9 @@ export function ChildRegistryScope({
   return (
     <ChildRegistryContext.Provider value={registry}>
       <ReportPassContext.Provider value={inherited ? inheritedPass : pass}>
-        {children}
+        <ChildRegistryOwnerContext.Provider value={ownerId}>
+          {children}
+        </ChildRegistryOwnerContext.Provider>
       </ReportPassContext.Provider>
     </ChildRegistryContext.Provider>
   );
@@ -140,7 +151,9 @@ export function DetachedScope({ children }: { children: ReactNode }) {
           <BuryArmContext.Provider value={null}>
             <DragContext.Provider value={null}>
               <FocusBindingContext.Provider value={null}>
-                <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+                <ResizeGestureContext.Provider value={false}>
+                  <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+                </ResizeGestureContext.Provider>
               </FocusBindingContext.Provider>
             </DragContext.Provider>
           </BuryArmContext.Provider>
@@ -184,6 +197,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     const observed = new Set<NodeId>();
     let parent: Element | null = null;
     let observeRoots: (() => void) | undefined;
+    let watchShell: ResizeObserver | undefined;
     // Shells portaled out of the host have no DOM position in it, nor always one that follows
     // their JSX in the container they share. What does is the order their effects run in, so
     // their place comes from a commit in which every child reports, and one is asked for when
@@ -270,7 +284,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
 
     return {
       observe(id) {
-        observed.add(id);
+        if (!parent) observed.add(id);
       },
       begin() {
         if (!reporting) return;
@@ -287,6 +301,10 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           recordReport(entry.id);
           return;
         }
+        if (previous?.element !== entry.element) {
+          if (previous?.element) watchShell?.unobserve(previous.element);
+          if (entry.element) watchShell?.observe(entry.element);
+        }
         entries.set(entry.id, entry);
         if (observeRoots) observeRoots();
         else drawn.add(entry.id);
@@ -295,6 +313,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       },
       forget(id) {
         observed.delete(id);
+        const element = entries.get(id)?.element;
+        if (element) watchShell?.unobserve(element);
         entries.delete(id);
         portaled.delete(id);
         pass.delete(id);
@@ -303,6 +323,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       },
       bind(host) {
         parent = host;
+        observed.clear();
         const sync = () => {
           const next = sortHosted(committed, host);
           if (next.every((id, index) => id === committed[index])) return;
@@ -397,16 +418,27 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
               if (observeRoots === updateRoots) sync();
             });
         };
+        const Resize = host.ownerDocument.defaultView?.ResizeObserver;
+        const shells = Resize && new Resize(slotChanged);
+        watchShell = shells;
+        if (shells) {
+          for (const { element } of entries.values()) if (element) shells.observe(element);
+        }
+        const interactions = ['pointerdown', 'keydown', 'focusin'] as const;
+        for (const event of interactions) host.addEventListener(event, slotChanged, true);
         observeRoots = updateRoots;
         updateRoots();
         return () => {
           upgrades.dispose();
+          shells?.disconnect();
+          for (const event of interactions) host.removeEventListener(event, slotChanged, true);
           observer?.disconnect();
           portals?.disconnect();
           for (const root of previousRoots) root.removeEventListener('slotchange', slotChanged);
           if (observeRoots === updateRoots) {
             parent = null;
             observeRoots = undefined;
+            watchShell = undefined;
             portaled.clear();
           }
         };
@@ -420,6 +452,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       snapshot() {
         const known = closePass();
         if (parent) {
+          observeRoots?.();
           if (!known) askForPass();
           committed = nextOrder(parent);
           observed.clear();

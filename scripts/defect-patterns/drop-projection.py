@@ -12,7 +12,7 @@ DROP = re.compile(r'\b(drop|drag|tear|wrap|split|stack|float|dock|departure|prun
 LIB = re.compile(r'^src/(?!react/stories|nuts)')
 
 rows = []
-for path in glob.glob('.skulkr/defects/*.jsonl'):
+for path in glob.glob('.scour/defects/*.jsonl') or glob.glob('.skulkr/defects/*.jsonl'):
     for line in open(path):
         d = json.loads(line)
         if d.get('status') == 'dismissed':

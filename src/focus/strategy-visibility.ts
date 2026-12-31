@@ -10,12 +10,18 @@ import { stripStrategy } from '../layout/strip/index.js';
 import type { AnyLayoutStrategy, Size, StrategyRegistry, VisibleRect } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
-import { sameConfig, strategyOptions } from '../same-config.js';
+import { sameConfig, snapshotConfig, strategyOptions } from '../same-config.js';
+import type { LayoutPoint } from '../space.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { captureContainerStrategy, installedStrategy } from '../store/installation.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
-import { capturingTrialInputs, recordTrialInput, recordTrialInputOnce } from '../store/trial.js';
+import {
+  capturingTrialInputs,
+  readTrialInput,
+  recordTrialInput,
+  recordTrialInputOnce,
+} from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 import { trace } from '../trace.js';
 
@@ -26,7 +32,7 @@ export interface AttachedHost {
   layoutViewport?: () => VisibleRect;
   natural: () => ReadonlyMap<string, Size>;
   drag: () => CollapseDrag | undefined;
-  pointer: () => { x: number; y: number } | undefined;
+  pointer: () => LayoutPoint | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
   /** A host of `id`, somewhere below, came, left others drawing it, or lays its children out with
    *  other inputs. What this one projects from there, a limit, a lock, or a collapse, may have moved. */
@@ -50,8 +56,9 @@ const attachWatchers = new WeakMap<Store, Map<NodeId, Set<() => void>>>();
 const storeWatchers = new WeakMap<Store, Set<() => void>>();
 
 /** Refresh the default choice when attachments or the presence of a viewport change. */
-export function hostMeasurementChanged(store: Store, parentId: NodeId): void {
+export function hostMeasurementChanged(store: Store, parentId: NodeId): boolean {
   const group = attached.get(store)?.get(parentId);
+  const previous = group?.measured ?? group?.latest;
   if (group) {
     group.latest = undefined;
     group.measured = undefined;
@@ -60,7 +67,9 @@ export function hostMeasurementChanged(store: Store, parentId: NodeId): void {
       if (host.viewport()) group.measured = host;
     }
   }
+  const changed = previous !== (group?.measured ?? group?.latest);
   for (const watcher of [...(attachWatchers.get(store)?.get(parentId) ?? [])]) watcher();
+  return changed;
 }
 
 /**
@@ -194,14 +203,17 @@ export function registerFocusStrategies(
     containers.set(parentId, group);
   }
   const { hosts } = group;
+  const core = coreOf(store);
   hosts.add(host);
   hostMeasurementChanged(store, parentId);
+  if (!core.trial) core.publisher.layoutInputsChanged(parentId);
   nestedHostChanged(store, parentId);
   return () => {
     if (!hosts.delete(host)) return;
     const last = hosts.size === 0;
     if (last && containers.get(parentId) === group) containers.delete(parentId);
     hostMeasurementChanged(store, parentId);
+    if (!core.trial) core.publisher.layoutInputsChanged(parentId);
     nestedHostChanged(store, parentId, last ? 'last-detached' : 'updated');
   };
 }
@@ -324,7 +336,8 @@ export interface HeadlessInputs {
   storedState: unknown;
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  pointer: { x: number; y: number } | undefined;
+  filterSource?: HeadlessInputs['includeChild'];
+  pointer: LayoutPoint | undefined;
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
 }
@@ -352,6 +365,29 @@ export function forgetHeadlessMeasurements(store: Store, node: Node): void {
   }
 }
 
+const dragCallbacks = new WeakMap<
+  CollapseDrag,
+  {
+    original: CollapseDrag['accepts'];
+    bound: CollapseDrag['accepts'];
+  }
+>();
+
+function dragCallback(drag: CollapseDrag): CollapseDrag['accepts'] {
+  const cached = dragCallbacks.get(drag);
+  if (cached?.original === drag.accepts) return cached.bound;
+  const bound = drag.accepts.bind(drag);
+  dragCallbacks.set(drag, { original: drag.accepts, bound });
+  return bound;
+}
+
+function sameHeadlessInputs(a: HeadlessInputs | undefined, b: HeadlessInputs | undefined): boolean {
+  if (!a || !b) return a === b;
+  const { includeChild: aFilter, filterSource: aSource, ...aInputs } = a;
+  const { includeChild: bFilter, filterSource: bSource, ...bInputs } = b;
+  return (aSource ?? aFilter) === (bSource ?? bFilter) && sameConfig(aInputs, bInputs);
+}
+
 /** Snapshot mutable measurements and keep adapter methods on their original receiver. */
 function rememberInputs(
   inputs: HeadlessInputs,
@@ -363,7 +399,7 @@ function rememberInputs(
     viewport: { ...viewport },
     natural: measured,
     pointer: pointer && { ...pointer },
-    drag: drag && { ids: [...drag.ids], accepts: (id) => drag.accepts(id) },
+    drag: drag && { ids: [...drag.ids], accepts: dragCallback(drag) },
   };
 }
 
@@ -464,7 +500,10 @@ export function noteHeadlessStrategy(
       };
     }
     nestedHostChanged(store, parent.id);
-    if (noted.inputIdentity !== previous?.inputIdentity) notifyHeadless();
+    if (!unchanged) {
+      core.publisher.layoutInputsChanged(parent.id);
+      notifyHeadless();
+    }
   };
   core.journal.note(entries, lifecycle, () => {
     restore();
@@ -474,7 +513,7 @@ export function noteHeadlessStrategy(
     }
   });
   const saved = inputs && (core.trial ? inputs : rememberInputs(inputs, measured));
-  const unchanged = current?.strategy === strategy && sameConfig(current.inputs, saved);
+  const unchanged = current?.strategy === strategy && sameHeadlessInputs(current.inputs, saved);
   const noted: HeadlessLayout = {
     strategyId,
     installation,
@@ -598,11 +637,7 @@ function recordedInputs(
     same: (a: T, b: T) => boolean,
     snapshot?: (value: T) => T,
   ): T => {
-    recordTrialInputOnce(store, layoutFieldKey(id, field, host), () => {
-      const seen = snapshot ? snapshot(value) : value;
-      return () => same(current(), seen);
-    });
-    return value;
+    return readTrialInput(store, value, current, same, snapshot, layoutFieldKey(id, field, host));
   };
   return {
     get noted() {
@@ -616,6 +651,7 @@ function recordedInputs(
           Boolean(
             a && b && Object.is(a.storedState, b.storedState) && sameConfig(a.state, b.state),
           ),
+        (noted) => noted && { ...noted, state: snapshotConfig({ state: noted.state }).state },
       );
     },
     get viewport() {
@@ -657,14 +693,13 @@ function recordedInputs(
       );
     },
     get registry() {
-      if (host) return host.registry;
       // Capture the registry that was inherited from the draw, if any. The
       // caller's fallback is already part of the operation using this lookup.
       return (
         read(
           'registry',
-          inputs?.registry,
-          () => now()?.registry,
+          host ? host.registry : inputs?.registry,
+          host ? () => host.registry : () => now()?.registry,
           (a, b) => sameEntries(a, b, Object.is),
           (registry) => registry && new Map(registry),
         ) ?? supplied
@@ -682,51 +717,6 @@ export function retiredLayout(store: Store, node: Node): HeadlessLayout | undefi
     noted.installation === installedStrategy(container)
     ? noted
     : undefined;
-}
-
-/** Capture the renderers of an outgoing installation before commit listeners can draw again. */
-export function captureOutgoingLayouts(store: Store, node: Node): HeadlessLayout[] {
-  const container = node.container;
-  if (!container || node.hints?.render === 'flow') return [];
-  const strategyId = container.strategyId;
-  const installation = installedStrategy(container);
-  const layouts: HeadlessLayout[] = [];
-  for (const host of focusHosts(store, node.id)) {
-    const viewport = host.viewport();
-    const strategy = host.registry.get(strategyId);
-    if (!viewport || !strategy) continue;
-    const state = container.state;
-    layouts.push({
-      strategyId,
-      installation,
-      strategy,
-      isCurrent: () => false,
-      inputs: rememberInputs(
-        {
-          viewport,
-          state,
-          storedState: state,
-          natural: undefined,
-          includeChild: host.includeChild,
-          pointer: host.pointer(),
-          drag: host.drag(),
-          registry: host.registry,
-        },
-        new Map(host.natural()),
-      ),
-    });
-  }
-  if (layouts.length > 0) return layouts;
-  const noted = retiredLayout(store, node);
-  if (!noted) return [];
-  const inputs = noted.inputs;
-  if (!inputs) return [noted];
-  return [
-    {
-      ...noted,
-      inputs: rememberInputs(inputs, inputs.natural && new Map(inputs.natural)),
-    },
-  ];
 }
 
 /** The last viewport measured for this strategy, even during host attachment. */
@@ -787,6 +777,13 @@ function suppliedGet(supplied: Supplied | undefined, id: string): AnyStrategy | 
   return typeof supplied === 'function' ? supplied(id) : supplied?.get(id);
 }
 
+function registryStrategy(store: Store, registry: StrategyRegistry, id: string) {
+  const strategy = registry.get(id);
+  return capturingTrialInputs(store)
+    ? readTrialInput(store, strategy, () => registry.get(id), Object.is)
+    : strategy;
+}
+
 /** Past the host and the noted layout: the caller's registry, a note's hint, the
  *  store's own registry, the built-ins. */
 function registeredStrategy(
@@ -798,7 +795,7 @@ function registeredStrategy(
   return (
     suppliedGet(supplied, id) ??
     hint ??
-    store.strategies?.get(id) ??
+    (store.strategies && registryStrategy(store, store.strategies, id)) ??
     (includeBuiltIn ? fallbackStrategy(id) : undefined)
   );
 }
@@ -832,7 +829,7 @@ export function containerStrategy(
   const registry = lookup.drawnBy ?? host?.registry;
   const noted = registry ? undefined : notedLayout(store, node);
   if (!lookup.drawnBy) recordLayoutSource(store, node, host, noted);
-  if (registry) return registry.get(id);
+  if (registry) return registryStrategy(store, registry, id);
   return (
     (noted?.inputs && noted.strategy) ?? registeredStrategy(store, id, noted?.strategy, lookup)
   );
@@ -851,7 +848,7 @@ export function strategyNamed(
 ): AnyStrategy | undefined {
   const registry =
     lookup.drawnBy ?? (within === undefined ? undefined : focusHost(store, within)?.registry);
-  if (registry) return registry.get(strategyId);
+  if (registry) return registryStrategy(store, registry, strategyId);
   return registeredStrategy(store, strategyId, undefined, lookup);
 }
 
@@ -914,10 +911,9 @@ export function focusLayoutRegistry(store: Store, parent: Node): StrategyRegistr
   const host = focusHost(store, parent.id);
   const noted = host ? undefined : notedLayout(store, parent);
   recordLayoutSource(store, parent, host, noted);
-  if (host) return host.registry;
   return capturingTrialInputs(store)
-    ? recordedInputs(store, parent, undefined, noted?.inputs, undefined).registry
-    : noted?.inputs?.registry;
+    ? recordedInputs(store, parent, host, noted?.inputs, undefined).registry
+    : (host?.registry ?? noted?.inputs?.registry);
 }
 
 /** The drag `parent` is laid out for: the caller's, or its renderer's where the caller has no
@@ -979,7 +975,7 @@ export interface VisibilityProjection extends Partial<FocusDeparture> {
   placements?: ReadonlyMap<NodeId, Readonly<Record<string, unknown>>>;
   records?: ReadonlyMap<NodeId, Node | undefined> | undefined;
   /** Renderers of the outgoing installation, including an empty list when none drew it. */
-  retired?: readonly HeadlessLayout[] | undefined;
+  retired?: readonly ReturnType<typeof focusLayoutInputs>[] | undefined;
 }
 
 export function projectedFocusPromotion(

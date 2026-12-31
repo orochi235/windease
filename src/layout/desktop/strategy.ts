@@ -1,4 +1,4 @@
-import type { LayoutItem, LayoutStrategy } from '../../layout-types.js';
+import type { LayoutItem, LayoutResult, LayoutStrategy } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { RAISE_MODES } from '../../policies.js';
 import { trace } from '../../trace.js';
@@ -11,6 +11,7 @@ import {
 } from '../desktop-controls.js';
 import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../floating.js';
 import { forwardInner, innerHidden } from '../forward.js';
+import { carryPoint, inward } from '../frame-fields.js';
 import {
   compositeSpec,
   innerConfig,
@@ -30,10 +31,11 @@ import {
   isOwnAffordance,
 } from './config.js';
 import { type DesktopGeometry, dispatchDesktop, holdMinimizedWindows } from './dispatch.js';
-import { composeDesktop, desktopGeometry, shadesDrawn } from './layout.js';
+import { composeDesktop, desktopGeometry } from './layout.js';
 import { mirrorAxes, mirrorFrame, OPPOSITE } from './mirror.js';
 import { isIcon, layers, projectedIcons, projectIcon, windowHeight, windowSize } from './place.js';
 import { EDGES } from './resize.js';
+import { DESKTOP_SHADES, type DesktopShades } from './shades.js';
 
 const DESKTOP_LAYOUT = Symbol('desktopLayout');
 
@@ -42,13 +44,13 @@ export function hasDesktopLayout(strategy: object): boolean {
   return DESKTOP_LAYOUT in strategy;
 }
 
-/** Collect the windows shaded at each requested desktop in one layout run. */
-export function desktopShades(strategies: readonly object[], layOut: () => unknown) {
-  const marks = strategies.map(
-    (strategy) => (strategy as { [DESKTOP_LAYOUT]: object })[DESKTOP_LAYOUT],
-  );
-  const shades = shadesDrawn(marks, layOut);
-  return new Map(strategies.map((strategy, index) => [strategy, shades.get(marks[index]!)!]));
+/** Read the shades from the selected result, indexed by the desktop that drew them. */
+export function desktopShades(result: LayoutResult<string>) {
+  return (result as DesktopShades)[DESKTOP_SHADES];
+}
+
+export function desktopMark(strategy: object): object {
+  return (strategy as { [DESKTOP_LAYOUT]: object })[DESKTOP_LAYOUT];
 }
 
 /**
@@ -273,5 +275,13 @@ export function desktopStrategy<TInner>(
       return navigate(input);
     };
   }
-  return withInnerStrategy(strategy, inner, 'flat', iconsOf);
+  return withInnerStrategy(
+    strategy,
+    inner,
+    'flat',
+    iconsOf,
+    undefined,
+    (pointer, { options, container }) =>
+      pointer && container ? carryPoint(pointer, inward(mirrorFrame(options, container))) : pointer,
+  );
 }

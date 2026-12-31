@@ -2,7 +2,7 @@ import type { Node, NodeId } from '../../node.js';
 import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { reset as drainAll, flushNow as drainNow } from './drain.js';
-import { schedule as scheduleFlush } from './flush.js';
+import { layoutInputsChanged, schedule as scheduleFlush } from './flush.js';
 import { emitPending } from './gate.js';
 import {
   commitChanges as commitAll,
@@ -101,6 +101,11 @@ export class Publisher {
   /** Marks `id` for the next publish; see `mark.ts` for when the debounce restarts. */
   markDirty(id: NodeId, opts?: { machine?: MachineName; bypass?: boolean }): void {
     markNode(this.state, id, markOf(opts));
+  }
+
+  /** Reconsider dirty groups drawn using a changed layout input. */
+  layoutInputsChanged(parentId: NodeId): void {
+    layoutInputsChanged(this.state, parentId);
   }
 
   /** Stage publication before a mutation event, then report a still-pending episode. */

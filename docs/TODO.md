@@ -29,7 +29,7 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   counted before it was built; re-read once scour's areas have delved the merged code. Drop projection
   (`scripts/defect-patterns/drop-projection.py`, about 18% of library defects), one answer to whether a
   pane is showing (`scripts/defect-patterns/showing.py`, 371 of 4,228), and reentrancy in `src/store`
-  (159 of 312 undismissed, 2026-12-15, from `.skulkr/defects/` and
+  (159 of 312 undismissed, 2026-12-15, from `.scour/defects/` and
   `~/.local/state/skulkr/windease/categories.json`). By keyword over cause and claim: strategy wrappers
   (about 80; `mirror.ts`, `warp.ts`, `page.ts`, `strategyId`, sticky, `buryTravel`, `GRID_SEAM_BANDS`),
   one layout-input builder (about 60; `nodeToLayoutItem`, natural, measured, collapse, viewport),
@@ -89,10 +89,20 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 
 ## Tests
 
+- **(P3) [maintainer] An inline drag grip has never been swiped on a real iPhone or Firefox for Android.** Such a grip
+  now claims its touch on press, and no tool here can send either browser a real swipe.
+  Closes when a swipe on an inline `<DragHandle>` drags on an iPhone, or the failure is fixed.
+
 - **(P3) [waiting] Firefox's `page.goto` threw `NS_ERROR_FAILURE` once.** Opening `grid--dock` in
   `openStory`, in a full fleet run at ad3e041 (2026-11-19); it passed on retry, and nothing says whether
   it is load or Ladle's dev server.
   Closes when it recurs and is diagnosed, or on 2027-02-22 if the nightly engines run hasn't seen it again.
+
+- **(P3) [agent] `resting-pointer.spec.ts:108` was flaky in WebKit** in run 52435353663 (2026-12-29). Cause unread.
+  Closes when the trace is read and the cause fixed or filed.
+- **(P3) [agent] No test covers a pager inside a desktop's icon layer.** Fix run 470 judges a shaded window by the
+  desktop's own page rather than its icons' page (2026-12-29).
+  Closes when a test shades a window over icons on another page.
 
 ## Performance
 
@@ -134,3 +144,8 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
 - **(P3) [waiting] `overrides` forces Ladle's `koa` to 3.x**, since 2.x has no fix for GHSA-hmmp-q352-cg4j
   and Ladle 5.1.1 still asks for 2.x (2026-12-28). Closes when a Ladle release asks for 3.3.1 or later
   and the override is deleted.
+- **(P3) [waiting] Five apps clear the main pane's stored width in a store listener**, which `placement.fill` makes
+  needless: x-helm (its commit 41ec23f; it has no remote), kouhai, lexitron, collego, and astv. Those repos need the
+  maintainer's go-ahead. Closes when a windease release carries `placement.fill` and each app has dropped it.
+- **(P3) [agent] Five scour area names have drifted.** `react.gesture-binding` no longer fits what it holds, and
+  `skulkr area migrate --dry` lists four others (2026-12-24). Closes when that command lists none and the name fits.

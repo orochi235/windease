@@ -4,6 +4,7 @@ import { foldLegacyPlacementLock, migrateToV4 } from './migrate/v4.js';
 import { migrateToV5 } from './migrate/v5.js';
 import { migratePlacementToV6, migrateToV6 } from './migrate/v6.js';
 import type { SerializedNode, SerializedStore } from './types.js';
+import { validateSnapshotLinks } from './validate.js';
 
 /** Older serializers kept links to destroyed records they omitted. */
 function omittedBranches(nodes: SerializedNode[], rootIds: readonly string[]): Set<string> {
@@ -67,17 +68,20 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
   if (version < 4) migrateToV4(nodes);
   // Ahead of the v5 step, which reads pins.
   if (version < 6) migrateToV6(nodes);
-  const omitted = omittedBranches(nodes, rootIds);
-  if (omitted.size) {
-    nodes = pruneOmittedBranches(nodes, omitted);
-    rootIds = rootIds.filter((id) => !omitted.has(id));
-    if (focusedId !== null && omitted.has(focusedId)) focusedId = null;
-    if (version >= 5)
-      console.warn(
-        `[windease] snapshot dropped missing nodes and their descendants: ${[...omitted].sort().join(', ')}`,
-      );
+  if (version < 6) {
+    const omitted = omittedBranches(nodes, rootIds);
+    if (omitted.size) {
+      nodes = pruneOmittedBranches(nodes, omitted);
+      rootIds = rootIds.filter((id) => !omitted.has(id));
+      if (focusedId !== null && omitted.has(focusedId)) focusedId = null;
+      if (version === 5)
+        console.warn(
+          `[windease] snapshot dropped missing nodes and their descendants: ${[...omitted].sort().join(', ')}`,
+        );
+    }
   }
   if (version < 5) {
+    validateSnapshotLinks(nodes);
     if (focusedId !== null && !nodes.some(({ id }) => id === focusedId)) focusedId = null;
     migrateToV5(nodes, graftIds);
   }

@@ -227,7 +227,8 @@ export function nativeModalFor(
   }
   const doc = root.ownerDocument;
   const candidates = observed ?? new Set<Element>();
-  if (activeModal) candidates.add(activeModal);
+  const remembered = rememberedModals.get(root);
+  if (remembered?.ownerDocument === doc && isNativeModal(remembered)) candidates.add(remembered);
   const selector = 'dialog[open]';
   const collect = (dialog: Element) => {
     if (isNativeModal(dialog)) candidates.add(dialog);
@@ -269,7 +270,6 @@ export function nativeModalFor(
         }
       }
     }
-    const remembered = rememberedModals.get(root);
     if (remembered && candidates.has(remembered)) return remembered;
   }
   if (last) rememberedModals.set(root, last);
@@ -337,12 +337,20 @@ const shadowHosts =
   /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
 
 export function focusWrapperId(root: HTMLElement, target: Element | null): NodeId | null {
-  const raw = target?.getAttribute('data-node');
-  if (raw == null) return null;
+  if (!target || !inFocusScope(root, target)) return null;
+  const raw = target.getAttribute('data-node');
+  if (raw === null || target.matches('[data-preview-source]:not([tabindex])')) return null;
   const id = asNodeId(raw);
   const store = focusRoots.get(root)?.store;
-  if (!store?.truth.getNode(id)) return null;
-  return focusWrapper(root, id) === target ? id : null;
+  if (!store?.truth.getNode(id) || !isRenderedFor(store, target)) return null;
+  for (
+    let ancestor = composedParent(target);
+    ancestor && ancestor !== root;
+    ancestor = composedParent(ancestor)
+  ) {
+    if (ancestor.getAttribute('data-node') === raw && isRenderedFor(store, ancestor)) return null;
+  }
+  return id;
 }
 
 export function isOpaqueFocusHost(root: HTMLElement, target: Element | null): boolean {

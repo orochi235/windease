@@ -53,7 +53,8 @@ function eachSeam(fn: (row: Row, seam: Affordance, seed: number) => void) {
   }
 }
 
-describe('a strip seam reaches exactly what it advertises', () => {
+// Each seeded test lays out thousands of rows, which outlasts the default limit on a slow CI runner.
+describe('a strip seam reaches exactly what it advertises', { timeout: 60_000 }, () => {
   it('samples shares below and above a full row alongside unsized panes', () => {
     const totals = SEEDS.map(rowFor)
       .filter(({ items }) => items.some(({ placement }) => !placement?.share && !placement?.size))

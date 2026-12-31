@@ -9,6 +9,7 @@ import {
   type GeometrySource,
   Store,
   stripStrategy,
+  stuckRect,
   type View,
 } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -250,17 +251,17 @@ describe('container element bindings', () => {
     const box = getByTestId('overflow');
     expect(box.style.marginLeft).toBe('');
     await act(async () => getByTestId('locale').setAttribute('data-locale', 'he'));
-    expect(box.style.marginLeft).toBe('40px');
+    expect(box.style.getPropertyValue('--windease-overflow-left')).toBe('40px');
   });
 
-  it('puts an inline style back whole after reading the margin beneath it', () => {
+  it('preserves inline important margins and transition declarations', () => {
     const inline = 'margin-left: 0px !important; transition-property: opacity !important;';
     function Probe() {
       const ref = useRef<HTMLDivElement>(null);
       useLayoutEffect(() => {
         ref.current!.style.cssText = inline;
       }, []);
-      const { css: extent } = useOverflowExtent(
+      const { origin } = useOverflowExtent(
         {
           overflow: { w: 40, h: 0, left: 40 },
           viewport: { w: 100, h: 100 },
@@ -271,13 +272,43 @@ describe('container element bindings', () => {
       return (
         <>
           <div ref={ref} data-testid="box" />
-          <output>{extent?.marginLeft}</output>
+          <output>{origin?.marginLeft}</output>
         </>
       );
     }
     const { getByTestId, getByRole } = render(<Probe />);
-    expect(getByRole('status').textContent).toBe('40');
-    expect(getByTestId('box').style.cssText).toBe(inline);
+    expect(getByRole('status').textContent).toBe('');
+    const style = getByTestId('box').style;
+    expect(style.marginLeft).toBe('0px');
+    expect(style.getPropertyPriority('margin-left')).toBe('important');
+    expect(style.transitionProperty).toBe('opacity');
+    expect(style.getPropertyPriority('transition-property')).toBe('important');
+  });
+
+  it('never narrows the margin while asking which declaration wins', () => {
+    const written = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+    function Probe() {
+      const ref = useRef<HTMLDivElement>(null);
+      useLayoutEffect(() => {
+        ref.current!.style.setProperty('margin-left', '0px', 'important');
+      }, []);
+      useOverflowExtent(
+        {
+          overflow: { w: 40, h: 0, left: 40.25 },
+          viewport: { w: 100, h: 100 },
+          view: { x: 0, y: 0, scale: 1 },
+        },
+        ref,
+      );
+      return <div ref={ref} />;
+    }
+    render(<Probe />);
+    const margins = written.mock.calls
+      .filter(([property]) => property === '--windease-overflow-left')
+      .map(([, value]) => Number.parseFloat(value ?? ''));
+    // The probe and its restore, or this proves nothing.
+    expect(new Set(margins).size).toBeGreaterThan(1);
+    expect(Math.min(...margins)).toBe(40.25);
   });
 
   it('keeps one viewport observation under a fresh ref wrapper on every render', () => {
@@ -338,6 +369,33 @@ describe('container element bindings', () => {
     rerender(true);
     expect(scroller.scrollLeft).toBe(50);
   });
+
+  it.each([
+    { direction: 'rtl' },
+    { display: 'flex', flexDirection: 'row-reverse' },
+  ] as CSSProperties[])(
+    'restores scroll on reversed axes without shifting a box that stays anchored (%o)',
+    (style) => {
+      const scroller = document.createElement('div');
+      Object.assign(scroller.style, style);
+      let width = 400;
+      Object.defineProperty(scroller, 'scrollWidth', { get: () => width });
+      scroller.scrollLeft = -100;
+      const { rerender, unmount } = renderHook(
+        (marginLeft: number) => useOverflowOrigin(scroller, { marginLeft }),
+        { initialProps: 0 },
+      );
+      rerender(30);
+      expect(scroller.scrollLeft).toBe(-100);
+      width = 410;
+      rerender(60);
+      expect(scroller.scrollLeft).toBe(-80);
+      scroller.scrollLeft = -90;
+      fireEvent.scroll(scroller);
+      unmount();
+      expect(scroller.scrollLeft).toBe(-110);
+    },
+  );
 
   it('corrects a changed RTL range while compensating the other axis', () => {
     const scroller = document.createElement('div');
@@ -498,7 +556,7 @@ describe('container element bindings', () => {
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 40, top: 0, behavior: 'instant' });
   });
 
-  it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {
+  it.each([1, 2])('rebinds scrolling and reports the sticky origin at scale %s', (scale) => {
     const store = new Store();
     store.registerNode(
       createNode({
@@ -511,14 +569,20 @@ describe('container element bindings', () => {
     function Probe({ fixed, scroller }: { fixed?: boolean; scroller?: number }) {
       const scrollRef = useRef<HTMLDivElement>(null);
       const layout = useContainerLayout(ZONE, null, fixed ? { w: 120, h: 60 } : undefined);
-      useOverflowOrigin(scrollRef, { marginLeft: 60 });
-      useScrollOffset(scrollRef, layout.observeScroll);
+      useLayoutEffect(() => layout.setView({ x: 0, y: 0, scale }), [layout.setView]);
+      const margin = { marginLeft: 60 * scale };
+      useOverflowOrigin(scrollRef, margin);
+      useScrollOffset(scrollRef, layout.observeScroll, layout.setScrollOrigin, margin);
+      const sticky = stuckRect({ x: -60, y: 0, w: 10, h: 10, z: 0 }, { x: 0 }, layout.visible);
       return (
         <>
           {scroller === undefined ? null : (
             <div data-testid="scroller" key={scroller} ref={scrollRef} />
           )}
-          <output data-testid="layout">{`${layout.viewport?.w ?? 'none'}:${layout.visible.x}`}</output>
+          <output
+            data-testid="layout"
+            data-sticky-x={sticky.x}
+          >{`${layout.viewport?.w ?? 'none'}:${layout.visible.x}`}</output>
         </>
       );
     }
@@ -533,15 +597,20 @@ describe('container element bindings', () => {
     expect(getByTestId('layout').textContent).toBe('120:0');
     rerender(<UI scroller={1} />);
     const first = getByTestId('scroller');
-    expect(getByTestId('layout').textContent).toBe('none:60');
-    first.scrollLeft = 100;
+    expect(getByTestId('layout').textContent).toBe('none:0');
+    first.scrollLeft = 100 * scale;
     fireEvent.scroll(first);
-    expect(getByTestId('layout').textContent).toBe('none:100');
+    expect(getByTestId('layout').textContent).toBe('none:40');
+    expect(getByTestId('layout').dataset.stickyX).toBe('40');
+    first.scrollLeft = 20 * scale;
+    fireEvent.scroll(first);
+    expect(getByTestId('layout').textContent).toBe('none:-40');
+    expect(getByTestId('layout').dataset.stickyX).toBe('-40');
     rerender(<UI scroller={2} />);
-    expect(getByTestId('layout').textContent).toBe('none:60');
+    expect(getByTestId('layout').textContent).toBe('none:0');
     first.scrollLeft = 120;
     fireEvent.scroll(first);
-    expect(getByTestId('layout').textContent).toBe('none:60');
+    expect(getByTestId('layout').textContent).toBe('none:0');
     rerender(<UI />);
     expect(getByTestId('layout').textContent).toBe('none:0');
   });
@@ -576,6 +645,7 @@ describe('container element bindings', () => {
       nextViewport: 350,
       nextLeft: -100,
       margin: 50,
+      expected: -100,
     },
     {
       change: 'clamps',
@@ -586,10 +656,11 @@ describe('container element bindings', () => {
       nextViewport: 300,
       nextLeft: -150,
       margin: 100,
+      expected: -50,
     },
   ])(
     'keeps reversed scroll anchored when the browser $change before a margin update',
-    ({ extent, viewport, left, nextExtent, nextViewport, nextLeft, margin }) => {
+    ({ extent, viewport, left, nextExtent, nextViewport, nextLeft, margin, expected }) => {
       const scrollTo = vi.fn();
       let clientWidth = viewport;
       let contentWidth = extent;
@@ -620,7 +691,11 @@ describe('container element bindings', () => {
       contentWidth = nextExtent;
       scroller.scrollLeft = nextLeft;
       rerender(<Probe margin={margin} />);
-      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: -50, top: 0, behavior: 'instant' });
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
+        left: expected,
+        top: 0,
+        behavior: 'instant',
+      });
     },
   );
 });
@@ -1046,6 +1121,52 @@ describe('authored style on a fitted container', () => {
     return { box, frame: box.parentElement! };
   }
 
+  it('resolves fitted self-alignment from the box and parent writing directions', async () => {
+    const rules = document.createElement('style');
+    rules.textContent = '.rtl-fit { direction: rtl; } .vertical-fit { writing-mode: vertical-rl; }';
+    document.head.append(rules);
+    try {
+      const { box, frame } = mountFitted(
+        { placeSelf: 'safe self-start unsafe self-end', marginInlineStart: 20 },
+        false,
+        'rtl-fit',
+      );
+      expect(frame.style.placeSelf).toBe('safe start unsafe start');
+      expect(frame.style.marginRight).toBe('20px');
+      await act(async () => box.classList.replace('rtl-fit', 'vertical-fit'));
+      expect(frame.style.placeSelf).toBe('safe start unsafe start');
+      expect(frame.style.marginTop).toBe('20px');
+      await act(async () => box.classList.remove('vertical-fit'));
+      expect(frame.style.placeSelf).toBe('safe start unsafe end');
+      expect(frame.style.marginLeft).toBe('20px');
+    } finally {
+      rules.remove();
+    }
+  });
+
+  it.each([false, true])(
+    'keeps moved inline properties ahead of box class rules (Zone %s)',
+    (preset) => {
+      const rules = document.createElement('style');
+      rules.textContent =
+        '.moved-properties { transform: rotate(10deg); rotate: 15deg; margin-left: 30px; }';
+      document.head.append(rules);
+      try {
+        const { box, frame } = mountFitted(
+          { transform: 'none', rotate: 'none', marginLeft: 12 },
+          preset,
+          'moved-properties',
+        );
+        expect(frame.style.marginLeft).toBe('12px');
+        expect(getComputedStyle(box).marginLeft).toBe('0px');
+        expect(getComputedStyle(box).rotate).toBe('none');
+        expect(box.style.transform).toBe('translate(0px, 0px) scale(0.5)');
+      } finally {
+        rules.remove();
+      }
+    },
+  );
+
   it.each([false, true])(
     'places the frame in the parent and leaves the box alone (Zone %s)',
     (preset) => {
@@ -1171,6 +1292,19 @@ it.each([
 });
 
 describe('<Zone view>', () => {
+  it('keeps the view when fit lacks a designed viewport', () => {
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Zone id={ZONE} strategyId="strip" fit="contain" view={{ x: 20, y: 6, scale: 2 }} />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(container.querySelector('.windease-view-frame')).toBeNull();
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]');
+    expect(box?.style.transform).toBe('translate(20px, 6px) scale(2)');
+  });
+
   it('applies the same transform to the zone box', () => {
     const store = new Store();
     const out = render(

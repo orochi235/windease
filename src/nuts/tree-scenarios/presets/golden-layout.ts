@@ -147,23 +147,18 @@ export function fromGoldenLayout(
     parentAxis: 'x' | 'y' | undefined,
     share?: number,
   ): PresetNode => {
-    const placement =
-      share !== undefined && share > 0
+    const minimum = parentAxis && pixels(item.minSize);
+    const placement = {
+      ...(share !== undefined && share > 0
         ? { share: parentAxis === 'x' ? { w: share } : { h: share } }
-        : undefined;
-    const slot = (node: PresetNode, content: Size): PresetNode => {
-      const min = pixels(item.minSize) ?? 0;
-      return {
-        ...node,
-        hints: {
-          minSize: {
-            w: Math.max(content.w, parentAxis === 'x' ? min : 0),
-            h: Math.max(content.h, parentAxis === 'y' ? min : 0),
-          },
-        },
-        ...(placement ? { placement } : {}),
-      };
+        : {}),
+      ...(minimum !== undefined ? { minMain: minimum } : {}),
     };
+    const slot = (node: PresetNode, content: Size): PresetNode => ({
+      ...node,
+      hints: { minSize: content },
+      ...(Object.keys(placement).length ? { placement } : {}),
+    });
 
     if (item.type === 'stack' || item.type === 'component') {
       const tabs =
@@ -230,6 +225,7 @@ export function fromGoldenLayout(
         ...(zoom !== undefined ? { zoom } : {}),
         drop: {
           split: true,
+          wrapInsert: true,
           wrap: { strategyId: 'stack', config: stack, autoPrune: true, allowsPinning: false },
         },
       },

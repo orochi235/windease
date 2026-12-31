@@ -95,6 +95,7 @@ function placeFloatSlot(
   incumbent: LayoutItem,
   seeded: unknown,
   explicit: boolean,
+  rename: ReturnType<CapturedRow['rename']>,
 ) {
   const { strategy, float, items } = row;
   if (!float?.viewport) return undefined;
@@ -102,28 +103,32 @@ function placeFloatSlot(
   const options = row.options();
   const release = (state: unknown) =>
     hook.release ? hook.release({ id: incumbent.id, state }) : state;
-  const released = release(seeded);
+  const released = rename.placement ? seeded : release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
-  const rename = row.rename();
-  const renamed = 'state' in rename;
+  const renamed = 'state' in rename || rename.placement !== undefined;
   if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
   const inheritsPlacement = !renamed && !implicit && !hook.release;
-  const locate = (state: unknown) =>
-    strategy.layout(row.inputAt(viewport, state, incumbent)).placements.get(incumbent.id);
-  const position = locate(seeded);
+  const locate = (input: ReturnType<CapturedRow['inputAt']>) =>
+    strategy.layout(input).placements.get(incumbent.id);
+  const original = row.inputAt(viewport, seeded, incumbent);
+  const position = locate(original);
   if (!position) return undefined;
   const residents = items.filter((item) => item.id !== incumbent.id);
   return {
     position,
-    rename,
     renamed,
     place(id: NodeId, state: unknown, keepPosition = false) {
-      const at = keepPosition || state === seeded ? position : locate(state);
+      if (rename.placement) return undefined;
+      const input =
+        keepPosition || state === seeded ? original : row.inputAt(viewport, state, incumbent);
+      const at = input === original ? position : locate(input);
+      const { pointer } = input;
       if (!at) return undefined;
       const ask = (child: string) =>
         hook.place({
           id: child,
           at: { x: at.x, y: at.y },
+          ...(pointer ? { pointer } : {}),
           state: state === seeded ? released : release(state),
           size: ownSize(hook, incumbent) ?? { w: at.w, h: at.h },
           incumbent,
@@ -147,7 +152,12 @@ function placeFloatSlot(
 
 /** What a floating parent hands from `pane` to `incoming`, read from one tree: the size of the
  *  slot, and where the parent's hook places it again. Undefined for a parent that does not float. */
-export function floatSlotIn(row: CapturedRow | undefined, pane: Node, incoming: NodeId) {
+export function floatSlotIn(
+  row: CapturedRow | undefined,
+  pane: Node,
+  incoming: NodeId,
+  rename?: ReturnType<CapturedRow['rename']>,
+) {
   if (!row?.float) return undefined;
   const { hook } = row.float;
   const placement = pane.membership?.placement ?? {};
@@ -155,7 +165,10 @@ export function floatSlotIn(row: CapturedRow | undefined, pane: Node, incoming: 
   const seeded = row.state();
   const explicit = carriesFloat(hook.keys, placement);
   const floats = holdsFloat(row.strategy, placement, () => incumbent, row.options());
-  const slot = floats ? placeFloatSlot(row, incumbent, seeded, explicit) : undefined;
+  const slot =
+    floats && row.float.viewport
+      ? placeFloatSlot(row, incumbent, seeded, explicit, rename ?? row.rename())
+      : undefined;
   return {
     floats,
     incumbent,
@@ -185,6 +198,7 @@ export function prepareFloatSlot(
     : undefined;
   return {
     size,
+    withoutGeometry: floats && !row.float?.viewport,
     /** Whether the slot's size is one a float gave the pane in it. */
     recorded: record?.record.wrote !== undefined,
     position: slot?.position,
@@ -260,8 +274,11 @@ export function prepareWrapDock(
       if (preferredSize !== undefined)
         store.setHints(id, { preferredSize: preferredSize ?? undefined });
     },
+    departed(id: NodeId, parent: NodeId, strategy: AnyStrategy) {
+      dock.find((entry) => entry.id === id)?.release?.departed(id, parent, strategy);
+    },
     release() {
-      for (const entry of dock) entry.release?.();
+      for (const entry of dock) entry.release?.release();
     },
   };
 }

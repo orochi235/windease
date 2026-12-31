@@ -1,9 +1,8 @@
-import { acceptChecks } from '../dnd/DragEngine/accept/check.js';
-import { siteFor } from '../dnd/DragEngine/accept/site.js';
-import { applyDrop, type DropChecks } from '../dnd/DragEngine/commit/apply.js';
-import { type DropPlan, planDrop } from '../dnd/DragEngine/commit/plan.js';
-import type { DropCandidate, DropWorld } from '../dnd/DragEngine/types.js';
 import { createDropWorld, createPreviewWrapperMakers, hoverFor } from '../dnd/hand-preview.js';
+import { acceptChecks } from '../drag-engine/accept/check.js';
+import { plannedDrop } from '../drag-engine/accept/planned.js';
+import { applyDrop } from '../drag-engine/commit/apply.js';
+import type { DropPlan } from '../drag-engine/commit/plan.js';
 import type { AnyLayoutStrategy, HostPreview } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { Store } from '../store/index.js';
@@ -22,21 +21,24 @@ export function planOf(
   registry?: Registry,
   sourceWrapperId?: NodeId,
 ): DropPlan {
+  return planPreview(store, targetId, preview, registry, sourceWrapperId).plan;
+}
+
+function planPreview(
+  store: Store,
+  targetId: NodeId,
+  preview: HostPreview,
+  registry?: Registry,
+  sourceWrapperId?: NodeId,
+) {
   const world = createDropWorld(store, registry, preview.split?.config);
   const wrapperId = preview.split?.wrapperId as NodeId | undefined;
   const makers = createPreviewWrapperMakers(store, wrapperId);
   if (sourceWrapperId !== undefined) makers.makeStackId = () => sourceWrapperId;
-  const plan = planDrop(world, preview.insertId as NodeId, hoverFor(targetId, preview), { makers });
-  if (!plan) throw new Error(`no drop of ${preview.insertId} into ${targetId}`);
-  return plan;
-}
-
-/** The checks a release over `hover` commits behind. */
-function checksAt(world: DropWorld, draggingId: NodeId, hover: DropCandidate): DropChecks {
-  const site = siteFor(world, draggingId, hover);
-  return site
-    ? acceptChecks(world, draggingId, hover, site)
-    : { ready: () => false, admits: () => false };
+  const hover = hoverFor(targetId, preview);
+  const planned = plannedDrop(world, preview.insertId as NodeId, hover, { makers });
+  if (!planned) throw new Error(`the drop of ${preview.insertId} is refused`);
+  return { world, hover, ...planned };
 }
 
 /** Commits the drop `preview` describes, as a release over `targetId` would. */
@@ -47,10 +49,14 @@ export function commitDrop(
   registry?: Registry,
   sourceWrapperId?: NodeId,
 ): void {
-  const world = createDropWorld(store, registry, preview.split?.config);
-  const plan = planOf(store, targetId, preview, registry, sourceWrapperId);
-  const hover = hoverFor(targetId, preview);
-  const applied = applyDrop(world, plan, checksAt(world, plan.draggingId, hover));
+  const { world, hover, plan, site } = planPreview(
+    store,
+    targetId,
+    preview,
+    registry,
+    sourceWrapperId,
+  );
+  const applied = applyDrop(world, plan, acceptChecks(world, plan.draggingId, hover, site));
   if (!applied) throw new Error(`the drop of ${plan.draggingId} is refused`);
 }
 
@@ -66,11 +72,15 @@ export function withDropOutcome(
   registry?: Registry,
   sourceWrapperId?: NodeId,
 ): HostPreview {
-  const plan = planOf(store, targetId, preview, registry, sourceWrapperId);
-  const world = createDropWorld(store, registry, preview.split?.config);
-  const hover = hoverFor(targetId, preview);
+  const { world, hover, plan, site } = planPreview(
+    store,
+    targetId,
+    preview,
+    registry,
+    sourceWrapperId,
+  );
   const trial = runTrial(store, () =>
-    applyDrop(world, plan, checksAt(world, plan.draggingId, hover)),
+    applyDrop(world, plan, acceptChecks(world, plan.draggingId, hover, site)),
   );
   if (!trial.ok) throw trial.refusal;
   if (!trial.result) throw new Error(`the drop of ${plan.draggingId} is refused`);

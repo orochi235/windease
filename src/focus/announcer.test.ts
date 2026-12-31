@@ -2179,11 +2179,21 @@ it.each(['move', 'reorder', 'return', 'unregister'] as const)(
   },
 );
 
-it.each(['transient hide', 'shown ancestor'] as const)(
+it.each(['transient hide', 'shown ancestor', 'mounted root'] as const)(
   'dates destination geometry by the drawn tree after a %s',
   async (operation) => {
     const store = row('source', ['editor']);
-    row('frame', ['grandparent'], store);
+    if (operation === 'mounted root') {
+      store.registerNode(
+        createNode({
+          id: id('frame'),
+          kind: 'zone',
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      store.registerNode(createNode({ id: id('grandparent'), parentId: id('frame') }));
+      store.showNode(id('grandparent'));
+    } else row('frame', ['grandparent'], store);
     store.ensureContainer(id('grandparent'), 'strip', { fill: true });
     store.registerNode(
       createNode({
@@ -2211,7 +2221,8 @@ it.each(['transient hide', 'shown ancestor'] as const)(
     });
     store.transact(() => {
       if (operation === 'transient hide') store.hideNode(id('dock'));
-      store.showNode(id(operation === 'transient hide' ? 'dock' : 'grandparent'));
+      if (operation !== 'mounted root')
+        store.showNode(id(operation === 'transient hide' ? 'dock' : 'grandparent'));
       store.moveNode(id('editor'), id('dock'));
     });
     await Promise.resolve();
@@ -2268,4 +2279,249 @@ it('compares an outgoing headless layout before considering a newly attached hos
   });
   expect(adapter.spoken).toEqual([]);
   host?.destroy();
+});
+
+it.each(['hide', 'hide then close', 'hide then refocus and close'] as const)(
+  'announces the committed departure after %s',
+  (operation) => {
+    const store = row('source', ['editor']);
+    row('other', ['notes'], store);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.transact(() => {
+      store.hideNode(id('editor'));
+      if (operation === 'hide then refocus and close') {
+        store.showNode(id('editor'));
+        store.focusNode(id('editor'));
+      }
+      if (operation !== 'hide') store.unregisterNode(id('editor'));
+    });
+    expect(adapter.spoken).toEqual([operation === 'hide' ? 'Editor hidden' : 'Editor closed']);
+  },
+);
+
+it('does not announce an in-scope group reorder for an out-of-scope focused leaf', () => {
+  const store = row('root', ['notes', 'group']);
+  row('source', ['editor'], store);
+  store.ensureContainer(id('group'), 'strip', {});
+  store.moveNode(id('editor'), id('group'));
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isInFocusScope: (node) => node !== id('editor'),
+  });
+  store.reorderInParent(id('group'), 0);
+  expect(adapter.spoken).toEqual([]);
+});
+
+it('continues announcing deferred moves after a scope query throws', async () => {
+  const store = row('source', ['group']);
+  row('middle', [], store);
+  row('start', ['editor', 'target'], store);
+  store.ensureContainer(id('group'), 'strip', {});
+  store.ensureContainer(id('target'), 'strip', {});
+  store.moveNode(id('target'), id('group'));
+  store.moveNode(id('editor'), id('group'));
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.setMeta(id('target'), { title: 'Target' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  let first = true;
+  bindAnnouncer(store, adapter, {
+    rectOf: () => BOX,
+    isInFocusScope: () => {
+      if (first) {
+        first = false;
+        throw new Error('Host detached');
+      }
+      return true;
+    },
+  });
+  store.moveNode(id('group'), id('middle'));
+  store.moveNode(id('editor'), id('target'));
+  await Promise.resolve();
+  expect(adapter.spoken).toEqual(['Editor moved to Target, position 1 of 1']);
+});
+
+it.each(['flow', 'redraw'] as const)('compares a reorder against the frame before %s', (change) => {
+  const store = row('source', ['editor', 'notes', 'preview']);
+  const source = id('source');
+  const viewport = { w: 400, h: 100 };
+  store.updateContainerConfig(source, { fill: true, maxItems: change === 'flow' ? 2 : 3 });
+  runStrategyForContainer(store, source, viewport, stripStrategy, undefined);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  store.focusNode(id('editor'));
+  const adapter = spyAdapter();
+  store.events.on('container.configChanged', () => {
+    runStrategyForContainer(
+      store,
+      source,
+      viewport,
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (node) => node.id !== id('notes'),
+    );
+  });
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.transact(() => {
+    if (change === 'flow') {
+      store.reorderInParent(id('preview'), 1);
+      store.setHints(source, { render: 'flow' });
+    } else {
+      store.updateContainerConfig(source, { gap: 5 });
+      store.reorderInParent(id('editor'), 1);
+    }
+  });
+  expect(adapter.spoken).toEqual([
+    change === 'flow' ? 'Editor moved to position 1 of 3' : 'Editor moved to position 1 of 2',
+  ]);
+});
+
+it.each(['small', 'unplaced'] as const)(
+  'compares a newly usable peer with an undated %s measurement',
+  (refusal) => {
+    const store = row('source', ['editor', 'logs', 'preview']);
+    const source = id('source');
+    const preview = id('preview');
+    store.updateContainerConfig(source, { fill: true });
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.setHints(preview, { maxSize: { w: 0, h: 100 } });
+    const host = new ContainerHost(store, source, new Map([['strip', stripStrategy]]));
+    host.setViewport({ w: 400, h: 100 });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, {
+      rectOf: (node) => (node !== preview ? BOX : refusal === 'small' ? { ...BOX, w: 0 } : null),
+      isPlaced: (node) => node !== preview || refusal === 'small',
+    });
+    store.transact(() => {
+      store.reorderInParent(id('editor'), 1);
+      store.setHints(preview, { maxSize: { w: 100, h: 100 } });
+    });
+    expect(adapter.spoken).toEqual([
+      refusal === 'small' ? 'Editor moved to position 2 of 3' : 'Editor moved to position 2 of 2',
+    ]);
+    host.destroy();
+  },
+);
+
+it.each(['unmeasured filter', 'initial state'] as const)(
+  'compares the outgoing renderer with its %s',
+  (input) => {
+    const store = row('source', ['editor', 'notes']);
+    const source = id('source');
+    const editor = id('editor');
+    store.updateContainerConfig(source, { fill: true });
+    const strategy = {
+      ...stripStrategy,
+      initialState: (items: readonly { id: string }[]) => items[0]?.id,
+      layout({
+        state,
+        ...layout
+      }: Omit<Parameters<typeof stripStrategy.layout>[0], 'state'> & { state: unknown }) {
+        return stripStrategy.layout({
+          ...layout,
+          state: undefined,
+          items: layout.items.filter((item) => item.id === state),
+        });
+      },
+    };
+    const host = new ContainerHost(
+      store,
+      source,
+      new Map([
+        ['strip', input === 'initial state' ? strategy : stripStrategy],
+        ['custom', stripStrategy],
+      ]),
+      {
+        includeChild: (node) =>
+          node.id === editor ||
+          (input === 'initial state' &&
+            store.truth.getNode(source)?.container?.strategyId === 'strip'),
+      },
+    );
+    if (input === 'initial state') host.setViewport({ w: 400, h: 100 });
+    store.setMeta(editor, { title: 'Editor' });
+    store.focusNode(editor);
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, { rectOf: () => BOX });
+    store.transact(() => {
+      store.setStrategy(source, 'custom');
+      store.reorderInParent(editor, 1);
+    });
+    expect(adapter.spoken).toEqual([]);
+    host.destroy();
+  },
+);
+
+it.each(['flow', 'placed'] as const)(
+  'compares a focused round trip across a transaction that switches to %s',
+  async (render) => {
+    const store = row('source', ['editor', 'notes', 'preview']);
+    row('target', [], store);
+    const source = id('source');
+    const editor = id('editor');
+    store.updateContainerConfig(source, { fill: true, maxItems: 2 });
+    store.setHints(source, { render: render === 'flow' ? 'placed' : 'flow' });
+    store.setMeta(editor, { title: 'Editor' });
+    store.setMeta(source, { title: 'Source' });
+    runStrategyForContainer(store, source, { w: 400, h: 100 }, stripStrategy, undefined);
+    store.focusNode(editor);
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, { rectOf: () => BOX });
+    store.transact(() => {
+      store.reorderInParent(id('preview'), 1);
+      store.moveNode(editor, id('target'));
+      store.moveNode(editor, source, 0);
+      store.setHints(source, { render });
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([
+      `Editor moved to Source, position 1 of ${render === 'flow' ? 3 : 2}`,
+    ]);
+  },
+);
+
+it('ignores a renderer frame captured by a rolled-back arrangement change', () => {
+  const store = row('source', ['editor', 'notes', 'preview']);
+  const source = id('source');
+  const editor = id('editor');
+  const draw = (filter?: (node: { id: NodeId }) => boolean) =>
+    runStrategyForContainer(
+      store,
+      source,
+      { w: 400, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      filter,
+    );
+  store.updateContainerConfig(source, { fill: true });
+  store.setMeta(editor, { title: 'Editor' });
+  draw();
+  store.focusNode(editor);
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.transact(() => {
+    expect(() =>
+      store.transact(() => {
+        store.setHints(source, { render: 'flow' });
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    draw((node) => node.id !== id('notes'));
+    store.updateContainerConfig(source, { gap: 5 });
+    store.reorderInParent(editor, 1);
+  });
+  expect(adapter.spoken).toEqual([]);
 });

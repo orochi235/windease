@@ -1,4 +1,4 @@
-import type { AcceptPolicy } from '../dnd/DragEngine/index.js';
+import type { AcceptPolicy } from '../drag-engine/index.js';
 import { type ChildOrderCommit, type NodeId, type Store, trace } from '../index.js';
 
 /** What a mounted container decides about its own children, each answer read when asked. */

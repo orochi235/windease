@@ -1,0 +1,1286 @@
+{
+ "area": "nuts.overlap-scenarios",
+ "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+ "files": [
+  "src/nuts/overlap-scenarios/helpers.ts",
+  "src/nuts/overlap-scenarios/index.ts",
+  "src/nuts/overlap-scenarios/pathological.ts",
+  "src/nuts/overlap-scenarios/presets/amiga.ts",
+  "src/nuts/overlap-scenarios/presets/chrome.ts",
+  "src/nuts/overlap-scenarios/presets/fancyzones.ts",
+  "src/nuts/overlap-scenarios/presets/figma.ts",
+  "src/nuts/overlap-scenarios/presets/gimp.ts",
+  "src/nuts/overlap-scenarios/presets/index.ts",
+  "src/nuts/overlap-scenarios/presets/macos-unplugged.ts",
+  "src/nuts/overlap-scenarios/presets/macos9.ts",
+  "src/nuts/overlap-scenarios/presets/photoshop.ts",
+  "src/nuts/overlap-scenarios/presets/twm.ts",
+  "src/nuts/overlap-scenarios/presets/win31.ts",
+  "src/nuts/overlap-scenarios/presets/xp-cascade.ts",
+  "src/nuts/overlap-scenarios/strategies.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3624656,
+   "minutes": 2.0986166666666666,
+   "at": "2026-12-15T06:38:14.872Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 11
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.2801326,
+   "minutes": 2.547916666666667,
+   "at": "2026-12-18T20:50:49.822Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.26744060000000003,
+   "minutes": 3.2935833333333333,
+   "at": "2026-12-18T20:54:51.098Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 5
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.2721792,
+   "minutes": 4.603883333333333,
+   "at": "2026-12-18T21:00:10.628Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.24008390000000002,
+   "minutes": 4.003716666666667,
+   "at": "2026-12-18T21:04:58.004Z",
+   "matcher": "claude-opus-5-5",
+   "findings": 3
+  },
+  {
+   "n": 6,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/06-codex.md",
+   "costUsd": 0.3924916,
+   "minutes": 1.9502666666666666,
+   "at": "2026-12-26T09:09:32.700Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 7,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/07-codex.md",
+   "costUsd": 0.3357538,
+   "minutes": 1.5620666666666667,
+   "at": "2026-12-26T09:11:09.851Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 8,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/08-codex.md",
+   "costUsd": 0.3490415,
+   "minutes": 1.39625,
+   "at": "2026-12-26T09:12:37.323Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 9,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/09-codex.md",
+   "costUsd": 0.3471201,
+   "minutes": 1.6035833333333334,
+   "at": "2026-12-26T09:14:16.533Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 10,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/10-codex.md",
+   "costUsd": 0.29637389999999997,
+   "minutes": 1.1893666666666667,
+   "at": "2026-12-26T09:15:31.588Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.3145605,
+   "minutes": 2.2171166666666666,
+   "at": "2026-12-28T00:39:35.567Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.32686149999999997,
+   "minutes": 2.0099666666666667,
+   "at": "2026-12-29T03:48:37.685Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.3554758,
+   "minutes": 2.16875,
+   "at": "2026-12-29T03:51:02.278Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.37091199999999996,
+   "minutes": 3.0621166666666664,
+   "at": "2026-12-29T03:54:28.073Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3607342,
+   "minutes": 2.5550666666666664,
+   "at": "2026-12-29T03:57:16.280Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.38099130000000003,
+   "minutes": 2.42685,
+   "at": "2026-12-29T03:59:54.985Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.3590775,
+   "minutes": 2.0497833333333335,
+   "at": "2026-12-29T04:02:10.828Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.3329817,
+   "minutes": 1.8976000000000002,
+   "at": "2026-12-29T04:04:11.455Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.3032483,
+   "minutes": 1.8767666666666667,
+   "at": "2026-12-29T04:06:18.881Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.3392633,
+   "minutes": 2.2696666666666667,
+   "at": "2026-12-29T04:08:53.389Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "Closing Chrome’s active last tab jumps to the first tab",
+   "where": "src/nuts/overlap-scenarios.ts:547 (CHROME_150_TABS)",
+   "severity": "medium",
+   "scenario": "Close tab 150 in the preset. The stack retains its stale active ID and displays tab 1. The preset description promises a neighboring tab, which is tab 149 in this case. The existing stack and browser tests explicitly confirm the jump to tab 1.",
+   "fix": [
+    "src/layout/stack.exotic.test.ts",
+    "e2e/exotic-desktop.spec.ts"
+   ],
+   "size": "line",
+   "cause": "missing stack fallback option",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D2",
+   "claim": "Photoshop drops a panel into a tab group without showing it",
+   "where": "src/nuts/overlap-scenarios.ts:583 (PS_GROUP)",
+   "severity": "medium",
+   "scenario": "Tear off Layers and drop it on the Properties group. The panel docks, but Properties stays active and the dropped panel disappears into an inactive tab. Photoshop’s drop-to-activate behavior is already exercised by tests that add `show: 'dropped'` to a copy of this preset.",
+   "fix": [
+    "src/layout/stack.exotic.test.ts"
+   ],
+   "size": "line",
+   "cause": "missing stack activation option",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D2",
+    "sightings": [
+     1,
+     2
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D3",
+   "claim": "The Amiga screen depth buttons are decorative",
+   "where": "src/nuts/overlap-scenarios.ts:343 (AMIGA_CSS)",
+   "severity": "medium",
+   "scenario": "Click the right-hand depth glyph on the NComm title bar. The glyph is generated text on the drag band. The preset sets only vertical dragging and has no depth control, so NComm stays in front instead of going behind the other screens as described.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "design",
+   "cause": "depth glyph has no action",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D3",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D4",
+   "claim": "Mac OS 9 WindowShade’s documented title-bar double-click does nothing",
+   "where": "src/nuts/overlap-scenarios.ts:119 (MACOS9_WINDOWSHADE)",
+   "severity": "low",
+   "scenario": "Double-click the Finder title away from the collapse box. The desktop supplies a drag band and a minimize click target over the collapse box. The story binds no double-click action to the rest of the title bar, so the Finder stays open.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "missing title-bar gesture",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D4",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D5",
+   "claim": "FancyZones silently ignores its configured corner restrictions and snap distance",
+   "where": "src/nuts/overlap-scenarios.ts:692 (FANCYZONES)",
+   "severity": "low",
+   "scenario": "Drag VS Code into the right zone or into the gap beside it. Fill snapping checks whether the pointer is inside a pane and returns before the corner and distance checks. The per-window `snapCorners` value and the preset’s `snapThreshold: 24` therefore affect no snap in this scenario.",
+   "size": "design",
+   "cause": "corner-snap options on fill path",
+   "confidence": "sure",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D5",
+    "sightings": [
+     1,
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D6",
+   "claim": "Windows 3.1 icons restore on the first click of the documented double-click",
+   "where": "src/nuts/overlap-scenarios.ts:228 (WIN31_ICONS)",
+   "severity": "low",
+   "scenario": "Single-click an exposed minimized app icon in Program Manager. The desktop restores it immediately, as exercised by the existing browser test. The preset tells users that restoration takes a double-click, whose second click can land on a different item after the window moves.",
+   "size": "function",
+   "cause": "description names a different restore gesture",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D6",
+    "sightings": [
+     1,
+     3
+    ]
+   },
+   "firstOccasion": 1,
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx",
+    "src/react/affordances.tsx"
+   ]
+  },
+  {
+   "id": "D7",
+   "claim": "Several Windows 3.1 minimized icons start hidden under the initial windows, where they can't be reached",
+   "where": "src/nuts/overlap-scenarios.ts:255 (WIN31_ICONS)",
+   "severity": "medium",
+   "scenario": "Open the preset and try to restore Character Map. Its second-row icon at x=152–224 and y=364–420 is entirely behind the open File Manager window at x=140–560 and y=170–470. The desktop draws icon restore targets below the windows, so the user must first move or minimize an unrelated window to restore that app from its icon.",
+   "size": "line",
+   "cause": "initial windows overlap the reserved icon rows",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D13",
+    "sightings": [
+     2
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D8",
+   "claim": "The Mac OS 9 grow-box preset turns on resizing from every edge and corner instead of only the grow box",
+   "where": "src/nuts/overlap-scenarios.ts:135 (MACOS9_WINDOWSHADE)",
+   "severity": "low",
+   "scenario": "Drag Finder's left edge away from the bottom-right grow box. The desktop emits a west resize affordance, along with all seven other edge and corner affordances, because resizable is true. A narrow edgeSize only changes the target thickness. The preset describes bottom-right resizing and explicitly says the other seven should be out of the way.",
+   "fix": [
+    "src/layout/desktop.ts",
+    "src/layout/desktop/resize.ts",
+    "src/layout/desktop/config.ts",
+    "src/layout/desktop/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "desktop resize flag has no edge selection",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D14",
+    "sightings": [
+     2,
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D9",
+   "claim": "The Windows 3.1 icon shelf ignores its configured desktop inset",
+   "where": "src/nuts/overlap-scenarios.ts:238 (WIN31_ICONS)",
+   "severity": "low",
+   "scenario": "Open the preset at 640×480 → the first icon starts at x=0 and its bottom sits at y=480. The shelf reads gap but has no padding option, so the declared 4px inset never reaches layout.",
+   "size": "line",
+   "cause": "padding passed to a strategy that ignores it",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D15",
+    "sightings": [
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D10",
+   "claim": "The unplugged-monitor description leaves out the oversized-window case the scenario demonstrates",
+   "where": "src/nuts/overlap-scenarios.ts:455 (UNPLUGGED_MONITOR)",
+   "severity": "low",
+   "scenario": "Open the 1280×800 laptop preset → Xcode moves from x=-1800 to x=0 but stays 1600×1000, leaving 320px at right and 200px below the recovered display. The description says each recovered window fits. The clamping behavior and fixture deliberately preserve Xcode's oversized dimensions.",
+   "size": "line",
+   "cause": "description omits the position-only clamp for oversized windows",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D16",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Chrome's tab that starts active sits outside the visible tab strip",
+   "where": "src/nuts/overlap-scenarios.ts:525 (CHROME_CSS)",
+   "severity": "low",
+   "scenario": "Open the 1024px preset with Tab 150 active → the shared 28px minimum tab width survives the preset CSS, placing Tab 150 about 4,172px into the initially unscrolled strip. The active page shows while its selected tab and close button are offscreen, despite the preset describing tabs shrinking to fit.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "no initial scroll to the active tab or narrow-tab override",
+   "confidence": "sure",
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   },
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D17",
+    "sightings": [
+     3
+    ]
+   },
+   "firstOccasion": 1
+  },
+  {
+   "id": "D12",
+   "claim": "The twm icon manager wraps its entries horizontally",
+   "where": "src/nuts/overlap-scenarios.ts:751 (TWM_ICON_MANAGER)",
+   "severity": "low",
+   "scenario": "Open the twm preset → the 160px entries pack six across a 1024px desktop before wrapping, with the second entry at x=160, y=0. The preset describes one application per line in an icon-manager list.",
+   "fix": [
+    "src/layout/desktop.exotic.test.ts"
+   ],
+   "size": "line",
+   "cause": "shelf selected for a single-column list",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "nuts.overlap-pack",
+    "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+    "id": "D18",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Mac OS 9's floating Application Switcher can fall behind an ordinary window",
+   "where": "src/nuts/overlap-scenarios/presets/macos9.ts:81 (MACOS9_WINDOWSHADE)",
+   "severity": "low",
+   "scenario": "Click Finder to raise it, then drag it to cover the Application Switcher at (420, 440). Finder now paints above the switcher because both use the ordinary desktop layer. The described floating palette should remain over ordinary windows.",
+   "size": "line",
+   "cause": "missing top-layer placement on the palette",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "The cascade preset promises that all title bars remain visible after wrapping, which does not hold",
+   "where": "src/nuts/overlap-scenarios/presets/xp-cascade.ts:31 (CASCADE_200)",
+   "severity": "low",
+   "scenario": "Load the 200-window preset at 1024×768. Window 19 wraps to (0, 0) and paints over window 1 at the same size and position, hiding its title bar. The preset description promises that the cascade keeps every title bar visible, and its stress text says it runs off the container 200 times, although the fixture wraps once per 18 slots.",
+   "size": "line",
+   "cause": "preset copy conflates window count with wraps and overlooks reused slots",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/xp-cascade.ts"
+   ]
+  },
+  {
+   "id": "D15",
+   "claim": "The twm preset advertises twelve iconified xterms but creates only eight",
+   "where": "src/nuts/overlap-scenarios/presets/twm.ts:35 (TWM_ICON_MANAGER)",
+   "severity": "low",
+   "scenario": "Load the preset to inspect the advertised dozen icon-list entries. Of the twelve xterms created, four start open (1, 4, 7 and 10), so the grid receives eight iconified xterms. The fixture description should give the initial iconified count.",
+   "size": "line",
+   "cause": "stress text uses the total xterm count",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/twm.ts"
+   ]
+  },
+  {
+   "id": "D16",
+   "claim": "The FancyZones preset describes a Shift gesture its demo does not implement",
+   "where": "src/nuts/overlap-scenarios/presets/fancyzones.ts:33 (FANCYZONES)",
+   "severity": "low",
+   "scenario": "Open the FancyZones story and follow the displayed description by pressing and releasing Shift during a drag. All three zones are already visible before dragging, and releasing the window over a zone fills it even when Shift was never pressed, as the story's Playwright case does. The displayed description should explain the demo's gesture alongside the product's Shift gesture.",
+   "size": "line",
+   "cause": "product gesture described without the demo's interaction",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "In the unplugged-monitor preset, the Xcode window covers the title bars of the recovered Mail and Slack windows",
+   "where": "src/nuts/overlap-scenarios/presets/macos-unplugged.ts:46 (UNPLUGGED_MONITOR)",
+   "severity": "medium",
+   "scenario": "Open the unplugged-monitor preset. Clamping puts the 1600×1000 Xcode window at (0, 0), covering the entire 1280×800 viewport. Its later position in child order puts it above Mail and Slack, hiding their recovered title bars. Dragging Xcode cannot uncover them because clamp fixes both oversized axes at zero. The preset should leave the recovered title bars reachable on load.",
+   "size": "line",
+   "cause": "oversized window seeded above the recovered windows",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3
+   ],
+   "sources": {
+    "codex": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "The FancyZones preset seeds both draggable windows in the same corner",
+   "where": "src/nuts/overlap-scenarios/presets/fancyzones.ts:54 (FANCYZONES)",
+   "severity": "low",
+   "scenario": "On load, Edge and VS Code both use floating's bottom-left default anchor. VS Code paints over Edge, covering all but the top 20 pixels and rightmost 20 pixels of Edge. In particular it covers the bottom of Edge's 24px drag handle across most of its width. Give the windows distinct initial positions so each opens with its own visible title bar and handle.",
+   "size": "line",
+   "cause": "shared default anchor and no saved positions",
+   "confidence": "sure",
+   "firstOccasion": 3,
+   "sightings": [
+    3,
+    5
+   ],
+   "sources": {
+    "codex": [
+     3,
+     5
+    ]
+   },
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+   ]
+  },
+  {
+   "id": "D19",
+   "claim": "The FancyZones preset omits the wider center column of its priority grid",
+   "where": "src/nuts/overlap-scenarios/presets/fancyzones.ts:40 (FANCYZONES)",
+   "severity": "low",
+   "scenario": "Pick FancyZones and drag Edge into the center zone → the snapped window is the same width as it would be in either side zone because the preset splits the desktop into three equal grid columns. The named priority grid should give the center zone more width.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+   ],
+   "size": "line",
+   "cause": "uniform grid tracks for unequal zones",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "The FancyZones preset shows three window controls that start a window drag instead of acting as controls",
+   "where": "src/nuts/overlap-scenarios/presets/fancyzones.ts:23 (WIN11_ZONES_CSS)",
+   "severity": "low",
+   "scenario": "Click the visible close, maximize, or minimize glyph on either demo window. The glyphs are generated by the title bar's pseudo-element inside the floating strategy's 24px drag band, so a click performs none of the indicated actions and moving the pointer there drags the window. The demo should show only controls it supports.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/fancyzones.ts"
+   ],
+   "size": "line",
+   "cause": "action glyphs generated as decoration",
+   "confidence": "sure",
+   "firstOccasion": 5,
+   "sightings": [
+    5
+   ],
+   "sources": {
+    "codex": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Fitted desktop presets let a drag strand windows offscreen",
+   "where": "src/nuts/overlap-scenarios/presets/macos9.ts:57 (MACOS9_WINDOWSHADE)",
+   "severity": "medium",
+   "scenario": "Grab Calculator by its title bar and release 30 layout pixels below the bottom of the fitted desktop, over the readout. The desktop strategy saves the new y without clamping it, and the fitted story clips the entire window with no scrolling or way to grab it again. The same gesture works on open windows in the GIMP, twm, Win31 and XP presets, whose mechanics also enable dragging without keeping the title band within reach.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/gimp.ts",
+    "src/nuts/overlap-scenarios/presets/twm.ts",
+    "src/nuts/overlap-scenarios/presets/win31.ts",
+    "src/nuts/overlap-scenarios/presets/xp-cascade.ts"
+   ],
+   "size": "line",
+   "cause": "unrestricted window positions on clipped desktops",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    9
+   ],
+   "sources": {
+    "codex": [
+     6,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "An ordinary window can cover the entire twm icon manager",
+   "where": "src/nuts/overlap-scenarios/presets/twm.ts:45 (TWM_ICON_MANAGER)",
+   "severity": "medium",
+   "scenario": "The eight xterm restore rows occupy x=0–160 and y=0–160. Drag the open 484×316 xterm 1 from (40, 40) to (0, 0). Every row and its restore hit target are now behind xterm 1 because the preset implements the manager as desktop background icons. Clicking where an iconified xterm is listed can no longer restore it until the covering window is moved again.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx",
+    "src/layout/desktop.exotic.test.ts",
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "design",
+   "cause": "icon manager rows share the desktop background layer",
+   "confidence": "sure",
+   "firstOccasion": 6,
+   "sightings": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "sources": {
+    "codex": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Raising the recovered Xcode window covers every other window on the laptop",
+   "where": "src/nuts/overlap-scenarios/presets/macos-unplugged.ts:36 (UNPLUGGED_MONITOR)",
+   "severity": "medium",
+   "scenario": "Open the preset and click the visible Xcode title bar. Click-to-raise puts its 1600×1000 rect at the top of the stack, and whole-window clamping fixes it at (0, 0) in the 1280×800 viewport. Xcode now covers every other title bar and cannot be dragged aside, defeating the preset's promise that the recovered title bars are reachable.",
+   "size": "function",
+   "cause": "oversized click-to-raise window is clamped over the entire viewport",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 8,
+   "sightings": [
+    8,
+    9
+   ],
+   "sources": {
+    "codex": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "The zero-size floating fixture exercises only one corner",
+   "where": "src/nuts/overlap-scenarios/pathological.ts:67 (FLOATING_PATHOLOGY)",
+   "severity": "low",
+   "scenario": "Run the exported floating-container-0x0 fixture with runScenario and the registry's floating strategy. The fixture has one item, empty options and no saved state, so initialState seeds only bottom-left. The other three corner paths are absent even though the fixture advertises every corner. The exotic test covers them by constructing its own state outside the fixture.",
+   "fix": [
+    "src/layout/floating.exotic.test.ts"
+   ],
+   "size": "function",
+   "cause": "corner inputs live in the test instead of the exported fixture",
+   "confidence": "sure",
+   "firstOccasion": 8,
+   "sightings": [
+    8
+   ],
+   "sources": {
+    "codex": [
+     8
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Dragging one Explorer window shifts untouched windows in the XP cascade",
+   "where": "src/nuts/overlap-scenarios/presets/xp-cascade.ts:45 (CASCADE_200)",
+   "severity": "medium",
+   "scenario": "On the initial desktop, drag the exposed title bar of `cascade-199` from (0, 0). This saves explicit coordinates and removes that window from the slot count in `placeWindows`. Untouched `cascade-200` jumps from (24, 24) to (0, 0). The cascade should assign positions at opening, and moving one window should leave the others where they were opened.",
+   "size": "function",
+   "cause": "initial positions remain implicit in a live cascade",
+   "confidence": "sure",
+   "firstOccasion": 10,
+   "sightings": [
+    10
+   ],
+   "sources": {
+    "codex": [
+     10
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "The collapsed desktop fixture masks loss of overflow from cascaded windows",
+   "where": "src/nuts/overlap-scenarios/pathological.ts:35 (DESKTOP_PATHOLOGY)",
+   "severity": "low",
+   "scenario": "Run desktop-container-0x0. The saved window a and the unsaved window b both land at (0, 0) with size 300×200 because only unsaved windows consume cascade slots. If overflow from b is omitted, the fixture still yields the expected 300×200 from a alone. Give b a distinct extent that determines at least one overflow axis so the case exercises overflow from both placement paths.",
+   "fix": [
+    "src/layout/desktop.exotic.test.ts"
+   ],
+   "size": "line",
+   "cause": "identical bounds for saved and cascaded fixtures",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "The XP cascade restarts early when an unsaved window is added",
+   "where": "src/nuts/overlap-scenarios/presets/xp-cascade.ts:56 (CASCADE_200)",
+   "severity": "low",
+   "scenario": "Load the preset and register and show another 480×360 Explorer window without a saved position. Window 200 is at (24, 24), so the next window is due at (48, 48) in the 18-slot sequence. It lands at (0, 0) because all 200 seed windows have explicit positions, which desktop's cascade never counts.",
+   "fix": [
+    "src/layout/desktop.exotic.test.ts",
+    "src/layout/desktop/place.ts",
+    "src/nuts/overlap-scenarios/presets/xp-cascade.ts"
+   ],
+   "size": "design",
+   "cause": "precomputed positions bypass cascade slot counting",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     12,
+     14,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "The twm preset describes a complete window list but lists only minimized windows",
+   "where": "src/nuts/overlap-scenarios/presets/twm.ts:37 (TWM_ICON_MANAGER)",
+   "severity": "low",
+   "scenario": "Open the preset and look for xclock, xload or xterm 1 in the icon manager. Each has an open window and no list entry, despite the description saying the manager lists each application window. Restoring xterm 2 also removes its entry because the preset uses the desktop's minimized-window icon layer.",
+   "size": "line",
+   "cause": "description promises full icon-manager behavior",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    20
+   ],
+   "sources": {
+    "codex": [
+     12,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "Chrome's active tab opens outside the visible frame on narrow screens",
+   "where": "src/nuts/overlap-scenarios/presets/chrome.ts:5 (CHROME_CSS)",
+   "severity": "medium",
+   "scenario": "Open the 150-tab preset in a 768px-wide browser. The story keeps the preset's 1024px layout and the absolutely positioned tab strip spans that full width. The active-tab scroll code brings Tab 150 to the right edge of the strip, while the outer frame starts at scrollLeft 0 and clips that edge. The active tab and its close button are offscreen even after the strip scrolls, contrary to the preset's description.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "active-tab scrolling measures the inner strip without its clipping frame",
+   "confidence": "sure",
+   "recurs": "D11",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "The overlap strategy registry returns inherited properties for unknown strategy IDs",
+   "where": "src/nuts/overlap-scenarios/strategies.ts:10 (OVERLAP_STRATEGIES)",
+   "severity": "low",
+   "scenario": "A caller uses the exported registry as the strategy lookup for a container whose string strategy ID is `constructor`. Looking it up returns the inherited Object constructor, which passes a presence check and throws when the host calls its missing `layout` method. The lookup should report a missing strategy just as it does for other unregistered IDs.",
+   "size": "line",
+   "cause": "prototype-bearing registry",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15,
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15,
+     17,
+     19
+    ]
+   },
+   "fix": [
+    "src/nuts/overlap-scenarios/strategies.ts"
+   ]
+  },
+  {
+   "id": "D31",
+   "claim": "Windows 3.1 minimized applications render as text without their icon artwork",
+   "where": "src/nuts/overlap-scenarios/presets/win31.ts:51 (WIN31_CSS)",
+   "severity": "low",
+   "scenario": "Open the Windows 3.1 preset. Main shows the preset's pictogram above its label, while every minimized application, including Clock, shows only its name. The story renders minimized windows as `xd-icon--window` without the `xd-icon` class, so they get the shared column styling but miss the pictogram selector.",
+   "size": "line",
+   "cause": "pictogram selector omits minimized windows",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "The XP preset bypasses viewport-aware cascade wrapping for all 200 windows",
+   "where": "src/nuts/overlap-scenarios/presets/xp-cascade.ts:56 (CASCADE_200)",
+   "severity": "low",
+   "scenario": "Run the preset at 1024×720 using the viewport argument to `presetScenario`. At a 24px step, window 17 would be the first whose 360px body crosses the bottom, so the configured wrapping cascade would put it at (0, 0). Its explicit placement instead leaves it at (384, 384), where its bottom extends 24px beyond the viewport. The desktop only consults `cascade` and `wrap` when the item lacks a valid saved position, so the preset exercises neither option for its initial windows.",
+   "fix": [
+    "src/layout/desktop.exotic.test.ts"
+   ],
+   "size": "design",
+   "cause": "precomputed coordinates override the strategy's cascade",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    16
+   ],
+   "sources": {
+    "codex": [
+     15,
+     16
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "The Figma canvas preset offers scrolling but no canvas zoom",
+   "where": "src/nuts/overlap-scenarios/presets/figma.ts:22 (FIGMA_CANVAS)",
+   "severity": "low",
+   "scenario": "Open Figma canvas and try to zoom out to see the 3,200px User flows frame or navigate toward Archive. The preset enables scrolling and dragging, and PresetView mounts it with scrollRef and no view-scale input or zoom gesture. The canvas stays at one layout pixel per screen pixel instead of providing the zoom described for the canvas.",
+   "fix": [
+    "src/react/stories/ExoticDesktop.stories.tsx"
+   ],
+   "size": "function",
+   "cause": "the scrollable preset has no zoom binding",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "The twm preset's visible minimize boxes extend into the window resize handles",
+   "where": "src/nuts/overlap-scenarios/presets/twm.ts:53 (TWM_ICON_MANAGER)",
+   "severity": "medium",
+   "scenario": "Click the right side of the minimize glyph on xclock or the shaded minimize box on Windows 3.1's File Manager. The shared chrome positions a 20px glyph against the right border. With all resize edges enabled, controlAffordances moves and shrinks the actual click box to clear the north and east resize handles. Visible pixels of the minimize box therefore hit resize, leaving the window open on a click and resizing it if the pointer moves.",
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/win31.ts",
+    "src/react/stories/ExoticDesktop.stories.tsx",
+    "src/react/stories/exotic-desktop.css"
+   ],
+   "size": "function",
+   "cause": "painted glyph geometry is independent of the click affordance",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "The overlap strategy registry accepts state that its strategies cannot read",
+   "where": "src/nuts/overlap-scenarios/strategies.ts:10 (OVERLAP_STRATEGIES)",
+   "severity": "low",
+   "scenario": "A headless caller looks up `desktop`, checks it exists, and lays out an empty 800×600 container with `state: undefined` because desktop has no wrapped strategy. This typechecks against the advertised unknown state, then desktop geometry throws reading `state.inner`. The registry type should require the state produced by the selected strategy or provide a layout entry point that initializes it.",
+   "size": "design",
+   "cause": "strategy state input erased to unknown",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "The 150-tab Chrome preset hides the labels users need to identify inactive tabs",
+   "where": "src/nuts/overlap-scenarios/presets/chrome.ts:4 (CHROME_CSS)",
+   "severity": "medium",
+   "scenario": "Open the preset and scroll back to find an inactive tab such as Tab 149. The preset's 150 tabs force inactive tabs to the shared 28px minimum even on a wide frame. The 16px close button and 8px label padding leave only 4px for the text, which is clipped without a tooltip. The tab needs a readable label or a way to see its title before selecting it.",
+   "size": "line",
+   "cause": "inactive tab minimum width excludes its label's text",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18
+    ]
+   },
+   "fix": [
+    "src/nuts/overlap-scenarios/presets/chrome.ts"
+   ]
+  }
+ ],
+ "target": 1600,
+ "carried": {
+  "area": "nuts.overlap-pack",
+  "commit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.3669368,
+    "minutes": 2.3139833333333333,
+    "at": "2026-12-14T03:15:04.315Z",
+    "findings": 12
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.5171576,
+    "minutes": 2.2565,
+    "at": "2026-12-14T03:17:19.824Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.520242,
+    "minutes": 2.351983333333333,
+    "at": "2026-12-14T03:19:41.065Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 15
+   }
+  ],
+  "after": 0,
+  "lines": 1768
+ },
+ "lines": 961,
+ "reviewAt": "2f481e673874f6fd5809be7a7cd506851498f5b6",
+ "fixMoves": [
+  {
+   "run": 187,
+   "after": 1,
+   "from": "77edb81fc61138432414a376b43f93d82123aabf",
+   "to": "5af8ff42a3cc677c753150c6598e28aeca66fe08",
+   "changed": true
+  },
+  {
+   "run": 357,
+   "after": 5,
+   "from": "1b18e4c44e3b4d27ce0bb9e64e14e4b9a002d80a",
+   "to": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "changed": true
+  },
+  {
+   "run": 481,
+   "after": 11,
+   "from": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
+   "to": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "changed": true
+  },
+  {
+   "run": 552,
+   "after": 20,
+   "from": "62d21826f53f977863beb1ceff3c3d2174ae20fb",
+   "to": "2f481e673874f6fd5809be7a7cd506851498f5b6",
+   "changed": true
+  }
+ ],
+ "drifts": [
+  {
+   "after": 1,
+   "from": "5af8ff42a3cc677c753150c6598e28aeca66fe08",
+   "to": "1b18e4c44e3b4d27ce0bb9e64e14e4b9a002d80a",
+   "kept": 0.993
+  },
+  {
+   "after": 5,
+   "from": "29c0a37f983938d5d920616894d64c3eff16d588",
+   "to": "f0cdfb0c43f29f1cdc0fb5d6043c3033d1da370a",
+   "kept": 1
+  },
+  {
+   "after": 10,
+   "from": "f0cdfb0c43f29f1cdc0fb5d6043c3033d1da370a",
+   "to": "3787064c3e863463ac5d98ab36d65d4be04a40c8",
+   "kept": 1
+  },
+  {
+   "after": 11,
+   "from": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "to": "62d21826f53f977863beb1ceff3c3d2174ae20fb",
+   "kept": 1
+  }
+ ],
+ "spotFixes": [
+  {
+   "id": "D22",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "to": "0208fe8544b087e76975312a9b6d20a3eb64a6c5",
+   "changed": false
+  }
+ ]
+}

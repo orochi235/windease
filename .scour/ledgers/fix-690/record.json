@@ -1,0 +1,383 @@
+{
+ "run": 690,
+ "areas": [
+  {
+   "area": "split",
+   "ledgerCommit": "1584cc1b3475ebc7ca50d635b27325cd99db6b9b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+     "defects": [
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": []
+      },
+      {
+       "id": "D44",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts",
+        "src/split/apply.ts"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/split/mode.ts"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": []
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": []
+      },
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/split/apply.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/split/row.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/split/row.ts",
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/split/row.ts",
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/split/fit.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/split/row.ts"
+       ]
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": [
+        "src/split/limits.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D53",
+       "verdict": "fixed",
+       "line": "[D53] Judge a split in the view placing its target | scour | fixed 045b36595",
+       "sha": "045b36595"
+      },
+      {
+       "id": "D44",
+       "verdict": "fixed",
+       "line": "[D44] Judge a split in the view placing its target | scour | fixed 045b36595",
+       "sha": "045b36595"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] Judge a split in the view placing its target | scour | fixed 045b36595",
+       "sha": "045b36595"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Judge a split in the view placing its target | scour | fixed 045b36595",
+       "sha": "045b36595"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Check split-created wrappers at their assigned sizes | scour | fixed e19405b51",
+       "sha": "e19405b51"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Check split-created wrappers at their assigned sizes | scour | fixed e19405b51",
+       "sha": "e19405b51"
+      },
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] Retain the renderer registry across a strict root split | scour | fixed eb1710c3f",
+       "sha": "eb1710c3f"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Judge flattened splits by their inner row layout | scour | fixed d916393ad",
+       "sha": "d916393ad"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Judge flattened splits by their inner row layout | scour | fixed d916393ad",
+       "sha": "d916393ad"
+      },
+      {
+       "id": "D49",
+       "verdict": "fixed",
+       "line": "[D49] Judge flattened splits by their inner row layout | scour | fixed d916393ad",
+       "sha": "d916393ad"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Judge flattened splits by their inner row layout | scour | fixed d916393ad",
+       "sha": "d916393ad"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Judge flattened splits by their inner row layout | scour | fixed d916393ad",
+       "sha": "d916393ad"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Check sibling floors in a measured strict flatten | scour | fixed e2727edd5",
+       "sha": "e2727edd5"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "[D58] Preserve required pane visibility through strict split hooks | scour | fixed 830531584",
+       "sha": "830531584"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour690-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "repairs": 0
+     },
+     "repairs": 0
+    }
+   ]
+  },
+  {
+   "area": "react.focus_1",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+     "defects": [
+      {
+       "id": "D56",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/visibility-watch.ts",
+        "src/react/stylesheet-watch.ts",
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx",
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D57",
+       "recurrent": false,
+       "files": []
+      },
+      {
+       "id": "D58",
+       "recurrent": false,
+       "files": []
+      },
+      {
+       "id": "D60",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts",
+        "src/react/focus/pane-scopes.ts"
+       ]
+      },
+      {
+       "id": "D53",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/FocusProvider.tsx",
+        "src/react/focus/geometry-records.ts",
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D59",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/domFocusAdapter.ts"
+       ]
+      },
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-records.ts",
+        "src/react/focus/geometry-owner.ts"
+       ]
+      },
+      {
+       "id": "D54",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/drawn-frame.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/pane-tree.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D56",
+       "verdict": "fixed",
+       "line": "[D56] Retry pending focus while an active effect hides its pane | scour | fixed 301c3d4e1",
+       "sha": "301c3d4e1"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Keep discovered shadow modals eligible after blur | scour | fixed 8a77d929f",
+       "sha": "8a77d929f"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Recognize the pane wrapper that received the key | scour | fixed 21ef44ce4",
+       "sha": "21ef44ce4"
+      },
+      {
+       "id": "D57",
+       "verdict": "fixed",
+       "line": "[D57] Consume the presentation focus event once | scour | fixed 5b27c8208",
+       "sha": "5b27c8208"
+      },
+      {
+       "id": "D58",
+       "verdict": "fixed",
+       "line": "[D58] Keep pane selection when a separator receives focus | scour | fixed 77a55cd98",
+       "sha": "77a55cd98"
+      },
+      {
+       "id": "D60",
+       "verdict": "not fixed",
+       "sha": null,
+       "line": "[D60] | scour | not fixed: the account's usage limit stopped the run before this one"
+      },
+      {
+       "id": "D53",
+       "verdict": "not fixed",
+       "sha": null,
+       "line": "[D53] | scour | not fixed: the account's usage limit stopped the run before this one"
+      },
+      {
+       "id": "D59",
+       "verdict": "fixed",
+       "line": "[D59] Reveal the destination after a successful F6 focus probe | scour | fixed 56071c93a",
+       "sha": "56071c93a"
+      },
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Prefer measured pane geometry over boxless copies | scour | fixed bbc872f04",
+       "sha": "bbc872f04"
+      },
+      {
+       "id": "D54",
+       "verdict": "fixed",
+       "line": "[D54] Invalidate drawn slots when siblings cross a pane | scour | fixed 8f4ec91f0",
+       "sha": "8f4ec91f0"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Walk slot fallback only once | scour | fixed 9716fc18a",
+       "sha": "9716fc18a"
+      }
+     ],
+     "commits": 18,
+     "branch": "scour690-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "repairs": 0
+     },
+     "repairs": 0
+    }
+   ]
+  }
+ ],
+ "commit": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+ "on": "main",
+ "pooled": true,
+ "started": "2026-12-31T07:05:26.911Z",
+ "finished": "2026-12-31T19:34:59.276Z",
+ "relanded": "2026-12-31T19:35:08.231Z",
+ "stopped": true
+}

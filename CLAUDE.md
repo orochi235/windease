@@ -160,9 +160,11 @@ What this means when you design against it:
   participant (`participants.ts`), never `store.events`.
 - Snapshot/hydrate keeps everything JSON-safe.
 - No breaking changes between minor versions without a README note.
-- Every user-visible change gets a `CHANGELOG.md` entry under `## Unreleased`, which
-  is retitled to the version at release. `scripts/check-changelog.sh` fails a release
-  whose version has no section, or where an `Unreleased` heading survived the bump.
+- `CHANGELOG.md` lists breaking changes, new API, and behavior an app may have to react to, under
+  `## Unreleased`. **An ordinary bug fix gets no entry**; its commit message is the record. `Unreleased`
+  is retitled to the version at release, and a published section gains no entries afterwards.
+  `scripts/check-changelog.sh` fails a release whose version has no section, or where an
+  `Unreleased` heading survived the bump.
 
 ## States every feature has to work in
 
@@ -198,11 +200,22 @@ A preview, an accept check, and a commit must give the same answer in all of the
 - **Mutation-check every negative assertion**: break it on purpose and watch it
   fail. A sweep once found four tests passing vacuously.
 - **Moving source files between directories can change skulkr's scour area ids.** Areas are cut
-  from `.skulkr/partition.json` at `main`'s directory layout, and `.skulkr/scour/names.json` names
+  from `.scour/partition.json` at `main`'s directory layout, and `.scour/ledgers/names.json` names
   them by computed id (`layout_3` is `layout.grid`). A move that changes the cut strands a name, and
   every skulkr command on its ledgers (`area halt` included) refuses until `skulkr area migrate`, which refuses
   while any delve holds an area. A paused delve keeps its hold, so `skulkr area halt` the running delves
   *before* the move, then `skulkr area migrate`, `skulkr split run`, and `skulkr ledger carry` after it.
+- **Ladle in a worktree answers 403**, because its `node_modules` is a symlink out of Vite's allow list. Serve it with
+  `ladle serve --viteConfig <file>` and `server.fs.strict: false`; Playwright then reuses it on port 61000.
+- **jsdom has no `setPointerCapture`**; a test that loses capture must stub it on the element first. It also reports
+  `overflowY: visible` under the `overflow` shorthand, so a test that needs a clip sets `overflowY`.
+- **A GritQL filename regex must use `(?:...)`**; a plain group makes the plugin error, which the lint reports only as
+  info. A checkout under `~/src` makes `.*/src/.*` match `e2e/` too, so exclude `e2e`, `dev`, and `scripts`.
+- **`scripts/compare-stores.mjs`** (its header says how to run it) compares the store before and after a change. It
+  registers no floating strategy and sets no `zoom`, so it can't see those.
+- **A story that splits a pane needs a `group` entry in its chrome**, or the group draws nothing.
+- **A doc example that calls library APIs wants a test that runs it**, as `src/collapse-pattern.test.ts` does; one once
+  called an API that doesn't exist.
 - **A story that demonstrates a workaround outlives the defect**, and then
   asserts the bug. Drop the workaround when the defect is fixed.
 

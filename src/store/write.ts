@@ -101,9 +101,11 @@ export class Journal {
   }
 
   /** Machine states held before the journal's writes, including retired machines. */
-  *previousStates(): Iterable<readonly [object, string]> {
-    for (const { group, key, machineState } of this.#entries)
+  *previousStates(from = 0): Iterable<readonly [object, string]> {
+    for (let i = from; i < this.#entries.length; i++) {
+      const { group, key, machineState } = this.#entries[i]!;
       if (group === MACHINES) yield [key as object, machineState as string];
+    }
   }
 
   mark(): number {
@@ -381,6 +383,36 @@ function noteNode(c: StoreCore, id: NodeId): void {
     },
     prior,
   );
+}
+
+/** Remove a root, deferring the order copy during a wholesale teardown. */
+export function removeRoot(c: StoreCore, id: NodeId): void {
+  const batch = c.rootRemovalBatch;
+  if (batch) {
+    const { pending } = batch;
+    if (!pending.has(id)) {
+      c.journal.note(pending, id, () => pending.delete(id));
+      pending.add(id);
+    }
+    return;
+  }
+  const ids = c.rootIds;
+  const index = ids.indexOf(id);
+  if (index >= 0) writeRoots(c, [...ids.slice(0, index), ...ids.slice(index + 1)]);
+}
+
+/** Materialize pending removals before exposing the order or changing it. */
+export function flushRemovedRoots(c: StoreCore, ids: readonly NodeId[]): readonly NodeId[] {
+  const batch = c.rootRemovalBatch;
+  if (!batch?.pending.size) return ids;
+  const { pending } = batch;
+  const remaining = ids.filter((id) => !pending.has(id));
+  c.journal.note(batch, 'pending', () => {
+    batch.pending = pending;
+  });
+  batch.pending = new Set();
+  writeRoots(c, remaining);
+  return remaining;
 }
 
 export function writeRoots(c: StoreCore, ids: readonly NodeId[]): void {

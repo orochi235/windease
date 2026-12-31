@@ -303,12 +303,17 @@ export const WidthOnlyFill: Story = () => {
     s.registerNode(
       createNode({ id: FILL_ROW, container: { strategyId: 'strip', config: { axis: 'x' } } }),
     );
+    s.showNode(FILL_ROW);
     addFillPane(s, FILL_ROW);
     return s;
   }, []);
   useEffect(() => {
     const id = addFillPane(store, FILL_ZONE);
-    return () => store.unregisterNode(id);
+    return () => {
+      // Zone teardown removes its children before passive effects clean up.
+      // Effect replay can clean up while the Zone is still mounted.
+      if (store.truth.getNode(id)) store.unregisterNode(id);
+    };
   }, [store]);
   const fill = (id: string) => (
     <div data-testid={id} className="cs-fill">
@@ -442,7 +447,65 @@ export const TurnedPanel: Story = () => {
   );
 };
 
-const intrinsicChanges = ['attribute', 'detached', 'query', 'shadow'] as const;
+/** Text measures unwrapped while a turned shelf card wraps in its upright box. */
+export const TurnedContent: Story = () => {
+  const [wide, setWide] = useState(false);
+  return (
+    <Provider>
+      <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+        <button type="button" onClick={() => setWide(!wide)}>
+          Toggle shelf width
+        </button>
+        <Zone
+          strategyId="shelf"
+          config={{ rotate: true }}
+          viewport={{ w: wide ? 240 : 100, h: 350 }}
+          settleMs={0}
+        >
+          {([true, false] as const).map((both) => (
+            <Panel
+              key={String(both)}
+              id={asNodeId(both ? 'turned-both' : 'turned-width')}
+              hints={{
+                preferredSize: { w: 182, h: 32 },
+                sizing: { w: 'content', ...(both ? { h: 'content' } : {}) },
+              }}
+            >
+              <p style={{ margin: 0, lineHeight: '24px' }}>
+                <span style={{ display: 'inline-block', width: 90 }}>Text in a</span>
+                <span style={{ display: 'inline-block', width: 90 }}>turned pane</span>
+              </p>
+            </Panel>
+          ))}
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+/** A placed pane that fills its slot while the shelf follows its intrinsic height. */
+export const WidthOnlyShelf: Story = () => {
+  const [tall, setTall] = useState(false);
+  return (
+    <Provider>
+      <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+        <button type="button" onClick={() => setTall(!tall)}>
+          Toggle card height
+        </button>
+        <Zone strategyId="shelf" viewport={{ w: 240, h: 300 }} settleMs={0}>
+          <Panel
+            id={asNodeId('width-only-card')}
+            hints={{ preferredSize: { w: 120, h: 60 }, sizing: { w: 'content' } }}
+          >
+            <div style={{ width: 120, height: tall ? 100 : 80 }} />
+          </Panel>
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+const intrinsicChanges = ['attribute', 'detached', 'query', 'shadow', 'transition'] as const;
 type IntrinsicChange = (typeof intrinsicChanges)[number];
 
 function IntrinsicWidthCase({ change }: { change: IntrinsicChange }) {
@@ -456,6 +519,9 @@ function IntrinsicWidthCase({ change }: { change: IntrinsicChange }) {
     const id = asNodeId('measured');
     const measure = document.createElement('div');
     measure.className = 'intrinsic-test-measure';
+    measure.addEventListener('transitionrun', () =>
+      measure.setAttribute('data-transition-ran', ''),
+    );
     const line = document.createTextNode('short');
     text.current = line;
     if (change === 'shadow') measure.attachShadow({ mode: 'open' }).append(line);
@@ -500,10 +566,126 @@ export const IntrinsicWidthObservation: Story = () => {
     <>
       <style>{`
       .intrinsic-test-measure { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }
+      [data-intrinsic='transition'] .intrinsic-test-measure { interpolate-size: allow-keywords; transition: width 10s }
       [data-wide] .intrinsic-test-measure, .intrinsic-test-wide .intrinsic-test-measure { letter-spacing: 8px }
       @container (min-width: 250px) { .intrinsic-test-measure { letter-spacing: 8px } }
     `}</style>
       <IntrinsicWidthCase change={change} />
     </>
+  );
+};
+
+export const ScrollbarMeasurement: Story = () => {
+  const shell = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [sample, setSample] = useState({ w: 0, h: 0 });
+  const query = new URLSearchParams(window.location.search);
+  const maxContent = query.get('probe') === 'intrinsic';
+  const boxSizing = query.get('box') === 'content-box' ? 'content-box' : 'border-box';
+  useEffect(() => {
+    const host = new ContainerHost(new Store(), asNodeId('zone'), new Map());
+    const id = asNodeId('measure');
+    host.layout();
+    host.subscribe(() => {
+      host.layout();
+      const size = host.naturalSize(id);
+      if (size) setSample(size);
+    });
+    host.observeNatural(
+      id,
+      box.current!,
+      shell.current!,
+      maxContent ? { width: 'max-content' } : undefined,
+    );
+    return () => host.destroy();
+  }, [maxContent]);
+  return (
+    <>
+      {/* A styled scrollbar takes layout space even where the platform draws overlay scrollbars. */}
+      <style>{'.scroll-measure::-webkit-scrollbar { width: 15px }'}</style>
+      <div ref={shell}>
+        <div
+          ref={box}
+          className="scroll-measure"
+          data-testid="scroll-measure"
+          data-probe={maxContent ? 'max-content' : 'content-box'}
+          style={{
+            boxSizing,
+            width: 180,
+            height: 30,
+            border: '2px solid',
+            padding: 5,
+            overflowX: 'hidden',
+            overflowY: 'scroll',
+            scrollbarGutter: 'stable',
+          }}
+        >
+          <div style={{ width: 123, height: 80 }} />
+        </div>
+      </div>
+      <output data-testid="reported-width">{sample.w}</output>
+      <output data-testid="reported-height">{sample.h}</output>
+      <button
+        type="button"
+        onClick={() => {
+          shell.current!.style.paddingTop = '8px';
+        }}
+      >
+        Pad shell
+      </button>
+    </>
+  );
+};
+
+export const InlineTextMeasurement: Story = () => {
+  const text = useRef<HTMLSpanElement>(null);
+  const [sample, setSample] = useState({ w: 0, h: 0 });
+  const [narrow, setNarrow] = useState(false);
+  const [long, setLong] = useState(false);
+  const [block, setBlock] = useState(false);
+  const intrinsic = new URLSearchParams(window.location.search).has('intrinsic');
+  useEffect(() => {
+    const host = new ContainerHost(new Store(), asNodeId('zone'), new Map());
+    const id = asNodeId('text');
+    host.layout();
+    host.subscribe(() => {
+      host.layout();
+      const size = host.naturalSize(id);
+      if (size) setSample(size);
+    });
+    host.observeNatural(
+      id,
+      text.current!,
+      undefined,
+      intrinsic ? { width: 'max-content' } : undefined,
+    );
+    return () => host.destroy();
+  }, [intrinsic]);
+  return (
+    <section>
+      <div
+        style={{
+          width: narrow ? 80 : 240,
+          font: '16px/20px monospace',
+          transform: 'scale(0.5)',
+          transformOrigin: 'top left',
+        }}
+      >
+        <span ref={text} style={{ display: block ? 'block' : 'inline' }}>
+          {long ? 'One two three four five six seven eight' : 'One two three four'}
+        </span>
+      </div>
+      <output data-testid="inline-width">{sample.w}</output>
+      <output data-testid="inline-height">{sample.h}</output>
+      <button type="button" onClick={() => setNarrow(!narrow)}>
+        Toggle available width
+      </button>
+      <button type="button" onClick={() => setLong(!long)}>
+        Toggle text length
+      </button>
+      <button type="button" onClick={() => setBlock(!block)}>
+        Toggle display
+      </button>
+    </section>
   );
 };

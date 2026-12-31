@@ -1,4 +1,4 @@
-import { components, cssLength, listItems } from './react/css-length.js';
+import { components, cssLength, listItems } from './css-length.js';
 import { pathBounds } from './react/path-bounds.js';
 import { type LinearTransform, transformedBounds } from './view-dom.js';
 
@@ -98,6 +98,11 @@ function polygon(value: string, w: number, h: number, { a, b, c, d }: LinearTran
   return fromEdges(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y));
 }
 
+/** A rectangle with no area remains empty in every coordinate frame. */
+function rectangularBounds(matrix: LinearTransform, box: Box): Box {
+  return transformedBounds(matrix, box.w <= 0 || box.h <= 0 ? { ...box, w: 0, h: 0 } : box);
+}
+
 /**
  * Seam clipping uses a rectangle enclosing the transformed CSS shape, so
  * rounded, concave and slanted clips can leave excess seam. The caller traces
@@ -112,7 +117,7 @@ export function clipPathBounds(
   const shape = /^(?:([\w-]+)\s+)?([a-z]+)\((.*)\)(?:\s+([\w-]+))?$/.exec(value);
   if (!shape)
     return /^(?:margin|border|padding|content|fill|stroke|view)-box$/.test(value)
-      ? transformedBounds(matrix, reference(value))
+      ? rectangularBounds(matrix, reference(value))
       : undefined;
   const [, first, kind, args = '', last] = shape;
   const base = reference(first ?? last ?? 'border-box');
@@ -120,7 +125,7 @@ export function clipPathBounds(
   let box: Box;
   switch (kind) {
     case 'inset':
-      box = transformedBounds(matrix, inset(args, w, h));
+      box = rectangularBounds(matrix, inset(args, w, h));
       break;
     case 'circle':
     case 'ellipse':
@@ -130,7 +135,13 @@ export function clipPathBounds(
       box = polygon(args, w, h, matrix);
       break;
     case 'path': {
-      const drawn = pathBounds(/"([^"]*)"/.exec(args)?.[1] ?? '?', matrix);
+      const path = /^\s*(?:(evenodd|nonzero)\s*,\s*)?"([^"]*)"\s*$/i.exec(args);
+      if (!path) return;
+      const drawn = pathBounds(
+        path[2]!,
+        matrix,
+        path[1]?.toLowerCase() === 'evenodd' ? 'evenodd' : 'nonzero',
+      );
       if (!drawn) return;
       box = drawn;
       break;
@@ -150,7 +161,7 @@ export function clipPathBounds(
               w: nonnegativeLength(values[2]!, w),
               h: nonnegativeLength(values[3]!, h),
             };
-      box = transformedBounds(matrix, box);
+      box = rectangularBounds(matrix, box);
       break;
     }
     default:

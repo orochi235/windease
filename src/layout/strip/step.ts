@@ -67,9 +67,13 @@ export function stepped(
   axis: 'x' | 'y',
   step: number,
   requests: readonly { explicit: number | undefined }[],
+  constrain?: (index: number, size: number) => number,
 ): number[] {
   const flexible = (index: number) => requests[index]?.explicit === undefined;
-  const out = sizes.map((v, i) => snapAxis(v, items[i]!, axis, step, flexible(i)));
+  const out = sizes.map((v, i) => {
+    const snapped = snapAxis(v, items[i]!, axis, step, flexible(i));
+    return constrain ? constrain(i, snapped) : snapped;
+  });
   let drift = sizes.reduce((s, v) => s + v, 0) - out.reduce((s, v) => s + v, 0);
   if (Math.abs(drift) <= EPS) return out;
   const adjustable = items
@@ -97,6 +101,7 @@ export function stepped(
     const index = roundedDown[i]!;
     const max = effectiveMaxAxis(items[index]!, axis) ?? Number.POSITIVE_INFINITY;
     const grown = out[index]! + step;
+    if (constrain && constrain(index, grown) !== grown) continue;
     if (grown > max) continue;
     out[index] = grown;
     drift -= step;
@@ -128,9 +133,11 @@ export function stepped(
     const size = out[index]!;
     const min = Math.min(sizes[index]!, effectiveMinAxis(item, axis));
     const max = effectiveMaxAxis(item, axis) ?? Number.POSITIVE_INFINITY;
-    return drift > 0
-      ? Math.max(size, Math.min(max, size + drift))
-      : Math.min(size, Math.max(min, size + drift));
+    const adjusted =
+      drift > 0
+        ? Math.max(size, Math.min(max, size + drift))
+        : Math.min(size, Math.max(min, size + drift));
+    return constrain ? constrain(index, adjusted) : adjusted;
   };
   const absorbsDrift = ordered.find(
     (index) => Math.abs(adjust(index) - out[index]! - drift) <= EPS,

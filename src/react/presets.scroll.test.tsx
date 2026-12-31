@@ -10,6 +10,7 @@ import {
   Store,
   stripStrategy,
 } from '../index.js';
+import { drawnMargin } from '../test-utils/drawn-margin.js';
 import { DragProvider, useDragController } from './dnd/DragProvider.js';
 import {
   GeometryProvider,
@@ -327,6 +328,6 @@ it('lets a Panel with a scrollRef show a desktop window left of its origin', () 
     </Provider>,
   );
 
-  expect(getByTestId('desktop').style.marginLeft).toBe('40px');
+  expect(drawnMargin(getByTestId('desktop'), 'left')).toBe('40px');
   expect(getByTestId('desktop').style.overflow).toBe('visible');
 });

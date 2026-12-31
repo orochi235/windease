@@ -11,7 +11,11 @@ import {
 } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
-import { useDropContainerLayout, useElementBinding } from './useContainerLayout.js';
+import {
+  useDropContainerLayout,
+  useElementBinding,
+  useOverflowOrigin,
+} from './useContainerLayout.js';
 
 const Z = asNodeId('z');
 
@@ -46,6 +50,105 @@ it('remaps a held preview through a replaced pointer surface without a new sampl
     rect.mockRestore();
   }
 });
+
+it('rechecks a resting pointer when the observation criterion changes', () => {
+  const store = makeStore();
+  const layout = vi.fn(stripStrategy.layout);
+  const strategies = { strip: { ...stripStrategy, layout } as never };
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 200, 100));
+  function Surface({ pointer }: { pointer: true | 'panes' }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useDropContainerLayout(Z, ref, { w: 200, h: 100 }, undefined, pointer);
+    return <div ref={ref} data-testid="surface" />;
+  }
+  const tree = (pointer: true | 'panes') => (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={strategies}>
+        <Surface pointer={pointer} />
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+  try {
+    const { getByTestId, rerender } = render(tree(true));
+    act(() => {
+      getByTestId('surface').dispatchEvent(
+        new MouseEvent('pointermove', {
+          bubbles: true,
+          clientX: 20,
+          clientY: 10,
+        }),
+      );
+    });
+    expect(layout.mock.lastCall?.[0].pointer).toEqual({ x: 20, y: 10 });
+    layout.mockClear();
+    rerender(tree('panes'));
+    act(() => store.updateContainerConfig(Z, { gap: 1 }));
+    expect(layout).toHaveBeenCalled();
+    expect(
+      layout.mock.calls.every(([input]) => input.pointer?.x === 20 && input.pointer.y === 10),
+    ).toBe(true);
+  } finally {
+    rect.mockRestore();
+  }
+});
+
+it.each(['wrapper', 'ancestor'] as const)(
+  'remaps a stationary preview when its %s scrolls',
+  (which) => {
+    const store = makeStore();
+    const preview = { screen: { insertId: 'a', cursor: onScreen({ x: 140, y: 12 }) } };
+    const set = vi.spyOn(ContainerHost.prototype, 'setPreview');
+    let left = 0;
+    function Surface({ margin }: { margin: number }) {
+      const ref = useRef<HTMLDivElement>(null);
+      const scroller = useRef<HTMLDivElement>(null);
+      useDropContainerLayout(Z, ref, { w: 200, h: 100 }, preview);
+      useOverflowOrigin(scroller, { marginLeft: margin }, undefined, ref);
+      return (
+        <div data-testid="ancestor">
+          <div ref={scroller} data-testid="wrapper">
+            <div
+              ref={(element) => {
+                ref.current = element;
+                if (element) element.getBoundingClientRect = () => new DOMRect(left, 0, 200, 100);
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
+    const tree = (margin: number) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+          <Surface margin={margin} />
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const view = render(tree(0));
+    try {
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 140, y: 12 } }));
+      left = -0.25;
+      act(() => view.getByTestId(which).dispatchEvent(new Event('scroll')));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 140, y: 12 } }));
+      left = -40;
+      act(() => view.getByTestId(which).dispatchEvent(new Event('scroll')));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 180, y: 12 } }));
+      view.rerender(tree(30));
+      const wrapper = view.getByTestId('wrapper');
+      expect(wrapper.scrollLeft).toBe(30);
+      left = -65;
+      act(() => wrapper.dispatchEvent(new Event('scroll')));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 180, y: 12 } }));
+      wrapper.scrollLeft = 50;
+      act(() => wrapper.dispatchEvent(new Event('scroll')));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 205, y: 12 } }));
+    } finally {
+      set.mockRestore();
+    }
+  },
+);
 
 it('receives later layout updates after a Suspense hide and reveal', () => {
   const store = makeStore();

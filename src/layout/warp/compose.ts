@@ -123,7 +123,18 @@ function deformedOverflow(
     : undefined;
 }
 
-const warpComposition = new WeakMap<object, { base: object; passes: readonly Pass[] }>();
+const WARP_COMPOSITION = Symbol('warpComposition');
+
+function compositionOf(strategy: object): { base: object; passes: readonly Pass[] } | undefined {
+  return (strategy as { [WARP_COMPOSITION]?: { base: object; passes: readonly Pass[] } })[
+    WARP_COMPOSITION
+  ];
+}
+
+/** Passes belonging to a composed strategy, in application order. @internal */
+export function warpPasses(strategy: object): readonly Pass[] | undefined {
+  return compositionOf(strategy)?.passes;
+}
 
 /**
  * `strategy` with `passes` run over its result, in order, as one strategy.
@@ -147,7 +158,7 @@ export function warp<TState, TMeta = unknown>(
   suppliedPasses: readonly Pass[],
 ): LayoutStrategy<TState, string, TMeta> {
   const name = `warp(${[strategy.name, ...suppliedPasses.map((pass) => pass.name)].join(', ')})`;
-  const inner = warpComposition.get(strategy);
+  const inner = compositionOf(strategy);
   if (inner) strategy = inner.base as LayoutStrategy<TState, string, TMeta>;
   const passes = [...(inner?.passes ?? []), ...suppliedPasses];
   for (const pass of passes) {
@@ -173,7 +184,7 @@ export function warp<TState, TMeta = unknown>(
   const needsPointerFrame = passes.some((pass) => pass.invert !== undefined);
   const basePointer = (
     pointer: LayoutPoint | undefined,
-    input: Pick<PassArgs, 'items' | 'options'> & { state?: unknown; container?: Size },
+    input: Pick<PassArgs, 'items' | 'options'> & { state?: unknown; container?: Size | undefined },
     frames?: (LayoutPoint | undefined)[],
   ) => {
     if (!pointer) return undefined;
@@ -496,10 +507,6 @@ export function warp<TState, TMeta = unknown>(
   // It seeds exactly when `strategy` does, which the type cannot follow.
   const composed: LayoutStrategyHooks<TState, string, TMeta> = {
     name,
-    pressSignature: JSON.stringify([
-      strategy.pressSignature,
-      ...passes.map((pass) => pass.pressSignature),
-    ]),
     ...(configSpec ? { configSpec } : {}),
     ...(strategy.configConflicts ? { configConflicts: strategy.configConflicts } : {}),
     layout: (input) => compose(input) as LayoutResult<string, TMeta>,
@@ -845,7 +852,7 @@ export function warp<TState, TMeta = unknown>(
     };
   }
 
-  warpComposition.set(composed, { base: strategy, passes });
+  Object.assign(composed, { [WARP_COMPOSITION]: { base: strategy, passes } });
   return withInnerStrategy(
     composed as LayoutStrategy<TState, string, TMeta>,
     strategy,
@@ -863,5 +870,6 @@ export function warp<TState, TMeta = unknown>(
       }
       return axis;
     },
+    basePointer,
   );
 }

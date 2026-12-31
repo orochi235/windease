@@ -1266,6 +1266,30 @@ it.each([1, 2])('refreshes projected admissions %i levels down on unrelated writ
   outer.destroy();
 });
 
+it('refreshes enclosing limits when a different nested view becomes measured', () => {
+  const { store, pane, other, inner, registry, outer, width } = nestedLimitHosts(
+    ({ items }) => ({
+      min: { w: Math.max(0, ...items.map(({ hints }) => hints?.minSize?.w ?? 0)) },
+    }),
+    1,
+  );
+  store.setHints(pane, { minSize: { w: 30, h: 10 } });
+  store.setHints(other, { minSize: { w: 80, h: 10 } });
+  const first = new ContainerHost(store, inner, registry);
+  const second = new ContainerHost(store, inner, registry, {
+    includeChild: ({ id }) => id === pane,
+  });
+  first.setViewport({ w: 200, h: 100 });
+  expect(width()).toBe(80);
+  second.setViewport({ w: 200, h: 100 });
+  expect(width()).toBe(30);
+  second.setViewport(null);
+  expect(width()).toBe(80);
+  second.destroy();
+  first.destroy();
+  outer.destroy();
+});
+
 it('refreshes the enclosing limits after the last nested host detaches', () => {
   const { store, registry, inner, outer, width } = nestedLimitHosts(() => ({ min: { w: 30 } }), 1);
   const nested = registry.get('limited')!;

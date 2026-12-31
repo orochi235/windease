@@ -247,7 +247,7 @@ export function PresetShell({
   const frameStyle = frameOwnsBox ? flowStyle(frame.style) : frame?.style;
 
   const inner = (
-    <ChildRegistryScope registry={registry}>
+    <ChildRegistryScope registry={registry} ownerId={id}>
       <ParentScope parentId={id}>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the pane listens to click for stacking, not button activation. */}
         {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label is set only alongside role="group", under the same condition; the rule cannot see through the conditional. */}
@@ -318,7 +318,7 @@ export function PresetShell({
   const shell = frame ? (
     <div
       ref={frame.ref}
-      className="windease-view-frame"
+      className={frameOwnsBox ? 'windease-view-frame' : undefined}
       data-view-frame={frameOwnsBox ? id : undefined}
       style={concealed && !measureUnplaced ? { ...frameStyle, display: 'none' } : frameStyle}
       data-node-container={parentId}

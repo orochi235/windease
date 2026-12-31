@@ -134,7 +134,51 @@ describe('useNodeBinding', () => {
     expect(store.truth.getNode(pane)).toBeUndefined();
   });
 
-  it.each(['begin listener', 'two restores', 'rollback', 'different owner'])(
+  it.each(['neither', 'omission', 'return'])(
+    'keeps preset ownership across an omitted snapshot with %s rolled back',
+    (rollback) => {
+      const store = setupStore();
+      const pane = asNodeId('owned');
+      const root = asNodeId('root');
+      const view = (hidden: boolean) => (
+        <Provider store={store}>
+          <Panel id={pane} parentId={root} hidden={hidden} />
+        </Provider>
+      );
+      const { rerender, unmount } = render(view(false));
+      const full = serialize(store);
+      const empty = serialize(store);
+      empty.nodes = empty.nodes.filter(({ id }) => id !== pane);
+      empty.nodes.find(({ id }) => id === root)!.container!.childOrder = [];
+      const abort = (snapshot: typeof full) => {
+        expect(() =>
+          store.transact(() => {
+            deserialize(store, snapshot);
+            throw new Error('rollback');
+          }),
+        ).toThrow('rollback');
+      };
+      act(() => {
+        if (rollback === 'omission') {
+          const original = store.truth.getNode(pane)?.lifecycle;
+          abort(empty);
+          expect(store.truth.getNode(pane)?.lifecycle).toBe(original);
+        }
+        deserialize(store, empty);
+        if (rollback === 'return') {
+          abort(full);
+          expect(store.truth.getNode(pane)).toBeUndefined();
+        }
+        deserialize(store, full);
+      });
+      rerender(view(true));
+      expect(store.truth.getNode(pane)?.lifecycle.state).toBe('hidden');
+      unmount();
+      expect(store.truth.getNode(pane)).toBeUndefined();
+    },
+  );
+
+  it.each(['begin listener', 'many restores', 'rollback', 'different owner'])(
     'resolves preset ownership after %s',
     (scenario) => {
       const store = setupStore();
@@ -171,8 +215,7 @@ describe('useNodeBinding', () => {
         unmount();
       } else {
         act(() => {
-          deserialize(store, snapshot);
-          deserialize(store, snapshot);
+          for (let i = 0; i < 40; i += 1) deserialize(store, snapshot);
         });
         expect(hasJSXOwner(store, store.truth.getNode(pane)!)).toBe(true);
         unmount();
@@ -1043,6 +1086,63 @@ it('keeps memoized siblings in their slots while reordering observed children', 
   registry.observe(b);
   expect(registry.snapshot().map(({ id }) => id)).toEqual([a, d, e, c, b]);
 });
+
+it('does not carry render-only order observations across an unbind', () => {
+  const { result } = renderHook(() => useChildRegistry(() => {}));
+  const registry = result.current;
+  const host = document.createElement('div');
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  const off = registry.bind(host);
+  for (const id of [a, b]) {
+    const element = host.appendChild(document.createElement('div'));
+    registry.report({ id, element, order: undefined });
+  }
+  expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b]);
+  registry.observe(b);
+  registry.observe(a);
+  registry.observe(asNodeId('abandoned'));
+  off();
+  expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b]);
+  const rebind = registry.bind(host);
+  expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b]);
+  rebind();
+});
+
+it.each([false, true])(
+  'discovers a late shadow root on interaction (filled later: %s)',
+  async (later) => {
+    const changed = vi.fn();
+    const { result } = renderHook(() => useChildRegistry(changed));
+    const registry = result.current;
+    const host = document.createElement('div');
+    const wrapper = host.appendChild(document.createElement('div'));
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const off = registry.bind(host);
+    try {
+      for (const id of [a, b]) {
+        const element = wrapper.appendChild(document.createElement('div'));
+        element.slot = id;
+        registry.report({ id, element, order: undefined });
+      }
+      expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b]);
+      await act(async () => {});
+      const root = wrapper.attachShadow({ mode: 'open' });
+      if (later) {
+        host.dispatchEvent(new Event('pointerdown'));
+        await act(async () => {});
+      }
+      changed.mockClear();
+      for (const id of [b, a]) root.appendChild(document.createElement('slot')).name = id;
+      host.dispatchEvent(new Event('keydown'));
+      expect(changed).toHaveBeenCalled();
+      expect(registry.snapshot().map(({ id }) => id)).toEqual([b, a]);
+    } finally {
+      off();
+    }
+  },
+);
 
 it('reports changes in which registered shells are drawn through a slot', async () => {
   const changed = vi.fn();

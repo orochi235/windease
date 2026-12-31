@@ -43,14 +43,6 @@ export {
   type StrategyLookup,
 } from './dnd/DragController.js';
 export {
-  type AcceptContext,
-  type AcceptPolicy,
-  DragEngine,
-  type DragEngineOptions,
-  type DropTarget,
-  type FrameScheduler,
-} from './dnd/DragEngine/index.js';
-export {
   type DropIntent,
   type DropIntentOptions,
   resolveDropIntent,
@@ -70,6 +62,14 @@ export {
   type TouchHoldPhase,
 } from './dnd/touchHold.js';
 export { claimTouchMoves, retainTouchMoveGuard } from './dnd/touchHold-dom.js';
+export {
+  type AcceptContext,
+  type AcceptPolicy,
+  DragEngine,
+  type DragEngineOptions,
+  type DropTarget,
+  type FrameScheduler,
+} from './drag-engine/index.js';
 export { createDragLog, type DragLog } from './drag-log.js';
 export { type ElementFrame, elementFrame } from './element-frame.js';
 export {
@@ -414,4 +414,4 @@ export {
 } from './workspace.js';
 
 /** The package version this build was published as. */
-export const VERSION = '3.0.0';
+export const VERSION = '3.1.0';

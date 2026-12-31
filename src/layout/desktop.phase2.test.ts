@@ -715,7 +715,7 @@ describe('desktop gesture placement', () => {
   });
 
   it.each(['desktop:drag:a', 'desktop:resize:e:a'])(
-    'holds a cascaded move-locked peer after %s',
+    'keeps a move-locked peer in its cascade slot after %s',
     (affordanceId) => {
       const { strategy } = harness();
       const s = desktop({ drag: true, resizable: true }, [{ id: 'a' }, { id: 'b' }]);
@@ -726,12 +726,12 @@ describe('desktop gesture placement', () => {
       expect(host.layout().placements.get(b)).toMatchObject({ x: 24, y: 24 });
       host.dispatchAffordance({ affordanceId, kind: 'drag', payload: { dx: 10 } });
       expect(host.layout().placements.get(b)).toMatchObject({ x: 24, y: 24 });
-      expect(s.getPlacement(b)).toMatchObject({ x: 24, y: 24 });
+      expect(s.getPlacement(b)).toEqual({});
       host.destroy();
     },
   );
 
-  it('hands off an atomic title drag after placement observers install its owner', () => {
+  it('hands off a title drag after placement observers install its owner', () => {
     const { strategy } = harness();
     const store = desktop({ drag: true }, [{ id: 'a' }, { id: 'b' }]);
     const a = asNodeId('a');
@@ -752,7 +752,8 @@ describe('desktop gesture placement', () => {
       });
     });
     store.setMeta(a, { title: 'drag' });
-    expect(store.getPlacement(b)).toMatchObject({ x: 24, y: 24 });
+    expect(store.getPlacement(b)).toEqual({});
+    expect(host.layout().placements.get(b)).toMatchObject({ x: 24, y: 24 });
     expect(commit).toHaveBeenCalledWith(expect.objectContaining({ x: 10, y: 0 }), {
       affordanceId: 'desktop:drag:a',
       parentId: Z,
@@ -2646,7 +2647,10 @@ it('delivers a controlled resize when the same proposal holds the wrapped corner
     kind: 'drag',
     payload: { dx: -20 },
   });
-  expect(propose.mock.calls[0]?.[0]).toMatchObject({ x: 0, y: 0, size: { w: 270 } });
+  expect(propose.mock.calls[0]?.[0]).toMatchObject({
+    desktopCascade: { w: 290, h: 80 },
+    size: { w: 270 },
+  });
   host.destroy();
 });
 

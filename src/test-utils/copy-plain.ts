@@ -1,20 +1,32 @@
 import { isPlainObject } from '../layout/config-check.js';
 
 /**
- * A copy sharing no plain object, array, or Map value with `value`, so a caller that reuses one
- * cannot rewrite the record. Functions and class instances stay the same object, which
- * `structuredClone` would refuse or flatten.
+ * Copy plain objects, arrays, and plain Map and Set contents, preserving shared
+ * references within the copy. Map keys and collection own properties are copied
+ * too. Functions and class instances retain their identity.
  */
 export function copyPlain<T>(value: T, copies = new Map<object, unknown>()): T {
   const array = Array.isArray(value);
-  const map = value instanceof Map;
-  if (!array && !map && !isPlainObject(value)) return value;
+  const map = value instanceof Map && Object.getPrototypeOf(value) === Map.prototype;
+  const set = value instanceof Set && Object.getPrototypeOf(value) === Set.prototype;
+  if (!array && !map && !set && !isPlainObject(value)) return value;
   const known = copies.get(value);
   if (known) return known as T;
-  if (map) {
-    const copy = new Map();
+  if (map || set) {
+    const copy = map ? new Map() : new Set();
     copies.set(value, copy);
-    for (const [key, entry] of value) copy.set(key, copyPlain(entry, copies));
+    if (map) {
+      for (const [key, entry] of value) {
+        (copy as Map<unknown, unknown>).set(copyPlain(key, copies), copyPlain(entry, copies));
+      }
+    } else {
+      for (const entry of value) (copy as Set<unknown>).add(copyPlain(entry, copies));
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+      if ('value' in descriptor) descriptor.value = copyPlain(descriptor.value, copies);
+      Object.defineProperty(copy, key, descriptor);
+    }
     return copy as T;
   }
   const copy = (array ? [...value] : { ...value }) as Record<PropertyKey, unknown>;

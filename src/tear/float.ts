@@ -19,11 +19,11 @@ import { strategyOptions } from '../same-config.js';
 import { assertUnlocked, backingStore, coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { captureContainerStrategy } from '../store/installation.js';
-import { PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
+import { DEPARTED, PLACE_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
 import { readTrialSize } from '../store/trial.js';
 import { writeIdentity } from '../store/write.js';
 import { trace } from '../trace.js';
-import { departureInto, prepareRelease } from './departure.js';
+import { departureInto, prepareRelease, recordFloatVisit } from './departure.js';
 import {
   containerStateFor,
   floatLayoutContext,
@@ -32,8 +32,8 @@ import {
   lastFloat,
   measuredSize,
 } from './hosts.js';
-import { floatWrittenKeys, unzoomedItem, withoutZoom } from './metadata.js';
-import type { AnyStrategy, FloatInput, Measure } from './types.js';
+import { floatWrittenKeys, ownedFloatSource, withoutZoom } from './metadata.js';
+import type { AnyStrategy, DragFloatInput, FloatInput, Measure } from './types.js';
 
 /**
  * Move `id` into `parentId` as a floating child with its top-left corner at
@@ -52,6 +52,17 @@ export function floatNode(
   id: NodeId,
   parentId: NodeId,
   input: FloatInput,
+  opts?: MutateOptions,
+): void {
+  floatNodeWithDrag(store, strategy, id, parentId, input, opts);
+}
+
+export function floatNodeWithDrag(
+  store: Store,
+  strategy: AnyStrategy,
+  id: NodeId,
+  parentId: NodeId,
+  input: DragFloatInput,
   opts?: MutateOptions,
 ): void {
   store = backingStore(store);
@@ -98,16 +109,21 @@ export function floatNode(
   const measured: Measure = (child) => sizeIn(sourceId, child);
   const promotedSize: Measure | undefined =
     group === undefined ? undefined : (child) => sizeIn(group, child);
+  const from = sourceId === parentId ? undefined : ownedFloatSource(store, id, input.from);
   const release = prepareRelease(store, id, sourceId, parentId, input.from, opts);
   const isCurrent = captureContainerStrategy(store, parentId);
   const destination = floatLayoutContext(store, parent, strategy, input.naturalSizeOf);
-  const ctx = { ...destination, drag: input.drag ?? destination.drag };
+  const ctx = {
+    ...destination,
+    drag: input.drag === undefined ? destination.drag : (input.drag ?? undefined),
+  };
   const viewport = input.container ?? floatViewport(store, parent, strategy);
 
   store.transact(() => {
     const admitted = { ...opts, force: true };
     const move: WrapperMoveOptions = {
       ...admitted,
+      [DEPARTED]: release?.departed,
       [PLACE_ARRIVAL]: () => {
         // Leaving the source can replace the strategy this float was planned for.
         if (!isCurrent()) {
@@ -130,6 +146,7 @@ export function floatNode(
             child === promoted?.survivor.id ? promotedSize?.(child) : undefined,
           ),
           sourceId,
+          from,
           measured,
           ctx,
           viewport,
@@ -141,11 +158,12 @@ export function floatNode(
         store.assertPlacementPatch(id, patch, opts);
         if (Object.keys(patch).length > 0) store.patchPlacement(id, patch, admitted);
         if (input.size) store.setHints(id, { preferredSize: input.size });
+        recordFloatVisit(store, id);
         if (state !== undefined) store.setContainerState(parentId, state, admitted);
       },
     };
     store.moveNode(id, parentId, undefined, move);
-    release?.();
+    release?.release();
     if (isCurrent()) {
       writeIdentity(coreOf(store), lastFloat, parent.lifecycle, { isCurrent, strategy, viewport });
       // Every lookup, not just a later float, names this container's strategy the same way.
@@ -182,19 +200,44 @@ function evaluateFloatPlacement(
   strategy: AnyStrategy,
   id: NodeId,
   parentId: NodeId,
-  input: FloatInput,
+  input: Pick<FloatInput, 'at' | 'from' | 'items' | 'size'>,
   projected: LayoutItem[],
   originalParent: NodeId,
+  from: AnyStrategy | undefined,
   measured: Measure,
   ctx: LayoutContext,
   container: Size | undefined,
 ): { patch: Record<string, unknown>; state?: unknown } {
   const options = strategyOptions(store.truth.getNode(parentId)?.container?.config);
   const node = store.truth.getNode(id);
-  const source = originalParent === parentId ? strategy : input.from;
-  // The hook is asked about the pane as it will be drawn, which is with no zoom.
-  const resting = (item: LayoutItem) => (item.id === id ? unzoomedItem(source, item) : item);
-  const row = projected.map(resting);
+  const source = originalParent === parentId ? strategy : from;
+  const held = node?.membership?.placement ?? {};
+  const { patch: cleanup, placement } = withoutZoom(source, held);
+  const saved = readFloatSizeRecord(placement);
+  if (from) {
+    for (const key of floatWrittenKeys(from.float?.keys ?? [], placement, saved?.record)) {
+      cleanup[key] = undefined;
+    }
+    // The old hook's fixed size stays behind. A tear size keeps the pane's own size in its record.
+    if (saved && 'size' in cleanup && cleanup.size === undefined) {
+      const { strategyPlacementSize: _left, ...kept } = saved.record;
+      if (!kept.wrote) cleanup.size = kept.priorPlacementSize;
+      cleanup[saved.key] = kept.wrote ? kept : undefined;
+    }
+  }
+  const changes = Object.entries(cleanup);
+  let restingPlacement = held;
+  if (changes.length) {
+    const cleaned = { ...held };
+    for (const [key, value] of changes) {
+      if (value === undefined) delete cleaned[key];
+      else cleaned[key] = value;
+    }
+    restingPlacement = cleaned;
+  }
+  const resting = (item: LayoutItem) =>
+    item.id === id && changes.length ? { ...item, placement: restingPlacement } : item;
+  const row = changes.length && originalParent === parentId ? projected.map(resting) : projected;
   const incumbent = row.find((item) => item.id === id);
   const items = input.items ?? row.filter((item) => item !== incumbent);
   const state = containerStateFor(store.truth, parentId, strategy, {
@@ -220,17 +263,11 @@ function evaluateFloatPlacement(
   });
 
   if (!placed) return { patch: {} };
-  const { patch: unzoom, placement } = withoutZoom(source, node?.membership?.placement ?? {});
-  const saved = readFloatSizeRecord(placement);
-  const oldFloatKeys =
-    originalParent !== parentId
-      ? floatWrittenKeys(input.from?.float?.keys ?? [], placement, saved?.record)
-      : [];
   const record =
     input.size && floatSizeRecordFor(input.size, node, paneFixedSize(placement, saved?.record));
   const written = record
     ? placed.placement
-    : claimStrategySize(strategy.float?.keys ?? [], placement, placed.placement);
+    : claimStrategySize(strategy.float?.keys ?? [], restingPlacement, placed.placement);
   const recordKey = saved?.key ?? freeRecordKey(placement, placed.placement);
   if (
     (record || written !== placed.placement) &&
@@ -243,25 +280,13 @@ function evaluateFloatPlacement(
       { id, key: recordKey },
     );
   }
-  const sourceCleanup: Record<string, unknown> = Object.fromEntries(
-    oldFloatKeys
-      .filter((key) => !Object.hasOwn(placed.placement, key))
-      .map((key) => [key, undefined]),
-  );
-  // The size the old hook wrote stays behind. Under a tear size the pane's own waits for a dock.
-  if (saved && 'size' in sourceCleanup) {
-    const { strategyPlacementSize: _left, ...kept } = saved.record;
-    if (!kept.wrote) sourceCleanup.size = kept.priorPlacementSize;
-    sourceCleanup[saved.key] = kept.wrote ? kept : undefined;
-  }
   const patch: Record<string, unknown> = record
     ? {
-        ...unzoom,
-        ...sourceCleanup,
+        ...cleanup,
         ...placed.placement,
         ...('size' in placed.placement || 'size' in placement ? { size: undefined } : {}),
         [recordKey]: record,
       }
-    : { ...unzoom, ...sourceCleanup, ...written };
+    : { ...cleanup, ...written };
   return { patch, state: placed.state };
 }

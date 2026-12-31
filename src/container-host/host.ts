@@ -11,6 +11,7 @@ import type {
   StrategyRegistry,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
+import type { LayoutPoint } from '../space.js';
 import { coreOf, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
@@ -23,7 +24,9 @@ import {
   observe,
   observeNatural,
   observePointer,
+  observePreviewScroll,
   observeScroll,
+  setScrollOrigin,
 } from './dom.js';
 import {
   setDrag,
@@ -46,6 +49,10 @@ import {
 import type { ContainerLayout, NaturalOptions, PlacementCommit, PointerOptions } from './types.js';
 import { wire } from './wire.js';
 
+/** Listen while a screen-space preview is bound to its drawing surface. */
+export const previewScroll = Symbol('previewScroll');
+/** Set the layout origin's offset from the DOM scroller's origin. */
+export const scrollOrigin = Symbol('scrollOrigin');
 /** Internal projection for drop hit tests while a preview displaces the DOM. */
 export const layoutBeforePreview = Symbol('layoutBeforePreview');
 /** Internal guard for committing a reveal against live layout inputs. */
@@ -53,6 +60,7 @@ export const permitsLiveReveal = Symbol('permitsLiveReveal');
 export const permitsLiveBury = Symbol('permitsLiveBury');
 /** Disconnect a hidden binding while retaining its external-store subscribers. */
 export const detachLayoutHost = Symbol('detachLayoutHost');
+export const updatePointerObservation = Symbol('updatePointerObservation');
 
 /**
  * Owns one container's layout: viewport measurement, strategy resolution, the
@@ -124,7 +132,7 @@ export class ContainerHost {
    */
   setNaturalSize(id: NodeId, size: { w: number; h: number } | null): void {
     // A report inside a transaction can arrive before the old pane’s removal event.
-    const owner = size && this.#core.transaction ? this.#core.nodes.get(id)?.lifecycle : undefined;
+    const owner = this.#core.transaction ? this.#core.nodes.get(id)?.lifecycle : undefined;
     writeNatural(this.#s, String(id), size, owner);
   }
 
@@ -182,6 +190,10 @@ export class ContainerHost {
    * the wrapper the consumer put `overflow: auto` on, not the container box
    * itself, which is sized to `viewport + overflow` precisely so it does not.
    */
+  [scrollOrigin](x: number, y: number): void {
+    setScrollOrigin(this.#s, this.#dom, x, y);
+  }
+
   observeScroll(el: Element): () => void {
     return observeScroll(this.#s, this.#dom, el);
   }
@@ -225,7 +237,7 @@ export class ContainerHost {
    * re-runs the layout, which is the point and also the cost. `observePointer`
    * is the DOM convenience over it.
    */
-  setPointer(p: { x: number; y: number } | null): void {
+  setPointer(p: LayoutPoint | null): void {
     setPointer(this.#s, p);
   }
 
@@ -235,8 +247,16 @@ export class ContainerHost {
    * The pointer is absent outside `el`'s box, unless `options.over` is
    * `'panes'` and it is on a pane drawn past it. Returns the unsubscribe.
    */
+  [previewScroll](el: Element, read: (scroller: Node) => void): () => void {
+    return observePreviewScroll(this.#s, this.#dom, el, read);
+  }
+
   observePointer(el: Element, options?: PointerOptions): () => void {
     return observePointer(this.#s, this.#dom, el, options);
+  }
+
+  [updatePointerObservation](over: NonNullable<PointerOptions['over']>): void {
+    this.#dom.setPointerOver?.(over);
   }
 
   /**

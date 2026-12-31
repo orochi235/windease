@@ -9,10 +9,9 @@ import type { Node, NodeId } from '../node.js';
 import {
   childrenShowing,
   ENTERABLE,
+  geometryRefusal,
   heldCollapse,
-  measuredCollapsed,
-  measuredUnplaced,
-  usableRect,
+  type Showing,
   withGeometry,
 } from '../showing.js';
 import type { Store } from '../store/index.js';
@@ -116,36 +115,40 @@ function projectPeers(
     return heldShut((drag) => ask({ id, parentId: parent.id, ...(drag ? { drag } : {}) }));
   };
 
-  const isCollapsed = (id: NodeId) => measuredCollapsed(geometry, id) === true;
+  const reaches = (
+    id: NodeId,
+    other: Showing | undefined,
+    held: (id: NodeId) => boolean,
+    sized = false,
+  ) => {
+    const refusal = geometryRefusal(geometry, id);
+    switch (refusal) {
+      case 'unplaced':
+        return sized || other === 'unplaced' || other === 'filtered' || other === 'hidden';
+      case 'collapsed':
+        return other === 'collapsed' || held(id);
+      case 'small':
+        return sized || other === 'small';
+      case undefined:
+        return true;
+    }
+  };
   /** Whether a pane only the new arrangement shows can be reached in it. */
   const admitted = (id: NodeId) => {
     const current = isCurrent(id);
     if (current || now.get(id) === 'unknown') return measured(now, id);
     if (current === false && now.get(id) === 'open') return true;
-    const rect = geometry.rectOf(id);
-    // An old slot already known to be undersized explains an undated small box.
-    const fits = before?.get(id) === 'small' || rect === null || usableRect(rect);
-    return (!isCollapsed(id) && fits) || heldBefore(id);
+    return reaches(id, before?.get(id), heldBefore);
   };
   // A layout that knows its viewport has already left out what has no room.
-  const sized = Boolean(
-    focusLayoutInputs(
-      store,
-      previousParent,
-      undefined,
-      undefined,
-      previous?.retired && (previous.retired[0] ?? null),
-    ).viewport,
-  );
+  const sized = previous?.retired
+    ? previous.retired.some((layout) => layout.viewport)
+    : Boolean(focusLayoutInputs(store, previousParent).viewport);
   /** Whether a pane only the old arrangement shows could be reached in it. */
   const left = (id: NodeId) => {
     // A dated measurement is of the new arrangement, or too old to overrule the layout.
     if (isCurrent(id) !== undefined && before?.get(id) === 'open') return true;
-    const rect = geometry.rectOf(id);
-    const usable =
-      !isCollapsed(id) &&
-      (sized || (!measuredUnplaced(geometry, id) && (rect === null || usableRect(rect))));
-    return usable || heldNow(id);
+    return reaches(id, now.get(id), heldNow, sized);
   };
   return {
     order: currentOrder.filter(

@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
+import type { AcceptPolicy } from '../../drag-engine/index.js';
 import type { DropIntent, NodeHints, NodeId } from '../../index.js';
 import type { LockSet } from '../../lock.js';
 import type { ElementInput } from '../../view-dom.js';

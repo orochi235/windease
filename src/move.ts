@@ -7,9 +7,9 @@ import {
   reparentChecks,
   type SettledPlace,
   settledPlace,
-} from './dnd/DragEngine/accept/check.js';
-import { applyDrop } from './dnd/DragEngine/commit/apply.js';
-import type { AcceptPolicy, DropWorld } from './dnd/DragEngine/types.js';
+} from './drag-engine/accept/check.js';
+import { applyDrop } from './drag-engine/commit/apply.js';
+import type { AcceptPolicy, DropWorld } from './drag-engine/types.js';
 import { changeStands } from './errors.js';
 import { resolveNavigation } from './focus/resolve.js';
 import { isFocusable, isWithin } from './focus/successor.js';
@@ -122,7 +122,11 @@ function allowsMoveBetween(store: Store, from: NodeId, to: NodeId): boolean {
 type MoveView = Pick<MoveWorld, 'store' | 'strategies' | 'geometry' | 'readCollapseDrag'>;
 
 function moveTargetIsShown(store: Store, id: NodeId, view: MoveView): boolean {
-  return isFocusable(store.truth, id) && keyboardMoveShown(view, id);
+  return (
+    view.geometry?.isInFocusScope?.(id) !== false &&
+    isFocusable(store.truth, id) &&
+    keyboardMoveShown(view, id)
+  );
 }
 
 /** The one world a move is resolved and committed in. */
