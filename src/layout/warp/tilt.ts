@@ -215,6 +215,7 @@ export function tilt(camera: Camera = {}): Pass {
                 ? { turn: { ...rect.turn, w: rect.turn.w * near.s, h: rect.turn.h * near.s } }
                 : {}),
             },
+            collapsedScale: near.s,
             channels: { scale: near.s, keystone: near.s > 0 ? far / near.s : 1 },
           };
         },

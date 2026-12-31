@@ -209,6 +209,7 @@ export function swell(options: SwellOptions = {}): Pass {
                   }
                 : {}),
             },
+            collapsedScale: scale,
             channels: { focus, lift: field.lift * focus },
           };
         },

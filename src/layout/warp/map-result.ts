@@ -60,22 +60,32 @@ export function frameScale(from: number, to: number): number {
   return from > 0 ? to / from : 1;
 }
 
+/** A zero-length axis has no ratio, so the mapping supplies its local scale. */
+const collapsedScales = new WeakMap<Rect, number>();
+
+function mappedScale(from: Rect, to: Rect, extent: 'w' | 'h'): number {
+  return from[extent] > 0 ? frameScale(from[extent], to[extent]) : collapsedScales.get(to) ?? 1;
+}
+
 /** Carry a point by the same relative coordinates between two drawn frames. */
 function pointInFrame(point: LayoutPoint, from: Rect, to: Rect): LayoutPoint {
   return {
-    x: to.x + (point.x - from.x) * frameScale(from.w, to.w),
-    y: to.y + (point.y - from.y) * frameScale(from.h, to.h),
+    x: to.x + (point.x - from.x) * mappedScale(from, to, 'w'),
+    y: to.y + (point.y - from.y) * mappedScale(from, to, 'h'),
   };
 }
 
 /** Carry a rectangle by the same relative coordinates between two drawn frames. */
 function rectInFrame(rect: Rect, from: Rect, to: Rect): Rect {
-  return {
+  const drawn = {
     ...pointInFrame(rect, from, to),
-    w: rect.w * frameScale(from.w, to.w),
-    h: rect.h * frameScale(from.h, to.h),
+    w: rect.w * mappedScale(from, to, 'w'),
+    h: rect.h * mappedScale(from, to, 'h'),
     z: to.z,
   };
+  if (rect.w === 0 || rect.h === 0)
+    collapsedScales.set(drawn, mappedScale(from, to, rect.w === 0 ? 'w' : 'h'));
+  return drawn;
 }
 
 type RectMapping = (
@@ -84,6 +94,7 @@ type RectMapping = (
 ) => {
   rect: PlacedRect;
   channels?: Record<string, number>;
+  collapsedScale?: number;
 };
 
 function mapBuryTravel(affordance: Affordance, map: RectMapping): Affordance['buryTravel'] {
@@ -171,15 +182,18 @@ export function mapResult(
   const emitted = new Map<string, Record<string, number>>();
   for (const [id, rect] of result.placements) {
     const next = map(rect, id);
-    placements.set(id, result.sticky?.has(id) ? { ...next.rect, z: rect.z } : next.rect);
+    const placed = result.sticky?.has(id) ? { ...next.rect, z: rect.z } : next.rect;
+    if ((rect.w === 0 || rect.h === 0) && next.collapsedScale !== undefined)
+      collapsedScales.set(placed, next.collapsedScale);
+    placements.set(id, placed);
     if (next.channels) emitted.set(id, next.channels);
   }
   const sticky = result.sticky && mappedSticky(result.sticky, result.placements, placements);
   const paneMap = (rect: PlacedRect, original: Rect, shown: Rect): PlacedRect => ({
     ...rect,
     ...pointInFrame(rect, original, shown),
-    w: rect.w * frameScale(original.w, shown.w),
-    h: rect.h * frameScale(original.h, shown.h),
+    w: rect.w * mappedScale(original, shown, 'w'),
+    h: rect.h * mappedScale(original, shown, 'h'),
     z: shown.z + (rect.z - original.z),
   });
   const affordances = result.affordances.map((affordance: GridSeam & RevealAffordance) => {
@@ -298,9 +312,11 @@ export function mapResult(
           : channelOwners.get(ownerKey(keys.x, rect));
     const pane =
       attachChannelsToPanes && paneId !== undefined ? result.placements.get(paneId) : undefined;
-    return pane && paneId !== undefined
-      ? rectInFrame(rect, pane, placements.get(paneId)!)
-      : map(rect, id).rect;
+    if (pane && paneId !== undefined) return rectInFrame(rect, pane, placements.get(paneId)!);
+    const mapped = map(rect, id);
+    if ((rect.w === 0 || rect.h === 0) && mapped.collapsedScale !== undefined)
+      collapsedScales.set(mapped.rect, mapped.collapsedScale);
+    return mapped.rect;
   });
   const mapped = carryFields(result, RESULT_FIELDS, warpedResult, {
     placements,
@@ -315,7 +331,7 @@ export function mapResult(
 function paneSpan(from: Rect, before: Rect, after: Rect, axis: 'x' | 'y', extent: 'w' | 'h') {
   const low = Math.max(from[axis], before[axis]);
   const high = Math.min(from[axis] + from[extent], before[axis] + before[extent]);
-  const scale = frameScale(before[extent], after[extent]);
+  const scale = mappedScale(before, after, extent);
   return { start: after[axis] + (low - before[axis]) * scale, size: (high - low) * scale };
 }
 
@@ -374,7 +390,7 @@ function seamSpan(
     const lo = Math.max(from[cross], old[cross]);
     const hi = Math.min(from[cross] + from[extent], old[cross] + old[extent]);
     if (lo >= hi) continue;
-    const scale = frameScale(old[extent], next[extent]);
+    const scale = mappedScale(old, next, extent);
     start = Math.min(start, next[cross] + (lo - old[cross]) * scale);
     end = Math.max(end, next[cross] + (hi - old[cross]) * scale);
   }
@@ -502,7 +518,7 @@ function mappedSticky(
             track,
             start,
             mappedStart: start + (end > first ? shift : 0),
-            scale: frameScale(rect[extent], after.get(id)![extent]),
+            scale: mappedScale(rect, after.get(id)!, extent),
             extent: rect[extent],
             trailing,
             borrowed: false,

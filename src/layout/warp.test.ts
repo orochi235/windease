@@ -1342,6 +1342,35 @@ describe('warp preserves strategy geometry', () => {
     expect(moved.x + moved.w / 2).toBeCloseTo(point.x, 1);
   });
 
+  it.each(
+    (['top', 'left'] as const).flatMap((headerSide) =>
+      [swell({ axis: 'x', gain: 2 }), swell({ axis: 'y', gain: 2 }), tilt({ tilt: 1 })]
+        .map((pass) => ({ headerSide, pass })),
+    ),
+  )('scales a $headerSide band with its collapsed body under $pass.name', ({ headerSide, pass }) => {
+    const top = headerSide === 'top';
+    const container = top ? { w: 200, h: 40 } : { w: 40, h: 200 };
+    const pointer = top ? { x: 100, y: 40 } : { x: 40, y: 100 };
+    const value = warp(stackStrategy, [pass]).layout({
+      container, pointer, items: [item('a'), item('b')], state: undefined,
+      options: { headerSize: 40, side: headerSide, tabs: 'stacked' },
+    });
+    const body = value.placements.get('a')!;
+    const across = top ? 'w' : 'h';
+    const bandAcross = top ? 'bandW' : 'bandH';
+    const thick = top ? 'bandH' : 'bandW';
+    const at = top ? 'bandY' : 'bandX';
+    const axis = top ? 'y' : 'x';
+    expect(body[top ? 'h' : 'w']).toBe(0);
+    const scale = value.channels!.get('a')!.scale ?? 2;
+    for (const id of ['a', 'b']) {
+      const band = value.channels!.get(id)!;
+      expect(band[bandAcross]).toBeCloseTo(body[across]);
+      expect(band[thick]).toBeCloseTo(40 * scale);
+      expect(band[at]! + band[thick]!).toBeCloseTo(body[axis]);
+    }
+  });
+
   it('keeps the tilted band seated on its tab body', () => {
     const value = warp(stackStrategy, [tilt({ tilt: 1 })]).layout({
       container: { w: 400, h: 400 },

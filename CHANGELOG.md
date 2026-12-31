@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Scale warped tab bands with their body even when the header fills the container.
+
 - Keep warped reveal handles attached to the sticky pane that carries them.
 
 - Keep dormant zoom from activating when a hidden strip pane or tab is replaced.
