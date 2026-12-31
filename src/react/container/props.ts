@@ -229,7 +229,15 @@ export type DeclarativeContainerProps = ContainerBoxProps & {
   >]?: never;
 };
 
-/** Props for {@link Container}. */
+/**
+ * Props for {@link Container}.
+ *
+ * In the store-driven form, `viewport` fixes the layout size. With no
+ * viewport, the container measures its box with ResizeObserver.
+ *
+ * In the declarative children form, `viewport` fixes the CSS size. Without
+ * it, the box fills its parent. This form measures and publishes no viewport.
+ */
 export type ContainerProps = StoreContainerProps | DeclarativeContainerProps;
 
 export const CONTAINER_BASE: CSSProperties = { position: 'relative' };
