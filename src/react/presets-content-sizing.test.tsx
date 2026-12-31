@@ -261,7 +261,7 @@ describe('content sizing in the declarative path', () => {
     expect(getByTestId('b').querySelector('.windease-measure')).toBeNull();
   });
 
-  it('asks the host for the unwrapped width of a width-measured pane', () => {
+  it('asks the host for the unwrapped width and natural height of a width-measured pane', () => {
     const observe = vi.spyOn(ContainerHost.prototype, 'observeNatural');
     const store = new Store();
     render(
@@ -275,7 +275,7 @@ describe('content sizing in the declarative path', () => {
     );
     const call = observe.mock.calls.find(([id]) => id === A);
     observe.mockRestore();
-    expect(call?.[3]).toEqual({ width: 'max-content' });
+    expect(call?.[3]).toEqual({ width: 'max-content', height: 'auto' });
   });
 
   it('reports the measured extent, so the pane lays out at its content', () => {
