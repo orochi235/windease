@@ -250,7 +250,7 @@ describe('container element bindings', () => {
     const box = getByTestId('overflow');
     expect(box.style.marginLeft).toBe('');
     await act(async () => getByTestId('locale').setAttribute('data-locale', 'he'));
-    expect(box.style.marginLeft).toBe('40px');
+    expect(box.style.getPropertyValue('--windease-overflow-left')).toBe('40px');
   });
 
   it('puts an inline style back whole after reading the margin beneath it', () => {

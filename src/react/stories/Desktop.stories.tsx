@@ -2,6 +2,7 @@ export default { title: 'Desktop' };
 
 import type { Story } from '@ladle/react';
 import { type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   asNodeId,
   createNode,
@@ -968,6 +969,8 @@ export const ScopedFitStyles: Story = () => {
 };
 
 export const OverflowCascade: Story = () => {
+  const shadow = new URLSearchParams(window.location.search).has('shadow');
+  const [root, setRoot] = useState<ShadowRoot | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [store] = useState(() => {
     const next = new Store();
@@ -987,13 +990,14 @@ export const OverflowCascade: Story = () => {
     next.showNode(asNodeId('cascade-window'));
     return next;
   });
-  return (
+  const desktop = (
     <Provider store={store}>
       <StrategyRegistryProvider strategies={{ desktop: desktopStrategy() as never }}>
         <style>{`
           * { margin: 0; }
           .cascade-flush .cascade-desktop { margin-left: 0; }
           .cascade-desktop { transition: opacity 20s linear; }
+          .cascade-desktop.cascade-all { transition: all 20s linear; }
           .cascade-desktop.animated-margin { transition: margin-left 200ms, opacity 20s linear; }
         `}</style>
         <button
@@ -1013,5 +1017,17 @@ export const OverflowCascade: Story = () => {
         </div>
       </StrategyRegistryProvider>
     </Provider>
+  );
+  return shadow ? (
+    <div
+      ref={(element) => {
+        if (element && !root) setRoot(element.shadowRoot ?? element.attachShadow({ mode: 'open' }));
+      }}
+      data-testid="cascade-shadow"
+    >
+      {root && createPortal(desktop, root)}
+    </div>
+  ) : (
+    desktop
   );
 };

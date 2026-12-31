@@ -279,6 +279,35 @@ test('lets class margins override overflow compensation and beats a universal re
   await expect(box).toHaveCSS('margin-left', '80px');
 });
 
+test('owns overflow margins before the baseline arrives in a shadow root', async ({ page }) => {
+  await page.goto('/?story=desktop--overflow-cascade&shadow');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  const scroll = () => scroller.evaluate((el) => el.scrollLeft);
+  await expect(box).toHaveCSS('margin-left', '80px', { timeout: 25_000 });
+  await expect.poll(scroll).toBe(80);
+  await scroller.evaluate((el) => el.classList.add('cascade-flush'));
+  await expect(box).toHaveCSS('margin-left', '0px');
+  await expect.poll(scroll).toBe(0);
+  await scroller.evaluate((el) => el.classList.remove('cascade-flush'));
+  await expect.poll(scroll).toBe(80);
+
+  await box.evaluate((el) => {
+    const baseline = document.createElement('style');
+    baseline.textContent =
+      'div:where([data-windease-overflow-left]) { --windease-overflow-rule: var(--windease-overflow-token); margin-left: var(--windease-overflow-left); }';
+    (el.getRootNode() as ShadowRoot).append(baseline);
+  });
+  await expect(box).toHaveCSS('margin-left', '80px');
+  await expect.poll(scroll).toBe(80);
+
+  await box.evaluate((el) => el.classList.add('cascade-all'));
+  await expect(box).toHaveCSS('transition-duration', '20s');
+  await page.getByRole('button', { name: 'Shrink leading overflow' }).click();
+  await expect(box).toHaveCSS('margin-left', '40px');
+  await expect.poll(scroll).toBe(40);
+});
+
 test('keeps an authored margin equal to the overflow extent visible', async ({ page }) => {
   await page.goto('/?story=desktop--overflow-cascade');
   const scroller = page.getByTestId('cascade-scroller');

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Apply overflow margins through the CSS cascade with or without the baseline stylesheet, preserving authored zero margins and compensating before paint.
+
 - Resolve fitted self-alignment using the container’s writing direction, including RTL and vertical writing modes.
 
 - Restore generated overflow spacing in layout-hosting Panels when a logical margin’s CSS variable is unset.
