@@ -153,3 +153,14 @@ it('keeps the state owned by a replacement strategy when canceling a drag', () =
 
   expect(store.truth.getContainerState(parent)).toBe(2);
 });
+
+it('cancels a position-only drag after the pane becomes resize locked', () => {
+  const { store, parent, a, log, placement } = resizeHistory();
+  const patch = { x: 25, y: 40 };
+  logPlacement(log, a, store.truth.getNode(a)!.lifecycle, placement(a), patch, { hold: false });
+  store.patchPlacement(a, patch);
+  store.setLock(a, { resize: true });
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(placement(a)).not.toHaveProperty('x');
+  expect(placement(a)).not.toHaveProperty('y');
+});

@@ -5,6 +5,7 @@ import {
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
 import { isPlainRecord, isRecord, sameConfig, samePlacementValue } from './same-config.js';
+import { isResizePatch } from './store/patches.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { captureContainerInstallation } from './store/installation.js';
@@ -707,7 +708,7 @@ function restoreDrag(
     const node = live(id, pane);
     if (!node) continue;
     const { restoreSize, patch } = restorePane(node, pane);
-    if (restoreSize || Object.keys(patch).length > 0) return false;
+    if (restoreSize || isResizePatch(patch)) return false;
   }
 
   const owners: (() => void)[] = [];
