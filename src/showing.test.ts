@@ -438,7 +438,7 @@ describe('the last drawn geometry', () => {
   it('settles what the tree cannot say', () => {
     expect(ask('unknown', {})).toBe('open');
     expect(ask('unknown', { rectOf: () => null })).toBe('unknown');
-    expect(ask('unknown', { isPlaced: () => false, isCurrent: () => false })).toBe('unplaced');
+    expect(ask('unknown', { isPlaced: () => false, isCurrent: () => false })).toBe('unknown');
   });
 });
 

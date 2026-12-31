@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow navigation through flow and opaque layout branches when their old placement measurements are stale.
+
 - Use the projected fallback tab when choosing focus in an unmeasured custom stack.
 
 - Keep drag-open panes out of focus navigation when their slots have no usable area.

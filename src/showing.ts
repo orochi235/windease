@@ -861,10 +861,11 @@ export function withGeometry(
     return measuredCollapsed(geometry, id) === true ? 'collapsed' : 'open';
   }
   if (tree !== 'open' && tree !== 'unknown') return tree;
-  if (tree === 'open' && geometry.isCurrent?.(id, view) === false) return tree;
-  if (measuredUnplaced(geometry, id)) return 'unplaced';
-  const rect = geometry.rectOf(id);
-  const collapsed = measuredCollapsed(geometry, id);
+  const stale = geometry.isCurrent?.(id, view) === false;
+  if (stale && tree === 'open') return tree;
+  if (!stale && measuredUnplaced(geometry, id)) return 'unplaced';
+  const rect = stale ? null : geometry.rectOf(id);
+  const collapsed = stale ? undefined : measuredCollapsed(geometry, id);
   const parent = view.getParent(id);
   const sized = (): Showing => (!rect ? tree : usableRect(rect) ? 'open' : 'small');
   if (collapsed === false || parent?.hints?.render === 'flow')
