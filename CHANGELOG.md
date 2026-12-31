@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Measure ordinary inline text through observeNatural and refresh it when its text or wrapping changes.
+
 - Keep newer controlled resize offers pending after earlier answers, and undo only the placement fields the gesture changed.
 
 - Select projected stack fallback tabs on the page left by the departure hook.

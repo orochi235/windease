@@ -447,3 +447,36 @@ test.describe('the measurement box', () => {
     await expect.poll(() => boxOf(panel)).toMatchObject({ w: 38, h: 200 });
   });
 });
+
+test('measures inline text in layout pixels as text and available width change', async ({
+  page,
+}) => {
+  await page.goto('/?story=content-sizing--inline-text-measurement');
+  const width = () => page.getByTestId('inline-width').textContent().then(Number);
+  const height = () => page.getByTestId('inline-height').textContent().then(Number);
+  await expect.poll(width).toBeGreaterThan(140);
+  const oneLine = await height();
+  await page.getByRole('button', { name: 'Toggle available width' }).click();
+  await expect.poll(height).toBeGreaterThan(oneLine);
+  const wrapped = await height();
+  await page.getByRole('button', { name: 'Toggle text length' }).click();
+  await expect.poll(height).toBeGreaterThan(wrapped);
+  await page.getByRole('button', { name: 'Toggle display' }).click();
+  await expect.poll(width).toBe(80);
+  await page.getByRole('button', { name: 'Toggle display' }).click();
+  await expect.poll(width).toBeLessThan(80);
+});
+
+test('reports the unwrapped intrinsic width of inline text', async ({ page }) => {
+  await page.goto('/?story=content-sizing--inline-text-measurement&intrinsic');
+  const width = () => page.getByTestId('inline-width').textContent().then(Number);
+  const height = () => page.getByTestId('inline-height').textContent().then(Number);
+  await expect.poll(width).toBeGreaterThan(140);
+  const unwrapped = await width();
+  const oneLine = await height();
+  await page.getByRole('button', { name: 'Toggle available width' }).click();
+  await expect.poll(height).toBeGreaterThan(oneLine);
+  await expect.poll(width).toBe(unwrapped);
+  await page.getByRole('button', { name: 'Toggle text length' }).click();
+  await expect.poll(width).toBeGreaterThan(unwrapped);
+});
