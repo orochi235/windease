@@ -301,7 +301,10 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       return;
     }
     // A hook can also have moved a pane in, whose lock nothing has checked.
-    if (rehome !== undefined) assertDestroyable(id);
+    if (rehome !== undefined) {
+      assertRehomeTopology(c, id, rehome);
+      assertDestroyable(id);
+    }
     // Where it was when it went: a hook can have moved it since the call began.
     const wasIn = unregisterNodeInner(c, id, live, opts)?.parent;
     if (!wasIn || !isSameRecord(c, wasIn.id, wasIn.lifecycle)) return;
@@ -368,6 +371,10 @@ export function hideNode(c: StoreCore, id: NodeId, opts?: MutateOptions): void {
   }
 }
 
+function assertRehomeTopology(c: StoreCore, id: NodeId, target: NodeId): void {
+  if (target === id || isDescendantOf(c, target, id)) throw new CycleError(id, target);
+}
+
 /** Everything `moveNodes` would refuse, named as `unregisterNode`'s own refusal. */
 function assertRehome(
   c: StoreCore,
@@ -377,7 +384,7 @@ function assertRehome(
   opts?: MutateOptions,
 ): void {
   const to = requireNode(c, target);
-  if (target === id || isDescendantOf(c, target, id)) throw new CycleError(id, target);
+  assertRehomeTopology(c, id, target);
   if (!to.container) {
     throw new InvariantViolationError(
       'parent-not-container',

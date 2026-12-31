@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
-import { LockedError } from './errors.js';
+import { CycleError, LockedError } from './errors.js';
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
@@ -604,3 +604,24 @@ it.each(['redirected', 'destroyed'] as const)(
     expect(store.truth.getContainerState(id('desk'))).toBe(before);
   },
 );
+
+it('rolls back rehome when a landing hook puts its destination in the departing branch', () => {
+  const store = new Store();
+  box(store, 'root');
+  box(store, 'src', 'root');
+  box(store, 'dst', 'root');
+  pane(store, 'a', 'src');
+  const land: NonNullable<AnyStrategy['land']> = ({ state }) => {
+    store.moveNode(id('dst'), id('src'));
+    return state;
+  };
+  new ContainerHost(
+    store,
+    id('dst'),
+    new Map([['strip', { ...stripStrategy, land } as AnyStrategy]]),
+  );
+
+  expect(() => store.unregisterNode(id('src'), { rehome: id('dst') })).toThrow(CycleError);
+  expect(parentOf(store, 'dst')).toBe('root');
+  expect(parentOf(store, 'a')).toBe('src');
+});
