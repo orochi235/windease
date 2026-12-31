@@ -489,6 +489,66 @@
    "at": "2026-12-26T07:07:13.798Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 43,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/43-codex.md",
+   "costUsd": 0.5168172,
+   "minutes": 2.5564666666666667,
+   "at": "2026-12-30T19:50:48.791Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 44,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/44-codex.md",
+   "costUsd": 0.573299,
+   "minutes": 2.6512333333333333,
+   "at": "2026-12-30T19:53:31.001Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 45,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/45-codex.md",
+   "costUsd": 0.5398252,
+   "minutes": 2.696183333333333,
+   "at": "2026-12-30T19:56:17.735Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 46,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/46-codex.md",
+   "costUsd": 0.5313435000000001,
+   "minutes": 2.528883333333333,
+   "at": "2026-12-30T19:58:52.161Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 47,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/47-codex.md",
+   "costUsd": 0.4903485000000001,
+   "minutes": 2.375183333333333,
+   "at": "2026-12-30T20:01:15.767Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2461,7 +2521,8 @@
     36,
     37,
     38,
-    41
+    41,
+    44
    ],
    "sources": {
     "codex": [
@@ -2470,7 +2531,8 @@
      36,
      37,
      38,
-     41
+     41,
+     44
     ]
    },
    "fix": [
@@ -2506,18 +2568,21 @@
    "severity": "medium",
    "scenario": "Deserialize a destination with an existing active tab and `show: 'dropped'`, then graft a visible saved tab into it in the next synchronous statement. Graft calls the registered-child selection path, which suppresses selection during the destination's initial microtask build window. The previous tab stays active even though the destination snapshot was already populated. Grafting after a microtask activates the same tab.",
    "fix": [
-    "src/store/container.ts"
+    "src/store/container.ts",
+    "src/store/lifecycle.ts"
    ],
    "size": "function",
    "cause": "explicit graft classified as initial population",
    "confidence": "sure",
    "firstOccasion": 31,
    "sightings": [
-    31
+    31,
+    45
    ],
    "sources": {
     "codex": [
-     31
+     31,
+     45
     ]
    }
   },
@@ -2649,12 +2714,20 @@
    "firstOccasion": 35,
    "sightings": [
     35,
-    40
+    40,
+    43,
+    44,
+    45,
+    47
    ],
    "sources": {
     "codex": [
      35,
-     40
+     40,
+     43,
+     44,
+     45,
+     47
     ]
    }
   },
@@ -2670,14 +2743,19 @@
    "firstOccasion": 36,
    "sightings": [
     36,
-    37
+    37,
+    44
    ],
    "sources": {
     "codex": [
      36,
-     37
+     37,
+     44
     ]
-   }
+   },
+   "fix": [
+    "src/layout/strip/row.ts"
+   ]
   },
   {
    "id": "D89",
@@ -2855,6 +2933,189 @@
      42
     ]
    }
+  },
+  {
+   "id": "D97",
+   "claim": "Repeated restores retain every intermediate lifecycle identity while a JSX binding stays mounted",
+   "where": "src/snapshot/deserialize.ts:79 (hydrate)",
+   "severity": "medium",
+   "scenario": "Keep a declarative Panel mounted and repeatedly undo and redo snapshots that contain it. The binding keeps its original lifecycle in mountedLifecycle.current. Each restore adds an old-to-new WeakMap entry whose value strongly holds the next key, so holding the original lifecycle retains the full chain, and followsSnapshotRestore walks the whole chain on each ownership check. Retained identities and check time grow with the number of restores instead of staying bounded per binding.",
+   "fix": [
+    "src/snapshot/deserialize.ts",
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "strong values form a forward chain from a retained key",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43,
+    44,
+    45,
+    46,
+    47
+   ],
+   "sources": {
+    "codex": [
+     43,
+     44,
+     45,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D98",
+   "claim": "Split migration can erase a broken parent-child link before validation runs",
+   "where": "src/snapshot/migrate/v5.ts:248 (migrateToV5)",
+   "severity": "low",
+   "scenario": "A hand-edited v4 snapshot moves pane C to another root by updating C's membership and adding it to that root's order, but leaves C in the original split's order. If A and B still form a usable split tree, migration drops C from savedChildren and writes a new order containing just A and B. Validation accepts the snapshot even though its saved parent-child links disagreed. The stale strategy-state reference can be pruned independently of validating the actual childOrder.",
+   "fix": [
+    "src/snapshot/parse.ts",
+    "src/snapshot/validate.ts"
+   ],
+   "size": "function",
+   "cause": "migration filters inconsistent structural links before validation",
+   "confidence": "sure",
+   "recurs": "D7",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D99",
+   "claim": "In-place hydration copies the shrinking root list once per old root, so teardown cost grows quadratically",
+   "where": "src/snapshot/deserialize.ts:70 (hydrate)",
+   "severity": "low",
+   "scenario": "Replace a store containing thousands of independently registered root panes, as when loading a different saved workspace into an existing store. The teardown repeatedly removes the first root, and each unregister copies the entire remaining root list. A full replacement does quadratic array work before installing even an empty snapshot, so load time grows disproportionately with the size of the old workspace.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "bulk teardown uses one immutable root-order edit per root",
+   "confidence": "sure",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "codex": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A damaged v6 save is accepted on parse and can replace the live layout with a silently shortened tree",
+   "where": "src/snapshot/parse.ts:70 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "An app removes a retired panel's record from a persisted v6 save and misses the ID in its parent's childOrder. The documented missing-child check should reject the save and preserve the live store. The parser instead treats the absent record as an omission from an old serializer, deletes the evidence before validation, and allows in-place hydrate to replace the store. A missing root similarly bypasses missing-root. The legacy repair is needed for released saves that omitted destroyed nodes, whereas serialize at v6 already filters those links.",
+   "size": "line",
+   "cause": "legacy missing-link repair applied to v6",
+   "confidence": "sure",
+   "firstOccasion": 44,
+   "sightings": [
+    44
+   ],
+   "sources": {
+    "codex": [
+     44
+    ]
+   }
+  },
+  {
+   "id": "D101",
+   "claim": "Restoring a preset after one snapshot omits it leaves the restored node orphaned from its still-mounted React owner",
+   "where": "src/snapshot/deserialize.ts:58 (hydrate)",
+   "severity": "medium",
+   "scenario": "Save a store containing a mounted declarative Panel. In one React act, restore a snapshot without that panel and then restore the original snapshot, keeping the same Panel mounted throughout. The second hydrate finds no previous lifecycle for the panel ID, so followsSnapshotRestore cannot connect the saved replacement to the mounted binding. The restored node stops following the panel's props and survives when the Panel unmounts.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "restore lineage requires the node to exist in every intermediate snapshot",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    46
+   ],
+   "sources": {
+    "codex": [
+     45,
+     46
+    ]
+   }
+  },
+  {
+   "id": "D102",
+   "claim": "A fixed-height legacy stack with a default pane size leaves unused space after migration",
+   "where": "src/snapshot/migrate/v5.ts:219 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Load an old vertical stack saved with fill: false, defaultItemSize: 80, a 100px placement.size.h on its first pane, and a second pane without sizing hints. In a 500px viewport with no gap, the old stack's explicit-size branch gave the second pane the remaining 400px. The migrated strip's unhinted sizing uses defaultItemSize for that pane even beside stored pixels, giving it 80px and leaving 320px empty.",
+   "fix": [
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "the old default size policy applied only in the absence of explicit pane heights",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "codex": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D103",
+   "claim": "A strict split with no saved tree shrinks its only visible pane on migration",
+   "where": "src/snapshot/migrate/v5.ts:119 (resolveSplitTree)",
+   "severity": "medium",
+   "scenario": "Save a v4 horizontal split configured with `recursive: false`, with a visible 180px pane, its sibling hidden, and no `container.state` because no gutter has been dragged. The old host lazily builds a one-leaf tree from the visible pane and the leaf fills the viewport. Migration skips lazy tree construction for strict mode, so its single-leaf sizing correction never runs and the resulting strip leaves the pane at 180px in a 600px viewport.",
+   "size": "function",
+   "cause": "strict admission flag also suppresses lazy layout",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 46,
+   "sightings": [
+    46,
+    47
+   ],
+   "sources": {
+    "codex": [
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "Version 2 saves can keep split strategy IDs that the current library no longer provides after migration",
+   "where": "src/snapshot/migrate/v5.ts:228 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Load a version 2 save from the code before e92876a6e. That revision's snapshot test serializes a zone with strategyId 'binarySplit' and ratio state, and its RecursiveSplit story creates 'recursiveSplit' with a saved tree. The v2 serializer writes those IDs verbatim. Hydrate accepts the save but leaves either obsolete ID untouched, so a current registry cannot lay out its children. Both historical split IDs need migration to a supported strategy.",
+   "size": "function",
+   "cause": "split migration recognizes only the final legacy strategy ID",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "codex": [
+     47
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3009,7 +3270,7 @@
    "changed": false
   }
  ],
- "reviewAt": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
+ "reviewAt": "8d13fcba8f99e4ba6c30955af5aade8162c16d50",
  "fixMoves": [
   {
    "run": 176,
@@ -3073,6 +3334,13 @@
    "from": "50c52221d9ddaaff20bf9d5a97e750b62335aa13",
    "to": "1052ddfd327020718c5cb7b9badcea298ea77c96",
    "changed": true
+  },
+  {
+   "run": 499,
+   "after": 42,
+   "from": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
+   "to": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3111,6 +3379,12 @@
    "after": 30,
    "from": "1052ddfd327020718c5cb7b9badcea298ea77c96",
    "to": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
+   "kept": 1
+  },
+  {
+   "after": 42,
+   "from": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
+   "to": "8d13fcba8f99e4ba6c30955af5aade8162c16d50",
    "kept": 1
   }
  ]

@@ -1,0 +1,144 @@
+{
+ "run": 653,
+ "areas": [
+  {
+   "area": "snapshot",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
+     "defects": [
+      {
+       "id": "D101",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D97",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/deserialize.ts",
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D103",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D104",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/migrate/v5.ts"
+       ]
+      },
+      {
+       "id": "D98",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/parse.ts",
+        "src/snapshot/validate.ts"
+       ]
+      },
+      {
+       "id": "D100",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/parse.ts"
+       ]
+      },
+      {
+       "id": "D99",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D102",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/row.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D101",
+       "verdict": "fixed",
+       "line": "[D101] React ownership lost across an omitted snapshot (scour) | fixed `2aded4228`. Resource-cost: In-place restore journals lineage tokens for old records and retains one weak entry per omitted ID with a live lineage until it returns or is collected.",
+       "sha": null
+      },
+      {
+       "id": "D97",
+       "verdict": "fixed",
+       "line": "[D97] Restore lineage retains intermediate identities (scour) | fixed `2aded4228`. Same resource cost as D101. A 40-restore probe reduced lineage lookups from 40 to 2.",
+       "sha": null
+      },
+      {
+       "id": "D103",
+       "verdict": "fixed",
+       "line": "[D103] Lone visible pane shrinks in a strict legacy split (scour) | fixed `df2b2e0db`",
+       "sha": null
+      },
+      {
+       "id": "D104",
+       "verdict": "fixed",
+       "line": "[D104] Obsolete split strategy IDs survive migration (scour) | fixed `d170dc256`",
+       "sha": null
+      },
+      {
+       "id": "D98",
+       "verdict": "fixed",
+       "line": "[D98] Split migration hides broken parent-child links (scour) | fixed `646f05663`",
+       "sha": null
+      },
+      {
+       "id": "D100",
+       "verdict": "fixed",
+       "line": "[D100] Damaged v6 snapshots silently lose records (scour) | fixed `d9bfe8f5c`",
+       "sha": null
+      },
+      {
+       "id": "D99",
+       "verdict": "question",
+       "line": "[D99] Hydration repeatedly copies shrinking orders (scour) | question (Can store teardown batch root and child order updates while departure hooks still see accurate live order and rollback restores the prior order?) A temporary probe confirmed a separate order write per removed root and per child in a wide container.",
+       "sha": null
+      },
+      {
+       "id": "D102",
+       "verdict": "fixed",
+       "line": "[D102] Migrated stacks leave unused height beside a sized pane (scour) | fixed `a9a1440ec`. The migrated stack keeps its fill policy if all explicit heights are later cleared.",
+       "sha": null
+      }
+     ],
+     "commits": 6,
+     "branch": "scour653-snapshot-b1",
+     "verify": {
+      "ok": true,
+      "files": 7,
+      "testFiles": {
+       "failed": 0,
+       "passed": 165,
+       "total": 165
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6653182,
+     "minutes": 12.4497
+    }
+   ]
+  }
+ ],
+ "commit": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
+ "on": "main",
+ "started": "2026-12-31T02:05:17.110Z"
+}
