@@ -127,7 +127,9 @@ function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneP
       placement={placement}
       // Content alone sizes a folded pane, so no seam may.
       lock={folded ? { resize: true } : false}
-      {...(pane.className ? { className: pane.className } : null)}
+      // The content is the app's own region, with its own tab stops and look.
+      focusable={false}
+      className={pane.className ? `windease-strip-pane ${pane.className}` : 'windease-strip-pane'}
       onPlacementChange={(next) => onProposal(proposedSize(next, side))}
     >
       {pane.content}

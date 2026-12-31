@@ -117,6 +117,10 @@ describe('PaneStrip', () => {
     const panes = PANES.map((p) => ({ ...p, className: `my-${p.id}` }));
     const { container } = await show({ panes, className: 'my-strip' });
     expect(container.querySelector('.my-strip.windease-zone .my-files')?.textContent).toBe('files');
+    // Only the seams are tab stops; what a pane holds brings its own.
+    expect(
+      [...container.querySelectorAll('[tabindex]')].map((el) => el.getAttribute('role')),
+    ).toEqual(['separator', 'separator']);
   });
 
   it('fills the strip with the fill pane alone', async () => {

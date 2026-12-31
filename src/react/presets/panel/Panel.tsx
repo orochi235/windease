@@ -27,6 +27,9 @@ export interface PanelProps extends CommonBindingProps, PresentationalProps, Aff
    *  capability added directly to this node also supports nested presets.
    *  `config` reconciles the way `<Zone config>` does. */
   container?: { strategyId: string; config?: unknown };
+  /** `false` keeps the panel out of the focus model: no tab stop of its own, and no `group` role. Read when the panel
+   *  mounts. Default `true`. */
+  focusable?: boolean;
   /** When true, the panel's own shell is a grip for dragging it to another
    *  acceptsDrops target. */
   draggable?: boolean;
@@ -90,7 +93,7 @@ export function Panel(props: PanelProps) {
       return createNode({
         id,
         parentId,
-        focus: true,
+        focus: props.focusable ?? true,
         kind: props.kind ?? 'panel',
         meta: props.meta,
         placement: props.placement,

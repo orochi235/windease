@@ -113,6 +113,15 @@
   border-bottom: 1px solid #e2e8f0;
 }
 
+/* A `<PaneStrip>` pane is a region of the app, not a card. */
+.windease-panel.windease-strip-pane {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  color: inherit;
+}
+
 .windease-focus-root {
   display: contents;
 }
