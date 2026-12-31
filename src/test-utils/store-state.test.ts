@@ -3,7 +3,8 @@ import { createNode } from '../constructors.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
-import { writePopulating, writeSubscription } from '../store/write.js';
+import { strategyInstallations } from '../store/installation.js';
+import { beginTurnTick, writePopulating, writeSubscription } from '../store/write.js';
 import { cancelScheduled } from '../throttle/publisher/flush.js';
 import type { PublisherState } from '../throttle/publisher/state.js';
 import { FakeClock } from './fake-clock.js';
@@ -97,6 +98,38 @@ describe('captureStoreState', () => {
     expect(captureStoreState(store)).toEqual(before);
   });
 
+  it('compares the turn generation even when no turn records change', () => {
+    const store = build();
+    const core = coreOf(store);
+    const before = captureStoreContents(store);
+    expect(() =>
+      store.transact(() => {
+        beginTurnTick(core);
+        throw new Error('roll back');
+      }),
+    ).toThrow('roll back');
+    expect(captureStoreContents(store)).toEqual(before);
+    beginTurnTick(core);
+    expect(captureStoreContents(store)).not.toEqual(before);
+  });
+
+  it('detects a strategy token leaked by a rolled-back installation', () => {
+    const store = build();
+    const { lifecycle } = store.truth.getNode(Z)!;
+    const before = captureStoreMachineIdentities(store);
+    let replacement: object | undefined;
+    expect(() =>
+      store.transact(() => {
+        store.setStrategy(Z, 'strip');
+        replacement = strategyInstallations.get(lifecycle);
+        throw new Error('roll back');
+      }),
+    ).toThrow('roll back');
+    expect(captureStoreMachineIdentities(store)).toEqual(before);
+    strategyInstallations.set(lifecycle, replacement!);
+    expect(captureStoreMachineIdentities(store)).not.toEqual(before);
+  });
+
   it('captures the open tab population window before its microtask runs', async () => {
     const store = build();
     store.updateContainerConfig(Z, { show: 'dropped' });
@@ -140,6 +173,23 @@ describe('captureStoreState', () => {
     });
     expect(before.nodes).toContainEqual(record);
     expect(before.published.nodes).toContainEqual(record);
+  });
+
+  it('copies collection entries and own properties through the same snapshot memo', () => {
+    const store = build();
+    const descriptor = { title: 'before' };
+    const map = Object.assign(new Map([[descriptor, descriptor]]), { selected: descriptor });
+    const set = Object.assign(new Set([descriptor]), { map });
+    store.setMeta(A, { map, set });
+    const pane = captureStoreState(store).nodes.find(({ id }) => id === A);
+    const captured = pane!.meta as { map: typeof map; set: typeof set };
+    const [key, value] = [...captured.map][0]!;
+    descriptor.title = 'after';
+    expect(key.title).toBe('before');
+    expect(captured.map.get(value)).toBe(value);
+    expect(captured.map.selected).toBe(value);
+    expect(captured.set.has(value)).toBe(true);
+    expect(captured.set.map).toBe(captured.map);
   });
 
   it('preserves null-prototype option bags in a snapshot', () => {
