@@ -22,6 +22,15 @@ async function lockCharlie(page: Page): Promise<void> {
 }
 
 test.describe('moveNodes', () => {
+  test('Shift+Arrow cannot rearrange either comparison board', async ({ page }) => {
+    await openStory(page, STORY);
+    await board(page, 'loop').locator('[data-node="alpha"]').press('Shift+ArrowDown');
+    for (const which of ['loop', 'batch'] as const) {
+      await expect(order(page, which, 'src')).toHaveText('alpha bravo charlie delta');
+      await expect(order(page, which, 'dock')).toHaveText('echo');
+    }
+  });
+
   test('the run keeps source order against one insertion point', async ({ page }) => {
     await openStory(page, STORY);
 

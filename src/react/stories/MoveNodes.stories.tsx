@@ -6,7 +6,6 @@ import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../i
 import {
   type ChromeMap,
   Container,
-  FocusProvider,
   GeometryProvider,
   Provider,
   StrategyRegistryProvider,
@@ -52,12 +51,12 @@ function makeStore(locked: boolean): Store {
   }
   s.setAutoUnsplit(SRC, true);
   for (const [id, title] of SOURCE_PANES) {
-    s.registerNode(createNode({ kind: 'panel', focus: true, id, parentId: SRC, meta: { title } }));
+    s.registerNode(createNode({ kind: 'panel', id, parentId: SRC, meta: { title } }));
     s.showNode(id);
   }
   const docked = asNodeId('echo');
   s.registerNode(
-    createNode({ kind: 'panel', focus: true, id: docked, parentId: DST, meta: { title: 'Echo' } }),
+    createNode({ kind: 'panel', id: docked, parentId: DST, meta: { title: 'Echo' } }),
   );
   s.showNode(docked);
   if (locked) s.setLock(asNodeId('charlie'), { move: true });
@@ -261,34 +260,30 @@ export const OneBatchVersusALoop: Story = () => {
       <div className="pol-row" key={generation}>
         <Provider store={loopStore}>
           <GeometryProvider>
-            <FocusProvider>
-              <Board
-                label="A loop"
-                note="moveNode ×n in one transact"
-                batch={false}
-                picked={picked}
-                moved={loopMoved}
-                selectionFixed={selectionFixed}
-                onToggle={onToggle}
-                onMoved={() => setLoopMoved(true)}
-              />
-            </FocusProvider>
+            <Board
+              label="A loop"
+              note="moveNode ×n in one transact"
+              batch={false}
+              picked={picked}
+              moved={loopMoved}
+              selectionFixed={selectionFixed}
+              onToggle={onToggle}
+              onMoved={() => setLoopMoved(true)}
+            />
           </GeometryProvider>
         </Provider>
         <Provider store={batchStore}>
           <GeometryProvider>
-            <FocusProvider>
-              <Board
-                label="One batch"
-                note="moveNodes"
-                batch={true}
-                picked={picked}
-                moved={batchMoved}
-                selectionFixed={selectionFixed}
-                onToggle={onToggle}
-                onMoved={() => setBatchMoved(true)}
-              />
-            </FocusProvider>
+            <Board
+              label="One batch"
+              note="moveNodes"
+              batch={true}
+              picked={picked}
+              moved={batchMoved}
+              selectionFixed={selectionFixed}
+              onToggle={onToggle}
+              onMoved={() => setBatchMoved(true)}
+            />
           </GeometryProvider>
         </Provider>
       </div>
