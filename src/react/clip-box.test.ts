@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { pointInVisibleBox } from '../clip-box.js';
+import { clipPathBounds } from '../clip-path.js';
 import { onScreen } from '../space.js';
 import { transformedBounds } from '../view-dom.js';
 
@@ -115,4 +116,38 @@ it('clips to body paint containment even when the root allows overflow', () => {
   } finally {
     document.body.removeAttribute('style');
   }
+});
+
+it.each([
+  ['nonzero', 'M100 100 L130 130 L160 160 Z'],
+  ['nonzero', 'M100 100 H140 V140 H100 Z M100 100 V140 H140 V100 Z'],
+  ['evenodd', 'M100 100 H140 V140 H100 Z M100 100 H120 H140 V140 H100 Z'],
+  ['evenodd', 'M100 100 C100 60 140 60 140 100 Z M140 100 C140 60 100 60 100 100 Z'],
+])('bounds the filled area after %s cancellation in %s', (rule, cancelled) => {
+  const square = 'M0 0 H20 V20 H0 Z';
+  const reference = () => ({ x: 0, y: 0, w: 200, h: 200 });
+  const angle = Math.PI / 6;
+  const turned = {
+    a: Math.cos(angle),
+    b: Math.sin(angle),
+    c: -Math.sin(angle),
+    d: Math.cos(angle),
+  };
+  for (const matrix of [undefined, turned]) {
+    const plain = clipPathBounds(`path("${square}")`, reference, matrix);
+    expect(clipPathBounds(`path(${rule}, "${square} ${cancelled}")`, reference, matrix)).toEqual(
+      plain,
+    );
+  }
+});
+
+it('keeps the surviving ends of partially overlapping even-odd contours', () => {
+  const reference = () => ({ x: 0, y: 0, w: 200, h: 200 });
+  const data = 'M0 0 H40 V40 H0 Z M20 0 H40 V40 H20 Z';
+  expect(clipPathBounds(`path(evenodd, "${data}")`, reference)).toEqual({
+    x: 0,
+    y: 0,
+    w: 20,
+    h: 40,
+  });
 });

@@ -130,7 +130,13 @@ export function clipPathBounds(
       box = polygon(args, w, h, matrix);
       break;
     case 'path': {
-      const drawn = pathBounds(/"([^"]*)"/.exec(args)?.[1] ?? '?', matrix);
+      const path = /^\s*(?:(evenodd|nonzero)\s*,\s*)?"([^"]*)"\s*$/i.exec(args);
+      if (!path) return;
+      const drawn = pathBounds(
+        path[2]!,
+        matrix,
+        path[1]?.toLowerCase() === 'evenodd' ? 'evenodd' : 'nonzero',
+      );
       if (!drawn) return;
       box = drawn;
       break;
