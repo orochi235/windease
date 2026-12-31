@@ -122,7 +122,7 @@ export function flexLines(
   const content = gap.includes('%') ? contentBoxSize(element) : undefined;
   const mainSize = layoutAxis === 'x' ? content?.w : content?.h;
   const scale = Math.abs(direction);
-  const spacing = (cssLength(gap, mainSize ?? 0) ?? 0) * scale;
+  const spacing = (cssLength(gap, mainSize ?? 0) || 0) * scale;
   const localDescending = descending !== direction < 0;
   const low = layoutAxis === 'x' ? 'marginLeft' : 'marginTop';
   const high = layoutAxis === 'x' ? 'marginRight' : 'marginBottom';
@@ -167,14 +167,13 @@ export function cssGridLine(
   };
   return (reference) => {
     const template = inline ? css.gridTemplateColumns : css.gridTemplateRows;
-    const tracks = components(template.replace(/\[[^\]]*\]/g, '')).map((track) =>
+    const sizes = components(template.replace(/\[[^\]]*\]/g, '')).map((track) =>
       cssLength(track, 0),
     );
-    if (tracks.length < 2 || tracks.some((track) => track === undefined)) return undefined;
+    if (sizes.length < 2 || sizes.some(Number.isNaN)) return undefined;
     const content = contentBoxSize(el);
     const span = across === 'x' ? content.w : content.h;
-    const gap = cssLength(inline ? css.columnGap : css.rowGap, span) ?? 0;
-    const sizes = tracks as number[];
+    const gap = cssLength(inline ? css.columnGap : css.rowGap, span) || 0;
     if (reverse) sizes.reverse();
     const unoccupied =
       span - sizes.reduce((total, size) => total + size, 0) - gap * (sizes.length - 1);
@@ -380,7 +379,7 @@ export function flowDirection(
     reference = rowGap !== vertical ? h : w;
   }
   const gutter =
-    placedGap ?? (gap === undefined ? Infinity : Math.max(0, cssLength(gap, reference) ?? 0));
+    placedGap ?? (gap === undefined ? Infinity : Math.max(0, cssLength(gap, reference) || 0));
   return {
     oneLine: isFlex(css)
       ? !css.flexWrap.startsWith('wrap')
