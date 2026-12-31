@@ -290,7 +290,12 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (!caretOurs.current || target?.matches('[data-affordance-hit]')) {
         presentation.current = null;
       }
-      if (event || store.truth.focusedId === null) focusFrom(target);
+      if (
+        (event || store.truth.focusedId === null) &&
+        !target?.matches('[data-affordance-hit]')
+      ) {
+        focusFrom(target);
+      }
       if (event) recomputeEntry.current?.();
     };
     const blurWatches = new Set<ReturnType<typeof watchAncestry>>();

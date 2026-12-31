@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve pane selection when a nested separator takes keyboard focus.
+
 - Keep model focus in sync when an editor synchronously redirects focus back to the requested pane.
 
 - Keep measured navigation geometry when a second view draws a boxless copy of the pane.
