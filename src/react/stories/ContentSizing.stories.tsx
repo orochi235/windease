@@ -538,9 +538,12 @@ export const ScrollbarMeasurement: Story = () => {
   }, [maxContent]);
   return (
     <>
+      {/* A styled scrollbar takes layout space even where the platform draws overlay scrollbars. */}
+      <style>{'.scroll-measure::-webkit-scrollbar { width: 15px }'}</style>
       <div ref={shell}>
         <div
           ref={box}
+          className="scroll-measure"
           data-testid="scroll-measure"
           data-probe={maxContent ? 'max-content' : 'content-box'}
           style={{
