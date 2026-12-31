@@ -4,6 +4,7 @@ import { paintOrderFor, paintRankOf } from '../../paint-rank.js';
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import {
+  CASCADE_FOOTPRINT,
   dispatchControl,
   moveDesktopRecords,
   parseControl,
@@ -30,7 +31,7 @@ import {
   type DesktopConfig,
 } from './config.js';
 import { type desktopGeometry, dragAxes } from './layout.js';
-import { CASCADE_FOOTPRINT, cascadeFootprint, clampWindow, type placeWindows } from './place.js';
+import { cascadeFootprint, clampWindow, type placeWindows } from './place.js';
 import {
   applyResizeAxis,
   EDGES,

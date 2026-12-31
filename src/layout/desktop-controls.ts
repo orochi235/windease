@@ -33,6 +33,9 @@ const PREFIXES = [
 /** Placement key a zoomed window keeps its pre-zoom rect under. */
 export const ZOOM_RECORD_KEY = 'zoomRecord';
 
+/** Original footprint of an automatic slot after a gesture changes its window. */
+export const CASCADE_FOOTPRINT = 'desktopCascade';
+
 /** Placement key a shade held away from its saved position keeps that position under. */
 export const SHADE_POSITION_KEY = 'shadePosition';
 
@@ -83,6 +86,8 @@ export interface ZoomRecord {
     size: { w?: number; h?: number } | null;
     /** Restore this window's place in the cascade. */
     cascaded?: true;
+    /** The window had a reserved cascade footprint before the zoom, so unzooming keeps it. */
+    reserved?: true;
     /** Stored axes of a cascaded window that was only partially positioned. */
     coordinates?: Partial<Pick<Rect, 'x' | 'y'>>;
   };
@@ -393,7 +398,7 @@ export function dispatchControl(
   }
   const zoomed = zoomOf(placement);
   if (zoomed) {
-    const { x, y, size, cascaded, coordinates } = zoomed.prior;
+    const { x, y, size, cascaded, reserved, coordinates } = zoomed.prior;
     trace('layout', `desktop: ${id} unzoomed to ${cascaded ? 'the cascade' : `${x},${y}`}`);
     const patch: Record<string, unknown> = {
       x: cascaded ? coordinates?.x : x,
@@ -401,6 +406,8 @@ export function dispatchControl(
       size: size ?? undefined,
       [ZOOM_RECORD_KEY]: undefined,
     };
+    if (cascaded && !reserved && placement[CASCADE_FOOTPRINT] !== undefined)
+      patch[CASCADE_FOOTPRINT] = undefined;
     if (placement.minimized === true) patch.minimized = undefined;
     if (placement[SHADE_POSITION_KEY] !== undefined) patch[SHADE_POSITION_KEY] = undefined;
     return [{ id, patch }];
@@ -424,6 +431,7 @@ export function dispatchControl(
             y: rect.y,
             size: prior,
             cascaded: true,
+            ...(placement[CASCADE_FOOTPRINT] !== undefined ? { reserved: true } : {}),
             ...(storedX !== undefined ? { coordinates: { x: storedX } } : {}),
             ...(storedY !== undefined ? { coordinates: { y: storedY } } : {}),
           },

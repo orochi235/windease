@@ -2,7 +2,7 @@ import type { LayoutItem, LayoutPlacement, Rect, Size } from '../../layout-types
 import { paintRank } from '../../paint-rank.js';
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
-import { zoomOf, zoomSize } from '../desktop-controls.js';
+import { CASCADE_FOOTPRINT, zoomOf, zoomSize } from '../desktop-controls.js';
 import { itemSize, itemWant } from '../item-place.js';
 import { onTopLayer } from '../layer.js';
 import { placementOf } from '../placement-of.js';
@@ -98,9 +98,6 @@ export interface PlacedWindow {
   rect: Rect;
   minimized: boolean;
 }
-
-/** Original footprint of an automatic slot after a gesture changes its window. */
-export const CASCADE_FOOTPRINT = 'desktopCascade';
 
 export function cascadeFootprint(value: unknown): Size | undefined {
   if (typeof value !== 'object' || value === null) return;
