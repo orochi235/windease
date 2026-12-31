@@ -2361,7 +2361,8 @@ It takes whatever the other panes leave, at every width. That outranks any `size
 measurement of its own, and a seam beside it resizes only the other pane. Its `hints.minSize` and
 `hints.maxSize` still bound it. Beside shares of `0.5` and `0.4` it gets the tenth they leave, not a mean
 share. Panes with no size of their own split the rest equally with it, so a seam between two fill panes
-has no travel.
+has no travel. The seam after a capped leading fill pane has no travel while the row
+has unused space.
 
 When the row is squeezed, a seam between two sized panes leaves every other pane's stored size alone. A
 seam beside the fill pane has to hold the others at the sizes they are drawn at.
