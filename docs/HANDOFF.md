@@ -9,9 +9,6 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 
 - **The next nightly is the check on the Firefox focus tests** (09c9072a): `gh run list --workflow e2e-engines.yml`. Every nightly on
   `main` from 2026-12-27 to 2026-12-30 failed, the last one started before the fix.
-- **`scour551-tear-b1` still holds eight tear fixes `main` lacks** (`tear` D32, D34 to D39, D41). skulkr left it out of its batch and no
-  later run redid them. It conflicts with `main` in `strategy-calls.ts`, `participants.ts`, `tear/{departure,float,hosts}.ts` and the
-  changelog. `scour542-group-b1` holds nothing: run 562 fixed the same 20 defects. Neither branch is deleted.
 - **This checkout's `node_modules` is behind the lockfile**: Playwright 1.64.1 (Firefox 157) against 1.66.1 (Firefox 162). Firefox 157
   hides the F6 failure, and under Playwright it moves focus before a microtask runs, so the Tab tests fail there for another reason.
   Run `npm ci` when no skulkr drain is using it, before trusting a local Firefox run.
