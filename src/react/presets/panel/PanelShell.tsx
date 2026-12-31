@@ -1,6 +1,7 @@
 import { type CSSProperties, type RefObject, useState } from 'react';
-import type { NodeId } from '../../../index.js';
+import { IDENTITY_VIEW, type NodeId } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
+import { useScopedStyles } from '../../container-layout/scoped-styles.js';
 import { useDragHandle } from '../../dnd/useDragHandle.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { GeometryOwnership } from '../../focus/useGeometrySource.js';
@@ -153,11 +154,17 @@ export function PanelShell(props: PanelShellProps) {
   );
   if (shade) layoutInfo.splitShade = shade;
 
+  const { style: scopedStyle } = useScopedStyles(
+    ref,
+    hostsLayout ? style : undefined,
+    false,
+    IDENTITY_VIEW,
+  );
   const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
     layout,
     ref,
     undefined,
-    style,
+    scopedStyle,
     hostsLayout,
   );
   const extent = hostsLayout ? overflowExtent : undefined;
@@ -166,10 +173,10 @@ export function PanelShell(props: PanelShellProps) {
         position: 'relative',
         ...extent,
         ...(extent ? { overflow: 'visible' } : null),
-        ...style,
+        ...scopedStyle,
       }
     : style;
-  useOverflowOrigin(scroller, hostsLayout ? overflowOrigin : undefined, style);
+  useOverflowOrigin(scroller, hostsLayout ? overflowOrigin : undefined, scopedStyle);
   const imperativeRenders = useImperativeChildren(
     props.id,
     children,

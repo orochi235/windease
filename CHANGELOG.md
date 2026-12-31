@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore generated overflow spacing in layout-hosting Panels when a logical margin’s CSS variable is unset.
+
 - Keep reversed scrollers anchored when their range stays fixed and restore the scroll displacement a container introduced when it unmounts.
 
 - Preserve inline transforms and margins that override class styles when fitting a Container or Zone.
