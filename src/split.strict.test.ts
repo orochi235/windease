@@ -2715,7 +2715,7 @@ describe('strict split renderer inputs', () => {
           strict: { ...strict, rowSize: size },
         });
       expect(s.truth.getNode(id(operation === 'flatten' ? 'n' : 'g'))).toBeDefined();
-      hosts.forEach((host) => host.destroy());
+      for (const host of hosts) host.destroy();
     },
   );
 
