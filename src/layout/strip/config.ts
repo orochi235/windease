@@ -6,7 +6,9 @@ export interface StripConfig {
    * When true, items without a preferredSize along the main axis share any
    * leftover space. When false (default), defaultItemSize can give hintless
    * panes a fixed extent. A stored size, measurement, or share switches the
-   * entire row away from ordinary preferred sizes, except in unplaced mode.
+   * row away from ordinary preferred sizes, except in unplaced mode. An
+   * unmeasured content pane still uses its preferred size, and turned panes
+   * still use their preferred footprint.
    */
   fill?: boolean;
   /**
