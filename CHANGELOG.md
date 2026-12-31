@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refuse strict cell drops on flowed page switchers while allowing ordered drops in the content area.
+
 - Keep mounted React panes connected through snapshot restores that temporarily omit them, and bound restore ownership checks.
 
 - Preserve how legacy stacks distribute remaining height beside explicitly sized panes.
