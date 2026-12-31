@@ -97,8 +97,9 @@ function OverlaySplitShade({
     const view = box?.ownerDocument.defaultView;
     if (!box || !view || !shade.current) return;
     const panes = childElementsForContainer(box);
-    const carrier =
-      panes.find((pane) => pane.id === id) ?? panes.find((pane) => pane.id === ontoId);
+    const marked = (id: NodeId | undefined) =>
+      panes.find((pane) => pane.id === id && !pane.element.hasAttribute('data-preview-source'));
+    const carrier = marked(id) ?? marked(ontoId);
     const layer = carrier && view.getComputedStyle(carrier.element).zIndex;
     shade.current.style.zIndex = layer && layer !== 'auto' ? layer : String(style.zIndex ?? 0);
   });
