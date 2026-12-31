@@ -178,15 +178,17 @@ function removeSplitAxisSize(
 function restoreSplitSizing(
   direction: 'horizontal' | 'vertical',
   children: readonly SerializedNode[],
+  ignoresAxisSize: boolean,
   pair?: readonly [SerializedNode | undefined, SerializedNode | undefined],
 ): void {
   const axis = direction === 'horizontal' ? 'x' : 'y';
-  if (pair) preserveFirstExplicitSize(pair[0], pair[1], axis);
+  if (pair && !ignoresAxisSize) preserveFirstExplicitSize(pair[0], pair[1], axis);
   // Migrated ratios are discarded. Equal shares keep preferred sizes from
   // changing that division, including when a saved child is shown later.
   for (const { membership } of children) {
     if (membership) {
       const { placement } = membership;
+      if (ignoresAxisSize) removeSplitAxisSize(placement, axis === 'x' ? 'w' : 'h');
       placement.share = withShare(placement.share, axis, 1);
     }
   }
@@ -224,11 +226,17 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       delete container.state;
       continue;
     }
-    if (container.strategyId !== 'split') continue;
-    const savedState = container.state;
+    const binary = container.strategyId === 'binarySplit';
+    const recursive = container.strategyId === 'recursiveSplit';
+    if (container.strategyId !== 'split' && !binary && !recursive) continue;
+    // The first split strategies did not read placement.size. Binary saved a
+    // ratio without a tree, and recursive's initial tree was always horizontal.
+    const ignoresAxisSize = binary || recursive;
+    const savedState = binary ? undefined : container.state;
     const originalChildOrder = container.childOrder;
-    const strict = config.recursive === false;
-    const defaultDirection = config.direction === 'vertical' ? 'vertical' : 'horizontal';
+    const strict = binary || (!recursive && config.recursive === false);
+    const defaultDirection =
+      !recursive && config.direction === 'vertical' ? 'vertical' : 'horizontal';
     const gap =
       typeof config.gutterSize === 'number' && Number.isFinite(config.gutterSize)
         ? config.gutterSize
@@ -250,6 +258,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       restoreSplitSizing(
         defaultDirection,
         savedChildren,
+        ignoresAxisSize,
         visible.length === 2 ? [visible[0], visible[1]] : undefined,
       );
       container.config = stripConfigFor(
@@ -308,6 +317,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
       restoreSplitSizing(
         node.direction,
         children,
+        ignoresAxisSize,
         node.a.kind === 'leaf' && node.b.kind === 'leaf' ? [children[0], children[1]] : undefined,
       );
       const lock = {
@@ -339,6 +349,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     restoreSplitSizing(
       state.direction,
       children,
+      ignoresAxisSize,
       state.a.kind === 'leaf' && state.b.kind === 'leaf' ? [children[0], children[1]] : undefined,
     );
     let order = [first, second];

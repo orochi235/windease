@@ -1637,6 +1637,52 @@ describe('v4 → v5 split migration', () => {
     }
   });
 
+  it.each(['horizontal', 'vertical', 'recursive'])(
+    'lays out v2 %s split strategies',
+    (scenario) => {
+      const legacy = v4WithSplit();
+      const [root, ...children] = legacy.nodes;
+      const binary = scenario !== 'recursive';
+      const vertical = scenario === 'vertical';
+      const { childOrder, ...container } = root!.container!;
+      const snap = {
+        ...legacy,
+        version: 2,
+        nodes: [
+          {
+            ...root,
+            container: {
+              ...container,
+              strategyId: binary ? 'binarySplit' : 'recursiveSplit',
+              config: {
+                direction: scenario === 'horizontal' ? 'horizontal' : 'vertical',
+                gutterSize: 0,
+              },
+              state: binary ? { ratio: 0.7 } : container.state,
+              childIds: binary ? childOrder.slice(0, 2) : childOrder,
+            },
+          },
+          ...children.slice(0, binary ? 2 : 3).map(({ membership, ...child }) => ({
+            ...child,
+            slot: { parentId: membership!.parentId, placement: { size: { w: 90, h: 90 } } },
+          })),
+        ],
+      };
+      const store = deserialize(snap);
+      const host = new ContainerHost(
+        store,
+        asNodeId('z'),
+        new Map([['strip', stripStrategy as never]]),
+      );
+      host.setViewport({ w: 600, h: 600 });
+      expect(host.layout().placements.get(asNodeId('a'))?.[vertical ? 'h' : 'w']).toBe(300);
+      expect(store.getPlacement(asNodeId('a')).size).toEqual(vertical ? { w: 90 } : { h: 90 });
+      if (!binary)
+        expect(store.truth.getNode(asNodeId('z:s1'))?.container?.childOrder).toEqual(['b', 'c']);
+      host.destroy();
+    },
+  );
+
   it('keeps a direct split leaf pinned behind an omitted sibling', () => {
     const snap = v4WithSplit();
     const container = snap.nodes[0]!.container!;

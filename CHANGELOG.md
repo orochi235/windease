@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Migrate saved binarySplit and recursiveSplit layouts to supported strip layouts.
+
 - Keep a lone visible pane filling a migrated strict split when its sibling is hidden.
 
 - Reject mismatched parent and child links before converting legacy split layouts.
