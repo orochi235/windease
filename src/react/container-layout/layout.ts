@@ -12,6 +12,7 @@ import {
   layoutBeforePreview,
   permitsLiveBury,
   permitsLiveReveal,
+  updatePointerObservation,
 } from '../../container-host/host.js';
 import type { DragLog } from '../../drag-log.js';
 import {
@@ -262,12 +263,18 @@ export function useDropContainerLayout(
 
   // Opt-in: binding this re-runs the layout on every pointermove, so a
   // container whose strategy does not read `pointer` never pays for it.
+  const pointerEnabled = Boolean(pointer);
+  const pointerOver = useRef<'box' | 'panes'>('box');
+  useLayoutEffect(() => {
+    pointerOver.current = pointer === 'panes' ? 'panes' : 'box';
+    if (pointerEnabled) host?.[updatePointerObservation](pointerOver.current);
+  }, [host, pointer, pointerEnabled]);
   const observePointer = useMemo(
     () =>
-      pointer && host
-        ? (el: Element) => host.observePointer(el, { over: pointer === 'panes' ? 'panes' : 'box' })
+      pointerEnabled && host
+        ? (el: Element) => host.observePointer(el, { over: pointerOver.current })
         : null,
-    [host, pointer],
+    [host, pointerEnabled],
   );
   useElementBinding(pointerRef, observePointer);
 

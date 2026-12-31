@@ -5,8 +5,10 @@ import { type HeadlessPreviewRoot, tryHandPreview } from '../dnd/hand-preview.js
 import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { PACK_EPSILON } from '../layout/pack.js';
+import { stuckRect } from '../layout/sticky.js';
 import { copyStickyTracks } from '../layout/sticky-track.js';
 import {
+  type LayoutContext,
   layoutInput,
   layoutRow,
   measuredPreviewSize,
@@ -23,6 +25,7 @@ import type {
   RectChannelKeys,
   Size,
   StickyInset,
+  VisibleRect,
 } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
@@ -40,8 +43,10 @@ import { trace } from '../trace.js';
 /** What a container is laid out with, besides the tree. */
 export interface OutcomeLayoutInputs {
   readonly viewport: Size;
+  readonly visible?: VisibleRect;
   readonly registry: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
   readonly root?: HeadlessPreviewRoot;
+  readonly rendererContext?: LayoutContext;
   readonly natural?: ReadonlyMap<string, Size>;
   /** The host's filter over its own children. */
   readonly includeChild?: (node: Node) => boolean;
@@ -84,7 +89,16 @@ export function layoutOutcome(
     return { placements: new Map(), affordances: [] };
   }
   const options = strategyOptions(container.config);
-  const ctx = { natural, drag, includeChild, pointer, registry, strategy, options };
+  const ctx = {
+    ...inputs.rendererContext,
+    natural,
+    includeChild,
+    drag,
+    pointer,
+    registry,
+    strategy,
+    options,
+  };
   const { items } = layoutRow(tree, parentId, ctx);
   const localPreview = preview && items.some(({ id }) => id === preview.insertId);
   const result = runStrategyWithOptions(
@@ -347,25 +361,49 @@ export function previewLayout(
   const placements = new Map<NodeId, PlacedRect>();
   const channels = new Map<NodeId, Record<string, number>>();
   const channelRects = new Map<string, RectChannelKeys>();
+  const frames = [result];
+  const projectIds = (id: NodeId, add: (id: NodeId) => void, placedOnly = false): void => {
+    const drawn = drawnAs(id);
+    if (drawn !== undefined) {
+      if (!placedOnly || placements.has(drawn)) add(drawn);
+    } else if (created(id)) {
+      for (const child of tree.getChildren(id)) {
+        if (tree.stateOf(child.lifecycle) === 'visible') projectIds(child.id, add, placedOnly);
+      }
+    }
+  };
   const declareChannelRects = (layout: LayoutResult<NodeId, unknown>) => {
     if (!layout.channels?.size) return;
     for (const def of layout.channelRects ?? []) {
       const key = JSON.stringify([def.x, def.y, def.w, def.h]);
-      const prior = channelRects.get(key);
-      const owners = typeof prior?.enclosing === 'object' ? prior.enclosing.owners : undefined;
       const enclosing = def.enclosing;
-      channelRects.set(
-        key,
-        owners && typeof enclosing === 'object'
-          ? {
-              ...def,
-              enclosing: {
-                ...enclosing,
-                owners: new Map([...owners, ...(enclosing.owners ?? [])]),
-              },
-            }
-          : def,
-      );
+      if (typeof enclosing !== 'object') {
+        channelRects.set(key, def);
+        continue;
+      }
+      const previous = channelRects.get(key)?.enclosing;
+      const prior = typeof previous === 'object' ? previous.owners : undefined;
+      if (!enclosing.owners && !prior) {
+        channelRects.set(key, def);
+        continue;
+      }
+      const owners = new Map(prior);
+      for (const [id, owner] of enclosing.owners ?? []) {
+        let paintedOwner: NodeId | undefined;
+        projectIds(
+          owner as NodeId,
+          (drawn) => {
+            paintedOwner ??= drawn;
+          },
+          true,
+        );
+        if (paintedOwner === undefined) continue;
+        const target = paintedOwner;
+        projectIds(id as NodeId, (drawn) => {
+          if (channels.has(drawn)) owners.set(drawn, target);
+        });
+      }
+      channelRects.set(key, { ...def, enclosing: { ...enclosing, owners } });
     }
   };
   const sticky = new Map<NodeId, StickyInset>();
@@ -391,12 +429,11 @@ export function previewLayout(
           : pending;
       for (const [id, values] of projected!) channels.set(id as NodeId, values);
     }
-    for (const [id, value] of layout.sticky ?? []) {
+    for (const [id, value] of (layout === result ? layout.sticky : undefined) ?? []) {
       if (layout.placements.has(id)) continue;
       const drawn = drawnAs(id);
       if (drawn !== undefined) sticky.set(drawn, value);
     }
-    declareChannelRects(layout);
   };
   projectUnplaced(result, 0, 0);
   const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
@@ -420,18 +457,42 @@ export function previewLayout(
     offset: { x: number; y: number };
   }
   let wrapperPaint: Map<NodeId, PreviewPaint> | undefined;
-  const place = (frame: Frame, ancestors: readonly Frame[] = []): PreviewPaint | undefined => {
+  const visible = inputs.visible ?? { x: 0, y: 0, ...inputs.viewport };
+  const place = (
+    frame: Frame,
+    ancestors: readonly Frame[] = [],
+    shownShift?: LayoutPoint,
+  ): PreviewPaint | undefined => {
     const { id, offset } = frame;
-    const rect = { ...frame.rect, x: frame.rect.x + offset.x, y: frame.rect.y + offset.y };
+    const parent = ancestors.at(-1);
+    const local = parent
+      ? stuckRect(frame.rect, frame.layout.sticky?.get(id), {
+          x: 0,
+          y: 0,
+          w: parent.rect.w,
+          h: parent.rect.h,
+        })
+      : frame.rect;
+    const rect = { ...local, x: local.x + offset.x, y: local.y + offset.y };
     if (created(id)) {
       const rowWrapper = isRowWrapper(id);
+      // The layout remains in the resting slot. Input coordinates belong to the displayed one.
+      const shown = parent
+        ? shownShift && { ...rect, x: rect.x + shownShift.x, y: rect.y + shownShift.y }
+        : stuckRect(rect, frame.layout.sticky?.get(id), visible);
+      const shift = parent
+        ? shownShift
+        : shown && shown !== rect
+          ? { x: shown.x - rect.x, y: shown.y - rect.y }
+          : undefined;
       const inner = layoutOutcome(
         tree,
         id,
-        createdContainerInputs(inputs, rect, measured),
+        createdContainerInputs(inputs, shown ?? rect, measured),
         inspectPlacements(id, rowWrapper),
         true,
       );
+      frames.push(inner);
       projectUnplaced(inner, rect.x, rect.y);
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       isPreview = inner.isPreview ?? isPreview;
@@ -451,15 +512,16 @@ export function previewLayout(
       let firstDepth: number | undefined;
       let spreads = false;
       for (const [child, r] of inner.placements) {
-        const paint = place({ layout: inner, id: child, rect: r, offset: rect }, [
-          ...ancestors,
-          frame,
-        ])!;
+        const paint = place(
+          { layout: inner, id: child, rect: r, offset: rect },
+          [...ancestors, frame],
+          shift,
+        )!;
         firstDepth ??= paint.z;
         spreads ||= paint.z !== firstDepth || paint.spreads;
         children.set(child, paint);
       }
-      return { z: frame.rect.z, rect, children, spreads };
+      return { z: frame.rect.z, rect, children, spreads: spreads || overlappingChildren(children) };
     }
     const drawn = drawnAs(id)!;
     if (drawn !== id) trace('layout', `preview: survivor ${id} drawn as ${drawn}`);
@@ -477,10 +539,6 @@ export function previewLayout(
     const slot = ancestors[0] ?? frame;
     const inset = slot.layout.sticky?.get(slot.id);
     if (inset) sticky.set(drawn, insetWithinSlot(inset, slot.rect, rect));
-    else if (slot !== frame) {
-      const local = frame.layout.sticky?.get(id);
-      if (local) sticky.set(drawn, local);
-    }
     if (ancestors.length) {
       reach({ left: rect.x, top: rect.y, right: rect.x + rect.w, bottom: rect.y + rect.h });
       return { z: frame.rect.z, rect, spreads: false };
@@ -505,15 +563,6 @@ export function previewLayout(
     }
     reservePreviewDepths(tree, parentId, wrapperPaint);
   }
-  const keyed = <V>(map: ReadonlyMap<NodeId, V> | undefined) => {
-    if (!map) return undefined;
-    const out = new Map<NodeId, V>();
-    for (const [id, value] of map) {
-      const drawn = drawnAs(id);
-      if (drawn !== undefined) out.set(drawn, value);
-    }
-    return out;
-  };
   let live: Map<string, Affordance> | undefined;
   const affordances: Affordance[] = [];
   const drawHandleTarget = (id: string) =>
@@ -528,34 +577,58 @@ export function previewLayout(
     live ??= livePreviewHandles(store, inputs);
     if (sameHandleTargets(handle, live.get(handle.id))) affordances.push(handle);
   }
-  const out: LayoutResult<NodeId, unknown> = { ...result, placements, affordances };
-  if (result.unplaced) {
-    out.unplaced = result.unplaced.flatMap((id) => {
-      const drawn = drawnAs(id);
-      return drawn === undefined ? [] : [drawn];
-    });
-  }
-  if (isPreview !== undefined) out.isPreview = isPreview;
-  if (result.pageMembers) {
-    const members = new Set<NodeId>();
-    for (const id of result.pageMembers) {
-      const drawn = drawnAs(id);
-      if (drawn !== undefined) members.add(drawn);
+  let unplaced: Set<NodeId> | undefined;
+  let withheld: Set<NodeId> | undefined;
+  let pageMembers: Set<NodeId> | undefined;
+  let unplacedMeasureWidths: Map<NodeId, number> | undefined;
+  for (const frame of frames) {
+    if (frame.unplaced) {
+      unplaced ??= new Set();
+      const ids = unplaced;
+      for (const id of frame.unplaced) projectIds(id, (drawn) => ids.add(drawn));
     }
-    out.pageMembers = members;
+    if (frame.withheld) {
+      withheld ??= new Set();
+      const ids = withheld;
+      for (const id of frame.withheld) projectIds(id, (drawn) => ids.add(drawn));
+    }
+    if (frame.pageMembers) {
+      pageMembers ??= new Set();
+      const ids = pageMembers;
+      for (const id of frame.pageMembers) {
+        const drawn = drawnAs(id);
+        if (drawn !== undefined) ids.add(drawn);
+        else projectIds(id, (pane) => ids.add(pane), true);
+      }
+    }
+    if (frame.unplacedMeasureWidths) {
+      unplacedMeasureWidths ??= new Map();
+      const widths = unplacedMeasureWidths;
+      for (const [id, width] of frame.unplacedMeasureWidths) {
+        const drawn = drawnAs(id);
+        if (drawn !== undefined) widths.set(drawn, width);
+      }
+    }
+    declareChannelRects(frame);
   }
-  const measurement = keyed(result.unplacedMeasureWidths);
-  if (measurement) out.unplacedMeasureWidths = measurement;
-  if (channels.size) out.channels = channels;
-  else delete out.channels;
-  if (channels.size && channelRects.size) out.channelRects = [...channelRects.values()];
-  else delete out.channelRects;
-  if (sticky.size) out.sticky = sticky;
-  else delete out.sticky;
-  if (result.overflow || overflow.w || overflow.h || overflow.left || overflow.top) {
-    out.overflow = overflow;
-  }
-  return out;
+  // Every result field must be accounted for when leaving the trial's ID space.
+  const projected = {
+    placements,
+    affordances,
+    ...(unplaced ? { unplaced: [...unplaced] } : {}),
+    ...(withheld ? { withheld } : {}),
+    ...(pageMembers ? { pageMembers } : {}),
+    ...(unplacedMeasureWidths ? { unplacedMeasureWidths } : {}),
+    ...(isPreview !== undefined ? { isPreview } : {}),
+    ...(channels.size ? { channels } : {}),
+    ...(channels.size && channelRects.size ? { channelRects: [...channelRects.values()] } : {}),
+    ...(sticky.size ? { sticky } : {}),
+    ...(result.overflow || overflow.w || overflow.h || overflow.left || overflow.top
+      ? { overflow }
+      : {}),
+  };
+  return projected satisfies LayoutResult<NodeId> &
+    Record<Exclude<keyof LayoutResult, keyof typeof projected>, never>;
 }
 
 interface PreviewPaint {
@@ -565,34 +638,41 @@ interface PreviewPaint {
   children?: Map<NodeId, PreviewPaint>;
 }
 
-/** Flattened children can be drawn out of DOM order, so overlapping tied slots need depths. */
-function hasOverlappingSlot(
-  placements: ReadonlyMap<NodeId, PlacedRect>,
-  wrappers: ReadonlyMap<NodeId, PreviewPaint>,
-): boolean {
-  for (const [id, { rect }] of wrappers) {
-    for (const [other, r] of placements) {
-      if (
-        id !== other &&
-        rect.z === r.z &&
-        rect.x < r.x + r.w &&
-        r.x < rect.x + rect.w &&
-        rect.y < r.y + r.h &&
-        r.y < rect.y + rect.h
-      )
-        return true;
+function overlaps(a: PlacedRect, b: PlacedRect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Called when a wrapper's children would all draw at one depth. */
+function overlappingChildren(children: ReadonlyMap<NodeId, PreviewPaint>): boolean {
+  for (const [id, { rect }] of children) {
+    for (const [other, sibling] of children) {
+      if (id === other) break;
+      if (overlaps(rect, sibling.rect)) return true;
     }
   }
   return false;
 }
 
+/** Flattened children can be drawn out of DOM order, so overlapping tied slots need depths. */
+function hasOverlappingSlot(
+  placements: ReadonlyMap<NodeId, PlacedRect>,
+  wrappers: ReadonlyMap<NodeId, PreviewPaint>,
+): boolean {
+  for (const [id, { z, rect }] of wrappers)
+    for (const [other, r] of placements)
+      if (id !== other && z === r.z && overlaps(rect, r)) return true;
+  return false;
+}
+
 /** Each wrapper occupies a range inside its outer stacking order. Inner depth gaps
- * do not consume outer z values, and equal depths keep the tree's child order. */
+ * do not consume outer z values, and equal depths keep the tree's child order. Tied panes
+ * share a depth unless their wrapper `spreads`. */
 function reservePreviewDepths(
   tree: StoreView,
   parentId: NodeId,
   paint: ReadonlyMap<NodeId, PreviewPaint>,
   base?: number,
+  spreads = false,
 ): number {
   const ordered = tree
     .getChildren(parentId)
@@ -607,11 +687,11 @@ function reservePreviewDepths(
   for (const { id, slot } of ordered) {
     if (previous) {
       if (slot.z !== previous.z) level++;
-      else if (previous.children) offset++;
+      else if (spreads || previous.children || slot.children) offset++;
     }
     previous = slot;
     const z = (base === undefined ? slot.z : base + level) + offset;
-    if (slot.children) offset += reservePreviewDepths(tree, id, slot.children, z);
+    if (slot.children) offset += reservePreviewDepths(tree, id, slot.children, z, slot.spreads);
     else slot.rect.z = z;
   }
   return level + offset;
@@ -646,11 +726,24 @@ function readLiveHandles(store: Store, inputs: PreviewPlacementInputs) {
     )
       return byId;
     const options = strategyOptions(container.config);
-    const ctx = { natural, includeChild, drag, pointer, registry, strategy, options };
+    const ctx = {
+      ...inputs.rendererContext,
+      natural,
+      includeChild,
+      drag,
+      pointer,
+      registry,
+      strategy,
+      options,
+    };
     const row = layoutRow(tree, parentId, ctx, {
       readNatural: (read) => readTrialSize(store, read),
     });
-    const state = containerStateFor(tree, parentId, strategy, { items: row.items, options });
+    const root = inputs.root;
+    const state =
+      root?.id === parentId && root.strategyId === container.strategyId
+        ? root.inputs.state
+        : containerStateFor(tree, parentId, strategy, { items: row.items, options });
     for (const handle of strategy.layout(
       layoutInput(row, ctx, { container: viewport, options, state }),
     ).affordances) {
@@ -675,6 +768,10 @@ function livePreviewHandles(store: Store, inputs: PreviewPlacementInputs): Map<s
     cached.locksSuspended === locksSuspended &&
     cached.options.registry === registry &&
     cached.options.root === inputs.root &&
+    cached.options.rendererContext?.placementControls?.children ===
+      inputs.rendererContext?.placementControls?.children &&
+    cached.options.rendererContext?.placementControls?.parent ===
+      inputs.rendererContext?.placementControls?.parent &&
     cached.options.viewport.w === viewport.w &&
     cached.options.viewport.h === viewport.h &&
     cached.options.drag === drag &&
@@ -693,6 +790,7 @@ function livePreviewHandles(store: Store, inputs: PreviewPlacementInputs): Map<s
       options: {
         registry,
         ...(inputs.root ? { root: inputs.root } : {}),
+        ...(inputs.rendererContext ? { rendererContext: inputs.rendererContext } : {}),
         viewport: { ...viewport },
         ...(drag ? { drag } : {}),
         ...(pointer ? { pointer: { ...pointer } } : {}),
@@ -713,7 +811,8 @@ function sameHandleTargets(a: Affordance, b: Affordance | undefined): boolean {
     sameIds(a.resizeParticipants, b.resizeParticipants) === true &&
     a.bury?.atMin === b.bury?.atMin &&
     a.bury?.atMax === b.bury?.atMax &&
-    a.reveal?.id === b.reveal?.id
+    a.reveal?.id === b.reveal?.id &&
+    a.reveal?.direction === b.reveal?.direction
   );
 }
 

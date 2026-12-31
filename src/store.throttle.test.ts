@@ -2702,7 +2702,7 @@ describe('a container publishes with the child its layout has chosen', () => {
     expect(fronts).toEqual(['b', 'd']);
   });
 
-  it('updates the pending deadline when a resize changes the chosen child', () => {
+  function responsiveRegion(stagger?: { batch: number; ms: number }) {
     const clock = new FakeClock();
     const strategy: LayoutStrategy = {
       ...stackStrategy,
@@ -2714,9 +2714,11 @@ describe('a container publishes with the child its layout has chosen', () => {
     };
     const store = new Store({
       clock,
-      throttle: { notifyMs: 10, dwell: { lifecycle: 100 } },
+      throttle: { notifyMs: 10, dwell: { lifecycle: 100 }, ...(stagger ? { stagger } : {}) },
       strategies: { responsive: strategy },
     });
+    const independent = asNodeId('independent');
+    store.registerNode(createNode({ id: independent }));
     store.registerNode(
       createNode({ id: region, container: { strategyId: 'responsive', config: {} } }),
     );
@@ -2727,17 +2729,96 @@ describe('a container publishes with the child its layout has chosen', () => {
     store.flushNow();
 
     const host = new ContainerHost(store, region, new Map([['responsive', strategy]]));
+    return { clock, store, host, independent, strategy };
+  }
+
+  it.each([0, 20])('reschedules a pending container after a resize at %i ms', (at) => {
+    const { clock, store, host } = responsiveRegion();
     host.setViewport({ w: 100, h: 100 });
     store.showNode(b);
     store.updateContainerConfig(region, { edited: true });
     expect(store.getPending(region)?.eligibleAt).toBe(100);
 
+    clock.advance(at);
+    expect(store.published.getNode(region)?.container?.config).toEqual({});
     host.setViewport({ w: 300, h: 100 });
     expect(store.getPending(region)?.eligibleAt).toBe(0);
-    clock.advance(10);
+    clock.advance(Math.max(0, 10 - at));
     expect(store.published.getNode(region)?.container?.config).toEqual({ edited: true });
     expect(store.published.getNode(b)?.lifecycle.state).not.toBe('visible');
     host.destroy();
+  });
+
+  it('uses a resize by a publication listener for the remaining wave', () => {
+    const { clock, store, host, independent } = responsiveRegion();
+    host.setViewport({ w: 300, h: 100 });
+    const seen: NodeId[] = [];
+    store.events.on('throttle.published', ({ id }) => {
+      seen.push(id);
+      if (id === independent) host.setViewport({ w: 100, h: 100 });
+    });
+    store.setMeta(independent, { title: 'first' });
+    store.showNode(b);
+    store.updateContainerConfig(region, { edited: true });
+
+    clock.advance(10);
+    expect(seen).toEqual([independent]);
+    expect(store.published.getNode(independent)?.meta).toMatchObject({ title: 'first' });
+    expect(store.published.getNode(region)?.container?.config).toEqual({});
+    expect(store.published.getNode(b)?.lifecycle.state).not.toBe('visible');
+    clock.advance(90);
+    expect(store.published.getNode(region)?.container?.config).toEqual({ edited: true });
+    expect(store.published.getNode(b)?.lifecycle.state).toBe('visible');
+    host.destroy();
+  });
+
+  it('keeps publication deferred when a resize opens the gate during a transaction', () => {
+    const { clock, store, host } = responsiveRegion();
+    host.setViewport({ w: 100, h: 100 });
+    store.showNode(b);
+    store.updateContainerConfig(region, { edited: true });
+    clock.advance(20);
+    store.transact(() => {
+      host.setViewport({ w: 300, h: 100 });
+      clock.advance(0);
+      expect(store.published.getNode(region)?.container?.config).toEqual({});
+    });
+    expect(store.published.getNode(region)?.container?.config).toEqual({ edited: true });
+    host.destroy();
+  });
+
+  it('keeps stagger spacing when a resize opens another group', () => {
+    const { clock, store, host, independent } = responsiveRegion({ batch: 1, ms: 40 });
+    const other = asNodeId('other-older');
+    store.registerNode(createNode({ id: other }));
+    store.flushNow();
+    host.setViewport({ w: 100, h: 100 });
+    store.setMeta(independent, { title: 'first' });
+    store.setMeta(other, { title: 'waiting' });
+    store.showNode(b);
+    store.updateContainerConfig(region, { edited: true });
+    clock.advance(20);
+    host.setViewport({ w: 300, h: 100 });
+    clock.advance(29);
+    expect(store.published.getNode(region)?.container?.config).toEqual({});
+    clock.advance(1);
+    expect(store.published.getNode(region)?.container?.config).toEqual({ edited: true });
+    host.destroy();
+  });
+
+  it('reconsiders a pending container as the measured host attaches and detaches', () => {
+    const { clock, store, host, strategy } = responsiveRegion();
+    host.destroy();
+    store.showNode(b);
+    store.updateContainerConfig(region, { edited: true });
+    const next = new ContainerHost(store, region, new Map([['responsive', strategy]]));
+    next.setViewport({ w: 100, h: 100 });
+    clock.advance(20);
+    expect(store.published.getNode(region)?.container?.config).toEqual({});
+    next.destroy();
+    clock.advance(0);
+    expect(store.published.getNode(region)?.container?.config).toEqual({ edited: true });
+    expect(store.published.getNode(b)?.lifecycle.state).not.toBe('visible');
   });
 
   it.each(['filtered', 'assigned page', 'already eligible'] as const)(

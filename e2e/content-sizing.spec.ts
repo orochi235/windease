@@ -16,6 +16,95 @@ test.describe('content-driven sizing', () => {
     });
   }
 
+  test('remeasures after reinsertion at the same observed size', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation');
+    const row = page.locator('[data-intrinsic="attribute"]');
+    const reported = row.locator('output');
+    await expect
+      .poll(async () => Number(await reported.textContent()), { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const initial = Number(await reported.textContent());
+    await row.locator('.intrinsic-test-measure').evaluate((el) => {
+      const parent = document.createElement('div');
+      parent.className = 'intrinsic-test-wide';
+      el.parentElement!.after(parent);
+      el.remove();
+      queueMicrotask(() => parent.append(el));
+    });
+    await expect.poll(async () => Number(await reported.textContent())).toBeGreaterThan(initial);
+  });
+
+  test('observes font load notifications from the adopted document', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation');
+    const row = page.locator('[data-intrinsic="attribute"]');
+    const reported = row.locator('output');
+    await expect
+      .poll(async () => Number(await reported.textContent()), { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const initial = Number(await reported.textContent());
+    await row.locator('.intrinsic-test-measure').evaluate((el) => {
+      const frame = document.createElement('iframe');
+      frame.title = 'Adopted measurement';
+      document.body.append(frame);
+      const doc = frame.contentDocument!;
+      const css = doc.createElement('style');
+      css.textContent =
+        '.intrinsic-test-measure { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }';
+      doc.head.append(css);
+      doc.body.append(el);
+    });
+    const adopted = page
+      .frameLocator('[title="Adopted measurement"]')
+      .locator('.intrinsic-test-measure');
+    await expect(adopted).toHaveCSS('width', '50px');
+    await adopted.evaluate((el) => {
+      const doc = el.ownerDocument;
+      doc.styleSheets[0]!.insertRule('.intrinsic-test-measure { letter-spacing: 8px }');
+      doc.fonts.dispatchEvent(new Event('loadingdone'));
+    });
+    await expect.poll(async () => Number(await reported.textContent())).toBeGreaterThan(initial);
+  });
+
+  test('probes max-content without starting a width transition', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation&change=transition');
+    const row = page.locator('[data-intrinsic="transition"]');
+    const measure = row.locator('.intrinsic-test-measure');
+    const expected = await measure.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width;
+    });
+    await expect
+      .poll(async () => Number(await row.locator('output').textContent()))
+      .toBeCloseTo(expected, 1);
+    await expect(measure).toHaveCSS('width', '50px');
+    await expect(measure).not.toHaveAttribute('data-transition-ran', '');
+  });
+
+  for (const box of ['border-box', 'content-box']) {
+    test(`excludes a persistent scrollbar gutter from ${box} natural widths`, async ({ page }) => {
+      const story = `/?story=content-sizing--scrollbar-measurement&box=${box}`;
+      await page.goto(story);
+      const measure = page.getByTestId('scroll-measure');
+      const reportedWidth = page.getByTestId('reported-width');
+      const reportedHeight = page.getByTestId('reported-height');
+      const { width, gutter } = await measure.evaluate((el) => ({
+        width: el.clientWidth - 10,
+        gutter: (el as HTMLElement).offsetWidth - el.clientWidth - 4,
+      }));
+      expect(gutter).toBeGreaterThan(0);
+      await expect(reportedWidth).toHaveText(String(width));
+      const height = Number(await reportedHeight.textContent());
+      await page.getByRole('button', { name: 'Pad shell' }).click();
+      await expect(reportedHeight).toHaveText(String(height + 8));
+      await expect(reportedWidth).toHaveText(String(width));
+
+      await page.goto(`${story}&probe=intrinsic`);
+      await expect(measure).toHaveAttribute('data-probe', 'max-content');
+      await expect(reportedWidth).toHaveText('123');
+    });
+  }
+
   test('keeps panes in a row inside a content-sized flow Zone', async ({ page }) => {
     await openStory(page, 'content-sizing--content-sized-flow-zone');
     const zone = page.locator('[data-node="flow-palette"]');

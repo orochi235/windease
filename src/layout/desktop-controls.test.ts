@@ -303,11 +303,20 @@ describe('desktop zoom box', () => {
     expect(placementOf(s, 'a').zoomRecord).toMatchObject({
       prior: { x: 0, y: 0, size: { w: 150, h: 90 }, cascaded: true },
     });
-    expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 0, y: 0 });
+    expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 24, y: 24 });
     send(s, 'desktop:zoom:a', 'click');
     expect(placementOf(s, 'a')).toEqual({ size: { w: 150, h: 90 } });
     expect(layoutOf(s).placements.get('a')).toMatchObject({ x: 0, y: 0, w: 150, h: 90 });
     expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 24, y: 24 });
+  });
+
+  it('keeps a footprint reserved before the zoom', () => {
+    const reserved = { size: { w: 150, h: 90 }, desktopCascade: { w: 200, h: 90 } };
+    const s = desktop({ controls: ['zoom'] }, [{ id: 'a', placement: reserved }]);
+    send(s, 'desktop:zoom:a', 'click');
+    expect(placementOf(s, 'a').desktopCascade).toEqual({ w: 200, h: 90 });
+    send(s, 'desktop:zoom:a', 'click');
+    expect(placementOf(s, 'a')).toEqual(reserved);
   });
 
   it.each(['x', 'y'] as const)('restores the independently stored %s coordinate', (axis) => {
@@ -477,7 +486,7 @@ describe('desktop zoom box', () => {
     const s = desktop({ controls: ['zoom'], drag: 'y' }, [{ id: 'a' }]);
     send(s, 'desktop:zoom:a', 'click');
     send(s, 'desktop:drag:a', 'drag', { dx: 5, dy: 20, point: { x: 200, y: 30 } });
-    expect(placementOf(s, 'a')).toEqual({ x: 0, y: 20 });
+    expect(placementOf(s, 'a')).toEqual({ x: 0, y: 20, desktopCascade: { w: 100, h: 80 } });
   });
 
   it.each([
