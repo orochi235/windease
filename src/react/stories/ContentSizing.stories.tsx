@@ -442,7 +442,7 @@ export const TurnedPanel: Story = () => {
   );
 };
 
-const intrinsicChanges = ['attribute', 'detached', 'query', 'shadow'] as const;
+const intrinsicChanges = ['attribute', 'detached', 'query', 'shadow', 'transition'] as const;
 type IntrinsicChange = (typeof intrinsicChanges)[number];
 
 function IntrinsicWidthCase({ change }: { change: IntrinsicChange }) {
@@ -456,6 +456,9 @@ function IntrinsicWidthCase({ change }: { change: IntrinsicChange }) {
     const id = asNodeId('measured');
     const measure = document.createElement('div');
     measure.className = 'intrinsic-test-measure';
+    measure.addEventListener('transitionrun', () =>
+      measure.setAttribute('data-transition-ran', ''),
+    );
     const line = document.createTextNode('short');
     text.current = line;
     if (change === 'shadow') measure.attachShadow({ mode: 'open' }).append(line);
@@ -500,6 +503,7 @@ export const IntrinsicWidthObservation: Story = () => {
     <>
       <style>{`
       .intrinsic-test-measure { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }
+      [data-intrinsic='transition'] .intrinsic-test-measure { interpolate-size: allow-keywords; transition: width 10s }
       [data-wide] .intrinsic-test-measure, .intrinsic-test-wide .intrinsic-test-measure { letter-spacing: 8px }
       @container (min-width: 250px) { .intrinsic-test-measure { letter-spacing: 8px } }
     `}</style>

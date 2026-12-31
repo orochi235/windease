@@ -16,6 +16,22 @@ test.describe('content-driven sizing', () => {
     });
   }
 
+  test('probes max-content without starting a width transition', async ({ page }) => {
+    await page.goto('/?story=content-sizing--intrinsic-width-observation&change=transition');
+    const row = page.locator('[data-intrinsic="transition"]');
+    const measure = row.locator('.intrinsic-test-measure');
+    const expected = await measure.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width;
+    });
+    await expect
+      .poll(async () => Number(await row.locator('output').textContent()))
+      .toBeCloseTo(expected, 1);
+    await expect(measure).toHaveCSS('width', '50px');
+    await expect(measure).not.toHaveAttribute('data-transition-ran', '');
+  });
+
   test('keeps panes in a row inside a content-sized flow Zone', async ({ page }) => {
     await openStory(page, 'content-sizing--content-sized-flow-zone');
     const zone = page.locator('[data-node="flow-palette"]');

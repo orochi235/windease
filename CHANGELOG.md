@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Measure max-content widths without starting CSS width transitions on the measurement element.
+
 - Restore a pane’s natural size when a transaction rolls back a replacement using its ID.
 
 - Keep desktop cascade slots through window gestures and let the Explorer preset wrap at the current viewport.

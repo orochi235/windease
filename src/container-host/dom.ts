@@ -36,6 +36,15 @@ function contentWidth(el: Element, style: CSSStyleDeclaration): number | undefin
   return Math.max(0, Number.parseFloat(style.width) - chrome);
 }
 
+function restoreInlineStyle(el: Element, original: string | null): void {
+  if (original === null) el.removeAttribute('style');
+  else el.setAttribute('style', original);
+}
+
+function hasTransitionTime(list: string): boolean {
+  return list !== '0s' && list.split(',').some((time) => Number.parseFloat(time) > 0);
+}
+
 /** The width `el`'s content takes unwrapped. Lays it out once at
  *  `max-content` and restores it before anything paints or observes it;
  *  `undefined` where nothing is laid out. */
@@ -43,13 +52,19 @@ function maxContentWidth(el: Element): number | undefined {
   const box = el as HTMLElement;
   const view = el.ownerDocument?.defaultView;
   if (!box.style || !view) return undefined;
-  const writing = view.getComputedStyle(box).writingMode;
+  const original = view.getComputedStyle(box);
+  const writing = original.writingMode;
+  const transitions =
+    original.transitionProperty &&
+    original.transitionProperty !== 'none' &&
+    (hasTransitionTime(original.transitionDuration) || hasTransitionTime(original.transitionDelay));
   const logical = /^(vertical|sideways)-/.test(writing) ? 'block-size' : 'inline-size';
   const prior = box.getAttribute('style');
   for (const [observer, queue] of maxContentObservers) {
     if (observer.takeRecords().length) queue();
   }
   try {
+    if (transitions) box.style.setProperty('transition-property', 'none', 'important');
     box.style.setProperty('width', 'max-content', 'important');
     box.style.setProperty('max-width', 'none', 'important');
     box.style.setProperty('min-width', '0', 'important');
@@ -62,8 +77,13 @@ function maxContentWidth(el: Element): number | undefined {
     const style = view.getComputedStyle(box);
     return contentWidth(box, style);
   } finally {
-    if (prior === null) box.removeAttribute('style');
-    else box.setAttribute('style', prior);
+    restoreInlineStyle(box, prior);
+    if (transitions) {
+      box.style.setProperty('transition-property', 'none', 'important');
+      // Settle the restored width before enabling transitions again.
+      void view.getComputedStyle(box).width;
+      restoreInlineStyle(box, prior);
+    }
     for (const observer of maxContentObservers.keys()) observer.takeRecords();
   }
 }
