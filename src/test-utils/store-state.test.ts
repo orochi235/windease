@@ -3,7 +3,8 @@ import { createNode } from '../constructors.js';
 import { asNodeId, type Node, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
-import { writePopulating, writeSubscription } from '../store/write.js';
+import { strategyInstallations } from '../store/installation.js';
+import { beginTurnTick, writePopulating, writeSubscription } from '../store/write.js';
 import { cancelScheduled } from '../throttle/publisher/flush.js';
 import type { PublisherState } from '../throttle/publisher/state.js';
 import { FakeClock } from './fake-clock.js';
@@ -95,6 +96,38 @@ describe('captureStoreState', () => {
     ).toThrow('roll back');
     expect(captureStoreContents(store)).toEqual(contents);
     expect(captureStoreState(store)).toEqual(before);
+  });
+
+  it('compares the turn generation even when no turn records change', () => {
+    const store = build();
+    const core = coreOf(store);
+    const before = captureStoreContents(store);
+    expect(() =>
+      store.transact(() => {
+        beginTurnTick(core);
+        throw new Error('roll back');
+      }),
+    ).toThrow('roll back');
+    expect(captureStoreContents(store)).toEqual(before);
+    beginTurnTick(core);
+    expect(captureStoreContents(store)).not.toEqual(before);
+  });
+
+  it('detects a strategy token leaked by a rolled-back installation', () => {
+    const store = build();
+    const { lifecycle } = store.truth.getNode(Z)!;
+    const before = captureStoreMachineIdentities(store);
+    let replacement: object | undefined;
+    expect(() =>
+      store.transact(() => {
+        store.setStrategy(Z, 'strip');
+        replacement = strategyInstallations.get(lifecycle);
+        throw new Error('roll back');
+      }),
+    ).toThrow('roll back');
+    expect(captureStoreMachineIdentities(store)).toEqual(before);
+    strategyInstallations.set(lifecycle, replacement!);
+    expect(captureStoreMachineIdentities(store)).not.toEqual(before);
   });
 
   it('captures the open tab population window before its microtask runs', async () => {
