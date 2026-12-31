@@ -64,10 +64,12 @@ export function frameScale(from: number, to: number): number {
 }
 
 /** A zero-length axis has no ratio, so the mapping supplies its local scale. */
-const collapsedScales = new WeakMap<Rect, number>();
+const collapsedScales = { w: new WeakMap<Rect, number>(), h: new WeakMap<Rect, number>() };
 
 function mappedScale(from: Rect, to: Rect, extent: 'w' | 'h'): number {
-  return from[extent] > 0 ? frameScale(from[extent], to[extent]) : (collapsedScales.get(to) ?? 1);
+  return from[extent] > 0
+    ? frameScale(from[extent], to[extent])
+    : (collapsedScales[extent].get(to) ?? 1);
 }
 
 /** Carry a point by the same relative coordinates between two drawn frames. */
@@ -86,8 +88,8 @@ function rectInFrame(rect: Rect, from: Rect, to: Rect): Rect {
     h: rect.h * mappedScale(from, to, 'h'),
     z: to.z,
   };
-  if (rect.w === 0 || rect.h === 0)
-    collapsedScales.set(drawn, mappedScale(from, to, rect.w === 0 ? 'w' : 'h'));
+  if (rect.w === 0) collapsedScales.w.set(drawn, mappedScale(from, to, 'w'));
+  if (rect.h === 0) collapsedScales.h.set(drawn, mappedScale(from, to, 'h'));
   return drawn;
 }
 
@@ -187,8 +189,10 @@ export function mapResult(
   for (const [id, rect] of result.placements) {
     const next = map(rect, id);
     const placed = result.sticky?.has(id) ? { ...next.rect, z: rect.z } : next.rect;
-    if ((rect.w === 0 || rect.h === 0) && next.collapsedScale !== undefined)
-      collapsedScales.set(placed, next.collapsedScale);
+    if (next.collapsedScale !== undefined) {
+      if (rect.w === 0) collapsedScales.w.set(placed, next.collapsedScale);
+      if (rect.h === 0) collapsedScales.h.set(placed, next.collapsedScale);
+    }
     placements.set(id, placed);
     if (next.channels) emitted.set(id, next.channels);
   }
@@ -364,8 +368,10 @@ export function mapResult(
     if (pane && paneId !== undefined && paneId !== null)
       return rectInFrame(rect, pane, placements.get(paneId)!);
     const mapped = map(rect, id);
-    if ((rect.w === 0 || rect.h === 0) && mapped.collapsedScale !== undefined)
-      collapsedScales.set(mapped.rect, mapped.collapsedScale);
+    if (mapped.collapsedScale !== undefined) {
+      if (rect.w === 0) collapsedScales.w.set(mapped.rect, mapped.collapsedScale);
+      if (rect.h === 0) collapsedScales.h.set(mapped.rect, mapped.collapsedScale);
+    }
     return mapped.rect;
   });
   const mapped = carryFields(result, RESULT_FIELDS, warpedResult, {
