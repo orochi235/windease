@@ -595,6 +595,50 @@ describe('previewLayout', () => {
     host.destroy();
   });
 
+  it.each([
+    ['start', false, false],
+    ['end', false, false],
+    ['start', true, true],
+    ['end', true, true],
+  ] as const)(
+    'keeps trial paint order for an overlapping %s split (%s, %s)',
+    (edge, siblings, wrapped) => {
+      const { store, z, a, b, p } = sideBySide();
+      const after = asNodeId('after');
+      if (siblings) pane(store, after, z);
+      store.setStrategy(z, 'outer');
+      if (wrapped) store.updateContainerConfig(z, { drop: { wrap: { strategyId: 'stack' } } });
+      const outer: AnyLayoutStrategy = {
+        name: 'overlapping',
+        layout: ({ items }) => ({
+          placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, z: 0, ...viewport }])),
+          affordances: [],
+        }),
+      };
+      const host = new ContainerHost(store, z, new Map([...registry, ['outer', outer]]), {
+        includeChild: ({ id }) => siblings || id !== b,
+      });
+      for (const id of [a, p]) store.setHints(id, { preferredSize: { w: 300, h: 100 } });
+      host.setViewport(viewport);
+      host.setPreview({
+        insertId: p,
+        cursor: { x: 10, y: 10 },
+        split: { ontoId: a, edge, axis: 'x', config: { overflowMode: 'overlap' } },
+      });
+      const { isPreview, placements } = host.layout();
+      expect(isPreview).toBe(true);
+      const first = placements.get(edge === 'start' ? p : a)!;
+      const second = placements.get(edge === 'start' ? a : p)!;
+      expect(second.x).toBeLessThan(first.x + first.w);
+      expect(first.z).toBeLessThan(second.z);
+      if (siblings) {
+        expect(placements.get(b)!.z).toBeLessThan(first.z);
+        expect(second.z).toBeLessThan(placements.get(after)!.z);
+      }
+      host.destroy();
+    },
+  );
+
   it('includes both flattened split panes in the current page', () => {
     const { store, z, a, p } = sideBySide();
     store.setStrategy(z, 'pages');

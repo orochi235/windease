@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve the paint order of overlapping panes and slots in flattened split previews.
+
 - Preserve withheld tabs, page membership, and channel owners when flattening drop previews.
 
 - Use live placement controls and explicit headless state when checking preview handles.

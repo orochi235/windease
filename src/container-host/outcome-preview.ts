@@ -504,7 +504,7 @@ export function previewLayout(
         spreads ||= paint.z !== firstDepth || paint.spreads;
         children.set(child, paint);
       }
-      return { z: frame.rect.z, rect, children, spreads };
+      return { z: frame.rect.z, rect, children, spreads: spreads || overlappingChildren(children) };
     }
     const drawn = drawnAs(id)!;
     if (drawn !== id) trace('layout', `preview: survivor ${id} drawn as ${drawn}`);
@@ -621,24 +621,29 @@ interface PreviewPaint {
   children?: Map<NodeId, PreviewPaint>;
 }
 
+function overlaps(a: PlacedRect, b: PlacedRect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Called when a wrapper's children would all draw at one depth. */
+function overlappingChildren(children: ReadonlyMap<NodeId, PreviewPaint>): boolean {
+  for (const [id, { rect }] of children) {
+    for (const [other, sibling] of children) {
+      if (id === other) break;
+      if (overlaps(rect, sibling.rect)) return true;
+    }
+  }
+  return false;
+}
+
 /** Flattened children can be drawn out of DOM order, so overlapping tied slots need depths. */
 function hasOverlappingSlot(
   placements: ReadonlyMap<NodeId, PlacedRect>,
   wrappers: ReadonlyMap<NodeId, PreviewPaint>,
 ): boolean {
-  for (const [id, { rect }] of wrappers) {
-    for (const [other, r] of placements) {
-      if (
-        id !== other &&
-        rect.z === r.z &&
-        rect.x < r.x + r.w &&
-        r.x < rect.x + rect.w &&
-        rect.y < r.y + r.h &&
-        r.y < rect.y + rect.h
-      )
-        return true;
-    }
-  }
+  for (const [id, { z, rect }] of wrappers)
+    for (const [other, r] of placements)
+      if (id !== other && z === r.z && overlaps(rect, r)) return true;
   return false;
 }
 
@@ -663,7 +668,7 @@ function reservePreviewDepths(
   for (const { id, slot } of ordered) {
     if (previous) {
       if (slot.z !== previous.z) level++;
-      else if (previous.children) offset++;
+      else if (base !== undefined || previous.children || slot.children) offset++;
     }
     previous = slot;
     const z = (base === undefined ? slot.z : base + level) + offset;
