@@ -158,3 +158,10 @@ A strategy can return a placement patch from its pure `renameChild` hook.
 The patch carries the slot through a split, stack, or unsplit without a
 viewport and takes precedence over repositioning with `float.place`.
 Unsplit projections apply the same patch to the survivor.
+
+### Child order after late shadow attachment
+
+Browsers do not report an open shadow root being attached. A child registry
+rediscovers roots at its next snapshot, shell resize notification, or host
+interaction. An idle page can keep the previous order until one of those
+signals. Once the root is found, mutation and slotchange listeners follow it.

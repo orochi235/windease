@@ -1087,6 +1087,41 @@ it('keeps memoized siblings in their slots while reordering observed children', 
   expect(registry.snapshot().map(({ id }) => id)).toEqual([a, d, e, c, b]);
 });
 
+it.each([false, true])(
+  'discovers a late shadow root on interaction (filled later: %s)',
+  async (later) => {
+    const changed = vi.fn();
+    const { result } = renderHook(() => useChildRegistry(changed));
+    const registry = result.current;
+    const host = document.createElement('div');
+    const wrapper = host.appendChild(document.createElement('div'));
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const off = registry.bind(host);
+    try {
+      for (const id of [a, b]) {
+        const element = wrapper.appendChild(document.createElement('div'));
+        element.slot = id;
+        registry.report({ id, element, order: undefined });
+      }
+      expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b]);
+      await act(async () => {});
+      const root = wrapper.attachShadow({ mode: 'open' });
+      if (later) {
+        host.dispatchEvent(new Event('pointerdown'));
+        await act(async () => {});
+      }
+      changed.mockClear();
+      for (const id of [b, a]) root.appendChild(document.createElement('slot')).name = id;
+      host.dispatchEvent(new Event('keydown'));
+      expect(changed).toHaveBeenCalled();
+      expect(registry.snapshot().map(({ id }) => id)).toEqual([b, a]);
+    } finally {
+      off();
+    }
+  },
+);
+
 it('reports changes in which registered shells are drawn through a slot', async () => {
   const changed = vi.fn();
   const { result } = renderHook(() => useChildRegistry(changed));

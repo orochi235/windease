@@ -197,6 +197,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
     const observed = new Set<NodeId>();
     let parent: Element | null = null;
     let observeRoots: (() => void) | undefined;
+    let watchShell: ResizeObserver | undefined;
     // Shells portaled out of the host have no DOM position in it, nor always one that follows
     // their JSX in the container they share. What does is the order their effects run in, so
     // their place comes from a commit in which every child reports, and one is asked for when
@@ -300,6 +301,10 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
           recordReport(entry.id);
           return;
         }
+        if (previous?.element !== entry.element) {
+          if (previous?.element) watchShell?.unobserve(previous.element);
+          if (entry.element) watchShell?.observe(entry.element);
+        }
         entries.set(entry.id, entry);
         if (observeRoots) observeRoots();
         else drawn.add(entry.id);
@@ -308,6 +313,8 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       },
       forget(id) {
         observed.delete(id);
+        const element = entries.get(id)?.element;
+        if (element) watchShell?.unobserve(element);
         entries.delete(id);
         portaled.delete(id);
         pass.delete(id);
@@ -411,16 +418,27 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
               if (observeRoots === updateRoots) sync();
             });
         };
+        const Resize = host.ownerDocument.defaultView?.ResizeObserver;
+        const shells = Resize && new Resize(slotChanged);
+        watchShell = shells;
+        if (shells) {
+          for (const { element } of entries.values()) if (element) shells.observe(element);
+        }
+        const interactions = ['pointerdown', 'keydown', 'focusin'] as const;
+        for (const event of interactions) host.addEventListener(event, slotChanged, true);
         observeRoots = updateRoots;
         updateRoots();
         return () => {
           upgrades.dispose();
+          shells?.disconnect();
+          for (const event of interactions) host.removeEventListener(event, slotChanged, true);
           observer?.disconnect();
           portals?.disconnect();
           for (const root of previousRoots) root.removeEventListener('slotchange', slotChanged);
           if (observeRoots === updateRoots) {
             parent = null;
             observeRoots = undefined;
+            watchShell = undefined;
             portaled.clear();
           }
         };
@@ -434,6 +452,7 @@ export function useChildRegistry(onChange: () => void): ChildRegistryAPI {
       snapshot() {
         const known = closePass();
         if (parent) {
+          observeRoots?.();
           if (!known) askForPass();
           committed = nextOrder(parent);
           observed.clear();

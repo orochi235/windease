@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh pane order when a late open shadow root changes how its children are slotted.
+
 - Hide window controls for placed panes omitted by an overlay that marks its visible panes.
 
 - Draw split previews over overlay panes at their rendered depth and use the drawn contents of boxless flow panes.
