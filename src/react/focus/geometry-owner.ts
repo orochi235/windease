@@ -7,6 +7,12 @@ import type {
   GeometryShare,
 } from './useGeometrySource.js';
 
+const enclosingOwners = new WeakMap<GeometryOwner, GeometryOwner>();
+
+export function enclosingGeometryOwner(owner: GeometryOwner): GeometryOwner | undefined {
+  return enclosingOwners.get(owner);
+}
+
 const NO_FRAMES = new Map<NodeId, readonly DrawnFrame[]>();
 
 /** Keep the preferred view and the other eligible sources for its panes. */
@@ -95,7 +101,7 @@ export function createGeometryOwner(
     registry,
     owns: () => registry?.owners.get(nodeId) === owner && owner.available(),
     available: () =>
-      registry?.views.get(nodeId)?.has(owner) === true && enclosing?.supplies(nodeId) !== false,
+      registry?.views.get(nodeId)?.has(owner) === true && enclosing?.available() !== false,
     draws,
     shows(id) {
       for (const share of shares.values()) if (share.shown.has(id)) return true;
@@ -164,5 +170,6 @@ export function createGeometryOwner(
       return withdraws;
     },
   };
+  if (enclosing) enclosingOwners.set(owner, enclosing);
   return owner;
 }

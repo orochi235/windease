@@ -22,7 +22,6 @@ import {
 import {
   onScreen,
   type PagePane,
-  type PageRect,
   type ScreenRect,
   toPage,
   type WindowScroll,
@@ -40,7 +39,12 @@ import { useOptionalStrategyRegistry } from '../strategies.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
-import { createGeometryOwner, updateGeometryViews } from './geometry-owner.js';
+import {
+  createGeometryOwner,
+  enclosingGeometryOwner,
+  updateGeometryViews,
+} from './geometry-owner.js';
+import { geometryRecords } from './geometry-records.js';
 import { watchGeometryShell } from './geometry-watch.js';
 import { drawsPaneDescendant, paneDrawing, walkPaneTree } from './pane-tree.js';
 import {
@@ -65,17 +69,6 @@ const NO_SUBSCRIPTION = () => () => {};
 const NO_PUBLICATION = () => {};
 /** Stands in for a shell with no element, whose layout is taken as the screen's. */
 const UNMEASURED = { matrix: { a: 1, b: 0, c: 0, d: 1 }, origin: { x: 0, y: 0 } };
-
-function sameRect(a: PagePane, b: PagePane): boolean {
-  return (
-    a.x === b.x &&
-    a.y === b.y &&
-    a.z === b.z &&
-    a.w === b.w &&
-    a.h === b.h &&
-    a.collapsed === b.collapsed
-  );
-}
 
 const refreshFrames = new WeakMap<
   GeometryRegistry,
@@ -111,6 +104,7 @@ function retainRefreshFrame(registry: GeometryRegistry, win: Window) {
 type VisibleSlot = {
   x: number;
   y: number;
+  element: Element;
   basis?: NonNullable<ReturnType<typeof placementScroll>['basis']>;
   outside?: ReturnType<typeof placementScroll>['outside'];
   layoutScrollEscaped?: boolean;
@@ -155,6 +149,7 @@ function scrolledSlots(
       );
       const box = sticky ? screenBox(el) : undefined;
       offsets.set(id, {
+        element: drawing,
         x,
         y,
         ...(basis ? { basis } : {}),
@@ -217,22 +212,28 @@ export function usePublishGeometry(
     !parentLayout.unplaced.includes(nodeId) &&
     node?.lifecycle.state !== 'hidden' &&
     node?.lifecycle.state !== 'destroyed';
-  const getOrigin = () => (publishes ? registry?.rects.get(String(nodeId)) : undefined);
+  const isRoot =
+    publishes && registry !== null && node !== undefined && node.membership === undefined;
+  const getOrigin = () =>
+    publishes && !isRoot && registry
+      ? geometryRecords(registry).origin(
+          nodeId,
+          (inheritedOwner?.nodeId === nodeId
+            ? enclosingGeometryOwner(inheritedOwner)
+            : inheritedOwner) ?? undefined,
+          elementRef.current,
+        )
+      : undefined;
   useSyncExternalStore(
-    publishes ? (registry?.subscribe ?? NO_SUBSCRIPTION) : NO_SUBSCRIPTION,
+    publishes && !isRoot ? (registry?.subscribe ?? NO_SUBSCRIPTION) : NO_SUBSCRIPTION,
     getOrigin,
     getOrigin,
   );
-  const isRoot =
-    publishes && registry !== null && node !== undefined && node.membership === undefined;
   const placedByParent =
     !isRoot && parentLayout.mode === 'placed' && parentLayout.placements.has(nodeId);
   // Nothing above this shell reports its position, so a sibling or ancestor
   // resizing can move it unannounced.
   const measuresOrigin = !placedByParent;
-  // Track the objects written by this view so its teardown only removes
-  // entries it still supplies.
-  const written = useRef<PageRect | null>(null);
   const eligible = useRef(false);
   const lastRank = useRef<GeometryRank>(0);
   const sharesOwner = inheritedOwner?.nodeId === nodeId;
@@ -266,7 +267,6 @@ export function usePublishGeometry(
   }, [publishes, measuresOrigin, registry]);
   useElementBinding(elementRef, observeGeometry);
 
-  const childrenWritten = useRef(new Map<string, PagePane>());
   useLayoutEffect(() => {
     if (!publishes || !registry) return;
     return () => {
@@ -276,25 +276,13 @@ export function usePublishGeometry(
       eligible.current = false;
       lastRank.current = 0;
       const reranked = owner.share(publish, null);
-      let changed = owner.publishExclusions() || released || (sharesOwner && reranked);
-      if (publishesRoot && registry.rects.get(String(nodeId)) === written.current) {
-        registry.rects.delete(String(nodeId));
-        changed = true;
-      }
-      written.current = null;
-      for (const [key, rect] of childrenWritten.current) {
-        if (registry.rects.get(key) === rect) {
-          registry.rects.delete(key);
-          changed = true;
-        }
-      }
-      childrenWritten.current.clear();
-      if (changed) registry.commit();
-      // Restore any entries shared with a surviving renderer once this
-      // element's measurement registration has been torn down.
-      if (changed) queueMicrotask(() => registry.refreshFlowGeometry());
+      owner.publishExclusions();
+      geometryRecords(registry).write(publish, null);
+      registry.commit();
+      if (released || (sharesOwner && reranked))
+        queueMicrotask(() => registry.refreshFlowGeometry());
     };
-  }, [publishes, publishesRoot, nodeId, registry, owner, sharesOwner]);
+  }, [publishes, nodeId, registry, owner, sharesOwner]);
 
   // Keep the same ownership the committed renderer drew, even if a
   // throttled move publishes while a viewport refresh is pending.
@@ -317,7 +305,6 @@ export function usePublishGeometry(
       const view = layout.view ?? IDENTITY_VIEW;
       const frame = el ? elementFrame(el) : undefined;
       const measured = frame?.box;
-      let changed = false;
       const previousOwner = registry.owners.get(nodeId);
       const ownBox = isVisibleFocusTarget(el);
       const scroller = bindingElement(scrollRef);
@@ -361,7 +348,7 @@ export function usePublishGeometry(
       const rank = owner.rank();
       const mayPublish =
         rendered &&
-        (sharesOwner || inheritedOwner?.supplies(nodeId) !== false) &&
+        (sharesOwner || inheritedOwner?.available() !== false) &&
         (isRoot || rank > 0 || layout.mode === 'flow');
       if (!sharesOwner) {
         updateGeometryViews(
@@ -376,37 +363,18 @@ export function usePublishGeometry(
       const contested = sharesOwner ? reranked : rank < lastRank.current;
       lastRank.current = rank;
       eligible.current = mayPublish;
-      const owns = mayPublish && owner.owns();
-      if (
+      const rects = new Map<string, { rect: PagePane; element?: Element | undefined }>();
+      const rootRect =
         publishesRoot &&
         ownBox &&
         measured &&
-        owns &&
+        mayPublish &&
         (layout.mode !== 'flow' || (measured.w > 0 && measured.h > 0))
-      ) {
-        const next = toPage(measured, win);
-        const key = String(nodeId);
-        const previous = written.current;
-        const live = registry.rects.get(key);
-        if (live !== previous || !previous || !sameRect(previous, next)) {
-          if (live && live !== previous) {
-            trace('container', `root origin: ${key} (overwriting another container's rect)`);
-          }
-          written.current = next;
-          registry.rects.set(key, next);
-          trace('container', `root origin: ${key} at ${next.x},${next.y} ${next.w}x${next.h}`);
-          changed = true;
-        }
-      } else if (publishesRoot && written.current) {
-        if (registry.rects.get(nodeId) === written.current) {
-          registry.rects.delete(nodeId);
-          changed = true;
-        }
-        written.current = null;
-      }
-      const preferred = registry.owners.get(nodeId);
-      if ((preferred ?? owner).publishExclusions()) changed = true;
-      const selfRect = getOrigin();
+          ? toPage(measured, win)
+          : undefined;
+      if (rootRect) rects.set(nodeId, { rect: rootRect });
+      (registry.owners.get(nodeId) ?? owner).publishExclusions();
+      const selfRect = rootRect ?? getOrigin();
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
       const placedBox =
         placedByParent && el ? placementSlotBox(el, nodeId, node?.membership?.parentId) : undefined;
@@ -439,10 +407,8 @@ export function usePublishGeometry(
       const scrolled = frame?.scroll ?? { x: 0, y: 0 };
       const shiftX = scrolled.x - (measuredScroll ? 0 : visible.x + view.x / view.scale);
       const shiftY = scrolled.y - (measuredScroll ? 0 : visible.y + view.y / view.scale);
-      const owned = new Map<string, PagePane>();
       if (mayPublish && owner.available() && (!placedByParent || selfRect || !ownBox)) {
         for (const [key, { placed, slot }] of shown) {
-          if (!owns && !owner.supplies(key)) continue;
           const r = stuckRect(placed, layout.sticky?.get(key as NodeId), visible);
           const escaped = slot?.layoutScrollEscaped;
           const at = {
@@ -495,37 +461,32 @@ export function usePublishGeometry(
             ...toPage(onScreen({ ...projected, x, y }), slotPage),
             ...(placed.collapsed ? { collapsed: true } : {}),
           };
-          const previous = childrenWritten.current.get(key);
-          const live = registry.rects.get(key);
-          if (previous && live === previous && sameRect(previous, next)) {
-            if (registry.frameRect(key as NodeId, previous, drawn)) changed = true;
-            owned.set(key, previous);
-          } else {
-            registry.frameRect(key as NodeId, next, drawn);
-            owned.set(key, next);
-            registry.rects.set(key, next);
-            changed = true;
-          }
+          rects.set(key, { rect: next, element: slot?.element });
         }
       }
       observeShadowRoots.current(shadowRoots, boxes);
-      let removed = false;
-      for (const [key, old] of childrenWritten.current) {
-        if (!owned.has(key) && registry.rects.get(key) === old) {
-          registry.rects.delete(key);
-          removed = true;
-        }
-      }
-      childrenWritten.current = owned;
-      if (changed || removed) registry.commit();
+      geometryRecords(registry).write(
+        publish,
+        el && mayPublish
+          ? {
+              parent: nodeId,
+              owner,
+              shell: el,
+              drawn: drawnIds,
+              shown: drawnIds,
+              unplaced: hidden ? [...(layout.unplaced ?? []), ...hidden] : layout.unplaced,
+              frame: drawn,
+              rects,
+            }
+          : null,
+      );
+      registry.commit();
       const claimed = previousOwner !== registry.owners.get(nodeId);
-      if (claimed && owns && publishesRoot && !written.current) {
-        // Descendants published before this root owned anything. A measured root's
-        // new rect renders them again; an unmeasured one has to ask.
+      if (claimed && owner.owns() && publishesRoot && !rootRect) {
+        // A boxless root does not give its descendants a rect change to subscribe to.
         trace('container', `root geometry: ${nodeId} claimed unmeasured, refreshing descendants`);
         registry.refreshFlowGeometry();
-      } else if (removed || contested || claimed) {
-        // A second mounted renderer can still supply a rect after this one drops a child.
+      } else if (contested || claimed) {
         queueMicrotask(() => registry.refreshFlowGeometry());
       }
     };

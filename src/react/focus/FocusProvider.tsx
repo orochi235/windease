@@ -39,9 +39,9 @@ import {
   delegatesFocusTo,
   findInFocusScope,
   focusOwner,
-  followFocusRoot,
   focusWrapper,
   focusWrapperId,
+  followFocusRoot,
   inFocusScope,
   isOpaqueFocusHost,
   isVisibleFocusTarget,
@@ -53,7 +53,7 @@ import {
 } from './domFocusAdapter.js';
 import { type FocusBinding, FocusBindingContext } from './FocusBindingContext.js';
 import { createPaneScopes } from './pane-scopes.js';
-import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
+import { useGeometryRegistry, useScopedGeometrySource } from './useGeometrySource.js';
 import { watchVisibility } from './visibility-watch.js';
 
 function visibleGeometry(
@@ -242,9 +242,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const onPointerDown = (e: Event) => {
       const path = readPath(e);
       aimedOutside.current =
-        path.find(
-          (target) => isElement(target) && target.matches('.windease-focus-root'),
-        ) !== el;
+        path.find((target) => isElement(target) && target.matches('.windease-focus-root')) !== el;
       if (aimedOutside.current) {
         caretOurs.current = false;
         pendingBlur.current = null;
@@ -466,7 +464,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (presentSeq !== 0) presentPending();
   }, [presentSeq, presentPending]);
 
-  const rects = useGeometrySource();
+  const rects = useScopedGeometrySource(rootRef);
   const geometry = useMemo(
     () => (drag ? { ...rects, activeDrag: () => drag.collapseDrag() } : rects),
     [rects, drag],
@@ -492,7 +490,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       const active = activeElementFor(root);
       const modals = new Set<Element>();
       const modal = nativeModalFor(root, active, modals);
-      if (modals.size !== watchedModals.size || [...watchedModals].some((dialog) => !modals.has(dialog))) {
+      if (
+        modals.size !== watchedModals.size ||
+        [...watchedModals].some((dialog) => !modals.has(dialog))
+      ) {
         modalChanges?.disconnect();
         watchedModals = modals;
         for (const dialog of modals)

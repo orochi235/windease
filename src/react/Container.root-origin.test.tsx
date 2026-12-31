@@ -13,7 +13,6 @@ import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeometrySource, PlacedRect } from '../index.js';
 import { asNodeId, createNode, type NodeId, type Rect, Store, stripStrategy } from '../index.js';
-import { captureTrace } from '../test-utils/capture-trace.js';
 import { Container } from './Container.js';
 import { useFlowGeometry } from './focus/useFlowGeometry.js';
 import {
@@ -607,10 +606,7 @@ describe('root container origins', () => {
   });
 
   it('settles when two containers render the same root id', () => {
-    const traces = captureTrace('container');
-    // Two elements, two positions, one id: each guards against its own last
-    // write, so neither answers the other's. A runaway measure throws out of
-    // the render rather than spinning — see RUNAWAY_MEASURES.
+    // Register two views with different positions for the same root.
     stubRects({
       left: [
         { x: 40, y: 10, w: 100, h: 200 },
@@ -620,8 +616,7 @@ describe('root container origins', () => {
     const { geometry } = mountStore(makeStore(['left']), ['left', 'left']);
 
     expect(measures.left ?? 0).toBeLessThan(20);
-    expect(geometry.rectOf(asNodeId('left'))).not.toBeNull();
-    expect(traces.matching(/overwriting another container's rect/).length).toBeGreaterThan(0);
+    expect(geometry.rectOf(asNodeId('left'))?.x).toBe(400);
   });
 });
 
@@ -647,7 +642,7 @@ function PublishFixture({
     ...(unplaced ? { unplaced } : {}),
   });
   return (
-    <div ref={ref} data-node-container={id} style={style}>
+    <div ref={ref} data-node-container-root="" data-node-container={id} style={style}>
       <GeometryOwnership.Provider value={owner}>{children}</GeometryOwnership.Provider>
     </div>
   );
@@ -1008,7 +1003,12 @@ it.each(['document', 'shadow root', 'placed slot with a shadow portal'] as const
       });
       registry = useGeometryRegistry() ?? undefined;
       return (
-        <div ref={ref} data-node-container={outer}>
+        <div
+          ref={ref}
+          data-node-container-root=""
+          data-node-container={outer}
+          style={{ position: 'relative' }}
+        >
           <LayoutScope
             value={{ placements: outerPlacements, mode: 'placed', unplaced: [], settleMs: 0 }}
           >

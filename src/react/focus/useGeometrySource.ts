@@ -1,4 +1,12 @@
-import { createContext, createElement, type ReactNode, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  createElement,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 import type { GeometrySource, NodeId, Store } from '../../index.js';
 import type { PagePane } from '../../space.js';
 import type { StoreView } from '../../store/view.js';
@@ -6,6 +14,7 @@ import { composedContains, composedParent } from '../../view-dom.js';
 import { Context as StoreContext } from '../Provider.js';
 import { inFocusScope, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { type DrawnFrame, describesChild, sameChildFrame } from './drawn-frame.js';
+import { geometryRecords } from './geometry-records.js';
 
 /**
  * The rect table plus a change signal. Layout arrives from a ResizeObserver,
@@ -156,13 +165,14 @@ function createRegistry(): GeometryRegistry {
       return changed;
     },
     commit() {
+      const scopedChanged = geometryRecords(registry).flush();
       const next = JSON.stringify([
         [...rects]
           .sort(([a], [b]) => (a < b ? -1 : 1))
           .map(([id, rect]) => [id, rect, measuredFlowRects.has(rect)]),
         [...unplaced].sort(([a], [b]) => (a < b ? -1 : 1)),
       ]);
-      if (next === published && !framesChanged) return;
+      if (next === published && !framesChanged && !scopedChanged) return;
       framesChanged = false;
       published = next;
       for (const fn of subscribers) fn();
@@ -267,6 +277,15 @@ export function useGeometryRegistry(): GeometryRegistry | null {
  * parent, keeps its old rects until `useGeometryRegistry()?.refreshFlowGeometry()`.
  */
 export function useGeometrySource(): GeometrySource {
+  return useGeometryReader();
+}
+
+/** The same registry read from the point of view of a bound focus scope. */
+export function useScopedGeometrySource(root: RefObject<HTMLElement | null>): GeometrySource {
+  return useGeometryReader(root);
+}
+
+function useGeometryReader(root?: RefObject<HTMLElement | null>): GeometrySource {
   const registry = useGeometryRegistry();
   const store = useContext(StoreContext);
   return useMemo(() => {
@@ -279,24 +298,47 @@ export function useGeometrySource(): GeometrySource {
       return exclusions ?? registry?.rects.get(id);
     }
 
+    function read(id: NodeId) {
+      return registry && geometryRecords(registry).lookup(id, root?.current ?? undefined);
+    }
+
+    function bounds(id: NodeId) {
+      if (!root?.current) return registry?.rects.get(id);
+      const current = read(id);
+      return current && ('publication' in current ? current.rect : current);
+    }
+
     return {
       rectOf(id: NodeId): PagePane | null {
-        return registry?.rects.get(String(id)) ?? null;
+        return bounds(id) ?? null;
       },
       isPlaced(id: NodeId): boolean | undefined {
         const parent = publishedParent(id);
+        const current = read(id);
+        if (current) {
+          if ('publication' in current) {
+            if (current.excluded) return current.publication.parent === parent ? false : undefined;
+            if (!current.rect || (current.frame && current.frame.parentId !== parent))
+              return undefined;
+            return true;
+          }
+          const frame = rectFrames.get(current);
+          return !frame || !store || frame.parentId === parent ? true : undefined;
+        }
+        if (root?.current) return undefined;
         const placed = record(id, parent);
-        if (!placed) return undefined;
-        if (!('w' in placed)) return false;
-        const frame = rectFrames.get(placed);
-        return !frame || !store || frame.parentId === parent ? true : undefined;
+        return placed && 'w' in placed ? true : placed ? false : undefined;
       },
       isCollapsed(id: NodeId): boolean | undefined {
-        const rect = registry?.rects.get(String(id));
+        const rect = bounds(id);
         return rect && !measuredFlowRects.has(rect) ? rect.collapsed === true : undefined;
       },
       isCurrent(id: NodeId, view: StoreView): boolean | undefined {
-        const placed = record(id, publishedParent(id));
+        const current = read(id);
+        if (current && 'publication' in current) {
+          return current.frame && describesChild(current.frame, view, id, current.excluded);
+        }
+        const placed = current ?? (root?.current ? undefined : record(id, publishedParent(id)));
         if (!placed) return undefined;
         if ('w' in placed) {
           const frame = rectFrames.get(placed);
@@ -306,5 +348,5 @@ export function useGeometrySource(): GeometrySource {
         return placed.length ? false : undefined;
       },
     };
-  }, [registry, store]);
+  }, [registry, store, root]);
 }
