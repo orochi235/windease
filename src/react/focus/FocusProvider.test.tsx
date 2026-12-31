@@ -1774,19 +1774,25 @@ it('adopts a synchronous focus redirect back to the requested pane', async () =>
   const id = asNodeId('a');
   const { getByTestId } = render(
     <Provider store={store}>
-      <FocusProvider>
-        <button type="button" data-node="a" data-testid="first" tabIndex={-1} />
-        <div data-node="b" tabIndex={-1}>
-          <button type="button" data-testid="second" />
-        </div>
-      </FocusProvider>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <button type="button" data-node="a" data-testid="first" tabIndex={-1} />
+          <div data-node="b" tabIndex={-1}>
+            <button type="button" data-testid="second" />
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
     </Provider>,
   );
   const first = getByTestId('first');
   const second = getByTestId('second');
-  document.addEventListener('focusin', (event) => {
-    if (event.target === first) second.focus();
-  }, { once: true });
+  document.addEventListener(
+    'focusin',
+    (event) => {
+      if (event.target === first) second.focus();
+    },
+    { once: true },
+  );
   second.addEventListener('focusin', () => first.focus(), { once: true });
   await act(async () => store.focusNode(id));
   expect(document.activeElement).toBe(first);
