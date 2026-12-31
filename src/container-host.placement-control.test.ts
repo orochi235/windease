@@ -1617,6 +1617,43 @@ it.each([0, 0.3])('keeps the replacement’s measurement within the deadband (%s
   h.destroy();
 });
 
+it.each([{ w: 160, h: 80 }, { w: 80.25, h: 80 }, null])(
+  'restores the displaced natural measurement after a nested replacement rolls back (%j)',
+  (sample) => {
+    const store = build();
+    const h = host(store);
+    h.setNaturalSize(P1, { w: 80, h: 80 });
+    store.transact(() => {
+      expect(() =>
+        store.transact(() => {
+          store.unregisterNode(P1);
+          store.registerNode(createNode({ id: P1, parentId: Z }));
+          h.setNaturalSize(P1, sample);
+          throw new Error('undo replacement');
+        }),
+      ).toThrow('undo replacement');
+      expect(h.naturalSize(P1)).toEqual({ w: 80, h: 80 });
+    });
+    store.unregisterNode(P1);
+    expect(h.naturalSize(P1)).toBeUndefined();
+    h.destroy();
+  },
+);
+
+it('keeps a natural observation of the surviving pane after rollback', () => {
+  const store = build();
+  const h = host(store);
+  h.setNaturalSize(P1, { w: 80, h: 80 });
+  expect(() =>
+    store.transact(() => {
+      h.setNaturalSize(P1, { w: 160, h: 80 });
+      throw new Error('undo operation');
+    }),
+  ).toThrow('undo operation');
+  expect(h.naturalSize(P1)).toEqual({ w: 160, h: 80 });
+  h.destroy();
+});
+
 it('keeps a replacement measurement reported inside the removal transaction', () => {
   const store = build();
   const h = host(store);

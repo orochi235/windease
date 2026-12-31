@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore a pane’s natural size when a transaction rolls back a replacement using its ID.
+
 - Keep desktop cascade slots through window gestures and let the Explorer preset wrap at the current viewport.
 
 - Refresh observed scroll clips when styles change the padding box without resizing the border or content boxes.

@@ -11,9 +11,11 @@ import {
   type RecordNestedAdmission,
 } from '../layout-node-adapter.js';
 import type { HostPreview, LayoutItem } from '../layout-types.js';
-import type { LifecycleCap, NodeId } from '../node.js';
+import { asNodeId, type LifecycleCap, type NodeId } from '../node.js';
 import { sameConfig, snapshotConfig } from '../same-config.js';
 import type { LayoutPoint, ScrollOffset } from '../space.js';
+import { coreOf } from '../store/core.js';
+import { registrationPending, whenTransactionSettles } from '../store/transaction.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import { trace } from '../trace.js';
 import type { View } from '../view.js';
@@ -43,19 +45,40 @@ export function writeNatural(
   owner?: LifecycleCap,
 ): void {
   const prev = s.natural.get(key);
+  if (size === null && !prev) return;
+  const reporting =
+    owner !== undefined && owner !== prev?.owner ? s.store.truth.getNode(asNodeId(key)) : undefined;
+  const replaced = reporting !== undefined && registrationPending(s.store, reporting);
+  if (replaced) {
+    let restored = false;
+    coreOf(s.store).journal.note(s.natural, key, () => {
+      if (s.destroyed) return;
+      if (prev) s.natural.set(key, prev);
+      else s.natural.delete(key);
+      s.inputs = {};
+      restored = true;
+    });
+    whenTransactionSettles(s.store, (stood) => {
+      if (!stood && restored && !s.destroyed) naturalChanged(s, key);
+    });
+  }
   if (size === null) {
-    if (!prev) return;
     s.natural.delete(key);
     naturalChanged(s, key);
     return;
   }
-  if (prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5) {
+  const sameSize = prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5;
+  if (sameSize && !replaced) {
     prev.reported(owner);
     return;
   }
-  const measurement = new NaturalMeasurement(size.w, size.h);
+  const measurement = new NaturalMeasurement(
+    sameSize ? prev.w : size.w,
+    sameSize ? prev.h : size.h,
+  );
   if (owner) measurement.reported(owner);
   s.natural.set(key, measurement);
+  if (sameSize) return;
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
   naturalChanged(s, key);
 }

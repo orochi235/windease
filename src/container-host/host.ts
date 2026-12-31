@@ -125,7 +125,7 @@ export class ContainerHost {
    */
   setNaturalSize(id: NodeId, size: { w: number; h: number } | null): void {
     // A report inside a transaction can arrive before the old pane’s removal event.
-    const owner = size && this.#core.transaction ? this.#core.nodes.get(id)?.lifecycle : undefined;
+    const owner = this.#core.transaction ? this.#core.nodes.get(id)?.lifecycle : undefined;
     writeNatural(this.#s, String(id), size, owner);
   }
 
