@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Wrap quarter-turned content-sized panes at their upright width.
+
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.
 - Refuse strict cell drops on flowed page switchers while allowing ordered drops in the content area.
 

@@ -65,12 +65,12 @@ export function MeasuredContent({
   const layout = useLayoutContext();
   const placed = observe && layout.placements.get(id);
   const turned = placed && layout.channels?.get(id)?.rotation === 90;
-  // An axis the content does not size takes the pane's upright extent, which a turned
-  // pane holds on its other axis. A withheld pane has no extent to take.
+  // Wrap at the upright width even when the observer probes max-content width.
+  // A withheld pane has no placed extent to take.
   const upright = (across: number, chrome: string) =>
     includeChrome ? `calc(${across}px - var(${chrome}, 0px))` : across;
   const size: CSSProperties = {
-    ...(turned && !widthByContent ? { width: upright(placed.h, CHROME_WIDTH) } : {}),
+    ...(turned ? { width: upright(placed.h, CHROME_WIDTH) } : {}),
     ...(!heightByContent && (placed || layout.mode !== 'placed')
       ? { height: turned ? upright(placed.w, CHROME_HEIGHT) : '100%', minHeight: 0 }
       : {}),

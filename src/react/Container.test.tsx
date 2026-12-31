@@ -63,33 +63,36 @@ function withProviders(store: Store, strategies: Record<string, unknown>, ui: Re
   );
 }
 
-it('wraps a turned height-measured pane at its upright width', () => {
-  const store = new Store();
-  const shelf = asNodeId('shelf');
-  const pane = asNodeId('card');
-  store.registerNode(
-    createNode({ id: shelf, container: { strategyId: 'shelf', config: { rotate: true } } }),
-  );
-  store.registerNode(
-    createNode({
-      kind: 'panel',
-      id: pane,
-      parentId: shelf,
-      hints: { preferredSize: { w: 120, h: 30 }, sizing: { h: 'content' } },
-    }),
-  );
-  store.showNode(pane);
-  const { getByTestId } = render(
-    withProviders(
-      store,
-      { shelf: shelfStrategy },
-      <Container parentId={shelf} viewport={{ w: 100, h: 180 }} chrome={PANEL_CHROME} />,
-    ),
-  );
-  const measured = getByTestId('p-card').closest<HTMLElement>('.windease-measure');
-  expect(measured?.closest<HTMLElement>('[data-node="card"]')?.style.width).toBe('30px');
-  expect(measured?.style.width).toBe('120px');
-});
+it.each([{ h: 'content' }, { w: 'content', h: 'content' }, { w: 'content' }] as const)(
+  'wraps a turned content-measured pane at its upright width with %o',
+  (sizing) => {
+    const store = new Store();
+    const shelf = asNodeId('shelf');
+    const pane = asNodeId('card');
+    store.registerNode(
+      createNode({ id: shelf, container: { strategyId: 'shelf', config: { rotate: true } } }),
+    );
+    store.registerNode(
+      createNode({
+        kind: 'panel',
+        id: pane,
+        parentId: shelf,
+        hints: { preferredSize: { w: 120, h: 30 }, sizing },
+      }),
+    );
+    store.showNode(pane);
+    const { getByTestId } = render(
+      withProviders(
+        store,
+        { shelf: shelfStrategy },
+        <Container parentId={shelf} viewport={{ w: 100, h: 180 }} chrome={PANEL_CHROME} />,
+      ),
+    );
+    const measured = getByTestId('p-card').closest<HTMLElement>('.windease-measure');
+    expect(measured?.closest<HTMLElement>('[data-node="card"]')?.style.width).toBe('30px');
+    expect(measured?.style.width).toBe('120px');
+  },
+);
 
 it('measures a pane that takes over an id at the viewport, not at the old width', async () => {
   const store = new Store();
