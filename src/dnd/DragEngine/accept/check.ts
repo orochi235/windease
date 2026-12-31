@@ -274,7 +274,7 @@ function admitsDrop(
     const old = before.tree().getNode(settled.id);
     const existing =
       old?.container && liveMachine(old.lifecycle) === settled.lifecycle ? old : undefined;
-    if (!targetOpen(world, settled.id, existing ? before.tree() : store.truth)) return false;
+    if (!targetOpen(world, settled.id, existing && before.tree())) return false;
     const original = existing ?? settled;
     trace('dnd', `drop: ${draggingId} → ${site.targetId} redirected to ${settled.id}`);
     admissions.push({

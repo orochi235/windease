@@ -3,6 +3,7 @@ import { type AttachedHost, focusHost } from '../../../focus/strategy-visibility
 import { layoutContextOf } from '../../../layout-node-adapter.js';
 import type { ContainerCap, Node, NodeId } from '../../../node.js';
 import { strategyOptions } from '../../../same-config.js';
+import type { TruthView } from '../../../store/view.js';
 import { controlsDeparture } from '../../controlledOrder.js';
 import { traceReject } from '../../reject-trace.js';
 import { dropBranchVisible } from '../branch.js';
@@ -107,13 +108,14 @@ export function targetOpen(
   world: Pick<DropWorld, 'store' | 'getStrategy' | 'readCollapseDrag'> &
     Partial<Pick<DropWorld, 'rejectTraces'>>,
   targetId: NodeId,
-  locks = world.store.truth,
+  /** The tree before the drop, so a landing hook can't open a lock for its own arrival. */
+  before?: Pick<TruthView, 'isLocked'>,
 ): boolean {
   if (!dropBranchVisible(world.store, targetId, world)) {
     traceReject(world.rejectTraces, targetId, 'destination is hidden or destroyed');
     return false;
   }
-  if (locks.isLocked(targetId, 'accept')) {
+  if (world.store.truth.isLocked(targetId, 'accept') || before?.isLocked(targetId, 'accept')) {
     traceReject(world.rejectTraces, targetId, `lock.accept`);
     return false;
   }
