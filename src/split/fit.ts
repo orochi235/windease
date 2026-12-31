@@ -315,7 +315,11 @@ function gridPlacementShortfall(
 
 export function strictTarget(store: Store, id: NodeId, strict: SplitStrict) {
   const view = judgingView(store, id, strict);
-  return { view, drawn: holderLayout(store, id, strict, view)?.layout.placements.has(id) };
+  return {
+    view,
+    drawn: holderLayout(store, id, strict, view)?.layout.placements.has(id),
+    visible: store.truth.getNode(id)?.lifecycle.state === 'visible',
+  };
 }
 
 function assertReplacementDrawn(
@@ -347,6 +351,22 @@ function assertReplacementDrawn(
   );
 }
 
+/** Hooks must preserve the visible panes promised by the split. */
+function assertVisiblePanes(
+  store: Store,
+  id: NodeId,
+  operation: string,
+  panes: readonly NodeId[],
+  axis: 'x' | 'y',
+): void {
+  const available = panes.filter(
+    (pane) => store.truth.getNode(pane)?.lifecycle.state === 'visible',
+  ).length;
+  if (available < panes.length) {
+    refuse(id, operation, { axis, needed: panes.length, available, unit: 'panes' });
+  }
+}
+
 /** Hooks can move or remove a pane before the finished split is measured. */
 function assertSplitPanes(
   store: Store,
@@ -368,6 +388,7 @@ export interface StrictBefore {
   limits: StrictLimits;
   targetDrawn: boolean | undefined;
   registry: StrategyRegistry | undefined;
+  targetVisible: boolean;
   view: StrictView | undefined;
   /** The row a flatten joins, at the size the caller gave or the renderer's viewport. */
   row: LaidRow | undefined;
@@ -396,6 +417,7 @@ export function strictBefore(
     limits,
     registry:
       mode === 'reconfigure' ? focusLayoutRegistry(store, store.truth.getNode(id)!) : undefined,
+    targetVisible: store.truth.getNode(id)?.lifecycle.state === 'visible',
     targetDrawn:
       mode === 'wrap'
         ? holderLayout(store, id, strict, view)?.layout.placements.has(id)
@@ -431,11 +453,15 @@ export function assertSplitFits(
   } as const;
   const groupId = input.direction === 'both' ? input.groupIds[0] : input.groupId;
   const axis = input.direction === 'y' ? 'y' : 'x';
+  const visible =
+    mode !== 'reconfigure' && before.targetVisible ? [id, ...input.newIds] : input.newIds;
+  assertVisiblePanes(store, id, 'split', visible, axis);
   if (mode === 'wrap') {
     assertReplacementDrawn(store, id, 'split', groupId!, axis, strict, before.targetDrawn, view);
   }
   if (input.direction === 'both') {
     const [wrapper, ...columnIds] = input.groupIds;
+    assertVisiblePanes(store, id, 'split', columnIds, axis);
     const outerId = mode === 'reconfigure' ? id : wrapper!;
     assertSplitPanes(store, id, 'split', outerId, columnIds, axis);
     const panes = mode === 'wrap' ? [id, ...input.newIds] : input.newIds;
@@ -600,7 +626,18 @@ export function assertSplitIntoFits(
   sourceId: NodeId,
   sourceWrapperId: NodeId | undefined,
 ): void {
-  const { view, drawn } = target;
+  const { view, drawn, visible } = target;
+  assertVisiblePanes(
+    store,
+    ontoId,
+    'splitInto',
+    [
+      ...(visible ? [ontoId] : []),
+      sourceId,
+      ...(sourceWrapperId === undefined ? [] : [sourceWrapperId]),
+    ],
+    axis,
+  );
   assertSplitPanes(
     store,
     ontoId,

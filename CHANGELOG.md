@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Roll back strict splits whose hooks hide a pane the split promised to keep visible.
+
 - Keep the headless renderer’s registry when checking a strict root reconfiguration.
 
 - Protect previously fitting sibling floors when strict split geometry uses a measured viewport.
