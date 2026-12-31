@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve live raise and drop settings when flattening nested layout options.
+
 - Preserve turned pane slot widths and heights beside fixed or proportional siblings.
 
 - Keep split slot proportions under Warp passes that resize the drawn slot.

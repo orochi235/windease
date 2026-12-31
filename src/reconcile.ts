@@ -264,11 +264,10 @@ function forwardedOptions(
     Object.entries(bag).filter(
       ([key]) =>
         key !== 'inner' &&
-        !CONTAINER_CONFIG_KEYS.has(key) &&
-        (scope?.mode !== 'flat' ||
-          scope.keys.has(key) ||
-          (includeShared && scope.shared?.has(key)) ||
-          (scope.own !== undefined && !scope.own.has(key))),
+        ((scope?.mode === 'flat' &&
+          (scope.keys.has(key) || (includeShared && scope.shared?.has(key)))) ||
+          (!CONTAINER_CONFIG_KEYS.has(key) &&
+            (scope?.mode !== 'flat' || (scope.own !== undefined && !scope.own.has(key))))),
     ),
   );
 }
@@ -414,7 +413,8 @@ function scopedConfigPatch(
       Object.hasOwn(inner, 'inner') ||
       Object.keys(inner).some(
         (key) =>
-          outerOwns(key) &&
+          (outerOwns(key) ||
+            (CONTAINER_CONFIG_KEYS.has(key) && !scope.keys.has(key) && !isShared(key))) &&
           !sameConfig(
             inner[key],
             Object.hasOwn(outerPatch, key) ? outerPatch[key] : live.outer[key],
