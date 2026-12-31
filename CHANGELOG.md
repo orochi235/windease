@@ -8,6 +8,10 @@ section below.
 
 ## Unreleased
 
+- Use each drawing host’s strategy when projecting inherited resize locks for visibility.
+
+- Preserve option references shared with descendants of Map keys and Set members in previews.
+
 - Preserve null-prototype option dictionaries in split previews.
 
 - Document how desktop window ranks control stacking and raising.

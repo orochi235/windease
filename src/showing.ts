@@ -279,7 +279,14 @@ function askHost(
       omitted,
       replacement,
     );
-    const ctx = { natural, drag: drag ?? undefined, includeChild, pointer: undefined, registry };
+    const ctx = {
+      natural,
+      drag: drag ?? undefined,
+      includeChild,
+      pointer: undefined,
+      registry,
+      strategy,
+    };
     const tracking = capturingTrialInputs(store);
     const row = layoutRow(
       view,
