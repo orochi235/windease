@@ -749,6 +749,58 @@ describe('desktop affordances in <Container>', () => {
     expect(dispatched).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])(
+    'refuses a held custom bury after the action changes (rendered: %s)',
+    (rendered) => {
+      const store = new Store();
+      const seam: Affordance = {
+        id: 'seam',
+        kind: 'resize-x',
+        rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+        bury: { action: 'hide', threshold: 20 },
+      };
+      let live = seam;
+      let release: (() => void) | undefined;
+      const dispatched = vi.fn();
+      const ui = (affordance: Affordance) => (
+        <AffordanceLayer
+          render={({ dispatch }) => (
+            <button
+              type="button"
+              onPointerDown={() => {
+                release = () =>
+                  dispatch({ kind: 'drag', affordanceId: seam.id, payload: { dx: 30 } });
+              }}
+            >
+              Seam
+            </button>
+          )}
+          affordances={[affordance]}
+          dispatch={(_event, _written, _held, permits) => {
+            if (permits?.(live)) dispatched();
+          }}
+          store={store}
+          hitPad={4}
+          keyStep={8}
+          tabStop
+          onActiveChange={() => {}}
+        />
+      );
+      const view = render(ui(seam));
+      const pressed = view.getByRole('button');
+      fireEvent.pointerDown(pressed);
+      release?.();
+      expect(dispatched).toHaveBeenCalledTimes(1);
+      live = { ...seam, bury: { action: 'destroy', threshold: 20 } };
+      if (rendered) {
+        view.rerender(ui(live));
+        expect(view.getByRole('button')).not.toBe(pressed);
+      }
+      release?.();
+      expect(dispatched).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('retains mounted handle order after a suspended removal', async () => {
     const store = new Store();
     const handles: Affordance[] = ['first', 'second'].map((id) => ({
