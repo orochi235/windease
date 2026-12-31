@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Add `<PaneStrip>` to `windease/react`: panes in a row or a stack that keep the sizes they are dragged to, one of them filling, any of them hidden or folded, with no store or registry to set up.
+
 - Keep mounted React panes connected through snapshot restores that temporarily omit them, and bound restore ownership checks.
 
 - Preserve how legacy stacks distribute remaining height beside explicitly sized panes.

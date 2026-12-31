@@ -2179,6 +2179,38 @@ Not handled: dropping a window on a page's switcher to move it there, and
 sliding between pages — other pages are unplaced, not laid out off-screen.
 Every drop is accepted, whatever `inner`'s capacity. See the **Pages** story.
 
+## A strip of panes that remembers its sizes
+
+`<PaneStrip>` is an app's rail, stage, and sidebar, or a sidebar's stack of sections: panes in a row or a stack, with a
+seam between each two. It needs no `Provider`, store, or strategy registry around it.
+
+```tsx
+const [sizes, setSizes] = useState(() => load());
+
+<PaneStrip
+  axis="x"
+  sizes={sizes}
+  onSizesChange={(next) => { setSizes(next); save(next); }}
+  panes={[
+    { id: 'rail', title: 'Rail', size: 240, min: 180, content: <Rail /> },
+    { id: 'stage', title: 'Stage', fill: true, min: 320, content: <Stage /> },
+    { id: 'side', title: 'Sidebar', size: 300, min: 200, hidden: !open, content: <Side /> },
+  ]}
+/>
+```
+
+The `fill` pane takes whatever the others leave, at every width. The rest hold the size they were dragged to, and
+`onSizesChange` reports every dragged size by pane id once the pointer or the arrow key comes up. Leave out `sizes` and
+the strip keeps its own while it is mounted. `unit="share"` counts sizes as fractions of the strip rather than pixels;
+`min` and `max` are pixels either way.
+
+A `hidden` pane stays mounted and comes back at the size it had. A `folded` one is as large as its content, such as its
+header, and opens again at the size it had. In a strip too short for every size, a drag leaves the panes it didn't move
+where they were drawn, and they grow back as the strip does.
+
+For panes that move between containers, nest, or live in a store of yours, build the strip from `<Zone>` and `<Panel>`,
+as the next section describes.
+
 ## Resize
 
 Pass `affordances` to `<Container>`, `<Zone>` or `<Panel container={...}>` to

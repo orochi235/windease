@@ -81,6 +81,7 @@ export {
 // Declarative tree binding
 export { ParentContext, ParentScope, useParentId } from './ParentContext.js';
 export { Context, Provider, useStore } from './Provider.js';
+export { PaneStrip, type PaneStripProps, type StripPane } from './pane-strip/PaneStrip.js';
 export type { PanelProps, ZoneProps } from './presets/index.js';
 // Preset components
 export { Panel, Zone } from './presets/index.js';

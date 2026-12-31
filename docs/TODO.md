@@ -52,10 +52,6 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   0.62 of it between 250 and 320 px. Its `planSquareGrid`, and transom's inbox grid, do their own arithmetic
   to get square cells between a smallest and a largest size.
   Closes when `cell` takes a ratio with a floor and a cap, and a story shows square cells at any width.
-- **(P3) [agent] A pane can't fold to its header and reopen at its old size.** `placement.size` and `share`
-  outrank `hints.sizing`, so collego's `SideStrip` moves the share into `meta`, clears it, and swaps the
-  hints, then puts it all back. A collapse policy covers only empty containers.
-  Closes when folding a strip pane is one write that leaves its stored size in place.
 - **(P3) [agent] A host that uses the strategies without a store rewrites the rect arithmetic.** Transom has
   the nearest rect in a direction (`src/nav/neighbor.ts`, the same scan as `directional` in
   `src/focus/resolve.ts`, which needs a store), the rect under a point, and the union of rects; astv has

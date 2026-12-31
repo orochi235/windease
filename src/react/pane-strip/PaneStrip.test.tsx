@@ -1,0 +1,190 @@
+import { act, fireEvent, render } from '@testing-library/react';
+import { StrictMode, useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { PaneStrip, type PaneStripProps, type StripPane } from './PaneStrip.js';
+
+const VIEW = { w: 600, h: 100 };
+const PANES: StripPane[] = [
+  { id: 'files', title: 'Files', content: 'files', size: 150, min: 80 },
+  { id: 'main', title: 'Main', content: 'main', fill: true, min: 100 },
+  { id: 'notes', title: 'Notes', content: 'notes', size: 120, min: 80 },
+];
+
+async function show(props: Partial<PaneStripProps> = {}) {
+  const at = (more: Partial<PaneStripProps> = {}) => (
+    <StrictMode>
+      <PaneStrip axis="x" panes={PANES} viewport={VIEW} {...props} {...more} />
+    </StrictMode>
+  );
+  const view = render(at());
+  await act(async () => {});
+  const box = (text: string) => {
+    let el: HTMLElement | null = view.getByText(text);
+    while (el && !el.style.width) el = el.parentElement;
+    if (!el) throw new Error(`${text} has no box`);
+    return el;
+  };
+  return {
+    ...view,
+    update: async (more: Partial<PaneStripProps>) => {
+      view.rerender(at(more));
+      await act(async () => {});
+    },
+    width: (text: string) => Math.round(Number.parseFloat(box(text).style.width)),
+    height: (text: string) => Math.round(Number.parseFloat(box(text).style.height)),
+    seam: (name: string) => {
+      const el = view.getByRole('separator', { name: new RegExp(name) });
+      el.setPointerCapture = () => {};
+      return el;
+    },
+  };
+}
+
+const key = async (el: HTMLElement, name: string, times = 1) => {
+  for (let i = 0; i < times; i++)
+    await act(async () => fireEvent.keyDown(el, { key: name, repeat: i > 0 }));
+  await act(async () => fireEvent.keyUp(el, { key: name }));
+};
+const pointer = (clientX: number, buttons = 1) => ({
+  pointerId: 1,
+  pointerType: 'mouse',
+  buttons,
+  clientX,
+  clientY: 0,
+});
+
+describe('PaneStrip', () => {
+  it('gives the fill pane what the others leave', async () => {
+    const { width, update } = await show();
+    expect([width('files'), width('main'), width('notes')]).toEqual([150, 330, 120]);
+    await update({ viewport: { w: 800, h: 100 } });
+    expect([width('files'), width('main'), width('notes')]).toEqual([150, 530, 120]);
+  });
+
+  it('keeps a dragged size and reports it once, when the drag ends', async () => {
+    const onSizesChange = vi.fn();
+    const onSizing = vi.fn();
+    const { width, seam, update } = await show({ onSizesChange, onSizing });
+    await key(seam('Files'), 'ArrowRight', 3);
+    expect(onSizing).toHaveBeenCalledWith('files', 174);
+    expect(onSizesChange.mock.calls).toEqual([[{ files: 174 }]]);
+    expect([width('files'), width('main'), width('notes')]).toEqual([174, 306, 120]);
+    await update({ viewport: { w: 700, h: 100 } });
+    expect([width('files'), width('main')]).toEqual([174, 406]);
+  });
+
+  it('puts the sizes back on Escape and reports nothing', async () => {
+    const onSizesChange = vi.fn();
+    const { width, seam } = await show({ onSizesChange });
+    await act(async () => fireEvent.pointerDown(seam('Files'), pointer(150)));
+    await act(async () => fireEvent.pointerMove(window, pointer(200)));
+    expect(width('files')).toBeGreaterThan(150);
+    await act(async () => fireEvent.keyDown(window, { key: 'Escape' }));
+    expect(width('files')).toBe(150);
+    expect(onSizesChange).not.toHaveBeenCalled();
+  });
+
+  it('draws the sizes its host holds, and goes back when the host refuses one', async () => {
+    const { width, seam, update } = await show({ sizes: { files: 200 } });
+    expect(width('files')).toBe(200);
+    await key(seam('Files'), 'ArrowRight');
+    expect(width('files')).toBe(200);
+    await update({ sizes: { files: 90 } });
+    expect(width('files')).toBe(90);
+  });
+
+  it('keeps a drag through a render of its host', async () => {
+    const { width, seam, update } = await show();
+    await act(async () => fireEvent.pointerDown(seam('Files'), pointer(150)));
+    await act(async () => fireEvent.pointerMove(window, pointer(200)));
+    const dragged = width('files');
+    await update({ panes: PANES.map((p) => ({ ...p })) });
+    expect(width('files')).toBe(dragged);
+  });
+
+  it('brings a hidden pane back at the size it was dragged to', async () => {
+    const { width, seam, update, getByText } = await show();
+    await key(seam('Files'), 'ArrowRight');
+    const without = PANES.map((p) => (p.id === 'files' ? { ...p, hidden: true } : p));
+    await update({ panes: without });
+    expect(getByText('files').closest<HTMLElement>('[style*="display: none"]')).not.toBeNull();
+    expect(width('main')).toBe(480);
+    await update({ panes: PANES });
+    expect(width('files')).toBe(158);
+  });
+
+  it('puts each class where its rules reach', async () => {
+    const panes = PANES.map((p) => ({ ...p, className: `my-${p.id}` }));
+    const { container } = await show({ panes, className: 'my-strip' });
+    expect(container.querySelector('.my-strip.windease-zone .my-files')?.textContent).toBe('files');
+  });
+
+  it('fills the strip with the fill pane alone', async () => {
+    const { width } = await show({ panes: PANES.map((p) => ({ ...p, hidden: !p.fill })) });
+    expect(width('main')).toBe(600);
+  });
+
+  it('opens a folded pane at the size it had, and lets no seam size it folded', async () => {
+    const onSizesChange = vi.fn();
+    const { width, seam, update, ...view } = await show({ onSizesChange });
+    await key(seam('Files'), 'ArrowRight');
+    await update({ panes: PANES.map((p) => (p.id === 'files' ? { ...p, folded: true } : p)) });
+    expect(width('files')).not.toBe(158);
+    for (const el of view.queryAllByRole('separator', { name: /Files/ }))
+      await key(el, 'ArrowRight');
+    expect(onSizesChange).toHaveBeenCalledTimes(1);
+    await update({ panes: PANES });
+    expect(width('files')).toBe(158);
+  });
+
+  it('keeps shares of the strip as it is resized', async () => {
+    const onSizesChange = vi.fn();
+    const panes = PANES.map((p) => (p.fill ? p : { ...p, size: 0.25 }));
+    const { width, seam, update } = await show({ panes, unit: 'share', onSizesChange });
+    expect([width('files'), width('main'), width('notes')]).toEqual([150, 300, 150]);
+    await key(seam('Files'), 'ArrowRight', 3);
+    expect(width('files')).toBe(174);
+    expect(onSizesChange.mock.calls[0]?.[0].files).toBeCloseTo(174 / 600);
+    await update({ viewport: { w: 1200, h: 100 } });
+    expect([width('files'), width('main'), width('notes')]).toEqual([348, 552, 300]);
+  });
+
+  it('holds the panes a drag did not move, and lets them grow back as the strip does', async () => {
+    const panes: StripPane[] = [
+      { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },
+      { id: 'mid', title: 'Mid', content: 'mid', size: 200, min: 50 },
+      { id: 'low', title: 'Low', content: 'low', size: 200, min: 50 },
+      { id: 'end', title: 'End', content: 'end', size: 200, min: 50 },
+    ];
+    const onSizesChange = vi.fn();
+    const { height, seam, update } = await show({
+      axis: 'y',
+      panes,
+      viewport: { w: 100, h: 350 },
+      onSizesChange,
+    });
+    expect(height('mid')).toBe(100);
+    await key(seam('Top and'), 'ArrowDown', 2);
+    const heights = () => ['top', 'mid', 'low', 'end'].map(height);
+    expect(heights()).toEqual([66, 84, 100, 100]);
+    expect(onSizesChange.mock.calls).toEqual([[{ mid: 84 }]]);
+    await update({ viewport: { w: 100, h: 390 } });
+    expect(heights()).toEqual([66, 84, 140, 100]);
+    await update({ viewport: { w: 100, h: 560 } });
+    expect(heights()).toEqual([76, 84, 200, 200]);
+  });
+
+  it('keeps what its panes hold mounted while they are dragged and folded', async () => {
+    let mounts = 0;
+    function Counter() {
+      useState(() => mounts++);
+      return <i>count</i>;
+    }
+    const panes = PANES.map((p) => (p.fill ? { ...p, content: <Counter /> } : p));
+    const { seam, update } = await show({ panes });
+    const first = mounts;
+    await key(seam('Files'), 'ArrowRight');
+    await update({ panes: panes.map((p) => (p.id === 'files' ? { ...p, hidden: true } : p)) });
+    expect(mounts).toBe(first);
+  });
+});
