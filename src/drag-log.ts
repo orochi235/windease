@@ -156,8 +156,9 @@ export function resizePartsChanged(
 ) => boolean {
   const placement = log[dragPanes].get(id)?.placement;
   if (!placement?.size) return () => true; // Root size lives in hints, with no placement.
+  const parts = Array.from(placement, ([key, { from, to }]) => ({ key, from, to }));
   return (before, after) => {
-    for (const [key, { from, to }] of placement) {
+    for (const { key, from, to } of parts) {
       if (offeredPartChanged(key, from, to, before?.[key], after?.[key])) return true;
     }
     return false;
