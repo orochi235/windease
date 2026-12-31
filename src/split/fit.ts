@@ -175,6 +175,37 @@ function gridFloor(geometry: GridGeometry | undefined) {
   };
 }
 
+/** Check the panes of each split-created container at the slot its holder gives it. */
+function nestedPlacementShortfall(
+  store: Store,
+  parentId: NodeId,
+  size: Size,
+  strict: SplitStrict,
+  limits: StrictLimits,
+  view: StrictView | undefined,
+  nested: readonly NodeId[],
+  builtIn: typeof stripStrategy | typeof gridStrategy = stripStrategy,
+): SplitShortfall | null {
+  const node = store.truth.getNode(parentId)!;
+  const resolved = resolveSplitLayout(store, node, builtIn, view);
+  const axis = builtIn === gridStrategy ? 'y' : actualAxis(optionsOf(store, parentId));
+  if (resolved.kind === 'none') return undrawn(axis, limits.size);
+  const row = resolved.layout(size, strict, limits);
+  const floor =
+    builtIn === gridStrategy
+      ? (pane: StrictPane, key: keyof Size) => pane.hints.minSize[key]
+      : stripFloor(axis);
+  const short = customShortfall(row, size, axis, floor);
+  if (short) return short;
+  for (const id of nested) {
+    const slot = row.layout.placements.get(id);
+    if (!slot) return undrawn(axis, 1);
+    const child = nestedPlacementShortfall(store, id, slot, strict, limits, view, []);
+    if (child) return child;
+  }
+  return null;
+}
+
 function columnsPlacementShortfall(
   store: Store,
   id: NodeId,
@@ -331,14 +362,14 @@ function assertReplacementDrawn(
   strict: SplitStrict,
   wasDrawn: boolean | undefined,
   view?: StrictView,
-): void {
-  if (wasDrawn === false) return;
+): Size | undefined {
+  if (wasDrawn === false) return undefined;
   if (wasDrawn) {
-    const layout = holderLayout(store, replacement, strict, view);
-    if (!layout?.layout.placements.has(replacement)) {
+    const slot = holderLayout(store, replacement, strict, view)?.layout.placements.get(replacement);
+    if (!slot) {
       refuse(id, operation, { axis, needed: 1, available: 0, unit: 'panes' });
     }
-    return;
+    return slot;
   }
   assertDrawn(
     store,
@@ -456,9 +487,10 @@ export function assertSplitFits(
   const visible =
     mode !== 'reconfigure' && before.targetVisible ? [id, ...input.newIds] : input.newIds;
   assertVisiblePanes(store, id, 'split', visible, axis);
-  if (mode === 'wrap') {
-    assertReplacementDrawn(store, id, 'split', groupId!, axis, strict, before.targetDrawn, view);
-  }
+  const settled =
+    mode === 'wrap'
+      ? assertReplacementDrawn(store, id, 'split', groupId!, axis, strict, before.targetDrawn, view)
+      : undefined;
   if (input.direction === 'both') {
     const [wrapper, ...columnIds] = input.groupIds;
     assertVisiblePanes(store, id, 'split', columnIds, axis);
@@ -523,6 +555,19 @@ export function assertSplitFits(
     }
   }
   if (short) refuse(id, 'split', short);
+  if (settled && (settled.w !== strict.size.w || settled.h !== strict.size.h)) {
+    const short = nestedPlacementShortfall(
+      store,
+      groupId!,
+      settled,
+      strict,
+      limits,
+      view,
+      input.direction === 'both' ? input.groupIds.slice(1) : [],
+      input.direction === 'grid' ? gridStrategy : stripStrategy,
+    );
+    if (short) refuse(id, 'split', short);
+  }
 }
 
 /** New siblings share the original slot unless the caller gave the row's size.
@@ -650,7 +695,22 @@ export function assertSplitIntoFits(
     assertSplitPanes(store, ontoId, 'splitInto', sourceWrapperId, [sourceId], axis);
   }
   assertCapsAllow(store, ontoId, 'splitInto', axis, strict, limits, view);
-  assertReplacementDrawn(store, ontoId, 'splitInto', wrapperId, axis, strict, drawn, view);
+  const settled = assertReplacementDrawn(
+    store,
+    ontoId,
+    'splitInto',
+    wrapperId,
+    axis,
+    strict,
+    drawn,
+    view,
+  );
+  const nested = sourceWrapperId === undefined ? [] : [sourceWrapperId];
+  for (const slot of [sourceWrapperId === undefined ? undefined : strict.size, settled]) {
+    if (!slot) continue;
+    const short = nestedPlacementShortfall(store, wrapperId, slot, strict, limits, view, nested);
+    if (short) refuse(ontoId, 'splitInto', short);
+  }
   const resolved = resolveSplitLayout(store, store.truth.getNode(wrapperId)!, stripStrategy, view);
   if (resolved.kind === 'none') refuse(ontoId, 'splitInto', undrawn(axis, limits.size));
   if (resolved.kind === 'registered') {

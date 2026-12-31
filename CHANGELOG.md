@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Check strict split panes in the replacement’s settled slot, including panes inside a configured source wrapper.
+
 - Roll back strict splits whose hooks hide a pane the split promised to keep visible.
 
 - Keep the headless renderer’s registry when checking a strict root reconfiguration.
