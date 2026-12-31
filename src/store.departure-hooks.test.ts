@@ -928,3 +928,33 @@ it.each(['lock', 'move out', 'move into a stack'] as const)(
     expect(store.focusedId).toBe('next');
   },
 );
+
+it.each(['depart', 'land'] as const)(
+  'applies another arrival after a reentrant %s hook returns state',
+  (hook) => {
+    const store = new Store();
+    for (const name of ['src', 'dst']) box(store, name);
+    pane(store, 'a', hook === 'depart' ? 'dst' : 'src');
+    pane(store, 'b', 'src');
+    store.setContainerState(id('dst'), hook === 'depart' ? ['a'] : []);
+    const strategy: AnyStrategy = {
+      ...(stripStrategy as AnyStrategy),
+      depart: (departing, state) => {
+        if (hook === 'depart') store.moveNode(id('b'), id('dst'));
+        return (state as string[]).filter((item) => item !== departing);
+      },
+      land: ({ ids, state }) => {
+        if (hook === 'land' && ids.includes(id('a'))) store.moveNode(id('b'), id('dst'));
+        return [...(state as string[]), ...ids];
+      },
+    };
+    new ContainerHost(store, id('dst'), new Map([['strip', strategy]]));
+
+    if (hook === 'depart') store.unregisterNode(id('a'));
+    else store.moveNode(id('a'), id('dst'));
+
+    expect(store.truth.getContainerState(id('dst'))).toEqual(
+      hook === 'depart' ? ['b'] : ['a', 'b'],
+    );
+  },
+);
