@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve turned pane slot widths and heights beside fixed or proportional siblings.
+
 - Keep split slot proportions under Warp passes that resize the drawn slot.
 
 - Solve independent workspace size constraints separately when rows share a fixed-size pane.
