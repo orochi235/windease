@@ -286,7 +286,11 @@ export function fallback(
     )
       return;
   }
-  const departing = new Set(c.focusDepartures.map(({ departing }) => departing));
+  const departing = new Set(
+    c.focusDepartures.flatMap(({ departing, lifecycle }) =>
+      isSameRecord(c, departing, lifecycle) ? [departing] : [],
+    ),
+  );
   const selection = departureSelection(c.store.truth, parent, departed, siblings, departing);
   if (!selection) return;
   selectStackFallback(c, parentId, selection.patch, selection.from);

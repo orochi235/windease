@@ -196,7 +196,7 @@ function observeLifecycle(
     const leaves =
       (to === 'hidden' || to === 'destroyed') &&
       // Its own removal chooses what is shown and focused next.
-      !c.focusDepartures.some(({ departing }) => departing === id);
+      !c.focusDepartures.some((pending) => pending.lifecycle === lifecycle);
     const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
     const departure =
       leaves && parent && captureStandings(c.store.truth, parent, [live], () => from === 'visible');
@@ -283,7 +283,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     }
     // A hook that has run since can have moved a pane elsewhere, or removed it.
     const staying = kidRecords
-      .filter((kid) => isStillIn(c, kid, id) && kid.lifecycle.state !== 'destroyed')
+      .filter((kid) => isStillIn(c, kid, node) && kid.lifecycle.state !== 'destroyed')
       .map((kid) => kid.id);
     if (rehome !== undefined && staying.length > 0) {
       // The node is this operation's to remove, so its parent settles once, after it has gone.
@@ -416,7 +416,7 @@ function unregisterNodeInner(
   node: Node,
   opts?: MutateOptions,
 ): Removal | undefined {
-  c.focusDepartures.push({ departing: id, removeSlot: true });
+  c.focusDepartures.push({ departing: id, removeSlot: true, lifecycle: node.lifecycle });
   try {
     return unregisterSubtree(c, id, node, opts);
   } finally {

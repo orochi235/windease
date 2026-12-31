@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep rehome and focus checks scoped to the registrations that started the removal.
+
 - Apply landings triggered by a strategy hook after the hook writes its state.
 
 - Scope departure geometry to the strategy installation that captured it.

@@ -698,3 +698,40 @@ it.each(moves)(
     expect(store.truth.getContainerState(id('src'))).toEqual(['a']);
   },
 );
+
+it('allows a replacement pane to take focus during its predecessor’s removal', () => {
+  const store = new Store();
+  box(store, 'root');
+  pane(store, 'a', 'root');
+  onDepart(store, 'root', 'a', () => {
+    store.unregisterNode(id('a'));
+    pane(store, 'a', 'root');
+    store.focusNode(id('a'));
+  });
+
+  store.unregisterNode(id('a'));
+
+  expect(store.focusedId).toBe('a');
+});
+
+it('leaves surviving panes in a replacement source during binding rehome', () => {
+  const store = new Store();
+  for (const name of ['root', 'home', 'other']) box(store, name);
+  box(store, 'group', 'root');
+  pane(store, 'owned', 'group');
+  pane(store, 'kept', 'group');
+  onDepart(store, 'group', 'owned', () => {
+    store.moveNode(id('kept'), id('other'));
+    store.unregisterNode(id('group'));
+    box(store, 'group', 'root');
+    store.moveNode(id('kept'), id('group'));
+  });
+
+  store.unregisterNode(id('group'), {
+    rehome: id('home'),
+    [DESTROY_BEFORE_REHOME]: [id('owned')],
+  } as BindingRehomeOptions);
+
+  expect(childrenOf(store, 'group')).toEqual(['kept']);
+  expect(childrenOf(store, 'home')).toEqual([]);
+});

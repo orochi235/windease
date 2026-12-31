@@ -83,6 +83,7 @@ function wrapTargets(c: StoreCore, sourceId: NodeId, ontoId: NodeId, operation: 
     source,
     onto,
     sourceParentId: source.membership.parentId,
+    sourceParent: requireNode(c, source.membership.parentId),
     parentId,
     parent,
   };
@@ -426,7 +427,7 @@ function moveIntoWrapper(
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
 ): ReturnType<typeof projectDeparture>['replacement'] {
-  const { source, onto, sourceParentId, parentId } = targets;
+  const { source, onto, sourceParent, parent: targetParent } = targets;
   const { id: sourceId } = source;
   const { id: ontoId } = onto;
   const { id: wrapperId } = wrapper;
@@ -455,8 +456,8 @@ function moveIntoWrapper(
   const sourceFirst = edge === 'start' || sourceInsideTarget;
   const first = sourceFirst ? source : onto;
   const second = sourceFirst ? onto : source;
-  const firstParent = sourceFirst ? sourceParentId : parentId;
-  const secondParent = sourceFirst ? parentId : sourceParentId;
+  const firstParent = sourceFirst ? sourceParent : targetParent;
+  const secondParent = sourceFirst ? targetParent : sourceParent;
   if (
     !isStillIn(c, first, firstParent) ||
     !isStillIn(c, second, secondParent) ||
@@ -469,11 +470,11 @@ function moveIntoWrapper(
   const { replacement: promotion } = departureNodes(store.truth, first.id, wrapperId);
   const promotedParent =
     promotion?.survivor.lifecycle === second.lifecycle && !keepSource.has(promotion.group.id)
-      ? promotion.grandparent.id
+      ? promotion.grandparent
       : secondParent;
   move(first.id);
   if (
-    !isStillIn(c, first, wrapperId) ||
+    !isStillIn(c, first, wrapper) ||
     (!isStillIn(c, second, secondParent) && !isStillIn(c, second, promotedParent)) ||
     !isSameRecord(c, wrapperId, wrapper.lifecycle)
   ) {
@@ -492,9 +493,9 @@ function assertWrapIntact(
 ): void {
   if (
     !isSameRecord(c, wrapper.id, wrapper.lifecycle) ||
-    !isStillIn(c, targets.onto, wrapper.id) ||
-    !isStillIn(c, targets.source, sourceGroup?.id ?? wrapper.id) ||
-    (sourceGroup && !isStillIn(c, sourceGroup, wrapper.id))
+    !isStillIn(c, targets.onto, wrapper) ||
+    !isStillIn(c, targets.source, sourceGroup ?? wrapper) ||
+    (sourceGroup && !isStillIn(c, sourceGroup, wrapper))
   ) {
     throw wrapTargetMoved(targets, wrapper.id);
   }

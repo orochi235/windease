@@ -141,7 +141,7 @@ export function captureSlot(
     restore(promoted) {
       const live = c.nodes.get(parentId)?.container;
       if (!live || !isSameRecord(c, parentId, parent.lifecycle)) return;
-      if (!heir || !isStillIn(c, heir, parentId)) return;
+      if (!heir || !isStillIn(c, heir, parent)) return;
       const slot = live.allowsPinning ? pinned : null;
       const predecessors = order
         .slice(0, at)

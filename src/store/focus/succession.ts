@@ -2,7 +2,7 @@ import { accessibleName } from '../../focus/name.js';
 import { chooseSuccessorForDeparture, isShownSuccessor, isWithin } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { isDescendantOf, replaceContainer, type StoreCore } from '../core.js';
+import { isDescendantOf, replaceContainer, type StoreCore, withinDeparture } from '../core.js';
 import { emitSuccessor } from '../events.js';
 import { askPolicy } from '../transaction.js';
 import { focusNode } from './focus.js';
@@ -16,7 +16,7 @@ export function refusesFocus(c: StoreCore, id: NodeId): boolean {
 }
 
 function isDeparting(c: StoreCore, id: NodeId): boolean {
-  return c.focusDepartures.some(({ departing }) => isWithin(c.store.truth, id, departing));
+  return c.focusDepartures.some((departure) => withinDeparture(c, id, departure));
 }
 
 /** Move focus out of `root`'s subtree when it holds it, choosing from outside. */
@@ -27,10 +27,11 @@ export function succeedFocusLeaving(
   removeSlot = false,
 ): void {
   const focused = c.focusedId;
-  if (focused === null || !isWithin(c.store.truth, focused, root)) return;
+  const node = c.nodes.get(root);
+  if (!node || focused === null || !isWithin(c.store.truth, focused, root)) return;
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
-  c.focusDepartures.push({ departing: root, removeSlot });
+  c.focusDepartures.push({ departing: root, removeSlot, lifecycle: node.lifecycle });
   try {
     succeedFocus(c, focused, reason, root, removeSlot);
   } finally {
@@ -50,9 +51,10 @@ function succeedFocus(
   const store = c.store;
   let departure = { departing: scope, removeSlot };
   for (const pending of c.focusDepartures) {
+    if (!withinDeparture(c, departure.departing, pending)) continue;
     if (pending.departing === departure.departing) {
       if (pending.removeSlot) departure = pending;
-    } else if (isWithin(store.truth, departure.departing, pending.departing)) {
+    } else {
       departure = pending;
     }
   }
