@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep empty rectangular clip paths empty when their elements are rotated or skewed.
+
 - Support edge-only host rectangles throughout element frame conversions.
 
 - Respect ancestor overflow on drop targets that use display: contents.

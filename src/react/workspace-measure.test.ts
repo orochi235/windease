@@ -80,7 +80,9 @@ it.each([
   ['circle(40px at 100px 100px)', 45, 80, 80],
   ['circle(calc(20% - 100px))', 90, 0, 0],
   ['ellipse(calc(20% - 100px) 30px)', 90, 60, 0],
-  ['xywh(50px 0 calc(10% - 30px) 100%)', 90, 200, 0],
+  ['xywh(50px 0 calc(10% - 30px) 100%)', 90, 0, 0],
+  ['inset(0 50%)', 45, 0, 0],
+  ['rect(50% 100% 50% 0)', 45, 0, 0],
   ['polygon(0 0, 100px 0, 0 100px)', 30, (100 * (Math.sqrt(3) + 1)) / 2, (100 * Math.sqrt(3)) / 2],
 ] as const)('bounds the transformed shape %s once', (clip, turn, width, height) => {
   const workspace = box(document.body, 'width: 600px; height: 600px', new DOMRect(0, 0, 600, 600), {
