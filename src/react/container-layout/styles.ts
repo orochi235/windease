@@ -21,7 +21,7 @@ const ORIGIN_KEYWORDS: Record<string, string> = {
 };
 
 /** The two lengths of a `transform-origin`, whose keywords can come in either order. */
-function originOffsets(origin: string): [x: string, y: string] {
+export function originOffsets(origin: string): [x: string, y: string] {
   const [a = 'center', b = 'center'] = components(origin);
   const swapped = /^(top|bottom)$/i.test(a) || /^(left|right)$/i.test(b);
   const [x, y] = swapped ? [b, a] : [a, b];

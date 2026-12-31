@@ -3,6 +3,7 @@ import type { NodeId } from '../../../index.js';
 import { IDENTITY_VIEW } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
 import { useScopedStyles } from '../../container-layout/scoped-styles.js';
+import { useViewEffect } from '../../container-layout/view-effect.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
 import { GeometryOwnership } from '../../focus/useGeometrySource.js';
 import { usePublishGeometry } from '../../focus/usePublishGeometry.js';
@@ -99,6 +100,7 @@ export function ZoneShell(props: ZoneShellProps) {
   const zoomedScroll =
     scroller !== null && !props.fit && (!placed || layout.viewport !== null) && view.scale < 1;
   // Before anything below measures where the box is drawn.
+  useViewEffect(ref, view, style);
   useZoomedFootprint(ref, view, zoomedScroll);
   const { settleMs, resizing, setDraggingAffordanceId } = useSettle(
     props.settleMs ?? DEFAULT_SETTLE_MS,

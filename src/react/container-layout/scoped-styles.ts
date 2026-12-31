@@ -14,6 +14,7 @@ import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
 import { hasLogicalEdges } from './logical.js';
 import { type ComposedStyle, movesToFrame, transformValue } from './styles.js';
+import { supportsViewEffect } from './view-effect.js';
 
 const SUBSTITUTION = /\b(?:var|env)\(/i;
 const COMPOSED_STYLES = new Set(['transform', 'transformOrigin', 'rotate', 'scale']);
@@ -100,7 +101,8 @@ export function useScopedStyles(
   fitted: boolean,
   view: View,
 ): { style: CSSProperties | undefined; composedStyle: ComposedStyle | null | undefined } {
-  const composed = !isIdentityView(view);
+  const native = supportsViewEffect();
+  const composed = !native && !isIdentityView(view);
   const readStyle = useRef<(() => void) | undefined>(undefined);
   const bind = useMemo(() => {
     if (!style && !composed) return null;
@@ -223,10 +225,12 @@ export function useScopedStyles(
   }, [individual, transform]);
   return {
     style: matching?.style ?? style,
-    composedStyle: composed
-      ? matching
-        ? { origin: matching.origin, transform, individual }
-        : null
-      : undefined,
+    composedStyle: native
+      ? null
+      : composed
+        ? matching
+          ? { origin: matching.origin, transform, individual }
+          : null
+        : undefined,
   };
 }

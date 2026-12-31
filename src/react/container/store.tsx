@@ -19,6 +19,7 @@ import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
 import { AffordanceLayer } from '../affordances.js';
 import { registerContainerControls } from '../container-controls.js';
 import { useScopedStyles } from '../container-layout/scoped-styles.js';
+import { useViewEffect } from '../container-layout/view-effect.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
 import { splitPreviewPane, splitPreviewStyle, useDropPreview } from '../dnd/useDropPreview.js';
 import { useReorderSources } from '../dnd/useReorderSources.js';
@@ -157,6 +158,7 @@ export function StoreContainer({
     (layout.mode === 'flow' || layout.viewport !== null) &&
     layout.view.scale < 1;
   // Before anything below measures where the box is drawn.
+  useViewEffect(ref, layout.view, style);
   useZoomedFootprint(ref, layout.view, zoomedScroll);
 
   const renderedPlacements = useMemo(() => {

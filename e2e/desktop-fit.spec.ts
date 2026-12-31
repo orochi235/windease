@@ -216,7 +216,14 @@ test('resolves moved and composed CSS in the authored box scope', async ({ page 
   await expect(frame('font-margin')).toHaveCSS('margin-left', '52px');
   await expect(box('origin')).toHaveCSS('transform-origin', '400px 100px');
   await expect(box('origin')).not.toHaveCSS('transform', 'none');
-  await expect(box('no-transform')).toHaveCSS('transform', 'matrix(2, 0, 0, 2, 0, 0)');
+  const drawn = await box('no-transform').evaluate((el) => {
+    const css = getComputedStyle(el);
+    const [x = 0, y = 0] = css.transformOrigin.split(' ').map(Number.parseFloat);
+    const matrix = new DOMMatrixReadOnly(css.transform);
+    const topLeft = matrix.transformPoint(new DOMPoint(-x, -y));
+    return { scale: matrix.a, left: topLeft.x + x, top: topLeft.y + y };
+  });
+  expect(drawn).toEqual({ scale: 2, left: 0, top: 0 });
 });
 
 test('resolves fitted font lengths and interaction state in the box scope', async ({ page }) => {
@@ -422,3 +429,51 @@ test('keeps an opacity transition running during overflow style refresh', async 
   });
   expect(await opacityRunning()).toBe(true);
 });
+
+for (const preset of [false, true]) {
+  for (const fitted of [false, true]) {
+    test(`composes authored transforms with a ${fitted ? 'fitted' : 'viewed'} ${preset ? 'Zone' : 'Container'}`, async ({
+      page,
+    }) => {
+      await page.goto('/?story=desktop--view-cascade');
+      const box = (mode: string) =>
+        page.locator(
+          `[data-node-container="cascade-view-${mode}-${fitted ? 'fit' : 'view'}${preset ? '-zone' : ''}"]`,
+        );
+      const shape = (target: ReturnType<typeof box>) =>
+        target.evaluate((el) => {
+          const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+          return {
+            scale: Math.hypot(matrix.a, matrix.b),
+            turn: Math.atan2(matrix.b, matrix.a),
+            y: matrix.f,
+          };
+        });
+      await expect(box('animation')).toBeAttached({ timeout: 25_000 });
+      await expect.poll(async () => (await shape(box('animation'))).scale).toBeCloseTo(2);
+      expect((await shape(box('animation'))).y).toBeGreaterThan(0);
+      await expect.poll(async () => (await shape(box('important'))).scale).toBeCloseTo(2);
+      expect((await shape(box('important'))).turn).toBeCloseTo(Math.PI / 18);
+      await expect.poll(async () => (await shape(box('inherit'))).scale).toBeCloseTo(2);
+      expect(
+        (await shape(fitted ? box('inherit').locator('..') : box('inherit'))).turn,
+      ).toBeCloseTo(Math.PI / 18);
+      const transition = box('transition');
+      await expect.poll(async () => (await shape(transition)).scale).toBeCloseTo(1.5);
+      const intermediate = await transition.evaluate(async (el) => {
+        Array.from(document.querySelectorAll('button'))
+          .find((button) => button.textContent === 'Increase view scale')!
+          .click();
+        for (let i = 0; i < 16; i++) {
+          await new Promise(requestAnimationFrame);
+          const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+          const scale = Math.hypot(matrix.a, matrix.b);
+          if (scale > 1.55 && scale < 1.95) return scale;
+        }
+        return null;
+      });
+      expect(intermediate).not.toBeNull();
+      await expect.poll(async () => (await shape(transition)).scale).toBeCloseTo(2);
+    });
+  }
+}

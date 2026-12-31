@@ -27,6 +27,7 @@ import {
   StrategyRegistryProvider,
   useDragController,
   useStore,
+  Zone,
 } from '../index.js';
 import './desktop.css';
 import './windease.css';
@@ -1029,5 +1030,70 @@ export const OverflowCascade: Story = () => {
     </div>
   ) : (
     desktop
+  );
+};
+
+export const ViewCascade: Story = () => {
+  const [large, setLarge] = useState(false);
+  const [store] = useState(() => {
+    const next = new Store();
+    for (const mode of ['animation', 'important', 'inherit', 'transition']) {
+      for (const fitted of ['fit', 'view']) {
+        next.registerNode(
+          createNode({
+            id: asNodeId(`cascade-view-${mode}-${fitted}`),
+            container: { strategyId: 'desktop', config: {} },
+          }),
+        );
+      }
+    }
+    return next;
+  });
+  return (
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={STRATEGIES}>
+        <style>{`
+          @keyframes cascade-entrance { from { transform: translateY(4px); } to { transform: translateY(16px); } }
+          .view-animation { animation: cascade-entrance 2s linear infinite alternate; }
+          .view-important { transform: rotate(10deg) !important; }
+          .view-inherit-parent > div { transform: inherit; }
+          .view-transition { transform: rotate(10deg); transition: transform 400ms linear; }
+        `}</style>
+        <button type="button" onClick={() => setLarge(true)}>
+          Increase view scale
+        </button>
+        {['animation', 'important', 'inherit', 'transition'].flatMap((mode) =>
+          ['fit', 'view'].flatMap((fit) =>
+            [false, true].map((preset) => {
+              const id = asNodeId(`cascade-view-${mode}-${fit}${preset ? '-zone' : ''}`);
+              const scale = mode === 'transition' && !large ? 1.5 : 2;
+              const props = {
+                className: `view-${mode}`,
+                viewport: { w: 100, h: 50 },
+                ...(fit === 'fit' ? { fit: 'width' as const } : { view: { x: 20, y: 6, scale } }),
+                ...(mode === 'inherit' ? { style: { transform: 'inherit' } } : {}),
+              };
+              return (
+                <div
+                  key={id}
+                  className={mode === 'inherit' ? 'view-inherit-parent' : undefined}
+                  style={{
+                    width: 100 * scale,
+                    height: 110,
+                    transform: mode === 'inherit' ? 'rotate(10deg)' : undefined,
+                  }}
+                >
+                  {preset ? (
+                    <Zone id={id} strategyId="desktop" {...props} />
+                  ) : (
+                    <Container parentId={id} {...props} />
+                  )}
+                </div>
+              );
+            }),
+          ),
+        )}
+      </StrategyRegistryProvider>
+    </Provider>
   );
 };
