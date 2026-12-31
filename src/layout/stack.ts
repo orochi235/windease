@@ -167,7 +167,7 @@ export const stackStrategy: LayoutStrategy<void, string> = {
   },
   renameChild({ from, to, items, hidden, options, hasChild }) {
     const cfg = options as StackConfig;
-    const patch: Record<string, unknown> = renamedZoom(items, options, from, to);
+    const patch: Record<string, unknown> = renamedZoom(items, options, from, to, hidden);
     // A default tab is named too, so no step of the replacement picks another.
     const hasSavedTab = typeof cfg.activeId === 'string' && hasChild?.(cfg.activeId);
     const hiddenIds = new Set(hidden?.map(({ id }) => id));

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep dormant zoom from activating when a hidden strip pane or tab is replaced.
+
 - Clarify how custom warp passes project rectangle channels.
 
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.

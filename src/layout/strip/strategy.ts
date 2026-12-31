@@ -103,8 +103,8 @@ export const stripStrategy: LayoutStrategy<void, string> & GeometryHooks<void> =
       })
       .map(({ id }) => id);
   },
-  renameChild({ from, to, options, items }) {
-    const patch = renamedZoom(items, options, from, to);
+  renameChild({ from, to, options, items, hidden }) {
+    const patch = renamedZoom(items, options, from, to, hidden);
     return patch.zoom === undefined ? {} : { options: patch };
   },
   limits: stripLimits,

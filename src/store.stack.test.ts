@@ -251,6 +251,18 @@ describe('Store.stackNodes', () => {
     s.stackNodes(a, b, { id: wrapper });
     expect(s.getContainerView(z)?.config).toMatchObject({ zoom: wrapper });
   });
+  it('keeps zoom dormant when wrapping a hidden strip child', () => {
+    const { s, z, a, b, c } = seeded();
+    const wrapper = id('stack');
+    s.updateContainerConfig(z, { zoom: b });
+    s.hideNode(b);
+
+    s.stackNodes(a, b, { id: wrapper });
+
+    expect(order(s, z)).toEqual([wrapper, c]);
+    expect(s.getContainerView(z)?.config).toMatchObject({ zoom: b });
+  });
+
   it('wraps both nodes in a stack at the onto-child slot', () => {
     const { s, z, a, b, c } = seeded();
     s.stackNodes(a, b, { id: id('s1') });
