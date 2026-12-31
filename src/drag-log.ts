@@ -8,7 +8,7 @@ import { isPlainRecord, sameConfig, samePlacementValue } from './same-config.js'
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { captureContainerInstallation } from './store/installation.js';
-import { REPLACE_CONFIG } from './store/options.js';
+import { type ConfigWriteOptions, REPLACE_CONFIG } from './store/options.js';
 import { isResizePatch } from './store/patches.js';
 import { trace } from './trace.js';
 
@@ -900,8 +900,10 @@ function restoreDrag(
     if (log[dragConfig]) {
       const now = container.config;
       const back = restoreConfig(log[dragConfig], now);
-      if (!sameConfig(now, back))
-        store.updateContainerConfig(parentId, back, { force: true, [REPLACE_CONFIG]: true });
+      if (!sameConfig(now, back)) {
+        const options: ConfigWriteOptions = { force: true, [REPLACE_CONFIG]: true };
+        store.updateContainerConfig(parentId, back, options);
+      }
     }
     if (log[dragState] && Object.is(container.state, log[dragState].to))
       store.setContainerState(parentId, log[dragState].from, { force: true });

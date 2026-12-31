@@ -204,14 +204,15 @@ function lateResize({ store, parentId, affordanceId, log, wrote }: ResizeReport,
   if (!before) return undefined;
   const changed = resizePartsChanged(log, id);
   return () => {
+    const prior = before;
     const after = read();
     if (
-      !before ||
+      !prior ||
       !after ||
-      !RESIZE_PLACEMENT_KEYS.some((key) => !samePlacementValue(before[key], after[key]))
+      !RESIZE_PLACEMENT_KEYS.some((key) => !samePlacementValue(prior[key], after[key]))
     )
       return;
-    if (!changed(before, after)) return;
+    if (!changed(prior, after)) return;
     before = after;
     emitResizeEvent(store, parentId, affordanceId, resized ? [id] : [], resized ? [] : [id]);
   };
