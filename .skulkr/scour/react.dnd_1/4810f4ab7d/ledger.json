@@ -773,6 +773,66 @@
    "at": "2026-12-30T17:20:52.702Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 0.5472845,
+   "minutes": 3.7741833333333332,
+   "at": "2026-12-31T02:00:14.311Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 68,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/68-codex.md",
+   "costUsd": 0.5661174999999999,
+   "minutes": 3.474466666666667,
+   "at": "2026-12-31T02:03:55.871Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 69,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/69-codex.md",
+   "costUsd": 0.5112044,
+   "minutes": 3.5530666666666666,
+   "at": "2026-12-31T02:07:48.723Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 70,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/70-codex.md",
+   "costUsd": 0.54711,
+   "minutes": 2.8476833333333333,
+   "at": "2026-12-31T02:11:08.352Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 71,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/71-codex.md",
+   "costUsd": 0.5682459,
+   "minutes": 3.1703666666666668,
+   "at": "2026-12-31T02:14:30.957Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -5601,6 +5661,322 @@
      66
     ]
    }
+  },
+  {
+   "id": "D214",
+   "claim": "A pending grip press blocks text selection elsewhere in the window",
+   "where": "src/react/dnd/pointerDrag.ts:466 (trackPress)",
+   "severity": "low",
+   "scenario": "Press and hold a grip with a pen, without moving far enough to drag, then select text with a mouse elsewhere in the same window. The pen's pending press prevents the mouse's selectstart while the grip remains eligible. The selection should be independent of the grip press.",
+   "size": "function",
+   "cause": "window-wide selection suppression ignores the event origin",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67,
+    68,
+    69,
+    70
+   ],
+   "sources": {
+    "codex": [
+     67,
+     68,
+     69,
+     70
+    ]
+   },
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ]
+  },
+  {
+   "id": "D215",
+   "claim": "A non-dragging touch can lose its native drag to a pending mouse grip press",
+   "where": "src/react/dnd/pointerDrag.ts:486 (trackPress)",
+   "severity": "low",
+   "scenario": "Press an ordinary grip with the mouse while a pen or finger is already down elsewhere on a native draggable element. If that earlier pointer starts a native drag before the mouse crosses its threshold, the window handler cancels dragstart. The earlier press was never recorded because rememberOtherPress only sees presses after the grip press, so the unrelated native gesture is blocked.",
+   "size": "function",
+   "cause": "native drag suppression treats untracked pointers as the grip pointer",
+   "confidence": "likely",
+   "recurs": "D209",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "A calculated CSS gutter sends an insertion to the preceding row",
+   "where": "src/react/dnd/flowSeams.ts:198 (flowDirection)",
+   "severity": "medium",
+   "scenario": "Use a CSS flow container with two wrapped flex rows and row-gap: calc(10% + 8px). Drop in the part of the gutter nearer the first row, on the leading half of its first pane. The computed gap is a calc expression, so parsing it yields zero. The drop inserts before the first pane of the first row instead of before the next row, as it would with an equivalent pixel gap.",
+   "size": "function",
+   "cause": "mixed-unit computed lengths are parsed as plain numbers",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67,
+    68,
+    69,
+    70,
+    71
+   ],
+   "sources": {
+    "codex": [
+     67,
+     68,
+     69,
+     70,
+     71
+    ]
+   },
+   "fix": [
+    "src/react/dnd/flowSeams.ts"
+   ]
+  },
+  {
+   "id": "D217",
+   "claim": "Distributed space between placed grid columns behaves like a configured gutter",
+   "where": "src/react/dnd/flowSeams.ts:198 (flowDirection)",
+   "severity": "medium",
+   "scenario": "Use an index-drop grid with column flow, two rows per column, fixed 100px cell widths, gap: 8 and justify: 'between' across a wide viewport. Drop near the first column in the extra horizontal space, above the midpoint of its last pane. The resolver inserts before the next column instead of taking the nearer first column's seam. The placed grid passes its configured gap, but the main gutter check uses Infinity and treats every amount of distributed space as an ordinary gutter.",
+   "size": "line",
+   "cause": "configured placed gap only reaches the spanning-pane branch",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D218",
+   "claim": "A boxless flow pane is skipped when it retains an absolute position declaration",
+   "where": "src/react/dnd/flowSeams.ts:62 (flowInline)",
+   "severity": "low",
+   "scenario": "In a CSS flow container, a pane wrapper uses display: contents while keeping position: absolute from a shared class. It has one in-flow inline child. The wrapper generates no positioned box and the child participates in inline layout, but the drop resolver excludes the pane from insertion seams before inspecting its rendered children.",
+   "size": "line",
+   "cause": "position filtering runs before boxless wrapper handling",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "Replacing the pressed icon blocks a whole-pane reorder inside its own modal",
+   "where": "src/react/dnd/pointerDrag.ts:439 (trackPress)",
+   "severity": "medium",
+   "scenario": "Press an icon in a reorder: true pane inside an open modal. A pressed-state render replaces that icon before the pointer crosses the threshold. The grip path permits the replacement, but the modal watcher still uses the disconnected icon as its reference. It sees the pane's own modal as an external modal and refuses the drag. The surviving pane wrapper is still inside the original modal and should remain draggable.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "modal eligibility retains the transient pressed descendant",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
+  },
+  {
+   "id": "D220",
+   "claim": "Wrapped-flow seam lookup can take quadratic time on every hover",
+   "where": "src/react/dnd/flowSeams.ts:160 (seamInLines)",
+   "severity": "medium",
+   "scenario": "A wrapping flex container has hundreds of narrow panes per row. Move the pointer into the gap between two panes on one row, where there is no front pane and the row has many boxes under the cursor's cross coordinate. The loop calls under.includes for each pane and scans progressively farther into under for panes on that same row, so seam lookup makes quadratic comparisons during pointermove. Membership can be indexed once and overlap with all under boxes can be tested from the cross-axis extrema.",
+   "fix": [
+    "src/react/dnd/flowSeams.ts"
+   ],
+   "size": "function",
+   "cause": "repeated linear row membership and overlap queries",
+   "confidence": "sure",
+   "recurs": "D207",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "Dismissing a corner overlay can make a shadow grip falsely detect a modal",
+   "where": "src/react/dnd/pointerDrag.ts:190 (watchModals)",
+   "severity": "low",
+   "scenario": "A full-viewport shadow host contains a hold-to-drag grip. A document-level fixed notification covers one viewport corner when the grip is pressed and expires before the hold timer fires. Document hit-testing initially retargets the grip to its shadow host, so the document baseline has neither a proven grip hit nor a four-corner host. After the notification disappears, all four corners hit the host and closedModalAt reports a new modal. The hold is refused even though the grip is still interactive and no dialog opened.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "newly uniform corner hits interpreted as proof of a modal",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D222",
+   "claim": "Aligned cards on the same wrapping flex line can resolve to different lines",
+   "where": "src/react/dnd/flowSeams.ts:116 (seamInLines)",
+   "severity": "medium",
+   "scenario": "A 200px-wide flex container wraps three 100px cards into two 100px-high lines. On the first line, the 20px-high card A is aligned to the start and the 20px-high card B to the end. Hover at x=190, y=10. A is the only card that reaches that y, and B is excluded because its box has no cross-axis overlap with A. The insertion lands between A and B, although the cursor is past B's midpoint on the same flex line and should insert between B and the next line's card.",
+   "fix": [
+    "src/react/dnd/flowSeams.ts"
+   ],
+   "size": "design",
+   "cause": "item box overlap used as flex line membership",
+   "confidence": "sure",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D223",
+   "claim": "An obliquely rotated flex row can reverse the insertion side of a pane",
+   "where": "src/react/dnd/flowSeams.ts:169 (seamInLines)",
+   "severity": "medium",
+   "scenario": "Rotate a horizontal CSS flow zone by 30 degrees and point at local (55, 90) inside a 100 by 100 pane → the cursor is right of the pane's local midpoint, but its screen x is about 16px left of the screen bounding box's center, so the seam inserts before the pane instead of after it.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/flowSeams.ts"
+   ],
+   "size": "design",
+   "cause": "pane-side comparison in screen axes for oblique frames",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69,
+    70,
+    71
+   ],
+   "sources": {
+    "codex": [
+     69,
+     70,
+     71
+    ]
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "Dismissing every open popover can hide the drag ghost for the rest of a drag",
+   "where": "src/react/dnd/overlayMount.ts:310 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "While a drag is active, an app-level dismiss action calls hidePopover() on its document's open popovers → the overlay's manual popover closes too. Its toggle is ignored as an overlay event, its host remains connected, and further pointer moves cannot reopen it. The ghost should remain visible during the drag.",
+   "size": "function",
+   "cause": "the host's unexpected close is indistinguishable from a self-issued toggle",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D225",
+   "claim": "A spanning grid pane lets a drop in one gutter select a later row",
+   "where": "src/react/dnd/flowSeams.ts:121 (seamInLines)",
+   "severity": "medium",
+   "scenario": "In a three-column, three-row grid with 100px tracks and a 20px row gap, put a pane at column 1 of row 1, then a pane at column 2 spanning rows 2 and 3, a pane at column 3 of row 2, and a pane at column 1 of row 3. At y=110 in the first row gutter, the nearest next pane is the spanning pane. firstOnLine also considers the row-3 pane because it overlaps the spanning pane and has a lower x, so the result inserts before row 3 instead of before row 2.",
+   "size": "function",
+   "cause": "span treated as the cross extent of a single line",
+   "confidence": "sure",
+   "recurs": "D205",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "Placed one-column grids use horizontal midpoints to reorder a vertical list",
+   "where": "src/react/dnd/flowSeams.ts:169 (seamInLines)",
+   "severity": "medium",
+   "scenario": "With the built-in `gridStrategy` configured with `cols: 1` and ordinary row flow, drag a different pane over the top-right and bottom-left of a middle cell with stacking and splitting disabled. The top-right chooses after the cell and the bottom-left chooses before it. Moving vertically down the column should pass from before to after each cell, as it does in a one-column CSS grid.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "placed-grid flow axis ignores the occupied track count",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
+  },
+  {
+   "id": "D227",
+   "claim": "Replacing an icon in a boxless handle kills a pending drag",
+   "where": "src/react/dnd/pointerDrag.ts:121 (gripShows)",
+   "severity": "low",
+   "scenario": "Use a `DragHandle` with `display: contents` and `touchScroll={true}`, and replace its SVG icon with a different SVG when the mouse button goes down to show a pressed state. Move past the threshold. The old icon is disconnected, so the current path falls back to the grip. The grip has no box and the fallback only accepts rendered text, so the drag is refused even though a visible replacement icon still renders in the same grip.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "boxless grip fallback overlooks replacement element boxes",
+   "confidence": "sure",
+   "recurs": "D145",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "codex": [
+     71
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5834,7 +6210,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "577e99609b53083443122057a8bb3bb7f4537381",
+ "reviewAt": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
  "fixMoves": [
   {
    "run": 243,
@@ -5912,6 +6288,13 @@
    "from": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
    "to": "9cf09c266bc4c0730ea9e1b7d672617944894388",
    "changed": true
+  },
+  {
+   "run": 623,
+   "after": 66,
+   "from": "577e99609b53083443122057a8bb3bb7f4537381",
+   "to": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5975,6 +6358,12 @@
    "to": "577e99609b53083443122057a8bb3bb7f4537381",
    "kept": 0.851,
    "gained": 2
+  },
+  {
+   "after": 66,
+   "from": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "to": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+   "kept": 0.998
   }
  ],
  "spotFixes": [
@@ -6102,6 +6491,15 @@
    "after": 61,
    "from": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
    "to": "58f7d5cf1b3e54d1532a3f444ab81a24e07eb5f2",
+   "changed": false
+  },
+  {
+   "id": "D200",
+   "run": null,
+   "verdict": "fixed",
+   "after": 66,
+   "from": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "to": "71206b1d28a40f6d9846b244ac5555f037cfed21",
    "changed": false
   }
  ]
