@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Skip resize completion reports when strategy tracks return to their starting sizes.
+
 - Refresh pane order when a late open shadow root changes how its children are slotted.
 
 - Hide window controls for placed panes omitted by an overlay that marks its visible panes.

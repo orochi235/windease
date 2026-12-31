@@ -4,7 +4,7 @@ import {
   REFRESH_PLACEMENT_PATCH,
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
-import { isPlainRecord, isRecord, samePlacementValue } from './same-config.js';
+import { isPlainRecord, isRecord, sameConfig, samePlacementValue } from './same-config.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { captureContainerInstallation } from './store/installation.js';
@@ -406,6 +406,26 @@ export function logHint(
 
 export function logDragContainer(log: DragLog, store: Store, node: Node): void {
   log[dragContainer] = { id: node.id, installed: captureContainerInstallation(store, node) };
+}
+
+/** Whether the gesture left strategy-owned writes in its original container. */
+export function dragStrategyChanged(
+  store: Store,
+  parentId: NodeId | undefined,
+  log: DragLog,
+): boolean {
+  const installation = log[dragContainer]?.installed;
+  const node = parentId === undefined ? undefined : store.truth.getNode(parentId);
+  if (!node?.container || !installation?.()) return false;
+  const { config, state } = node.container;
+  const configWrite = log[dragConfig];
+  const stateWrite = log[dragState];
+  return (
+    (configWrite !== undefined && !sameConfig(config, putBack(configWrite, 'config', config))) ||
+    (stateWrite !== undefined &&
+      Object.is(state, stateWrite.to) &&
+      !sameConfig(state, stateWrite.from))
+  );
 }
 
 export function logConfig(log: DragLog, from: unknown, to: unknown): void {

@@ -14,6 +14,7 @@ import {
   dragMoveStands,
   dragPanes,
   dragResized,
+  dragStrategyChanged,
   mergeDragLog,
   releaseDragHandoffs,
   settleKeyMove,
@@ -165,7 +166,12 @@ function emitResize(
   };
   const changed = [...resized].filter(here);
   const held = [...wrote].filter((id) => !resized.has(id) && here(id));
-  if (!changed.length && !held.length && (!strategyChanged || only !== undefined)) return;
+  if (
+    !changed.length &&
+    !held.length &&
+    (!strategyChanged || only !== undefined || !dragStrategyChanged(store, parentId, log))
+  )
+    return;
   trace('layout', `seam ${affordanceId} resized [${changed}], held [${held}]`);
   store.events.emit('seam.resized', {
     affordanceId,
