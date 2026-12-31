@@ -120,7 +120,6 @@ export function observe(s: HostState, dom: DomBindings, el: Element): () => void
     holdNotices(s, () => {
       if (r) setViewport(s, { w: r.width, h: r.height });
       dom.readPointer?.();
-      readPreview?.();
     });
     payNotice(s);
   });
@@ -469,6 +468,7 @@ function sampleScroll(s: HostState, dom: DomBindings, readPreview?: () => void):
   holdNotices(s, () => {
     dom.readScroll?.();
     dom.readPointer?.();
+    readPreview?.();
   });
   payNotice(s);
 }
