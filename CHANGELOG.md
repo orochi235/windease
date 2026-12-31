@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor the configured active tab when creating a stack through a layout wrapper.
+
 - Select arriving tabs through the stack view that displays them.
 
 - Cancel deferred tab selection when a pane leaves the stack it entered.

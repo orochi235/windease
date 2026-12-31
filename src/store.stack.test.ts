@@ -7,6 +7,7 @@ import {
   InvariantViolationError,
   LockedError,
   type NodeId,
+  pageStrategy,
   Store,
 } from './index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -20,8 +21,14 @@ import { recordEvents } from './test-utils/record-events.js';
 const id = (s: string) => asNodeId(s);
 
 /** zone `z` › panels `a`, `b`, `c`. */
-function seeded(): { s: Store; z: NodeId; a: NodeId; b: NodeId; c: NodeId } {
-  const s = new Store();
+function seeded(strategies?: ConstructorParameters<typeof Store>[0]): {
+  s: Store;
+  z: NodeId;
+  a: NodeId;
+  b: NodeId;
+  c: NodeId;
+} {
+  const s = new Store(strategies);
   s.registerNode(
     createNode({ kind: 'zone', container: { strategyId: 'strip', config: {} }, id: id('z') }),
   );
@@ -589,6 +596,29 @@ describe('Store.stackNodes', () => {
     expect(cap.matching(/stack: a onto b in new s1@1/)).toHaveLength(1);
     cap.stop();
   });
+
+  it.each([
+    [stackStrategy, { activeId: id('b') }, { activeId: id('b') }],
+    [floatingStrategy(stackStrategy), { activeId: id('b') }, { activeId: id('b') }],
+    [
+      pageStrategy(stackStrategy),
+      { inner: { activeId: id('b') } },
+      { inner: { activeId: id('b') } },
+    ],
+    [
+      pageStrategy(stackStrategy),
+      { inner: { activeId: id('c') } },
+      { inner: { activeId: id('a') } },
+    ],
+  ])(
+    'uses the new stack strategy to resolve explicit selection %#',
+    (strategy, config, expected) => {
+      const { s, a, b } = seeded({ strategies: { stack: strategy as never } });
+      const wrapper = id('wrapper');
+      s.stackNodes(a, b, { id: wrapper, config });
+      expect(s.getNode(wrapper)?.container?.config).toMatchObject(expected);
+    },
+  );
 
   it('passes its config through to the new container', () => {
     const { s, a, b } = seeded();

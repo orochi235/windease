@@ -183,8 +183,7 @@ export function stackNodes(
     [FILL_NEW_WRAPPER]: opts.id,
     [STACK_ARRIVAL]: false,
   };
-  const { activeId, ...config } = opts.config ?? {};
-  const selected = activeId === sourceId || activeId === ontoId;
+  const config = opts.config ?? {};
 
   store.transact(() => {
     const slot = captureSlot(c, ontoId, opts.id);
@@ -197,10 +196,19 @@ export function stackNodes(
       container: {
         strategyId: STACK_STRATEGY_ID,
         autoUnsplit: true,
-        config: selected ? { ...config, activeId } : config,
+        config,
       },
     });
-    const docks = opts[APPLY_DOCK_METADATA] === undefined && docksInNewStack(store, t, wrapper);
+    const drawnBy = strategyNamed(store, STACK_STRATEGY_ID, parentId);
+    const stack = effectiveStack(store.truth, wrapper, config, drawnBy);
+    const activeId = (stack?.options ?? config).activeId;
+    const selected = activeId === sourceId || activeId === ontoId;
+    if (!selected && activeId !== undefined && wrapper.container) {
+      wrapper.container.config = stack
+        ? mergeConfigRecord(stack.outer, stack.patch({ activeId: undefined }))
+        : mergeConfigRecord(config, { activeId: undefined });
+    }
+    const docks = opts[APPLY_DOCK_METADATA] === undefined && docksInNewStack(store, t, stack);
     const dock = prepareWrapDock(store, docks ? [sourceId, ontoId] : [ontoId], opts.id, false);
     const activateWrapper = registerVisibleWrapper(c, wrapper);
     const keepsSelection = captureArrivalSelection(c, opts.id);
@@ -222,9 +230,11 @@ export function stackNodes(
 }
 
 /** Whether `wrapper`, about to stack the source, takes it as a tab rather than a window. */
-function docksInNewStack(store: Store, t: WrapTargets, wrapper: Node): boolean {
-  const drawnBy = strategyNamed(store, STACK_STRATEGY_ID, t.parentId);
-  const stack = effectiveStack(store.truth, wrapper, wrapper.container?.config, drawnBy);
+function docksInNewStack(
+  store: Store,
+  t: WrapTargets,
+  stack: ReturnType<typeof effectiveStack>,
+): boolean {
   if (!stack?.filtersTabs) return true;
   const from = containerStrategy(store, requireNode(coreOf(store), t.sourceParentId));
   return dockingInto(store, t.source.id, from, stack) !== undefined;
