@@ -929,6 +929,31 @@ describe('warp uses the geometry that is drawn', () => {
     );
   });
 
+  it.each([tilt({ tilt: 1 }), swell({ gain: 2 })])('projects a frozen reveal with its sticky pane under $name', (pass) => {
+    const input = {
+      items: [
+        { id: 'a', placement: { size: { w: 100, h: 100 } }, hints: { aspect: 1 } },
+        { id: 'c', placement: { size: { w: 200, h: 200 }, sticky: true }, hints: { aspect: 1 } },
+      ],
+      hidden: [{ id: 'b', before: 1 }],
+      container: { w: 250, h: 400 },
+      options: { crossAlign: 'start', gap: 0, resizeMode: 'neighbor', overshoot: 'hide', overflowMode: 'scroll' },
+      pointer: { x: 200, y: 100 },
+      state: undefined,
+    };
+    const flat = stripStrategy.layout(input);
+    const shown = warp(stripStrategy, [pass]).layout(input);
+    const from = flat.placements.get('c')!;
+    const to = shown.placements.get('c')!;
+    const original = flat.affordances.find(({ reveal }) => reveal)!;
+    const reveal = shown.affordances.find(({ reveal }) => reveal)!;
+    const relativeX = (original.rect.x - from.x) * to.w / from.w;
+    expect(reveal.rect.x).toBeCloseTo(to.x + relativeX);
+    expect(reveal.rect.y).toBeCloseTo(to.y + (original.rect.y - from.y) * to.h / from.h);
+    expect(reveal.rect.h).toBeCloseTo(original.rect.h * to.h / from.h);
+    expect(reveal.sticky?.x).toBeCloseTo(shown.sticky!.get('c')!.x! + relativeX);
+  });
+
   it('keeps a tilted reveal handle beside the seam that opens its slot', () => {
     const result = warp(stripStrategy, [tilt({ tilt: 2 })]).layout({
       items: ['a', 'c'].map((id) => ({

@@ -208,6 +208,7 @@ export function stickTo(
           continue;
         reveal.rect = { ...hit, z: STICKY_Z };
         reveal.sticky = { [axis]: at + hit[axis] - rect[axis] };
+        (reveal as RevealAffordance)[REVEAL_ANCHOR] = it.id;
       }
     }
     // A negative gap wider than the pane must not stack the next one back

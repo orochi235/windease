@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep warped reveal handles attached to the sticky pane that carries them.
+
 - Keep dormant zoom from activating when a hidden strip pane or tab is replaced.
 
 - Clarify how custom warp passes project rectangle channels.
