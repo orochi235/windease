@@ -131,6 +131,39 @@ describe('previewLayout', () => {
     expect(preview.get(b)).toEqual(after);
   }
 
+  it('hides a reveal handle whose direction changes in the trial', () => {
+    const { store, z, a, p } = sideBySide();
+    const strategy: AnyLayoutStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input as Parameters<typeof stripStrategy.layout>[0]);
+        return {
+          ...result,
+          affordances: [
+            {
+              id: 'reveal',
+              kind: 'resize-x',
+              childId: a,
+              rect: { x: 0, y: 0, w: 10, h: 10, z: 0 },
+              reveal: {
+                id: a,
+                threshold: 24,
+                direction: input.items.some(({ id }) => id === p) ? -1 : 1,
+              },
+            },
+          ],
+        };
+      },
+    };
+    const host = new ContainerHost(store, z, new Map([['strip', strategy]]));
+    host.setViewport(viewport);
+    expect(host.layout().affordances[0]?.reveal?.direction).toBe(1);
+    host.setPreview({ insertId: p, cursor: { x: 1, y: 1 } });
+    expect(host.layout().isPreview).toBe(true);
+    expect(host.layout().affordances).toEqual([]);
+    host.destroy();
+  });
+
   it('does not read preview affordance bounds until the renderer does', () => {
     const { store, z, a, p } = sideBySide();
     const bounds = vi.fn(() => ({

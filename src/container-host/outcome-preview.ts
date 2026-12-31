@@ -713,7 +713,8 @@ function sameHandleTargets(a: Affordance, b: Affordance | undefined): boolean {
     sameIds(a.resizeParticipants, b.resizeParticipants) === true &&
     a.bury?.atMin === b.bury?.atMin &&
     a.bury?.atMax === b.bury?.atMax &&
-    a.reveal?.id === b.reveal?.id
+    a.reveal?.id === b.reveal?.id &&
+    a.reveal?.direction === b.reveal?.direction
   );
 }
 

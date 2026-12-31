@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Suppress drop-preview reveal handles when they require a different drag direction from the live handle.
+
 - Restore the measurement element’s original style attribute presence when releasing a natural-size binding.
 
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.
