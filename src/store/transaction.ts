@@ -6,7 +6,15 @@ import {
 } from '../errors.js';
 import type { EventEmission } from '../events.js';
 import type { Node, NodeId } from '../node.js';
-import { RESPONSE_LIMIT } from '../response-limit.js';
+import {
+  beginResponseDelivery,
+  endResponseDelivery,
+  noteResponse,
+  RESPONSE_LIMIT,
+  RESPONSE_VOLUME_LIMIT,
+  responseVolumeExceeded,
+  withResponseBudget,
+} from '../response-limit.js';
 import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import { trace } from '../trace.js';
@@ -260,6 +268,7 @@ export function transact<T>(c: StoreCore, fn: SynchronousCallback<T>, label?: st
 
 function commit(c: StoreCore, tx: Transaction): void {
   if (!tx.touched && tx.queue.length === 0 && !tx.pair && !tx.flush && !tx.reset) return;
+  noteResponse();
   if (!c.delivery && !tx.flush && !tx.reset && c.publisher.passthrough && c.emitter.unheard(tx)) {
     if (tx.touched) c.publisher.schedule();
     return;
@@ -313,6 +322,7 @@ function queue(
   run: () => void,
   dropped: (() => void) | undefined,
 ): void {
+  noteResponse();
   const { current } = session;
   session.queue.push({
     name,
@@ -337,6 +347,10 @@ export function afterCommit(
 
 /** Run `fn` with every event it emits held, then deliver them in order. */
 export function holdDelivery(c: StoreCore, fn: (session: DeliverySession) => void): void {
+  withResponseBudget(() => holdDeliveryInBudget(c, fn));
+}
+
+function holdDeliveryInBudget(c: StoreCore, fn: (session: DeliverySession) => void): void {
   if (c.delivery) {
     fn(c.delivery);
     return;
@@ -368,9 +382,11 @@ function deliver(c: StoreCore, session: DeliverySession): InvariantViolationErro
   for (;;) {
     const next = session.queue[session.at];
     if (next) {
-      if (next.responses > RESPONSE_LIMIT) return abandonLoop(c, session, next);
+      if (next.responses > RESPONSE_LIMIT || responseVolumeExceeded())
+        return abandonLoop(c, session, next);
       session.at += 1;
       session.current = next;
+      const previous = beginResponseDelivery();
       try {
         next.run();
       } catch (error) {
@@ -378,9 +394,15 @@ function deliver(c: StoreCore, session: DeliverySession): InvariantViolationErro
         if (!(error instanceof InvariantViolationError)) throw error;
         abandon(c, session);
         return error;
+      } finally {
+        endResponseDelivery(previous);
       }
-    } else if (session.pair) closePair(c, session);
-    else return undefined;
+      if (responseVolumeExceeded()) return abandonLoop(c, session, next);
+    } else if (session.pair) {
+      closePair(c, session);
+      if (responseVolumeExceeded() && session.current)
+        return abandonLoop(c, session, session.current);
+    } else return undefined;
   }
 }
 
@@ -391,7 +413,12 @@ function closePair(c: StoreCore, session: DeliverySession): void {
   // It answers whatever came last, so a listener that keeps reopening the pair is a loop too.
   const name = 'transaction.end';
   session.current = { name, run: nothing, responses: session.current?.responses ?? 0 };
-  c.emitter.deliver(name, { ...pair });
+  const previous = beginResponseDelivery();
+  try {
+    c.emitter.deliver(name, { ...pair });
+  } finally {
+    endResponseDelivery(previous);
+  }
 }
 
 /** Drop what is queued unheard. What committed stands. */
@@ -419,10 +446,11 @@ function abandonLoop(
     .map(({ name }) => name)
     .concat(next.name);
   abandon(c, session);
-  trace('store', `event loop: stopped after ${RESPONSE_LIMIT} responses`, events);
+  const limit = responseVolumeExceeded() ? RESPONSE_VOLUME_LIMIT : RESPONSE_LIMIT;
+  trace('store', `event loop: stopped after ${limit} responses`, events);
   return new InvariantViolationError(
     'event-loop',
-    `listeners kept answering each other past ${RESPONSE_LIMIT} changes: … → ${events.join(' → ')}`,
+    `listeners kept answering each other past ${limit} changes: … → ${events.join(' → ')}`,
     { events },
   );
 }
@@ -438,13 +466,26 @@ export function notifyAfterDelivery(
     c.delivery.notify = notify;
     return;
   }
+  withResponseBudget(() => deliverNotification(c, notify, responses, deliveryError));
+}
+
+function deliverNotification(
+  c: StoreCore,
+  notify: () => void,
+  responses: number,
+  deliveryError: InvariantViolationError | undefined,
+): void {
   const parent = notifications.get(c);
   const chain = parent ?? { depth: 0, responses: 0 };
   const previousResponses = chain.responses;
   chain.responses =
     Math.max(responses, parent ? previousResponses : c.scheduledPublicationResponses) + 1;
   if (deliveryError) chain.error ??= deliveryError;
-  if (chain.depth >= NOTIFICATION_LIMIT || chain.responses > RESPONSE_LIMIT) {
+  if (
+    chain.depth >= NOTIFICATION_LIMIT ||
+    chain.responses > RESPONSE_LIMIT ||
+    responseVolumeExceeded()
+  ) {
     chain.error ??= new InvariantViolationError(
       'event-loop',
       'listeners kept answering each other through publication',
@@ -459,7 +500,21 @@ export function notifyAfterDelivery(
   if (!parent) notifications.set(c, chain);
   chain.depth++;
   try {
-    if (!chain.error) withLocksEnforced(notify, undefined, undefined);
+    if (!chain.error) {
+      const previous = beginResponseDelivery();
+      try {
+        withLocksEnforced(notify, undefined, undefined);
+      } finally {
+        endResponseDelivery(previous);
+      }
+      if (responseVolumeExceeded()) {
+        chain.error ??= new InvariantViolationError(
+          'event-loop',
+          'listeners kept answering each other through publication',
+          {},
+        );
+      }
+    }
     if (!parent && chain.owed) {
       chain.stopped = true;
       chain.responses = 0;

@@ -1,6 +1,14 @@
 import { InvariantViolationError } from './errors.js';
 import type { NodeId } from './node.js';
-import { RESPONSE_LIMIT } from './response-limit.js';
+import {
+  beginResponseDelivery,
+  endResponseDelivery,
+  noteResponse,
+  RESPONSE_LIMIT,
+  RESPONSE_VOLUME_LIMIT,
+  responseVolumeExceeded,
+  withResponseBudget,
+} from './response-limit.js';
 import { trace } from './trace.js';
 
 function catchRejection(result: unknown, report: (error: unknown) => void): void {
@@ -50,10 +58,11 @@ interface Transition<S extends string, E extends string> {
 
 /** Subscribers kept answering each other: what was accepted stands, and the rest goes unheard. */
 function loopError<S extends string, E extends string>({ prev, next }: Transition<S, E>) {
-  trace('store', `machine loop: stopped after ${RESPONSE_LIMIT} responses at ${prev} → ${next}`);
+  const limit = responseVolumeExceeded() ? RESPONSE_VOLUME_LIMIT : RESPONSE_LIMIT;
+  trace('store', `machine loop: stopped after ${limit} responses at ${prev} → ${next}`);
   return new InvariantViolationError(
     'event-loop',
-    `machine subscribers kept answering each other past ${RESPONSE_LIMIT} changes: … → ${prev} → ${next}`,
+    `machine subscribers kept answering each other past ${limit} changes: … → ${prev} → ${next}`,
     { prev, next },
   );
 }
@@ -197,6 +206,7 @@ export class Machine<S extends string, E extends string = string> {
   }
 
   private accept(next: S, event: E): Transition<S, E> {
+    noteResponse();
     const prev = this.#state;
     this.#state = next;
     const identity = {};
@@ -288,6 +298,10 @@ export class Machine<S extends string, E extends string = string> {
    * that changes hands during a delivery still waits its turn.
    */
   private deliver(transition: Transition<S, E>, before: () => void): void {
+    withResponseBudget(() => this.deliverInBudget(transition, before));
+  }
+
+  private deliverInBudget(transition: Transition<S, E>, before: () => void): void {
     const parent = responseChain;
     const chain = parent ?? { respondingTo: undefined };
     if (chain.error) return;
@@ -310,12 +324,18 @@ export class Machine<S extends string, E extends string = string> {
     try {
       for (const transition of this.pending) {
         if (chain.error) return;
-        if (transition.responses > RESPONSE_LIMIT) {
+        if (transition.responses > RESPONSE_LIMIT || responseVolumeExceeded()) {
           chain.error = loopError(transition);
           return;
         }
         chain.respondingTo = transition.responses;
-        this.tell(transition);
+        const answered = beginResponseDelivery();
+        try {
+          this.tell(transition);
+          if (responseVolumeExceeded()) chain.error = loopError(transition);
+        } finally {
+          endResponseDelivery(answered);
+        }
       }
     } finally {
       chain.respondingTo = previous;
@@ -338,12 +358,18 @@ export class Machine<S extends string, E extends string = string> {
     this.entering = transition;
     try {
       for (let i = 0; this.entering && !chain.error; i++) {
-        if (this.entering.responses > RESPONSE_LIMIT) {
+        if (this.entering.responses > RESPONSE_LIMIT || responseVolumeExceeded()) {
           chain.error = loopError(this.entering);
           return;
         }
         chain.respondingTo = this.entering.responses;
-        this.enter(this.entering);
+        const answered = beginResponseDelivery();
+        try {
+          this.enter(this.entering);
+          if (responseVolumeExceeded()) chain.error = loopError(this.entering);
+        } finally {
+          endResponseDelivery(answered);
+        }
         this.entering = this.entries[i];
       }
     } finally {
