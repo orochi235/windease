@@ -170,7 +170,9 @@ export function placementShortfall<Item extends LayoutItem>(
       start = Math.min(start, rect[a]);
       end = Math.max(end, rect[a] + rect[key]);
     }
-    const needed = Math.max(end - start, available + (overflow?.[key] ?? 0));
+    start = Math.min(start, -(overflow?.[a === 'x' ? 'left' : 'top'] ?? 0));
+    end = Math.max(end, available + (overflow?.[key] ?? 0));
+    const needed = end - start;
     if (needed > available + EPSILON) return { axis: a, needed, available };
   }
   return null;
