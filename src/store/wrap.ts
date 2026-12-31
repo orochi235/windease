@@ -489,13 +489,19 @@ function moveIntoWrapper(
     [RELEASE_INHERITED_PIN]: true,
   };
   const move = (id: NodeId, at?: number) => {
-    const arrival = clearExtents?.includes(id)
-      ? {
-          ...options,
-          arrivalPlacement: Object.fromEntries(SPLIT_CLEARS.map((key) => [key, undefined])),
-        }
-      : options;
-    store.moveNode(id, wrapperId, at, arrival);
+    let arrivalPlacement: Record<string, undefined> | undefined;
+    if (clearExtents?.includes(id))
+      arrivalPlacement = Object.fromEntries(SPLIT_CLEARS.map((key) => [key, undefined]));
+    if (id === ontoId && store.truth.getPlacement(id).minMain !== undefined) {
+      arrivalPlacement ??= {};
+      arrivalPlacement.minMain = undefined;
+    }
+    store.moveNode(
+      id,
+      wrapperId,
+      at,
+      arrivalPlacement ? { ...options, arrivalPlacement } : options,
+    );
   };
   const sourceFirst = edge === 'start' || sourceInsideTarget;
   const first = sourceFirst ? source : onto;

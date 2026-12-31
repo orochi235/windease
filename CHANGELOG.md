@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve Golden Layout split-slot minimums when closing tabs promotes a pane into another strip.
+
 - Preserve the paint order of overlapping panes and slots in flattened split previews.
 
 - Preserve withheld tabs, page membership, and channel owners when flattening drop previews.
