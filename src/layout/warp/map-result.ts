@@ -142,6 +142,7 @@ const warpedSeam = {
   reach: (_reach, _a, to) => to.reach,
   slice: kept,
   edge: kept,
+  resizePlan: kept,
   cursor: kept,
   bounds: kept,
   ends: kept,

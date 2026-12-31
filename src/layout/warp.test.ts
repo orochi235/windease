@@ -21,6 +21,7 @@ import { checkStrategyConfig } from './config-check.js';
 import { desktopStrategy } from './desktop/index.js';
 import { desktopResizeAnchor } from './desktop/resize-edge.js';
 import { ZOOM_RECORD_KEY } from './desktop-controls.js';
+import { carryAffordance, carryRect, outward } from './frame-fields.js';
 import { floatingStrategy } from './floating.js';
 import { GRID_CELLS } from './geometry-hooks.js';
 import { gridStrategy } from './grid/index.js';
@@ -3528,6 +3529,84 @@ describe('warp inverts the motion of an affordance', () => {
       : after.x + after.w / 2;
     expect(Math.abs(afterX + (edgeGrabOffset?.x ?? 0) - point.x)).toBeLessThan(1);
     if (edge !== 'e') expect(Math.abs(after.y + after.h / 2 - point.y)).toBeLessThan(1);
+  });
+
+  it.each([
+    { edge: 'ne', lock: true, passes: [swell({ axis: 'y', gain: 2 })], dx: 10, dy: -30, free: 'x', hints: {} },
+    { edge: 'sw', lock: true, passes: [swell({ gain: 2 })], dx: -30, dy: 10, free: 'y', hints: {} },
+    { edge: 'se', lock: false, passes: [swell({ gain: 1, lift: 40, reach: 100 })], dx: -80, dy: 10, free: 'y', hints: { minSize: { w: 80, h: 1 } } },
+    { edge: 'se', lock: false, passes: [tilt({ tilt: 1 })], dx: 0, dy: 50, free: 'x', hints: { maxSize: { w: 400, h: 120 } } },
+    { edge: 'se', lock: false, passes: [swell({ gain: 2 }), tilt({ tilt: 1 })], dx: 10, dy: 80, free: 'x', hints: { maxSize: { w: 400, h: 120 } } },
+    { edge: 'se', lock: false, passes: [tilt({ tilt: 1 }), swell({ gain: 2 })], dx: 10, dy: 80, free: 'x', hints: { maxSize: { w: 400, h: 120 } } },
+  ] as const)('keeps the free $free edge at the pointer after limiting a $edge corner ($passes.0.name)', ({ edge, lock, passes, dx, dy, free, hints }) => {
+    const store = new Store();
+    const parentId = asNodeId('desktop');
+    const id = asNodeId('window');
+    const desktop = desktopStrategy();
+    const strategy = warp(desktop, passes);
+    const options = { resizable: true, clamp: true };
+    const container = { w: 400, h: 400 };
+    const pointer = { x: 50, y: 200 };
+    store.registerNode(createNode({ id: parentId, container: { strategyId: 'desktop', config: options } }));
+    store.registerNode(createNode({
+      id, parentId, hints, lock: { move: lock },
+      placement: { x: 0, y: 100, size: { w: 100, h: 100 } },
+    }));
+    store.showNode(id);
+    const input = () => {
+      const items = [nodeToLayoutItem(store.truth.getNode(id)!)];
+      return { items, container, options, pointer, state: desktop.initialState(items, options) };
+    };
+    const before = strategy.layout(input());
+    const affordance = before.affordances.find(({ id }) => id === `desktop:resize:${edge}:window`)!;
+    const anchor = desktopResizeAnchor(edge, affordance.rect, before.placements.get(id));
+    const point = { x: anchor.x + dx, y: anchor.y + dy };
+    dispatchStrategyAffordance(strategy, {
+      ...input(), store, parentId, affordance,
+      event: {
+        kind: 'drag', affordanceId: affordance.id, layoutPointer: pointer,
+        payload: { point, dx, dy, edgeGrabOffset: { x: 0, y: 0 } },
+      },
+    });
+    const after = strategy.layout(input());
+    const handle = after.affordances.find(({ id }) => id === affordance.id)!;
+    expect(desktopResizeAnchor(edge, handle.rect, after.placements.get(id))[free]).toBeCloseTo(point[free]);
+    const stored = nodeToLayoutItem(store.truth.getNode(id)!).placement?.size;
+    if ('minSize' in hints && hints.minSize) expect(stored?.w).toBe(hints.minSize.w);
+    if ('maxSize' in hints && hints.maxSize) expect(stored?.h).toBe(hints.maxSize.h);
+  });
+
+  it('settles a mirrored corner against the displayed resize limits', () => {
+    const desktop = desktopStrategy();
+    const container = { w: 400, h: 400 };
+    const options = { resizable: true };
+    const items = [{
+      id: 'window', placement: { x: 0, y: 100, size: { w: 100, h: 100 } },
+      hints: { maxSize: { w: 400, h: 120 } },
+    }];
+    const input = { items, options, container, state: desktop.initialState(items, options) };
+    const flat = desktop.layout(input);
+    const id = 'desktop:resize:se:window';
+    const frame = outward({ inner: container, flipX: true });
+    const original = carryAffordance(flat.affordances.find((a) => a.id === id)!, frame);
+    const mirrored = carryRect(flat.placements.get('window')!, frame);
+    const pass = tilt({ tilt: 1 });
+    const show = (pane: Rect) =>
+      pass.apply({ ...resultOf({ window: pane }), affordances: [original] }, input);
+    const shown = show(mirrored);
+    const pane = shown.placements.get('window')!;
+    const handle = shown.affordances[0]!;
+    expect(handle.hitEdge).toBe('sw');
+    const anchor = desktopResizeAnchor('sw', handle.rect, pane);
+    const point = { x: anchor.x, y: anchor.y + 50 };
+    const { payload } = invertEvent([pass], {
+      kind: 'drag', affordanceId: id, payload: { point, dx: 0, dy: 50, edgeGrabOffset: { x: 0, y: 0 } },
+    }, input, { original, frames: [original.rect, handle.rect], panes: [mirrored, pane] }, handle);
+    const dx = payload.dx!;
+    const dy = payload.dy!;
+    expect(dy).toBeCloseTo(20);
+    const settled = show({ ...mirrored, x: mirrored.x + dx, w: mirrored.w - dx, h: mirrored.h + dy });
+    expect(settled.placements.get('window')!.x).toBeCloseTo(point.x);
   });
 
   it.each(['corner resize', 'title drag'] as const)(

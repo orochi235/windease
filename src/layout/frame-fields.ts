@@ -11,6 +11,7 @@ import type {
 } from '../layout-types.js';
 import type { LayoutPoint } from '../space.js';
 import { mapChannelRects } from './channel-rects.js';
+import { DESKTOP_RESIZE_PLAN, type DesktopResizeAffordance, type ResizeAxis } from './desktop/resize.js';
 import { desktopResizeEdge } from './desktop/resize-edge.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
 import { REVEAL_ANCHOR, type RevealAffordance } from './strip/handles.js';
@@ -50,10 +51,11 @@ export const AFFORDANCE_FIELDS = {
   buryTravel: 'reach',
   reveal: 'direction',
   [REVEAL_ANCHOR]: 'free',
+  [DESKTOP_RESIZE_PLAN]: 'resizePlan',
   [GRID_SEAM_BANDS]: 'bands',
   [GRID_SEAM_NEIGHBORS]: 'free',
 } as const satisfies Table<
-  GridSeam & RevealAffordance,
+  GridSeam & RevealAffordance & DesktopResizeAffordance,
   | 'rect'
   | 'slice'
   | 'edge'
@@ -64,6 +66,7 @@ export const AFFORDANCE_FIELDS = {
   | 'reach'
   | 'direction'
   | 'bands'
+  | 'resizePlan'
 >;
 
 const FLAT_PLACEMENT = Symbol('flatPlacement');
@@ -335,6 +338,19 @@ const affordanceHandlers = {
     slice && reverses(a, frame)
       ? { index: slice.count - 1 - slice.index, count: slice.count }
       : slice,
+  resizePlan(plan: DesktopResizeAffordance[typeof DESKTOP_RESIZE_PLAN], _a, frame) {
+    if (!plan) return undefined;
+    const carry = (range: ResizeAxis | undefined, axis: AxisFrame): ResizeAxis | undefined => {
+      if (!range) return undefined;
+      return {
+        side: axis.flip ? MIRRORED_EDGE[range.side] : range.side,
+        now: along(axis, range.now),
+        min: along(axis, axis.flip ? range.max : range.min),
+        max: along(axis, axis.flip ? range.min : range.max),
+      };
+    };
+    return { x: carry(plan.x, frame.x), y: carry(plan.y, frame.y) };
+  },
   edge(hitEdge: string | undefined, a, { x, y }) {
     // An edge the id encodes is stated only where the frame shows another.
     const encoded = desktopResizeEdge(a.id);

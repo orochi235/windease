@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the free edge of a warped desktop corner at the pointer when the other edge reaches a resize limit.
+
 - Report unavailable strip seam travel when a resize-locked placement controller would refuse a required hold.
 
 - Preserve drawn spacing and stable track order when warping frozen panes.

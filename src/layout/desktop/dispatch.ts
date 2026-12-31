@@ -30,7 +30,7 @@ import {
 } from './config.js';
 import { type desktopGeometry, dragAxes } from './layout.js';
 import { clampWindow, placeWindows } from './place.js';
-import { EDGES, type Edge, edgeRange, resizeEdges, sidesOf } from './resize.js';
+import { applyResizeAxis, EDGES, type Edge, limitResize, resizeEdges, resizePlan } from './resize.js';
 import { desktopResizeAnchor } from './resize-edge.js';
 
 type Dispatch = NonNullable<LayoutStrategy['dispatchAffordance']>;
@@ -200,7 +200,7 @@ function gripDelta(label: string, { event, affordance }: DispatchContext, band?:
   return { dx: settle(point.x - x, delta.dx), dy: settle(point.y - y, delta.dy) };
 }
 
-/** Moves one or two sides of a window within {@link edgeRange}, writing
+/** Moves one or two sides of a window within its resize plan, writing
  *  `placement.size` and, for the left and top sides, `x` / `y`. */
 function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
   const { event, store, container } = ctx;
@@ -224,29 +224,10 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
     point && edgeGrabOffset && anchor
       ? { dx: point.x - anchor.x - edgeGrabOffset.x, dy: point.y - anchor.y - edgeGrabOffset.y }
       : gripDelta(`desktop: ${id} resize`, ctx);
-  const sides = sidesOf(edge);
+  const plan = resizePlan(edge, rect, item, container, cfg, moveLocked);
   const next = { ...rect };
-  for (const side of [sides.x, sides.y]) {
-    if (!side) continue;
-    if (moveLocked && (side === 'w' || side === 'n')) {
-      trace('layout', `desktop: ${id} ${side} side refused (lock.move)`);
-      continue;
-    }
-    const horizontal = side === 'w' || side === 'e';
-    const raw = horizontal ? delta.dx : delta.dy;
-    if (raw === 0) continue;
-    const r = edgeRange(side, rect, item, container, cfg, moveLocked);
-    const to = Math.max(r.min, Math.min(r.max, r.now + raw));
-    if (side === 'e') next.w = to - rect.x;
-    else if (side === 's') next.h = to - rect.y;
-    else if (side === 'w') {
-      next.x = to;
-      next.w = rect.x + rect.w - to;
-    } else {
-      next.y = to;
-      next.h = rect.y + rect.h - to;
-    }
-  }
+  applyResizeAxis(next, plan.x, limitResize(plan.x, delta.dx));
+  applyResizeAxis(next, plan.y, limitResize(plan.y, delta.dy));
   if (next.w === rect.w && next.h === rect.h) return;
   const placement = placementOf(item);
   const size = zoomOf(placement) ? { w: rect.w, h: rect.h } : { ...placement.size };
