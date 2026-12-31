@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { StrictMode, useState } from 'react';
+import { StrictMode, useEffect, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { PaneStrip, type PaneStripProps, type StripPane } from './PaneStrip.js';
 
@@ -122,6 +122,25 @@ describe('PaneStrip', () => {
     expect(
       [...container.querySelectorAll('[tabindex]')].map((el) => el.getAttribute('role')),
     ).toEqual(['separator', 'separator']);
+  });
+
+  it('lets what a pane shows as it comes back take focus as it mounts', async () => {
+    function Focused() {
+      const ref = useRef<HTMLButtonElement>(null);
+      useEffect(() => ref.current?.focus(), []);
+      return (
+        <button type="button" ref={ref}>
+          go
+        </button>
+      );
+    }
+    const at = (open: boolean) =>
+      PANES.map((p) =>
+        p.id === 'files' ? { ...p, hidden: !open, content: open ? <Focused /> : null } : p,
+      );
+    const { update, getByText } = await show({ panes: at(false) });
+    await update({ panes: at(true) });
+    expect(document.activeElement).toBe(getByText('go'));
   });
 
   it('fills the strip with the fill pane alone', async () => {

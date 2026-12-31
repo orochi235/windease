@@ -95,6 +95,21 @@ interface PaneProps {
   onExtent: (extent: number | undefined) => void;
 }
 
+/**
+ * What a pane draws now: its content, except that a pane shown again draws what it last drew until the strip has placed
+ * it. Its box has no display before that, and an element mounting into it could not take focus.
+ */
+function useContentOncePlaced(content: ReactNode, hidden: boolean, placed: boolean): ReactNode {
+  const wasHidden = useRef(hidden);
+  const last = useRef(content);
+  const drawn = !hidden && wasHidden.current && !placed ? last.current : content;
+  useLayoutEffect(() => {
+    if (hidden || placed) wasHidden.current = hidden;
+    last.current = drawn;
+  });
+  return drawn;
+}
+
 function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneProps) {
   const { title, min = 0, max, fill = false, folded = false, hidden = false } = pane;
   // Held steady between renders, since the panel reconciles each new object into the store.
@@ -117,6 +132,8 @@ function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneP
     };
   }, [folded, max, min, side]);
   const extent = useLayoutForSelf(id)?.[side];
+  const unmeasured = useLayoutContext().placements.size === 0;
+  const content = useContentOncePlaced(pane.content, hidden, extent !== undefined || unmeasured);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `onExtent` is new each render and only records.
   useLayoutEffect(() => onExtent(extent), [extent]);
   return (
@@ -134,7 +151,7 @@ function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneP
       className={pane.className ? `windease-strip-pane ${pane.className}` : 'windease-strip-pane'}
       onPlacementChange={(next) => onProposal(proposedSize(next, side))}
     >
-      {pane.content}
+      {content}
     </Panel>
   );
 }
