@@ -55,9 +55,7 @@ function makeStore(locked: boolean): Store {
     s.showNode(id);
   }
   const docked = asNodeId('echo');
-  s.registerNode(
-    createNode({ kind: 'panel', id: docked, parentId: DST, meta: { title: 'Echo' } }),
-  );
+  s.registerNode(createNode({ kind: 'panel', id: docked, parentId: DST, meta: { title: 'Echo' } }));
   s.showNode(docked);
   if (locked) s.setLock(asNodeId('charlie'), { move: true });
   return s;
@@ -295,10 +293,11 @@ export const OneBatchVersusALoop: Story = () => {
         </p>
         <p>
           Both buttons take the picked panes in tree order: Src panes before Dock panes. The loop
-          inserts each pane at 0, reversing the run. The batch resolves one insertion point and keeps
-          the run in order. With the starting selection, that puts <code>charlie bravo alpha</code>{' '}
-          at the front of Dock in the loop and <code>alpha bravo charlie</code> in the batch. Pick
-          Echo too and it joins the run, first in the loop result and last in the batch result.
+          inserts each pane at 0, reversing the run. The batch resolves one insertion point and
+          keeps the run in order. With the starting selection, that puts{' '}
+          <code>charlie bravo alpha</code> at the front of Dock in the loop and{' '}
+          <code>alpha bravo charlie</code> in the batch. Pick Echo too and it joins the run, first
+          in the loop result and last in the batch result.
         </p>
         <p>
           Pick all four Src panes to see when Src dissolves. The loop settles after each move. When

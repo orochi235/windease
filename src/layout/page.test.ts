@@ -557,7 +557,13 @@ describe('pageStrategy — drops under assigned', () => {
   });
 
   it.each(['top', 'bottom'])('refuses flowed drops on a %s page bar', (barSide) => {
-    const options = { ...GRID, mode: 'flowed', bar: 20, barSide, drop: { cell: true, fit: 'refuse' } };
+    const options = {
+      ...GRID,
+      mode: 'flowed',
+      bar: 20,
+      barSide,
+      drop: { cell: true, fit: 'refuse' },
+    };
     const input = { items: [win('new')], container, options };
     const barY = barSide === 'top' ? 10 : 90;
     expect(s.cellAt?.({ ...input, point: { x: 90, y: barY } })).toBeUndefined();
