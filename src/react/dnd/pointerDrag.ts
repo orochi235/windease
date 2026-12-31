@@ -149,7 +149,12 @@ function renderedGripContent(holder: Element): boolean {
  * no attribute says so. The grip was interactive when pressed, so any such modal that does not
  * hold the grip is over it.
  */
-function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefined) {
+function watchModals(
+  grip: Element,
+  at: ClientPoint,
+  pressed: Element | undefined,
+  fallback: Element,
+) {
   const doc = grip.ownerDocument;
   const view = doc.defaultView;
   const viewport = () => ({
@@ -178,7 +183,8 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
     }
     return roots;
   };
-  const pressBox = grip.getBoundingClientRect();
+  let pressBox = grip.getBoundingClientRect();
+  const fallbackBox = fallback === grip ? pressBox : fallback.getBoundingClientRect();
   const pressedBox = pressed?.getBoundingClientRect();
   const baseline = new Map<Document | ShadowRoot, { host?: Element; proven: boolean }>();
   const initial = viewport();
@@ -229,6 +235,10 @@ function watchModals(grip: Element, at: ClientPoint, pressed: Element | undefine
     observer?.observe(modal, { attributeFilter: ['open'], attributeOldValue: true });
   return {
     blocks() {
+      if (!grip.isConnected) {
+        grip = fallback;
+        pressBox = fallbackBox;
+      }
       if (observer) forgetReopened(observer.takeRecords());
       const roots = rootsAroundGrip();
       const shadows = new Map<Element, ShadowRoot>();
@@ -439,7 +449,7 @@ export function trackPress(
   // What the press began on, or the grip once that has been replaced.
   const pressed = () => (target && 'isConnected' in target && !target.isConnected ? grip : target);
   const modalGrip = options?.modalGrip ?? grip;
-  const underModal = modalGrip && watchModals(modalGrip, start, start.path?.[0]);
+  const underModal = modalGrip && watchModals(modalGrip, start, start.path?.[0], grip ?? modalGrip);
   const eligible = () => options?.canBegin?.() !== false && !underModal?.blocks();
   const nativeDragRoot = grip?.getRootNode();
   const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;

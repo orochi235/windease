@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep whole-pane reordering available inside a modal when its pressed icon is replaced.
+
 - Preserve unsqueezed pixel sizes when resizing two sized panes beside a fill pane.
 
 - Keep a pending drag eligible when a boxless handle replaces its pressed icon.
