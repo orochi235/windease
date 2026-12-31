@@ -2400,7 +2400,7 @@ it('leaves navigation keys to an editor with an application data-node', async ()
   expect(document.activeElement).toBe(editor);
   expect(policy).not.toHaveBeenCalled();
   fireEvent.keyDown(editor, { key: 'F6' });
-  expect(store.truth.focusedId).toBe('a');
+  expect(policy).toHaveBeenCalledWith(expect.objectContaining({ from: 'b', intent: 'cycleNext' }));
 });
 
 it('finds pane wrappers after adoption into another document', () => {
