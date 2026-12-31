@@ -214,7 +214,7 @@ export function stackNodes(
     const keepsSelection = captureArrivalSelection(c, opts.id);
     if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);
     slot.transfer();
-    const promoted = moveIntoWrapper(c, t, wrapper, 'end', {
+    const { replacement: promoted } = moveIntoWrapper(c, t, wrapper, 'end', {
       ...fill,
       [APPLY_DOCK_METADATA]: (id) => {
         opts[APPLY_DOCK_METADATA]?.(id);
@@ -391,7 +391,7 @@ export function splitInto(
     applyStrictFloor(store, sourceId, opts.strict);
     applyStrictFloor(store, ontoId, strict);
     slot.transfer();
-    const promoted = moveIntoWrapper(c, t, wrapper, opts.edge, {
+    const { replacement: promoted, destination } = moveIntoWrapper(c, t, wrapper, opts.edge, {
       ...fill,
       [APPLY_DOCK_METADATA]: dock.applyMetadata,
     });
@@ -403,7 +403,11 @@ export function splitInto(
         [APPLY_DOCK_METADATA]: sourceWrapper.applyMetadata,
       };
       store.moveNode(sourceId, sourceWrapper.id, undefined, sourceFill);
-      assertWrapIntact(c, t, wrapper, sourceGroup);
+      assertWrapIntact(c, t, wrapper, destination, [
+        [t.onto, wrapper.id],
+        [sourceGroup!, wrapper.id],
+        [t.source, sourceWrapper.id],
+      ]);
     }
     dock.release();
     slot.restore(promoted);
@@ -435,7 +439,7 @@ function moveIntoWrapper(
   wrapper: Node,
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
-): ReturnType<typeof projectDeparture>['replacement'] {
+) {
   const { source, onto, sourceParentId, parentId } = targets;
   const { id: sourceId } = source;
   const { id: ontoId } = onto;
@@ -467,44 +471,57 @@ function moveIntoWrapper(
   const second = sourceFirst ? onto : source;
   const firstParent = sourceFirst ? sourceParentId : parentId;
   const secondParent = sourceFirst ? parentId : sourceParentId;
-  if (
-    !isStillIn(c, first, firstParent) ||
-    !isStillIn(c, second, secondParent) ||
-    !isSameRecord(c, wrapperId, wrapper.lifecycle)
-  ) {
-    throw wrapTargetMoved(targets, wrapperId);
-  }
-  // Auto-unsplit can lift the second pane as the first departs. Hooks may
-  // leave it in its validated parent or let that projected promotion happen.
-  const { replacement: promotion } = departureNodes(store.truth, first.id, wrapperId);
-  const promotedParent =
-    promotion?.survivor.lifecycle === second.lifecycle && !keepSource.has(promotion.group.id)
-      ? promotion.grandparent.id
-      : secondParent;
+  let destination = targets.parent;
+  assertWrapIntact(c, targets, wrapper, destination, [
+    [first, firstParent],
+    [second, secondParent],
+  ]);
+  const promotionFor = (id: NodeId) => {
+    const { replacement } = departureNodes(store.truth, id, wrapperId);
+    return replacement && !keepSource.has(replacement.group.id) ? replacement : undefined;
+  };
+  const wrapperDestination = (promotion: ReturnType<typeof promotionFor>) =>
+    promotion?.survivor.lifecycle === wrapper.lifecycle &&
+    promotion.group.lifecycle === destination.lifecycle &&
+    !c.nodes.has(destination.id)
+      ? promotion.grandparent
+      : destination;
+  const promotion = promotionFor(first.id);
   move(first.id);
-  if (
-    !isStillIn(c, first, wrapperId) ||
-    (!isStillIn(c, second, secondParent) && !isStillIn(c, second, promotedParent)) ||
-    !isSameRecord(c, wrapperId, wrapper.lifecycle)
-  ) {
-    throw wrapTargetMoved(targets, wrapperId);
-  }
+  destination = wrapperDestination(promotion);
+  const secondParents =
+    promotion?.survivor.lifecycle === second.lifecycle
+      ? [secondParent, promotion.grandparent.id]
+      : [secondParent];
+  assertWrapIntact(c, targets, wrapper, destination, [
+    [first, wrapperId],
+    [second, ...secondParents],
+  ]);
+
+  const lastPromotion = promotionFor(second.id);
   move(second.id, sourceFirst && edge === 'end' ? 0 : undefined);
-  assertWrapIntact(c, targets, wrapper);
-  return replacement;
+  destination = wrapperDestination(lastPromotion);
+  assertWrapIntact(c, targets, wrapper, destination, [
+    [first, wrapperId],
+    [second, wrapperId],
+  ]);
+  return { replacement, destination };
 }
 
 function assertWrapIntact(
   c: StoreCore,
   targets: WrapTargets,
   wrapper: RecordRef,
-  sourceGroup?: RecordRef,
+  destination: RecordRef,
+  panes: readonly [RecordRef, ...NodeId[]][],
 ): void {
+  const remains = ([record, ...parents]: [RecordRef, ...NodeId[]]) =>
+    record.lifecycle.state !== 'destroyed' && parents.some((id) => isStillIn(c, record, id));
   if (
-    !isSameRecord(c, wrapper.id, wrapper.lifecycle) ||
-    !isStillIn(c, targets.onto, wrapper.id) ||
-    !isStillIn(c, targets.source, sourceGroup?.id ?? wrapper.id) ||
-    (sourceGroup && !isStillIn(c, sourceGroup, wrapper.id))
+    !isSameRecord(c, destination.id, destination.lifecycle) ||
+    destination.lifecycle.state === 'destroyed' ||
+    !remains([wrapper, destination.id]) ||
+    !panes.every(remains)
   ) {
     throw wrapTargetMoved(targets, wrapper.id);
   }

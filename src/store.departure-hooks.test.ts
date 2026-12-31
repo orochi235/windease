@@ -15,6 +15,7 @@ import {
   DEFER_PARENT_COALESCENCE,
   DESTROY_BEFORE_REHOME,
 } from './store/options.js';
+import { SPLIT_SOURCE_WRAPPER } from './store/wrap.js';
 import { floatNode } from './tear.js';
 import { recordEvents } from './test-utils/record-events.js';
 
@@ -433,12 +434,18 @@ describe('a batch whose departure hook puts a later pane back', () => {
 });
 
 describe('a wrap invalidated by a departure hook', () => {
+  const newCases = (['start', 'end', 'stack', 'wrapped'] as const).flatMap((kind) =>
+    (['move-wrapper', 'destroy-source', 'destroy-target', 'destroy-wrapper'] as const).map(
+      (change) => [kind, change] as const,
+    ),
+  );
   it.each([
     ['start', 'move-target'],
     ['end', 'move-target'],
     ['end', 'replace-target'],
     ['stack', 'move-target'],
     ['end', 'move-source'],
+    ...newCases,
   ] as const)('rolls back %s when a hook can %s', (kind, change) => {
     const store = new Store();
     for (const row of ['from', 'onto', 'elsewhere']) box(store, row);
@@ -448,6 +455,10 @@ describe('a wrap invalidated by a departure hook', () => {
       if (change === 'replace-target') {
         store.unregisterNode(id('target'));
         pane(store, 'target', 'elsewhere');
+      } else if (change.startsWith('destroy-')) {
+        store.truth.getNode(id(change.slice(8)))?.lifecycle.send('destroy');
+      } else if (change === 'move-wrapper') {
+        store.moveNode(id('wrapper'), id('elsewhere'));
       } else {
         store.moveNode(id(change === 'move-source' ? 'source' : 'target'), id('elsewhere'));
         store.setLock(id('elsewhere'), { dragOut: true });
@@ -457,9 +468,27 @@ describe('a wrap invalidated by a departure hook', () => {
     const wrap = () =>
       kind === 'stack'
         ? store.stackNodes(id('source'), id('target'), { id: id('wrapper') })
-        : store.splitInto(id('source'), id('target'), { id: id('wrapper'), axis: 'x', edge: kind });
+        : store.splitInto(id('source'), id('target'), {
+            id: id('wrapper'),
+            axis: 'x',
+            edge: kind === 'wrapped' ? 'start' : kind,
+            [SPLIT_SOURCE_WRAPPER]:
+              kind === 'wrapped'
+                ? { id: id('source-group'), strategyId: 'strip', hints: {} }
+                : undefined,
+          });
     expect(wrap).toThrow(expect.objectContaining({ code: 'wrap-target-moved' }));
     expect(serialize(store)).toEqual(before);
+  });
+  it('allows auto-unsplit to promote the filled wrapper into its grandparent', () => {
+    const store = new Store();
+    box(store, 'root');
+    box(store, 'onto', 'root', { autoUnsplit: true });
+    pane(store, 'source', 'onto');
+    pane(store, 'target', 'onto');
+    store.splitInto(id('source'), id('target'), { id: id('wrapper'), axis: 'x', edge: 'start' });
+    expect(childrenOf(store, 'root')).toEqual(['wrapper']);
+    expect(childrenOf(store, 'wrapper')).toEqual(['source', 'target']);
   });
 });
 

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Roll back a wrap if a departure hook destroys a participant or relocates the wrapper.
+
 - Raise panes against the siblings drawn in each view that admits them.
 
 - Honor the configured active tab when creating a stack through a layout wrapper.
