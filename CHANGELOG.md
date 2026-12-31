@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve the outgoing container record when recording strategy-change events.
+
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
 
 - Keep the drawn corner of an aligned flex or grid item in place when zooming out.

@@ -11,6 +11,7 @@ import {
 } from './index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
+import { beforeStrategyChange } from './store/events.js';
 import { type BindingRehomeOptions, DEFER_PARENT_COALESCENCE } from './store/options.js';
 import { recordEvents } from './test-utils/record-events.js';
 
@@ -1849,6 +1850,11 @@ describe('Store structural observers', () => {
       { id: root.id, from: 'strip', to: 'grid' },
       { id: root.id, from: 'grid', to: 'stack' },
     ]);
+    expect(
+      events
+        .of('container.strategyChanged')
+        .map((event) => beforeStrategyChange(event)?.container?.strategyId),
+    ).toEqual(['strip', 'grid']);
   });
 
   it('reports promotion before a pending observer removes the new container', () => {
