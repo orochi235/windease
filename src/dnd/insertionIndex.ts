@@ -100,30 +100,37 @@ export function axisFromRects(
   const crossExtent = across === 'x' ? 'w' : 'h';
   const length = extent === 'w' ? 'width' : 'height';
   const crossLength = crossExtent === 'w' ? 'width' : 'height';
-  for (let i = 1; i < rects.length; i++) {
-    const a = rects[i - 1]?.rect;
-    const b = rects[i]?.rect;
-    if (!a || !b) continue;
-    const am = a[extent] ?? a[length] ?? 0;
+  let first: AxisRect | undefined;
+  let second: AxisRect | undefined;
+  let previous: AxisRect | undefined;
+  for (const { rect: b } of rects) {
     const bm = b[extent] ?? b[length] ?? 0;
-    const ac = a[crossExtent] ?? a[crossLength] ?? 0;
     const bc = b[crossExtent] ?? b[crossLength] ?? 0;
-    if (am <= 0 || bm <= 0 || ac <= 0 || bc <= 0) continue;
+    if (bm <= 0 || bc <= 0) continue;
+    const a = previous;
+    previous = b;
+    if (!a) {
+      first = b;
+      continue;
+    }
+    second ??= b;
+    const am = a[extent] ?? a[length] ?? 0;
+    const ac = a[crossExtent] ?? a[crossLength] ?? 0;
     const crossOverlap = Math.min(a[across] + ac, b[across] + bc) - Math.max(a[across], b[across]);
     if (crossOverlap <= 0) continue;
     const inlineOverlap = Math.min(a[inline] + am, b[inline] + bm) - Math.max(a[inline], b[inline]);
     if (inlineOverlap <= 0 || inlineOverlap / Math.min(am, bm) < crossOverlap / Math.min(ac, bc))
       return inline;
   }
-  const a = rects[0]?.rect;
-  const b = rects[1]?.rect;
+  if (blockFlow) return across;
+  const a = second ? first : rects[0]?.rect;
+  const b = second ?? rects[1]?.rect;
   if (!a || !b) return 'y';
   const aw = a.w ?? a.width ?? 0;
   const ah = a.h ?? a.height ?? 0;
   const bw = b.w ?? b.width ?? 0;
   const bh = b.h ?? b.height ?? 0;
   if (aw > 0 && ah > 0 && bw > 0 && bh > 0) {
-    if (blockFlow) return across;
     const overlapX = Math.max(a.x, b.x) < Math.min(a.x + aw, b.x + bw);
     const overlapY = Math.max(a.y, b.y) < Math.min(a.y + ah, b.y + bh);
     if (overlapX !== overlapY) return overlapY ? 'x' : 'y';

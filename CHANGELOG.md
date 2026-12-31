@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep flow insertion seams on the measured axis when some panes are collapsed.
+
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.
 
 - Preserve panes moved into a dissolving split group by departure hooks.
