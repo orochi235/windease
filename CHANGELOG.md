@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore the measurement element’s original style attribute presence when releasing a natural-size binding.
+
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.
 
 - Keep mounted React panes connected through snapshot restores that temporarily omit them, and bound restore ownership checks.

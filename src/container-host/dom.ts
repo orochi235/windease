@@ -213,6 +213,7 @@ export function observeNatural(
   if (!owns()) return () => {};
   if (chrome) {
     const style = chrome !== el ? (el as HTMLElement).style : undefined;
+    const hadStyle = style !== undefined && el.hasAttribute('style');
     const prior =
       style &&
       [CHROME_WIDTH, CHROME_HEIGHT].map((name) => ({
@@ -249,6 +250,7 @@ export function observeNatural(
           if (value) style.setProperty(name, value, priority);
           else style.removeProperty(name);
         }
+        if (!hadStyle && style.length === 0) el.removeAttribute('style');
       }
     };
   }

@@ -348,6 +348,51 @@ describe('ContainerHost content sizing', () => {
     }
   });
 
+  it.each([false, true])(
+    'restores style attribute presence after observing chrome (%s)',
+    (authored) => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      const h = host(build());
+      let present = authored;
+      const properties = new Map<string, string>();
+      const content = {
+        hasAttribute: () => present,
+        removeAttribute: () => {
+          present = false;
+        },
+        style: {
+          get length() {
+            return properties.size;
+          },
+          getPropertyValue: (name: string) => properties.get(name) ?? '',
+          getPropertyPriority: () => '',
+          setProperty: (name: string, value: string) => {
+            present = true;
+            properties.set(name, value);
+          },
+          removeProperty: (name: string) => properties.delete(name),
+        },
+      } as unknown as Element;
+      const chrome = { ownerDocument: { defaultView: null } } as unknown as Element;
+      try {
+        const release = h.observeNatural(P1, content, chrome);
+        expect(present).toBe(true);
+        release();
+        expect(present).toBe(authored);
+      } finally {
+        h.destroy();
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   it('accounts for responsive chrome padding reported only by its content box', () => {
     const callbacks: ResizeObserverCallback[] = [];
     vi.stubGlobal(
@@ -366,6 +411,7 @@ describe('ContainerHost content sizing', () => {
     try {
       const properties = new Map([['--windease-chrome-width', ['3px', 'important']]]);
       const content = {
+        hasAttribute: () => true,
         style: {
           getPropertyValue: (name: string) => properties.get(name)?.[0] ?? '',
           getPropertyPriority: (name: string) => properties.get(name)?.[1] ?? '',
