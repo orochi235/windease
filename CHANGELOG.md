@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve unsqueezed pixel sizes when resizing two sized panes beside a fill pane.
+
 - Keep a pending drag eligible when a boxless handle replaces its pressed icon.
 
 - Include in-flow children of boxless panes with a positioning declaration in drop seams.

@@ -1,6 +1,6 @@
 import type { LayoutItem } from '../../layout-types.js';
 import { fitsWithin, PACK_EPSILON } from '../pack.js';
-import { clampExplicitSizes } from '../resize.js';
+import { allocateExplicitSizes } from '../resize.js';
 import type { StripConfig } from './config.js';
 import {
   collapseOf,
@@ -23,7 +23,18 @@ export function mainSizes(
   usableMain: number,
   hinted?: boolean,
 ): number[] {
-  const { sizes, requests } = resolveRow(placedItems, cfg, axis, usableMain, hinted);
+  return resolvedMainRow(placedItems, cfg, axis, usableMain, hinted).sizes;
+}
+
+export function resolvedMainRow(
+  placedItems: LayoutItem[],
+  cfg: StripConfig,
+  axis: 'x' | 'y',
+  usableMain: number,
+  hinted?: boolean,
+) {
+  const row = resolveRow(placedItems, cfg, axis, usableMain, hinted);
+  const { sizes, requests } = row;
   const first = placedItems[0];
   // An oversized first pane is shown at the viewport edge in clamp mode.
   // That edge takes precedence over the normal content floor and the step.
@@ -35,10 +46,12 @@ export function mainSizes(
     collapseOf(first) === undefined &&
     !fitsWithin(intrinsicAxis(first, axis, cfg, true), usableMain)
   ) {
-    return [Math.max(0, usableMain)];
+    row.sizes = [Math.max(0, usableMain)];
+    return row;
   }
   const step = stepOf(cfg);
-  return step === undefined ? sizes : stepped(placedItems, sizes, axis, step, requests);
+  if (step !== undefined) row.sizes = stepped(placedItems, sizes, axis, step, requests);
+  return row;
 }
 
 /** `mainSizes`, plus the extent the pixel-sized panes leave, which is what a
@@ -76,13 +89,18 @@ export function resolveRow(
     max: effectiveMaxAxis(item, axis),
     fill: fillsRow(item),
   }));
-  const clamp = clampExplicitSizes({ available: budget, items: requests });
+  const clamp = allocateExplicitSizes({ available: budget, items: requests });
   const sizes = placedItems.map((it) => clamp.get(it.id) ?? 0);
   const pixels = requests.reduce(
     (sum, it, i) => sum + (it.explicit !== undefined ? (sizes[i] ?? 0) : 0),
     0,
   );
-  return { sizes, shareSpace: Math.max(0, budget - pixels), requests };
+  return {
+    sizes,
+    shareSpace: Math.max(0, budget - pixels),
+    requests,
+    explicitScale: clamp.explicitScale,
+  };
 }
 
 /** Pixel request used by the row, including policy defaults and hints. */

@@ -56,7 +56,14 @@ export interface ClampInput {
  *     is paid for by its siblings rather than overflowing a row that fits.
  */
 export function clampExplicitSizes(input: ClampInput): Map<string, number> {
-  const out = new Map<string, number>();
+  return allocateExplicitSizes(input);
+}
+
+export function allocateExplicitSizes(
+  input: ClampInput,
+): Map<string, number> & { explicitScale: number } {
+  const out = new Map<string, number>() as Map<string, number> & { explicitScale: number };
+  out.explicitScale = 1;
   if (input.items.length === 0) return out;
 
   const items = withAverageFloor(input.items);
@@ -78,7 +85,7 @@ export function clampExplicitSizes(input: ClampInput): Map<string, number> {
   const explicitBudget = Math.max(0, input.available - unconstrainedMinSum - sharedMinSum);
   // An item capped by a max below its min floors at that cap, preserving the
   // min-then-max resolution above.
-  scaleInto(
+  out.explicitScale = scaleInto(
     explicits,
     requested,
     (it) => Math.min(it.min, requested.get(it.id) ?? 0),
@@ -158,7 +165,7 @@ function scaleInto(
   floorOf: (it: ClampItem) => number,
   budget: number,
   out: Map<string, number>,
-): void {
+): number {
   let pool = [...items];
   let frozenSum = 0;
   while (pool.length > 0) {
@@ -169,13 +176,14 @@ function scaleInto(
     const violator = pool.find((it) => (requested.get(it.id) ?? 0) * scale < floorOf(it));
     if (!violator) {
       for (const it of pool) out.set(it.id, (requested.get(it.id) ?? 0) * scale);
-      return;
+      return scale;
     }
     const floor = floorOf(violator);
     out.set(violator.id, floor);
     frozenSum += floor;
     pool = pool.filter((it) => it.id !== violator.id);
   }
+  return 1;
 }
 
 /** An unconstrained item's floor: its min, unless a max sits under it. */

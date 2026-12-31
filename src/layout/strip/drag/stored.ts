@@ -14,7 +14,7 @@ import {
   shareAxis,
   withShare,
 } from '../extent.js';
-import { intrinsicAxis, mainSizes, overAsks, resolveRow } from '../row.js';
+import { intrinsicAxis, mainSizes, overAsks, resolvedMainRow, resolveRow } from '../row.js';
 
 /** What a drag stores for one pane: a pixel size, or a share of the row. */
 type Stored = { size: number } | { share: number };
@@ -70,28 +70,16 @@ function unsqueezed(
   usableMain: number,
 ): ReadonlyMap<string, Stored> | undefined {
   if (!items.some(fillsRow)) return undefined;
-  const now = mainSizes(items, cfg, axis, usableMain);
+  const { sizes: now, explicitScale: scale } = resolvedMainRow(items, cfg, axis, usableMain);
+  if (!(scale > 0 && scale < 1)) return undefined;
   const moves = (id: string, index: number) =>
     writes.has(id) && Math.abs(writes.get(id)! - now[index]!) > 1e-6;
-  let scale: number | undefined;
-  let held = false;
-  for (const [i, item] of items.entries()) {
-    const asked = explicitAxis(item, axis);
-    if (moves(item.id, i)) {
-      if (!fillsRow(item) && asked === undefined) return undefined;
-      continue;
-    }
-    if (!writes.has(item.id)) continue;
-    held = true;
-    // A pane resting on its floor says nothing about the scale the others are drawn at.
-    if (asked === undefined || asked <= 0 || now[i]! <= effectiveMinAxis(item, axis)) continue;
-    scale ??= now[i]! / Math.min(asked, effectiveMaxAxis(item, axis) ?? Infinity);
-  }
-  if (!held || scale === undefined || !(scale > 0 && scale < 1)) return undefined;
   const out = new Map<string, Stored>();
-  for (const [i, item] of items.entries())
-    if (!fillsRow(item) && moves(item.id, i))
-      out.set(item.id, { size: writes.get(item.id)! / scale });
+  for (const [i, item] of items.entries()) {
+    if (fillsRow(item) || !moves(item.id, i)) continue;
+    if (explicitAxis(item, axis) === undefined) return undefined;
+    out.set(item.id, { size: writes.get(item.id)! / scale });
+  }
   const after = mainSizes(applyStored(items, out, axis), cfg, axis, usableMain);
   return after.every((size, i) => Math.abs(size - (writes.get(items[i]!.id) ?? now[i]!)) <= 1e-6)
     ? out
