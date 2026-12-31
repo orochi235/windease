@@ -135,3 +135,15 @@ it.each([false, true])(
     expect(probe([pane('corner', 0, 100), collapsed], 110)?.before).toBe('corner');
   },
 );
+
+it.each([false, true])(
+  'anchors a frozen gutter to the frontmost tied edge (quarter turn %s)',
+  (quarter) => {
+    const { pane, probe } = track(quarter);
+    const corner = pane('corner', 0, 100, 2);
+    const covered = pane('covered', 0, 100 + 1e-8, 1);
+    const next = pane('next', 110, 100);
+    expect(probe([corner, covered, next], 105)?.before).toBe('corner');
+    expect(probe([covered, corner, next], 105)?.before).toBe('corner');
+  },
+);

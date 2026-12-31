@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the visible corner pane to probe frozen gutters when a scrolled heading ends at the same edge.
+
 - Keep collapsed frozen panes from claiming grid drop probes.
 
 - Hide the insertion marker when the destination’s landing hook hides the arriving pane.
