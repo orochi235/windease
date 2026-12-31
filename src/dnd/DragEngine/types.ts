@@ -87,6 +87,7 @@ export interface TargetClip {
   /** The pane whose movement carries the clipping box: the target itself, or one
    *  that holds it. None for a box no pane holds, such as the page. */
   readonly within: NodeId | undefined;
+  readonly withinView?: DropTarget | undefined;
 }
 
 /**
@@ -107,6 +108,8 @@ export interface DropTarget {
   /** @internal The pane slot carrying this registration’s bounds. Null means
    *  independent geometry. Undefined uses the target’s logical slot. */
   geometryCarrier?(): NodeId | null | undefined;
+  /** @internal The individual registration of the requested container that holds this view. */
+  containingView?(container: NodeId): DropTarget | undefined;
   /** The unclipped layout frame on screen. Defaults to bounds. */
   frame?(): ScreenRectInput | null;
   /** @internal What cuts `frame` down to `bounds`, for a target a preview has moved:
@@ -157,6 +160,8 @@ export interface DropTarget {
     /** @internal The pane whose movement carries the scrolling box, if any does.
      *  Defaults to the target. */
     within?(): NodeId | undefined;
+    /** @internal The registration of the pane’s parent that holds the scroller. */
+    withinView?(pane: NodeId): DropTarget | undefined;
     /** Return false when the scroller cannot move any farther. */
     by(dx: number, dy: number): boolean | void;
     /** Discard subpixel travel when the pointer leaves this scroller’s edge. */

@@ -333,3 +333,45 @@ it.each([false, true])('counts visibility of a same-ID replacement (shown %s)', 
     host.destroy();
   }
 });
+
+it.each([
+  [0, false],
+  [undefined, false],
+  [0, true],
+] as const)(
+  'reports a seam only for an arrival that stays visible (seam %s, shown %s)',
+  (asked, shown) => {
+    const store = build();
+    store.unpin(asNodeId('head'));
+    const source = asNodeId('p');
+    const strategy: LayoutStrategy<unknown, string, unknown> = {
+      ...anything,
+      land: ({ state, store: landing }) => {
+        landing.hideNode(source);
+        if (shown) landing.showNode(source);
+        return state;
+      },
+    };
+    const host = new ContainerHost(store, Z2, new Map([['anything', strategy]]));
+    try {
+      const engine = new DragEngine(store);
+      engine.addDropTarget(Z2, {
+        bounds: () => SQUARE,
+        getDropIntent: () => (asked === undefined ? undefined : { kind: 'insert', index: asked }),
+      });
+      engine.tryBegin(source);
+      engine.updateHoverByPoint(50, 50);
+      const hover = engine.state()?.hover;
+      expect(hover?.accepted).toBe(true);
+      expect(hover?.insertIndex).toBe(shown ? asked : undefined);
+      expect(hover?.intent?.kind).toBe(shown ? 'insert' : undefined);
+      expect(hover?.insertOrder).toBeUndefined();
+      engine.drop();
+      expect(store.truth.getNode(source)?.lifecycle.state).toBe(shown ? 'visible' : 'hidden');
+      const order = store.truth.getNode(Z2)?.container?.childOrder;
+      expect(asked === undefined ? order?.at(-1) : order?.[asked]).toBe(source);
+    } finally {
+      host.destroy();
+    }
+  },
+);

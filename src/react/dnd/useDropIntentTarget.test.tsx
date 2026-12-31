@@ -2969,17 +2969,24 @@ it('resamples a changed scroller and edge-scroll margin under a stationary point
 });
 
 it.each([
+  {
+    name: 'the gutter after a corner covering a heading',
+    x: 105,
+    floating: false,
+    covered: true,
+    at: { x: 105, y: 20 },
+  },
   { name: 'the gutter after a frozen heading', x: 105, floating: false, at: { x: 105, y: 20 } },
   { name: 'a frozen heading', x: 50, floating: false, at: { x: 50, y: 20 } },
   { name: 'past the last heading', x: 250, floating: false, at: { x: 250, y: 140 } },
   { name: 'a pane floating over a heading', x: 50, floating: true, at: { x: 50, y: 140 } },
-])('probes the cell under $name of a scrolled grid', async ({ x, floating, at }) => {
+])('probes the cell under $name of a scrolled grid', async ({ x, floating, at, covered }) => {
   const store = storeWithNodes();
   store.setStrategy(Z, 'grid');
   store.updateContainerConfig(Z, { gap: 10 });
   let controller!: DragController;
   const cellAt = vi.fn(() => ({ col: 0, row: 0 }));
-  if (floating) {
+  if (floating || covered) {
     store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
     store.showNode(THIRD);
   }
@@ -2997,13 +3004,19 @@ it.each([
           strategyId="grid"
           readBaseLayout={() => ({
             placements: new Map([
-              [HEADER, { x: 0, y: 0, w: 100, h: 40, z: 2 }],
+              [HEADER, { x: 0, y: 0, w: 100, h: 40, z: covered ? 3 : 2 }],
               [BODY, { x: 110, y: 0, w: 100, h: 40, z: 2 }],
-              [THIRD, { x: 30, y: 130, w: 60, h: 60, z: 10 }],
+              [
+                THIRD,
+                covered
+                  ? { x: 220, y: 0, w: 100, h: 40, z: 2 }
+                  : { x: 30, y: 130, w: 60, h: 60, z: 10 },
+              ],
             ]),
             sticky: new Map([
-              [HEADER, { y: 0 }],
+              [HEADER, covered ? { x: 0, y: 0 } : { y: 0 }],
               [BODY, { y: 0 }],
+              ...(covered ? ([[THIRD, { y: 0 }]] as const) : []),
             ]),
             affordances: [],
             unplaced: [],
@@ -3020,6 +3033,10 @@ it.each([
   bounds(getByTestId('inner'), 0, 300, 200);
   bounds(getByTestId('target'), -120, 300, 600);
   getByTestId('inner').scrollTop = 120;
+  if (covered) {
+    getByTestId('inner').scrollLeft = 110;
+    getByTestId('target').getBoundingClientRect = () => new DOMRect(-110, -120, 300, 600);
+  }
   act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
   await sample(controller, x, 20);
   expect(cellAt).toHaveBeenLastCalledWith(at, SOURCE);

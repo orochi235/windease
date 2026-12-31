@@ -80,6 +80,20 @@ section below.
 
 - Notify shadow observers once per attachment when subscribing replaces a live drag.
 
+- Keep nested drop hit-testing, clipping, and auto-scroll attached to the pane’s own rendering when its parent also has a portal view.
+
+- A headless drop registration that replaces bounds supplies its own scroll, depth, and drawn tear geometry. Same-view DOM policy registrations preserve drawn tear sizes.
+
+- Use the visible corner pane to probe frozen gutters when a scrolled heading ends at the same edge.
+
+- Keep collapsed frozen panes from claiming grid drop probes.
+
+- Hide the insertion marker when the destination’s landing hook hides the arriving pane.
+
+- Preview the order produced by landing hooks when docking into the pane’s own stack.
+
+- Keep flow insertion seams on the measured axis when some panes are collapsed.
+
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.
 
 - Preserve panes moved into a dissolving split group by departure hooks.

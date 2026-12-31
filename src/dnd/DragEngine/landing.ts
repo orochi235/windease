@@ -5,6 +5,7 @@ import { trace } from '../../trace.js';
 import { isStoreOrderCommit } from '../controlledOrder.js';
 import { orderIndexOfSeam } from '../seamIndex.js';
 import { acceptTrialOf } from './accept/trial.js';
+import { dockingFromFor } from './tree.js';
 import type { DropCandidate, DropWorld } from './types.js';
 
 /**
@@ -32,22 +33,27 @@ export function landingPreviewFor(
     container?.allowsPinning && store.truth.getPinnedIndex(id) !== null;
   const published = store.published.getNode(targetId)?.container?.childOrder;
   const synchronized = published === order;
-  // Same-parent reorders run no arrival hooks, so without a pin, or a host commit
-  // that writes an order of its own, the drop lands where it was asked to.
+  // A synchronized local reorder can keep its requested seam when no pin,
+  // host order commit or docking arrival can change it.
   const commit = world.orderControls.get(targetId);
   if (
     local &&
     synchronized &&
     !(commit && isStoreOrderCommit(commit)) &&
     !pinned(dragging) &&
-    !order.some(pinned)
+    !order.some(pinned) &&
+    !dockingFromFor(world, dragging, targetId)
   )
     return drop;
   const outcome = landingOutcome(world, dragging, drop);
   if (!outcome) return drop;
   const { reader: landing, touched } = outcome;
   const insertOrder = landing.getNode(targetId)?.container?.childOrder;
-  if (!insertOrder || landing.getNode(dragging)?.membership?.parentId !== targetId) {
+  if (
+    !insertOrder ||
+    landing.getNode(dragging)?.membership?.parentId !== targetId ||
+    shownByDrop(store, landing, dragging) === false
+  ) {
     const { insertIndex: _index, insertOrder: _order, intent: _intent, ...withoutSeam } = drop;
     return withoutSeam;
   }

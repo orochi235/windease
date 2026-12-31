@@ -2226,3 +2226,57 @@ function makeFakeElement(x: number, y: number, w: number, h: number): Element {
     parentElement: null,
   } as unknown as Element;
 }
+
+it('keeps nested drop targets with the moving view even when their parent has a portal', () => {
+  const store = buildStore();
+  const outer = asNodeId('z2');
+  const middle = asNodeId('middle');
+  const originalChild = asNodeId('original-child');
+  const portalChild = asNodeId('portal-child');
+  for (const [id, parentId] of [
+    [middle, outer],
+    [originalChild, middle],
+    [portalChild, middle],
+  ] as const) {
+    store.registerNode(
+      createNode({ id, parentId, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(id);
+  }
+  store.showNode(outer);
+  const document = {
+    defaultView: { getComputedStyle: () => ({ position: 'static', overflow: 'visible' }) },
+  };
+  const view = (y: number, parentElement: Element | null = null) =>
+    Object.assign(makeFakeElement(0, y, 100, 50), { parentElement, ownerDocument: document });
+  const outerView = view(0);
+  const originalView = view(100, outerView);
+  const portalView = view(300);
+  const controller = new DragController(store);
+  controller.registerDropTarget(outer, outerView, {
+    childPoints:
+      () =>
+      (_, { x, y }) =>
+        onScreen({ x, y: y + 100 }),
+  });
+  controller.registerDropTarget(middle, originalView, {
+    childPoints:
+      () =>
+      (_, { x, y }) =>
+        onScreen({ x, y: y + 30 }),
+  });
+  const removePortal = controller.registerDropTarget(middle, portalView);
+  controller.registerDropTarget(originalChild, view(130, originalView));
+  controller.registerDropTarget(portalChild, view(300, portalView));
+  const dropAt = (y: number) => {
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 50, y });
+    const parent = store.truth.getParent(asNodeId('p'))?.id;
+    store.moveNode(asNodeId('p'), asNodeId('z1'));
+    return parent;
+  };
+  expect(dropAt(20)).toBe(originalChild);
+  expect(dropAt(320)).toBe(portalChild);
+  removePortal();
+  expect(dropAt(20)).toBe(originalChild);
+});
