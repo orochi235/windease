@@ -34,6 +34,7 @@ import {
   shownChildren,
   strictContext,
   strictLimits,
+  strictNatural,
   strictPane,
   strictStripLayout,
   stripFloor,
@@ -153,7 +154,9 @@ function columnsPlacementShortfall(
   const shown = shownChildren(store, outerId);
   const retained = shown.filter((child) => !columnIds.includes(child.id)).map(pane);
   const groups = columnIds.map((columnId) =>
-    layoutItem(store.truth, store.truth.getNode(columnId)!, strictContext(store, outerId)),
+    layoutItem(store.truth, store.truth.getNode(columnId)!, strictContext(store, outerId), {
+      readNatural: strictNatural(strict),
+    }),
   );
   const columns = columnIds.map((columnId) => shownChildren(store, columnId).map(pane));
   const byId = new Map([...retained, ...groups].map((item) => [item.id, item]));

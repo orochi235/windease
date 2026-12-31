@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the supplied measurements when allocating columns in a strict two-axis split.
+
 - Keep focus geometry scoped to its renderer and reuse alternate measurements when another view withdraws.
 
 - Refresh coordinates and focus eligibility after positioning and query containers resize or panes move between slots.
