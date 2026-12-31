@@ -5,7 +5,7 @@ Repeated blind reviews of the area `throttle` (11 files, 862 lines) at the froze
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D98 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.33. `skulkr ledger report throttle` rewrites this file from the ledger.
+Stopped: D99 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.34. `skulkr ledger report throttle` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -63,6 +63,7 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  46 | codex  |        4 |   2 |      101 |  41 |  30 |      128.4 |   27.4 |    19.5% | $0.40 |    $0.21 |     2.8 |
 |  47 | codex  |        4 |   1 |      102 |  41 |  30 |      129.4 |   27.4 |    19.1% | $0.48 |    $0.21 |     2.8 |
 |  48 | codex  |        3 |   0 |      102 |  41 |  29 |      130.4 |   28.4 |    18.9% | $0.47 |    $0.22 |     3.3 |
+|  49 | codex  |        3 |   2 |      104 |  43 |  29 |      135.2 |   31.2 |    19.5% | $0.44 |    $0.22 |     2.5 |
 
 ## Estimates
 
@@ -71,9 +72,9 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over           | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |----------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex          | Chao2     |         5 |        6 |        8.4 |    2.4 |    16.0% |       – |
-| all sources    | Chao2     |        51 |      102 |       48.0 |  576.0 |    85.0% |       – |
-| codex × claude | Chapman   |         – |      102 |      678.0 |  576.0 |        – |       0 |
+| codex          | Chao2     |         1 |        3 |          – |      – |        – |       – |
+| all sources    | Chao2     |        52 |      104 |       49.0 |  588.0 |    85.0% |       – |
+| codex × claude | Chapman   |         – |      104 |      692.0 |  588.0 |        – |       0 |
 
 ## Defects
 
@@ -179,7 +180,9 @@ Each source's column counts the occasions that found the defect.
 | D96  | Reset exposes new records while still reporting their old episodes as pending                                                                          | src/throttle/publisher/drain.ts:62 (reset)                                                                   |    41 |     1 |      0 | low      |
 | D97  | Switching an assigned page can publish before the pane assigned to it                                                                                  | src/throttle/publisher/globals.ts:88 (chosenLinks)                                                           |    44 |     3 |      0 | medium   |
 | D98  | Pending deadlines can still describe the child chosen before a resize                                                                                  | src/throttle/publisher/globals.ts:49 (publicationLinks)                                                      |    44 |     5 |      0 | medium   |
-| D99  | A stack can publish its tab switch while its chosen tab is still filtered out                                                                          | src/throttle/publisher/globals.ts:88 (chosenLinks)                                                           |    45 |     4 |      0 | medium   |
+| D99  | A stack can publish its tab switch while its chosen tab is still filtered out                                                                          | src/throttle/publisher/globals.ts:88 (chosenLinks)                                                           |    45 |     5 |      0 | medium   |
 | D100 | A visible floating pane can miss the wave that selects it as a tab                                                                                     | src/throttle/publisher/globals.ts:88 (chosenLinks)                                                           |    46 |     1 |      0 | medium   |
 | D101 | A stack can switch away from a hidden tab before publishing its blur                                                                                   | src/throttle/publisher/globals.ts:105 (switches)                                                             |    46 |     1 |      0 | medium   |
 | D102 | Switching a focused flow container to a stack can publish the strategy change while published focus is still on a child the stack hides                | src/throttle/publisher/globals.ts:105 (switches)                                                             |    47 |     1 |      0 | medium   |
+| D103 | A resize in a publication listener can leave the rest of the wave using stale layout links                                                             | src/throttle/publisher/flush.ts:225 (publishWave)                                                            |    49 |     1 |      0 | medium   |
+| D104 | A resize that opens a pending container's gate leaves its old dwell timer armed                                                                        | src/throttle/publisher/flush.ts:473 (scheduleNextWave)                                                       |    49 |     1 |      0 | medium   |

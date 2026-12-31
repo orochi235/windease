@@ -558,6 +558,18 @@
    "at": "2026-12-29T17:40:51.686Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.44427590000000006,
+   "minutes": 2.45805,
+   "at": "2026-12-30T16:21:45.172Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -3030,18 +3042,22 @@
     45,
     46,
     47,
-    48
+    48,
+    49
    ],
    "sources": {
     "codex": [
      45,
      46,
      47,
-     48
+     48,
+     49
     ]
    },
    "fix": [
-    "src/showing.ts"
+    "src/showing.ts",
+    "src/throttle/publisher/state.ts",
+    "src/store/store.ts"
    ]
   },
   {
@@ -3111,6 +3127,49 @@
      47
     ]
    }
+  },
+  {
+   "id": "D103",
+   "claim": "A resize in a publication listener can leave the rest of the wave using stale layout links",
+   "where": "src/throttle/publisher/flush.ts:225 (publishWave)",
+   "severity": "medium",
+   "scenario": "Use the responsive stack from src/store.throttle.test.ts that chooses A at width 300 and B at width 100. Start wide with A published and B still mounted. Queue an edit to an older independent root, show B with a 100 ms lifecycle dwell, and edit the stack's config in the same notify window. On the independent root's throttle.published event at 10 ms, shrink the stack to width 100 through ContainerHost.setViewport. The wave still installs the stack edit with B held because its focus gate retains the wide layout's links. With the narrow layout, the stack and B should wait and publish together.",
+   "size": "function",
+   "cause": "the wave refreshes layout links only when the dirty revision changes",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D104",
+   "claim": "A resize that opens a pending container's gate leaves its old dwell timer armed",
+   "where": "src/throttle/publisher/flush.ts:473 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "Start the responsive stack from src/store.throttle.test.ts at width 100, with A published and B mounted. Show B with 100 ms lifecycle dwell and edit the stack config with notifyMs 10. The 10 ms wave finds the stack linked to B and arms the next wake at 100 ms. At 20 ms, widen the host to 300 so it chooses A again. getPending now shows the stack's gate is already open and its notify window has passed, but setViewport only invalidates the layout. With no subsequent store write the config waits until 100 ms.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts",
+    "src/store/store.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "layout input invalidation does not recheck the publisher's armed wake",
+   "confidence": "sure",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3155,7 +3214,7 @@
   "lines": 1450
  },
  "lines": 862,
- "reviewAt": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+ "reviewAt": "e1c3530c69186b430ea515b23f9aa2254404693e",
  "fixMoves": [
   {
    "run": 176,
@@ -3263,6 +3322,12 @@
    "from": "db7639457b82fbed6c5799aafeda3bab061bc50e",
    "to": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
    "kept": 0.991
+  },
+  {
+   "after": 48,
+   "from": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
+   "to": "e1c3530c69186b430ea515b23f9aa2254404693e",
+   "kept": 1
   }
  ],
  "spotFixes": [
@@ -3301,6 +3366,15 @@
    "from": "db7639457b82fbed6c5799aafeda3bab061bc50e",
    "to": "db7639457b82fbed6c5799aafeda3bab061bc50e",
    "changed": false
+  },
+  {
+   "id": "D98",
+   "run": 585,
+   "verdict": "fixed",
+   "after": 48,
+   "from": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
+   "to": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
+   "changed": true
   }
  ]
 }
