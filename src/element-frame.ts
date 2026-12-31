@@ -66,7 +66,11 @@ export function scrollOffset(el: Element): ScrollOffset {
  *  report: hidden, or not laid out at all. */
 export function scrollClip(el: Element): Size | null {
   const { clientWidth: w, clientHeight: h } = el;
-  return w > 0 && h > 0 ? { w, h } : null;
+  if (w > 0 && h > 0) return { w, h };
+  if (!w && !h) return null;
+  const style = el.ownerDocument?.defaultView?.getComputedStyle(el);
+  const overflow = (w === 0 ? style?.overflowX : style?.overflowY) || style?.overflow;
+  return overflow && overflow !== 'visible' ? { w, h } : null;
 }
 
 /** An element's border box on screen. */

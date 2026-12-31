@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve zero-width or zero-height scrollports when overflow clips on the collapsed axis.
+
 - Report delayed controlled sizes and keyboard hide restorations when their owners apply them, even after the handle detaches.
 
 - Settle collapse acceptance in rounds so sibling drop targets do not recursively probe one another.

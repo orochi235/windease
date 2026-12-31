@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { elementFrame, holdingAncestors } from './element-frame.js';
+import { elementFrame, holdingAncestors, scrollClip } from './element-frame.js';
 import { onScreen } from './space.js';
 
 it('counts page scrolling once when converting through the document scroller', () => {
@@ -74,4 +74,13 @@ it('keeps a modal frame independent of transforms above the top layer', () => {
   vi.spyOn(layer, 'matches').mockImplementation((selector) => selector === 'dialog:modal');
   const child = layer.appendChild(document.createElement('div'));
   expect(elementFrame(child).matrix).toMatchObject({ a: 1, b: 0, c: 0, d: 1 });
+});
+
+it('keeps a measured zero extent on the axis that clips', () => {
+  const el = document.createElement('div');
+  Object.defineProperty(el, 'clientHeight', { value: 80 });
+  el.style.overflowX = 'visible';
+  expect(scrollClip(el)).toBeNull();
+  el.style.overflowX = 'hidden';
+  expect(scrollClip(el)).toEqual({ w: 0, h: 80 });
 });
