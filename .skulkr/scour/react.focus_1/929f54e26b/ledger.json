@@ -8,8 +8,10 @@
   "src/react/focus/css-visibility-events.ts",
   "src/react/focus/domFocusAdapter.ts",
   "src/react/focus/drawn-frame.ts",
+  "src/react/focus/focus-style-watch.ts",
   "src/react/focus/geometry-moves.ts",
   "src/react/focus/geometry-owner.ts",
+  "src/react/focus/geometry-records.ts",
   "src/react/focus/geometry-watch.ts",
   "src/react/focus/pane-scopes.ts",
   "src/react/focus/pane-tree.ts"
@@ -200,6 +202,66 @@
    "at": "2026-12-30T20:42:48.716Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4411202,
+   "minutes": 3.0206833333333334,
+   "at": "2026-12-31T03:38:14.194Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5423273,
+   "minutes": 2.9642166666666663,
+   "at": "2026-12-31T03:41:17.990Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.5075848,
+   "minutes": 3.3077,
+   "at": "2026-12-31T03:44:45.709Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.4248113,
+   "minutes": 2.612033333333333,
+   "at": "2026-12-31T03:47:30.495Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 21,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/21-codex.md",
+   "costUsd": 0.42866449999999995,
+   "minutes": 2.899766666666667,
+   "at": "2026-12-31T03:50:33.672Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
   }
  ],
  "defects": [
@@ -1216,12 +1278,371 @@
      16
     ]
    }
+  },
+  {
+   "id": "D46",
+   "claim": "A second visible rendering of a pane loses wrapper keyboard commands",
+   "where": "src/react/focus/domFocusAdapter.ts:345 (focusWrapperId)",
+   "severity": "medium",
+   "scenario": "Render the same container in two views under one FocusProvider. Click the pane wrapper in the second view, then press Home, End or an arrow. The second wrapper can own DOM focus and be the roving stop, but focusWrapperId only recognizes the first wrapper returned for the ID, so the key handler treats the second wrapper as pane content and skips the command.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx",
+    "src/react/focus/domFocusAdapter.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper identity checked against the first matching copy",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    18,
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     18,
+     19,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "Fallback slot content is walked twice at each nested slot",
+   "where": "src/react/focus/pane-tree.ts:18 (walkPaneTree)",
+   "severity": "low",
+   "scenario": "Render a pane through an open-shadow slot whose fallback is a div containing another slot and repeat that pattern for nested fallback sections. With no assigned nodes, assignedElements({ flatten: true }) returns the fallback div. The first pass walks that div, and the undrawn-children pass walks the same div again because it has no assignedSlot. Nested fallback sections double the repeated work at each level, including visibility and measurement work on pane markers.",
+   "fix": [
+    "src/react/focus/pane-tree.ts"
+   ],
+   "size": "function",
+   "cause": "flattened fallback mistaken for assigned content",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Blurring an editor can lose the active modal in a sibling shadow tree",
+   "where": "src/react/focus/domFocusAdapter.ts:231 (nativeModalFor)",
+   "severity": "medium",
+   "scenario": "Put the layout under FocusProvider and open a native modal in an open shadow component beside the provider. While the modal editor holds focus, its composed ancestry identifies the modal. Blur the editor while the dialog remains open, then cause a focus refresh. The document query and the provider's subtree search both miss the sibling shadow tree, so the provider treats its blocked panes as eligible and can give one the roving tab stop again. A still-open modal that was already discovered should continue to exclude those panes.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "remembered modal ignored when discovery returns no candidates",
+   "confidence": "sure",
+   "recurs": "D28",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "A sibling's size change can leave a superseded rectangle marked current",
+   "where": "src/react/focus/drawn-frame.ts:179 (describesChild)",
+   "severity": "medium",
+   "scenario": "In a laid-out strip with fixed-width pane A followed by B, patch A's placement width and read the geometry source against the new view before React redraws. B's position changes with A's width, but B's record and the relative order are unchanged, so isCurrent(B, view) accepts B's old x coordinate. Directional navigation can consequently score B against other panes using an arrangement that the view no longer describes.",
+   "fix": [
+    "src/react/focus/drawn-frame.ts"
+   ],
+   "size": "design",
+   "cause": "drawn-pane currency ignores sibling layout inputs",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "A boxless copy can replace another copy's measured rectangle",
+   "where": "src/react/focus/geometry-records.ts:103 (select)",
+   "severity": "medium",
+   "scenario": "Draw the same container twice. One view draws a focusable group in a normal box, while the preferred view renders the group with display: contents around a visible nonfocusable child pane. The preferred view's boxless record has drawn=true and no rect. It ties the measured record on score and then wins on owner preference. The geometry source loses the group's rectangle even though the other view still draws and measures it, so the group can disappear from navigation.",
+   "fix": [
+    "src/react/focus/geometry-records.ts",
+    "src/react/focus/geometry-owner.ts"
+   ],
+   "size": "function",
+   "cause": "boxless draws and measured rectangles receive the same selection score",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    21
+   ],
+   "sources": {
+    "codex": [
+     17,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "A tabindex selector can change pane visibility without invalidating focus",
+   "where": "src/react/focus/focus-style-watch.ts:40 (watchDocument)",
+   "severity": "low",
+   "scenario": "A custom registered pane uses a stylesheet rule such as [data-node]:not([tabindex]) { visibility: hidden } while its editor sets tabindex when it becomes ready. Adding the attribute makes the pane visible without resizing it or dispatching a focus event. The shared watcher discards this attribute change, so a model focus request waiting for the pane to become visible is left pending until another observed event.",
+   "fix": [
+    "src/react/focus/focus-style-watch.ts"
+   ],
+   "size": "design",
+   "cause": "every pane tabindex mutation is treated as library feedback",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "A native form state change can alter pane visibility without invalidating focus, leaving the roving tab stop on a hidden pane",
+   "where": "src/react/focus/focus-style-watch.ts:41 (watchDocument)",
+   "severity": "medium",
+   "scenario": "Put a native checkbox beside a layout and use a :has(:checked) rule to switch which of two fixed-size panes is visibility:hidden. Clicking the checkbox focuses it before the checked state changes. The check changes no attribute or box size, and the joint focus and geometry watcher subscribes to neither input nor change. Until another refresh, including the Tab handler, the hidden pane retains tabIndex 0 and the visible pane retains -1.",
+   "fix": [
+    "src/react/focus/focus-style-watch.ts"
+   ],
+   "size": "line",
+   "cause": "native state events missing from style invalidation",
+   "confidence": "sure",
+   "recurs": "D21",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    19
+   ],
+   "sources": {
+    "codex": [
+     18,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "Arrow navigation can use the arrangement of a different visible view",
+   "where": "src/react/focus/FocusProvider.tsx:626 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "Render two visible flow views of the same panes under one provider and reverse their horizontal order in the second using CSS. With B on the right of A in the first view, focus A there and press Right. Geometry is scoped to the provider and reads the preferred second view's boxes, where B is left of A. Right fails to move to the visible neighbor. The source layout host does not help on the flow path, which falls back to geometry.",
+   "fix": [
+    "src/react/focus/FocusProvider.tsx",
+    "src/react/focus/geometry-records.ts",
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "design",
+   "cause": "directional geometry lacks the originating view",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18,
+    20
+   ],
+   "sources": {
+    "codex": [
+     18,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "Enabling raise makes an ordinary strip reorder look current before redraw, so old pane coordinates stay marked current",
+   "where": "src/react/focus/drawn-frame.ts:180 (describesChild)",
+   "severity": "medium",
+   "scenario": "Draw a strip configured with raise: 'click' and children a, b, c. Save its drawn frame, then call setChildOrder with b, a, c. The old frame still describes a and b because any configured raise mode bypasses the order check. Their strip slots have changed and sameChildFrame already treats the relative-order change as invalidating those panes.",
+   "fix": [
+    "src/react/focus/drawn-frame.ts"
+   ],
+   "size": "design",
+   "cause": "raise configuration used as a proxy for geometry-preserving order changes",
+   "confidence": "sure",
+   "recurs": "D40",
+   "firstOccasion": 19,
+   "sightings": [
+    19,
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     19,
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Two focus scopes sharing a store both announce the same pane closure",
+   "where": "src/react/focus/FocusProvider.tsx:480 (FocusProvider)",
+   "severity": "medium",
+   "scenario": "Use the nested shared-store FocusProviders supported by the focus-scope tests, with announcements enabled. Close the focused pane from the inner scope and let the store emit focus.successor. Both bindings receive the same departure and populate their polite live regions, even though only one scope owned the caret. The two live regions announce the same closure.",
+   "fix": [
+    "src/focus/announcer.ts"
+   ],
+   "size": "design",
+   "cause": "independent live regions subscribe to unscoped departures",
+   "confidence": "sure",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A pane revealed at a middle animation keyframe misses pending focus until the next effect event",
+   "where": "src/react/focus/css-visibility-events.ts:13 (CSS_VISIBILITY_EVENTS)",
+   "severity": "medium",
+   "scenario": "An already-mounted pane keeps its dimensions while a CSS keyframe animation sets visibility from hidden to visible halfway through. Request model focus while the pane is hidden. The animation start is observed while the wrapper is still hidden, and the reveal changes neither DOM attributes nor the ResizeObserver box. The pending request only gets retried at the end or next iteration absent unrelated activity, leaving the visible pane without its requested caret during the visible portion.",
+   "fix": [
+    "src/react/focus/visibility-watch.ts",
+    "src/react/stylesheet-watch.ts",
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "design",
+   "cause": "effect events sampled only at boundaries",
+   "confidence": "sure",
+   "recurs": "D16",
+   "firstOccasion": 20,
+   "sightings": [
+    20,
+    21
+   ],
+   "sources": {
+    "codex": [
+     20,
+     21
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "A synchronous focus redirect back to the requested wrapper is suppressed a second time",
+   "where": "src/react/focus/FocusProvider.tsx:254 (focusFrom)",
+   "severity": "low",
+   "scenario": "The store requests pane A. A's one-shot onFocus hands the caret to a control in pane B, whose onFocus immediately hands it back to A, for example when the control refuses entry. The B event selects B in the model. A's second focusin is still inside the original focus() call, so applyingTarget still equals A and the handler suppresses it again. The final caret is in A but model focus is B, and the next publication can pull the caret back to B.",
+   "size": "line",
+   "cause": "direct presentation target is never consumed",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Tabbing to a nested pane's separator replaces the selected child",
+   "where": "src/react/focus/FocusProvider.tsx:293 (onIn)",
+   "severity": "medium",
+   "scenario": "Focus a child of a recursive focusable Panel with a tabbable gutter, then Tab to the gutter. The gutter has no data-node, so focusFrom climbs to the enclosing Panel and selects it. The next F6 or cross-axis arrow starts from the Panel instead of the previous child selection, even though the key handler treats a separator as a control that starts navigation from the existing selection.",
+   "size": "line",
+   "cause": "affordance focus feeds back through the enclosing pane",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "F6 from a div-based editor moves focus to an offscreen pane without scrolling it into view",
+   "where": "src/react/focus/FocusProvider.tsx:722 (onKeyDown)",
+   "severity": "medium",
+   "scenario": "Put a contenteditable div inside a pane in a scrollable layout, with the pane that F6 resolves to below the scroll viewport. The div qualifies as an opaque focus host even without a shadow root. The probe focuses the destination with preventScroll, then the adapter sees focus already belongs to that pane and skips its normal focus call. The selection and caret move while the destination stays out of view.",
+   "fix": [
+    "src/react/focus/domFocusAdapter.ts"
+   ],
+   "size": "function",
+   "cause": "successful focus probe bypasses scrolling presentation",
+   "confidence": "sure",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Removing the second editor in a shadow widget can be mistaken for an explicit blur",
+   "where": "src/react/focus/FocusProvider.tsx:299 (onOut)",
+   "severity": "low",
+   "scenario": "In a pane, use an open-shadow widget with two inputs and no pane wrappers inside its shadow root. Focus the first input, Tab to the second, then remove the second in a browser that dispatches focusout on removal. The intra-widget focus change does not cross the shadow boundary, so lastFocusTarget still names the first input. The retargeted focusout watches the first input, which remains connected and visible, and clears caret ownership as if the app explicitly blurred. The provider loses its chance to restore the caret to the pane.",
+   "fix": [
+    "src/react/focus/domFocusAdapter.ts",
+    "src/react/focus/pane-scopes.ts"
+   ],
+   "size": "design",
+   "cause": "removal detection relies on a stale retargeted focus history",
+   "confidence": "likely",
+   "firstOccasion": 21,
+   "sightings": [
+    21
+   ],
+   "sources": {
+    "codex": [
+     21
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react.focus",
  "lines": 1144,
- "reviewAt": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+ "reviewAt": "e90b7de6b041c3c490805f5fb4ce3129bddd9159",
  "fixMoves": [
   {
    "run": 365,
@@ -1242,6 +1663,13 @@
    "after": 11,
    "from": "63eb7993eefe0afb79ab8b941979feb45b94aa68",
    "to": "b8a61f3d8e932c95c19c831eb6f5c2be2f3d2b55",
+   "changed": true
+  },
+  {
+   "run": 643,
+   "after": 16,
+   "from": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "to": "fc21fb5b9977fb450811f827707b94b604c1ccb0",
    "changed": true
   }
  ],
@@ -1272,6 +1700,15 @@
    "from": "63eb7993eefe0afb79ab8b941979feb45b94aa68",
    "to": "63eb7993eefe0afb79ab8b941979feb45b94aa68",
    "changed": false
+  },
+  {
+   "id": "D34",
+   "run": null,
+   "verdict": "fixed",
+   "after": 16,
+   "from": "fc21fb5b9977fb450811f827707b94b604c1ccb0",
+   "to": "fc21fb5b9977fb450811f827707b94b604c1ccb0",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1295,6 +1732,12 @@
    "to": "71206b1d28a40f6d9846b244ac5555f037cfed21",
    "kept": 0.876,
    "gained": 1
+  },
+  {
+   "after": 16,
+   "from": "fc21fb5b9977fb450811f827707b94b604c1ccb0",
+   "to": "e90b7de6b041c3c490805f5fb4ce3129bddd9159",
+   "kept": 1
   }
  ]
 }
