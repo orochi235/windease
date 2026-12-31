@@ -243,7 +243,7 @@ export function applyPlacements(
       }
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
-      const handoff = log && handOff(s.store, { id, lifecycle }, patch, log, control);
+      const handoff = log && handOff(s.store, { id, lifecycle, membership }, patch, log, control);
       const acknowledge = handoff?.acknowledge;
       control.commit(next, {
         affordanceId,

@@ -259,7 +259,7 @@ export function watchResizeAnswers(
 /** Record `patch` as handed to the pane's owner, and watch for what the owner makes of it. */
 export function handOff(
   store: Store,
-  { id, lifecycle }: Pick<Node, 'id' | 'lifecycle'>,
+  { id, lifecycle, membership }: Pick<Node, 'id' | 'lifecycle' | 'membership'>,
   patch: Readonly<Record<string, unknown>>,
   owner: DragLog,
   control?: object,
@@ -275,7 +275,7 @@ export function handOff(
   if (previous) settleStored(previous, false);
   scope.owner = owner;
   scope.unstored = patch;
-  scope.original = store.truth.getNode(id)?.membership?.placement;
+  scope.original = membership?.placement;
   return proposalHandoff(patch, scope.live);
 }
 
