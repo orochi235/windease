@@ -1,0 +1,105 @@
+import { fileURLToPath } from 'node:url';
+import { expect, test } from '@playwright/test';
+
+const sourcePath = fileURLToPath(new URL('../src/view-dom.ts', import.meta.url)).replaceAll(
+  '\\',
+  '/',
+);
+const source = `/@fs/${sourcePath.replace(/^\//, '')}`;
+
+const placements = [
+  ['calc translate', 'translate:calc(50% + 8px) 0'],
+  ['percentage transform', 'transform:translateX(50%) rotate(20deg)'],
+  ['origin without Typed OM', 'transform:rotate(90deg)'],
+  [
+    'content box',
+    'padding:20px;border:2px solid;transform-box:content-box;translate:50% 0;rotate:20deg',
+  ],
+  ['path', 'offset-path:path("M 0 0 L 0 100");offset-distance:50%;offset-rotate:auto'],
+  [
+    'before a corner',
+    'offset-path:path("M 0 0 L 100 0 L 100 100");offset-distance:99.75px;offset-rotate:auto',
+  ],
+  [
+    'on a corner',
+    'offset-path:path("M 0 0 L 100 0 L 100 100");offset-distance:100px;offset-rotate:auto',
+  ],
+  [
+    'mixed path distance',
+    'offset-path:path("M 0 0 L 100 0 L 100 100");offset-distance:calc(50% + 10px);offset-rotate:auto',
+  ],
+  [
+    'shape and anchor',
+    'offset-path:circle(50%) content-box;offset-distance:140%;offset-rotate:auto 30deg;offset-anchor:20% 30%;offset-position:30% 40%;scale:1.2;transform:translateX(50%)',
+  ],
+  ['polygon', 'offset-path:polygon(0 0, 100% 0, 50% 100%);offset-distance:-30%;offset-rotate:auto'],
+  ['inset', 'offset-path:inset(10% round 12px);offset-distance:60%;offset-rotate:auto'],
+  ['ray', 'offset-path:ray(45deg closest-side contain);offset-distance:60%;offset-rotate:auto'],
+] as const;
+
+for (const [name, declarations] of placements) {
+  test(`projects drawn destination bounds with ${name}`, async ({ page }) => {
+    await page.goto('/');
+    const result = await page.evaluate(
+      async ({ source, declarations, noTypedOM }) => {
+        const view: typeof import('../src/view-dom.js') = await import(source);
+        const frame = document.body.appendChild(document.createElement('div'));
+        frame.style.cssText =
+          'position:relative;width:300px;height:240px;border:8px solid;padding:12px';
+        const slot = frame.appendChild(document.createElement('div'));
+        slot.style.cssText = `position:absolute;box-sizing:border-box;left:20px;top:30px;width:100px;height:100px;${declarations}`;
+        if (noTypedOM) Object.defineProperty(slot, 'computedStyleMap', { value: undefined });
+
+        const matrix = view.linearTransform(slot);
+        const marker = slot.appendChild(document.createElement('div'));
+        marker.style.cssText = 'position:absolute;top:0;left:0;width:0;height:0';
+        const from = marker.getBoundingClientRect();
+        marker.style.left = '32px';
+        const right = marker.getBoundingClientRect();
+        marker.remove();
+
+        const rect = { x: 20, y: 30, z: 0, w: 200, h: 110 };
+        const own = view.placementTransform(slot, getComputedStyle(slot), rect);
+        const projected = view.transformedPlacementBounds({ a: 1, b: 0, c: 0, d: 1 }, rect, own);
+        slot.style.width = '200px';
+        slot.style.height = '110px';
+        const drawn = slot.getBoundingClientRect();
+        const parent = frame.getBoundingClientRect();
+        frame.remove();
+        return {
+          linear: [matrix.a, matrix.b],
+          measured: [(right.x - from.x) / 32, (right.y - from.y) / 32],
+          projected: [projected.x, projected.y, projected.w, projected.h],
+          drawn: [drawn.x - parent.x - 8, drawn.y - parent.y - 8, drawn.width, drawn.height],
+        };
+      },
+      { source, declarations, noTypedOM: name === 'origin without Typed OM' },
+    );
+    for (const [index, value] of result.linear.entries())
+      expect(value).toBeCloseTo(result.measured[index]!, 3);
+    for (const [index, value] of result.projected.entries())
+      expect(value).toBeCloseTo(result.drawn[index]!, 1);
+  });
+}
+
+test('measures nested SVG CSS percentages in the enclosing viewport', async ({ page }) => {
+  await page.goto('/');
+  const sizes = await page.evaluate(async (source) => {
+    const { ownBox }: typeof import('../src/view-dom.js') = await import(source);
+    const frame = document.body.appendChild(document.createElement('div'));
+    frame.innerHTML = `<svg style="width:400px;height:200px;rotate:30deg" viewBox="0 0 400 200">
+      <svg width="100" height="40" style="width:50%;height:calc(40% + 10px)">
+        <svg width="20" height="20" style="width:50%;height:50%"></svg>
+      </svg>
+    </svg>`;
+    const result = [...frame.querySelectorAll('svg svg')].map((svg) =>
+      ownBox(svg, svg.getBoundingClientRect()).size(),
+    );
+    frame.remove();
+    return result;
+  }, source);
+  expect(sizes).toEqual([
+    { w: 200, h: 90 },
+    { w: 100, h: 45 },
+  ]);
+});
