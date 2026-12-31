@@ -28,6 +28,7 @@ export function captureContainerInstallation(
   { id, lifecycle, container }: Node,
 ): () => boolean {
   const installation = containerInstallations.get(lifecycle);
+  const strategy = strategyInstallations.get(lifecycle);
   return () => {
     const live = store.truth.getNode(id);
     return (
@@ -35,7 +36,8 @@ export function captureContainerInstallation(
       live?.lifecycle === lifecycle &&
       lifecycle.state !== 'destroyed' &&
       live.container !== undefined &&
-      containerInstallations.get(lifecycle) === installation
+      containerInstallations.get(lifecycle) === installation &&
+      strategyInstallations.get(lifecycle) === strategy
     );
   };
 }

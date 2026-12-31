@@ -4,7 +4,9 @@ import {
   createDragLog,
   dragPanes,
   handOff,
+  logDragContainer,
   logPlacement,
+  logState,
   releaseDragHandoffs,
   undoDrag,
 } from './drag-log.js';
@@ -120,4 +122,18 @@ it('stops tracking unanswered offers when their gesture ends', () => {
   const active = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
   store.patchPlacement(a, { size: { w: 125, h: 80 } });
   expect(active?.answer).toEqual({ size: { w: 125, h: 80 } });
+});
+
+it('keeps the state owned by a replacement strategy when canceling a drag', () => {
+  const { store, parent, log } = resizeHistory();
+  store.setContainerState(parent, 1);
+  logDragContainer(log, store, store.truth.getNode(parent)!);
+  logState(log, 1, 2);
+  store.setContainerState(parent, 2);
+  store.setStrategy(parent, 'stack');
+  store.setContainerState(parent, 2);
+
+  undoDrag(store, parent, log);
+
+  expect(store.truth.getContainerState(parent)).toBe(2);
 });

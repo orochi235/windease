@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep replacement strategy state intact when an earlier seam drag is canceled.
+
 - Roll back pending floats when their destination changes to flow rendering.
 
 - Roll back rehome when a landing hook moves the destination into the branch being removed.
