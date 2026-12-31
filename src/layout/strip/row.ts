@@ -91,15 +91,20 @@ export function resolveRow(
   }));
   const clamp = allocateExplicitSizes({ available: budget, items: requests });
   const sizes = placedItems.map((it) => clamp.get(it.id) ?? 0);
-  const pixels = requests.reduce(
-    (sum, it, i) => sum + (it.explicit !== undefined ? (sizes[i] ?? 0) : 0),
-    0,
-  );
+  let pixels = 0;
+  let allocatedMain = 0;
+  for (let i = 0; i < sizes.length; i++) {
+    const size = sizes[i]!;
+    allocatedMain += size;
+    if (requests[i]?.explicit !== undefined) pixels += size;
+  }
   return {
     sizes,
     shareSpace: Math.max(0, budget - pixels),
     requests,
     explicitScale: clamp.explicitScale,
+    budget,
+    allocatedMain,
   };
 }
 

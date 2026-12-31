@@ -283,3 +283,22 @@ it('keeps stepped recipients from gaining width while giving space back', () => 
   expect(result.items[2]?.placement?.size).toEqual({ w: 10 });
   expect(widths(result.items, 864, options)).toEqual({ a: 110, b: 744, c: 10 });
 });
+
+it.each(['scroll', 'overlap'])(
+  'holds an oversized pixel/fill trade in neighbor %s',
+  (overflowMode) => {
+    const row = [sized('a', 300, 0), main({ hints: {} })];
+    const options = { resizeMode: 'neighbor', overflowMode };
+    expect(drag(row, 'a', -20, 200, options).wrote).toEqual([]);
+    const bounds = stripStrategy.layout(input(row, 200, options)).affordances[0]?.bounds;
+    expect(bounds?.valueMin).toBe(bounds?.valueMax);
+  },
+);
+
+it('grows a leading fill once its following pane gives up the overlap', () => {
+  const row = [main({ hints: { minSize: { w: 200, h: 0 } } }), sized('b', 100, 0)];
+  const options = { overflowMode: 'overlap' };
+  const result = drag(row, 'main', 20, 250, options);
+  expect(result.wrote).toEqual(['b']);
+  expect(widths(result.items, 250, options)).toEqual({ main: 220, b: 30 });
+});

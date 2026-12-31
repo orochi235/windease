@@ -4,8 +4,9 @@ import { PACK_EPSILON } from '../../pack.js';
 import { withPlacement } from '../../placement-of.js';
 import { zoomedOf } from '../../zoom.js';
 import type { StripConfig } from '../config.js';
+import { effectiveMinAxis, fillsRow } from '../extent.js';
 import { placedOf } from '../placed.js';
-import { mainSizes, paneStart, rowSpacing } from '../row.js';
+import { mainSizes, paneStart, resolvedMainRow, rowSpacing } from '../row.js';
 import { resizeTarget, stepDown, stepOf, stepUp } from '../step.js';
 import {
   admittedTarget,
@@ -90,8 +91,18 @@ export function proposeStrip(
   if (!item) return;
 
   const usableMain = main - 2 * padding - gap * Math.max(0, placedItems.length - 1);
-  const sizes = mainSizes(placedItems, cfg, axis, usableMain);
-  const row = { items, placed: placedItems, sizes, cfg, axis, main, usableMain };
+  const { sizes, budget, allocatedMain } = resolvedMainRow(placedItems, cfg, axis, usableMain);
+  const row = {
+    items,
+    placed: placedItems,
+    sizes,
+    cfg,
+    axis,
+    main,
+    usableMain,
+    budget,
+    allocatedMain,
+  };
   const index = placedItems.indexOf(item);
   const { point, grabOffset } = event.payload;
   const centered =
@@ -100,41 +111,6 @@ export function proposeStrip(
   const want = pointerTarget(cfg, sizes, index, axis, usableMain, delta, centered);
   const travel = want - base;
 
-  const spacing = cfg.resizeMode === 'neighbor' ? undefined : rowSpacing(cfg, sizes, usableMain);
-  const plan = seamPlan(row, index, spacing, travel, lockedFill);
-  if (plan.blocked) return;
-
-  if (plan.range) {
-    const {
-      range: { lo, hi },
-      proposalsAt,
-      admit,
-    } = neighborResize(row, index, plan.range);
-    const target =
-      cfg.overflowMode === 'overlap'
-        ? overlapResizeTarget(cfg, sizes, index, usableMain, travel, base + lo, base + hi, true)
-        : resizeTarget(want, base, base + lo, base + hi, step);
-    if ((target - base) * travel <= 0) return;
-    if (
-      step !== undefined &&
-      cfg.overflowMode !== 'overlap' &&
-      Math.abs(target - want) > Math.abs(travel)
-    )
-      return;
-
-    const admitted = admit(target);
-    if (admitted === base) return;
-    const proposals = proposalsAt(admitted);
-    if (proposals.length > 2)
-      trace('layout', `strip: pinned ${proposals.length - 2} panes beside ${childId}`);
-    return proposals;
-  }
-
-  if (!spacing) return;
-  const { free, trailing, overlapped } = spacing;
-  const roomy = free > PACK_EPSILON;
-  const after = placedItems[index + 1];
-  const negativeGap = (cfg.gap ?? 0) < 0;
   const invert = (
     proposalsAt: (extent: number, options?: StripConfig) => ReturnType<typeof placementWrites>,
     from: number,
@@ -167,6 +143,59 @@ export function proposeStrip(
       increasing,
     );
   };
+  const spacing = cfg.resizeMode === 'neighbor' ? undefined : rowSpacing(cfg, sizes, usableMain);
+  const plan = seamPlan(row, index, spacing, travel, lockedFill);
+  if (plan.blocked) return;
+
+  if (plan.releaseOverlap) {
+    const following = placedItems[index + 1];
+    if (!following || following.lock?.resize || item.lock?.resize || travel <= 0) return;
+    const from = sizes[index + 1]!;
+    const floor = Math.min(from, effectiveMinAxis(following, axis));
+    const proposalsAt = (extent: number, options = cfg) => {
+      const writes = new Map([[following.id, extent]]);
+      pinRest(placedItems, sizes, writes, options, axis, usableMain);
+      return placementWrites(placedItems, writes, options, axis, usableMain);
+    };
+    const target = invert(proposalsAt, from, floor, from, false);
+    if (target >= from) return;
+    return proposalsAt(target);
+  }
+
+  if (plan.range) {
+    const {
+      range: { lo, hi },
+      proposalsAt,
+      admit,
+    } = neighborResize(row, index, plan.range);
+    const actualOverlap =
+      cfg.overflowMode === 'overlap' && (fillsRow(item) || fillsRow(placedItems[index + 1]!));
+    const target = actualOverlap
+      ? invert(proposalsAt, base, base + lo, base + hi)
+      : cfg.overflowMode === 'overlap'
+        ? overlapResizeTarget(cfg, sizes, index, usableMain, travel, base + lo, base + hi, true)
+        : resizeTarget(want, base, base + lo, base + hi, step);
+    if ((target - base) * travel <= 0) return;
+    if (
+      step !== undefined &&
+      cfg.overflowMode !== 'overlap' &&
+      Math.abs(target - want) > Math.abs(travel)
+    )
+      return;
+
+    const admitted = admit(target);
+    if (admitted === base) return;
+    const proposals = proposalsAt(admitted);
+    if (proposals.length > 2)
+      trace('layout', `strip: pinned ${proposals.length - 2} panes beside ${childId}`);
+    return proposals;
+  }
+
+  if (!spacing) return;
+  const { free, trailing, overlapped } = spacing;
+  const roomy = free > PACK_EPSILON;
+  const after = placedItems[index + 1];
+  const negativeGap = (cfg.gap ?? 0) < 0;
   if (after && cfg.justify === 'end' && !overlapped && travel < 0) {
     const { admit, proposalsAt, limit } = endLeftResize(row, index, free);
     const requested = negativeGap ? invert(proposalsAt, 0, 0, limit, false, false) : -travel;

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the row width budget for seams beside fill panes in scroll and overlap layouts.
+
 - Make strip seam travel follow the drawn layout through overlaps, fill reflow, and end-aligned limits.
 
 - Allow native selection and dragging from another pointer while a handle press is pending.
