@@ -2,6 +2,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,6 +16,7 @@ import {
   dragResized,
   mergeDragLog,
   releaseDragHandoffs,
+  settleKeyMove,
   startOver,
   undoDrag,
   watchDragAnswers,
@@ -126,6 +128,8 @@ interface ResizeReport {
   wrote: Set<NodeId>;
   /** Sizes the strategy keeps for itself changed, as a grid's tracks do. */
   strategyChanged: boolean;
+  /** The ended keyboard gesture's whole log, whose offers are released with this report's. */
+  gestureLog?: DragLog;
 }
 
 function emitResize(
@@ -324,7 +328,7 @@ export function AffordanceHandle({
   const releasePendingResize = useCallback(() => {
     const pending = pendingResize.current;
     pendingResize.current = null;
-    if (pending) releaseDragHandoffs(pending.store, pending.log);
+    if (pending) releaseDragHandoffs(pending.store, pending.gestureLog ?? pending.log);
   }, []);
   const discardReport = useCallback(() => {
     const report = unreported.current;
@@ -358,7 +362,9 @@ export function AffordanceHandle({
         // An owner can answer synchronously inside a completion listener.
         queueMicrotask(() => {
           if (pendingResize.current !== report) return;
-          if (done) pendingResize.current = null;
+          // A key still down keeps its offers, which its end releases.
+          if (done && keyboardPress.current) pendingResize.current = null;
+          else if (done) releasePendingResize();
           if (answered) emitResize(later, id);
         });
       })
@@ -380,7 +386,7 @@ export function AffordanceHandle({
       if (!keyboardPress.current && pendingResize.current !== report)
         releaseDragHandoffs(report.store, report.log);
     }
-  }, []);
+  }, [releasePendingResize]);
   const bury = affordance.bury;
   const hides = bury?.action === 'hide';
   const keyboardArm = useRef<{
@@ -522,7 +528,9 @@ export function AffordanceHandle({
       keyboardPress.current = null;
       const reported = reportedKeys.current;
       reportedKeys.current = null;
-      if (reported && !pendingResize.current) releaseDragHandoffs(reported.store, reported.log);
+      if (!reported) return;
+      if (pendingResize.current) pendingResize.current.gestureLog = reported.log;
+      else releaseDragHandoffs(reported.store, reported.log);
     },
   });
   // A keyboard gesture begins on its first step; a pointer one on the press.
@@ -934,6 +942,17 @@ export function AffordanceHandle({
   }, [finishKeyMove, moved?.message]);
   const { x: atX, y: atY } = affordance.rect;
   const movedId = affordance.childId as NodeId | undefined;
+  // Runs after the layout effects that write a controlled placement in the key's own commit, and
+  // before the render that draws it. An owner yet to store anything answers with its first change,
+  // and a write after that is the app's.
+  useEffect(() => {
+    const log = keyMoveLog.current;
+    if (!moved || moved.message !== undefined || !log || movedId === undefined) return;
+    settleKeyMove(store, log, movedId);
+    watchDragAnswers(store, log, (id, answered) => {
+      if (answered) settleKeyMove(store, log, id);
+    });
+  }, [moved, movedId, store]);
   if (
     moved &&
     moved.message === undefined &&

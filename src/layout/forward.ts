@@ -1,5 +1,6 @@
 import type {
   Affordance,
+  AnyLayoutStrategy,
   HiddenItem,
   LayoutEvent,
   LayoutItem,
@@ -214,7 +215,7 @@ export function innerHidden(
  * part itself, calling the forwarded one for the rest.
  */
 export function forwardInner<TState, TInner>(
-  inner: LayoutStrategy<TInner, string, unknown> | undefined,
+  inner: AnyLayoutStrategy<TInner> | undefined,
   view: InnerView<TState, TInner>,
   withhold: readonly ForwardedHook[] = [],
 ): Hooks<TState> {

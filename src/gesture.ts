@@ -1,5 +1,10 @@
-import { changeStands, InvariantViolationError, runSynchronous } from './errors.js';
-import { RESPONSE_LIMIT } from './response-limit.js';
+import {
+  changeStands,
+  InvariantViolationError,
+  noteCommittedWrite,
+  runSynchronous,
+} from './errors.js';
+import { NOTIFICATION_LIMIT, RESPONSE_LIMIT } from './response-limit.js';
 import type { SynchronousCallback } from './store/core.js';
 import { isTraceEnabled, trace } from './trace.js';
 
@@ -92,6 +97,8 @@ export class Gesture<T> {
   /** The release whose commit waits on an enclosing transaction. */
   private settling: number | null = null;
   private ending = false;
+  private notificationDepth = 0;
+  private notificationError: InvariantViolationError | undefined;
   private publishing = false;
   private published: GestureState<T> = IDLE;
   private abandonedArm: GestureState<T> | null = null;
@@ -114,6 +121,18 @@ export class Gesture<T> {
 
   begin(): boolean {
     const { name, refuse } = this.options;
+    // An admitted begin can immediately deliver both active and idle.
+    if (this.notificationDepth >= NOTIFICATION_LIMIT - 1 || this.notificationError) {
+      if (!this.notificationError) {
+        this.notificationError = new InvariantViolationError(
+          'event-loop',
+          `${name}: gesture subscriber loop`,
+          {},
+        );
+        trace('dnd', this.notificationError.message);
+      }
+      return false;
+    }
     if (this.current.active || this.ending) {
       trace('dnd', `${name}: begin refused (active or ending)`);
       return false;
@@ -135,17 +154,17 @@ export class Gesture<T> {
   offer(target: T | null): boolean {
     const initial = this.current;
     const generation = this.generation;
-    if (!initial.active || this.settling === generation) return false;
+    if (!initial.active || this.sealed(generation)) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
-    if (this.current !== initial || this.settling === generation) return false;
+    if (this.current !== initial || this.sealed(generation)) return false;
     const was = initial.armed;
     const changed = next === null || was === null ? next !== was : !matches(was, next, same);
-    if (this.current !== initial || this.settling === generation) return false;
+    if (this.current !== initial || this.sealed(generation)) return false;
     const message = this.describe(next);
-    if (this.current !== initial || this.settling === generation) return false;
+    if (this.current !== initial || this.sealed(generation)) return false;
     if (changed) this.trace(next, was);
-    if (this.current !== initial || this.settling === generation) return false;
+    if (this.current !== initial || this.sealed(generation)) return false;
     const messageChanged = message !== initial.message;
     const offered =
       changed || !Object.is(next, was) || messageChanged
@@ -171,9 +190,9 @@ export class Gesture<T> {
     try {
       for (let responses = 0; responses <= RESPONSE_LIMIT; responses++) {
         const state = this.current;
-        if (!state.active || this.settling === this.generation) return;
+        if (!state.active || this.sealed(this.generation)) return;
         if (state !== this.published) this.notify(state);
-        if (this.current === state && this.settling !== this.generation) this.reportArm(state);
+        if (this.current === state && !this.sealed(this.generation)) this.reportArm(state);
         if (this.current === state) return;
       }
       const message = `${this.options.name}: gesture callbacks kept offering past ${RESPONSE_LIMIT} responses`;
@@ -336,11 +355,27 @@ export class Gesture<T> {
       this.finishRelease(generation, how, 'the enclosing transaction rolled back');
     };
     let waits = false;
+    let callingSettle = true;
+    let deliveryError: unknown;
     try {
-      waits = settle((stood) => finish(stood ? 'commit' : 'cancel'));
+      waits = settle((stood) => {
+        const how = stood ? 'commit' : 'cancel';
+        if (!callingSettle) {
+          finish(how);
+          return;
+        }
+        try {
+          finish(how);
+        } catch (error) {
+          deliveryError = error;
+        }
+      });
     } catch (error) {
       trace('dnd', `${name}: settle threw`, error);
+    } finally {
+      callingSettle = false;
     }
+    if (deliveryError) throw deliveryError;
     if (waits) trace('dnd', `${name}: commit waits on an open transaction`);
     else finish('commit');
   }
@@ -354,15 +389,17 @@ export class Gesture<T> {
     if (this.isCurrent(generation)) this.end(how, reason);
   }
 
+  private sealed(generation: number): boolean {
+    return (
+      this.committed === generation ||
+      this.settling === generation ||
+      (this.committing === generation &&
+        (!this.options.interruptibleCommit || this.admitted === generation))
+    );
+  }
+
   cancel(reason: string): void {
-    if (
-      !this.current.active ||
-      this.committed === this.generation ||
-      this.settling === this.generation ||
-      (this.committing === this.generation &&
-        (!this.options.interruptibleCommit || this.admitted === this.generation))
-    )
-      return;
+    if (!this.current.active || this.sealed(this.generation)) return;
     this.end('cancel', reason);
   }
 
@@ -377,7 +414,14 @@ export class Gesture<T> {
     if (wasArmed) this.announceArm(null);
     this.tell('onEnd', () => this.options.onEnd?.(how));
     this.ending = false;
-    if (this.generation === generation) this.notify(IDLE);
+    if (this.generation === generation) {
+      try {
+        this.notify(IDLE);
+      } catch (error) {
+        if (how === 'commit') noteCommittedWrite(error);
+        throw error;
+      }
+    }
   }
 
   private trace(next: T | null, was: T | null): void {
@@ -408,10 +452,20 @@ export class Gesture<T> {
   private notify(next: GestureState<T>): void {
     this.published = next;
     const generation = this.generation;
-    for (const fn of [...this.listeners]) {
-      if (this.current !== next || this.generation !== generation) break;
-      if (!this.listeners.has(fn)) continue;
-      this.tell('gesture subscriber', () => fn(next));
+    this.notificationDepth++;
+    try {
+      for (const fn of [...this.listeners]) {
+        if (this.current !== next || this.generation !== generation) break;
+        if (!this.listeners.has(fn)) continue;
+        this.tell('gesture subscriber', () => fn(next));
+      }
+    } finally {
+      this.notificationDepth--;
+    }
+    if (this.notificationDepth === 0 && this.notificationError) {
+      const error = this.notificationError;
+      this.notificationError = undefined;
+      throw error;
     }
   }
 }

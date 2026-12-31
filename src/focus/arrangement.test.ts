@@ -16,6 +16,7 @@ import {
   tilt,
   warp,
 } from '../index.js';
+import type { AnyLayoutStrategy } from '../layout-types.js';
 import { shownChildren } from '../showing.js';
 import { SPLIT_SOURCE_WRAPPER } from '../store/wrap.js';
 import { arrangementOf, desktopArrangement, raiseModeFor } from './arrangement.js';
@@ -211,7 +212,11 @@ it.each([
   [warp(warp(desktopStrategy(), [tilt()]), [tilt()]), true],
   [warp(stripStrategy, [tilt()]), false],
 ] as const)('reads icon ranking through shared wrappers (%s)', (inner, ranked) => {
-  const { store, host } = hosted(desktopStrategy<unknown>(inner), { minimize: 'icon' }, {});
+  const { store, host } = hosted(
+    desktopStrategy(inner as AnyLayoutStrategy),
+    { minimize: 'icon' },
+    {},
+  );
   expect((desktopArrangement(store.truth, store.truth.getNode(ROOT)!)?.length ?? 0) > 1).toBe(
     ranked,
   );

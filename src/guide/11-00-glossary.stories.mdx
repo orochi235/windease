@@ -73,10 +73,9 @@ nothing is remapped, because a snapshot's ids are usually the host's own keys. (
 
 **gutter** <span className="gd-tag">layout</span> — a seam sitting *between*
 two panes, belonging to neither. Both strip and grid emit them, and the word is
-used throughout the library rather than by one strategy. The distinction that
-matters: a gutter has no single owner, so it carries no `childId` and reports
-every pane it moves in `affects`, where a single-child resize edge names the one
-child whose size it writes. ([4.1](/?story=guide--04-resize--4-01-affordances-and-seams))
+used throughout the library. A strip seam identifies its leading pane in
+`childId`. An affordance lists every pane it can resize in `affects`, which is
+also the set checked for resize locks. ([4.1](/?story=guide--04-resize--4-01-affordances-and-seams))
 
 **hints** <span className="gd-tag">state</span> — node-intrinsic layout
 requests: `minSize`, `maxSize`, `preferredSize`, `sizing`, `order`, `render`.

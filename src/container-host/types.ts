@@ -83,6 +83,9 @@ export interface PlacementChange {
   affordanceId: string;
   /** The container the gesture ran in. */
   parentId: NodeId;
+  /** Identify the placement that answers this proposal, including a delayed clamp.
+   * Pass the placement the owner commits. Available while a gesture tracks the proposal. */
+  acknowledge?: (placement: Readonly<Record<string, unknown>>) => void;
 }
 
 /**

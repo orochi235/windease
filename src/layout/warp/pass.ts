@@ -4,6 +4,7 @@ import type { Affordance, LayoutItem, LayoutResult, Rect, Size } from '../../lay
 import type { LayoutPoint } from '../../space.js';
 import type { ConfigSpec } from '../config-check.js';
 import { desktopResizeEdge as edgeFromId } from '../desktop/resize-edge.js';
+import type { CrossSizeAxis } from '../inner-config.js';
 
 /**
  * What a pass sees: exactly the arguments the base strategy was called with.
@@ -38,6 +39,10 @@ export interface Pass {
   /** Config keys this pass reads, merged into the composed strategy's spec. */
   configSpec?: ConfigSpec;
   moves: boolean;
+  /** The axis along which an item’s position can change its cross-axis size.
+   * A moving pass without this declaration is assumed to couple both axes.
+   * Return undefined when the pass preserves axis independence. */
+  crossSizeAxis?(options: Record<string, unknown>): CrossSizeAxis | undefined;
   /** A viewport-only transform leaves the scrollable content extent alone. */
   affectsOverflow?: false;
   /** Invert a point on a drawn rect using the rect's input and output frames. */

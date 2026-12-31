@@ -1,5 +1,5 @@
 import type { CollapseDrag } from '../../collapse.js';
-import type { LayoutItem, LayoutStrategy, Size } from '../../layout-types.js';
+import type { AnyLayoutStrategy, LayoutItem, Size } from '../../layout-types.js';
 import type { NodeId } from '../../node.js';
 import type { LayoutPoint, ScreenPoint, ScreenRectInput } from '../../space.js';
 import type { Store } from '../../store/index.js';
@@ -11,7 +11,7 @@ import type { DropTrials } from './accept/outcomes.js';
 
 /** Looks up a strategy by id. The engine uses it to consult
  *  `strategy.canAccept` on the prospective post-drop child list. */
-export type StrategyLookup = (id: string) => LayoutStrategy<unknown, string, unknown> | undefined;
+export type StrategyLookup = (id: string) => AnyLayoutStrategy | undefined;
 
 /**
  * Why a drag ended without a drop: the target refused it, the cursor left every

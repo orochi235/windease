@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { projectDeparture } from './drop-departure.js';
+import type { AnyLayoutStrategy } from './index.js';
 import {
   asNodeId,
   ContainerHost,
@@ -10,7 +11,6 @@ import {
   floatingStrategy,
   floatNode,
   type LayoutItem,
-  type LayoutStrategy,
   type NodeId,
   runStrategyForContainer,
   type Size,
@@ -26,7 +26,7 @@ import { pageStrategy } from './layout/page.js';
 import { stackKeepsDestination, wrapKeepsTarget } from './store/wrap.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
-type AnyStrategy = LayoutStrategy<unknown, string, unknown>;
+type AnyStrategy = AnyLayoutStrategy;
 
 const id = asNodeId;
 const ROOT = id('root');

@@ -44,8 +44,11 @@ interface Lens {
   h: number;
 }
 
+const strengthOf = (camera: Camera, options: PassArgs['options']) =>
+  atLeastZero(options.tilt, atLeastZero(camera.tilt, 0));
+
 function lensOf(camera: Camera, args: PassArgs): Lens {
-  const c = atLeastZero(args.options.tilt, atLeastZero(camera.tilt, 0));
+  const c = strengthOf(camera, args.options);
   const horizon = fractionOr(args.options.horizon, fractionOr(camera.horizon, DEFAULT_HORIZON));
   const vx = finiteOr(args.options.vanishX, finiteOr(camera.vanishX, args.container.w / 2));
   return { c, vx, vy: horizon * args.container.h, h: args.container.h };
@@ -176,6 +179,7 @@ export function tilt(camera: Camera = {}): Pass {
     name: 'tilt',
     pressSignature: JSON.stringify([camera.tilt, camera.horizon, camera.vanishX]),
     moves: true,
+    crossSizeAxis: (options) => (strengthOf(camera, options) > 0 ? 'y' : undefined),
     affectsOverflow: false,
     [SPLIT_GRID_SEAMS](args) {
       return lensOf(camera, args).c > 0 && args.container.h > 0;

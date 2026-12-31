@@ -1,7 +1,13 @@
 import { readRaiseConfig } from '../container-config.js';
 import { isIcon } from '../layout/desktop/place.js';
 import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
-import { innerConfig, innerConfigPatch, wrappedStrategy } from '../layout/inner-config.js';
+import {
+  type CrossSizeAxis,
+  combineCrossSizeAxes,
+  innerConfig,
+  innerConfigPatch,
+  wrappedStrategy,
+} from '../layout/inner-config.js';
 import { paginate } from '../layout/page/paginate.js';
 import { initialPageState } from '../layout/page/state.js';
 import {
@@ -13,8 +19,8 @@ import {
 } from '../layout/page.js';
 import { layoutInput, layoutRow, nodeToLayoutItem, UNHOSTED } from '../layout-node-adapter.js';
 import type {
+  AnyLayoutStrategy,
   LayoutItem,
-  LayoutStrategy,
   LayoutStrategyHooks,
   Size,
   StrategyRegistry,
@@ -267,6 +273,7 @@ function buildArrangement(
   let paged = false;
   let flowed = false;
   let pageScoped = false;
+  let crossSizeAxis: CrossSizeAxis | undefined;
   while (strategy) {
     const { pager, wrapper } = arrangementLayer(strategy);
     if (pager) {
@@ -287,6 +294,8 @@ function buildArrangement(
       continue;
     }
     if (!wrapper) break;
+    if (wrapper.crossSizeAxis)
+      crossSizeAxis = combineCrossSizeAxes(crossSizeAxis, wrapper.crossSizeAxis(options));
     if (wrapper.items) {
       const filter = wrapper.items;
       const current = options;
@@ -379,6 +388,7 @@ function buildArrangement(
     outer,
     items,
     filtersItems: filters.length > 0,
+    crossSizeAxis,
     paged,
     /** A flowed pager moves a child that does not fit to the next page. */
     flowed,
@@ -443,7 +453,7 @@ function buildArrangement(
             page = assignedPage(nodeToLayoutItem(child));
             nextItems = candidates.filter((item) => assignedPage(item) === page);
           } else if (size && candidates.some((item) => item.id === child.id)) {
-            const inner = layer.strategy as LayoutStrategy;
+            const inner = layer.strategy as AnyLayoutStrategy;
             const { pages } = paginate(
               inner,
               candidates,
