@@ -381,19 +381,7 @@ export function AffordanceLayer({
   const renderMode = typeof render === 'function' ? 'custom' : render ? 'default' : 'off';
   const retained = useRef(new Map<string, { binding: PressBinding; epoch: number }>());
   const nextBindings = new Map<string, { binding: PressBinding; epoch: number }>();
-  const controls = new Map<Affordance, { binding: PressBinding; key: string; epoch: number }>();
-  for (const aff of render ? affordances : []) {
-    const candidate = bindings.get(aff)!;
-    const gesture = gestureIdentity?.(aff) ?? aff.id;
-    const retain = renderMode === 'custom' || aff.kind === 'click';
-    const previous = retain ? retained.current.get(gesture) : undefined;
-    const compatible = previous && sameBinding(previous.binding, candidate);
-    const binding = compatible ? retainBinding(previous.binding, candidate) : candidate;
-    const epoch = previous ? previous.epoch + (compatible ? 0 : 1) : 0;
-    if (retain) nextBindings.set(gesture, { binding, epoch });
-    const key = renderMode === 'custom' ? JSON.stringify([gesture, epoch]) : gesture;
-    controls.set(aff, { binding, key, epoch });
-  }
+  const keys = new Set<string>();
   useLayoutEffect(() => {
     retained.current = nextBindings;
   }, [nextBindings]);
@@ -435,7 +423,6 @@ export function AffordanceLayer({
     const changedMode = renderMode !== previousMode.current;
     previousMode.current = renderMode;
     const active = activeIds.current;
-    const keys = new Set([...controls.values()].map(({ key }) => key));
     let released = false;
     for (const key of active.keys()) {
       if (changedMode || !keys.has(key)) released = active.delete(key) || released;
@@ -449,7 +436,7 @@ export function AffordanceLayer({
       }
     }
     if (changed) publishBuryArm([...victims.values()].at(-1) ?? null);
-  }, [controls, onActiveChange, publishBuryArm, renderMode]);
+  }, [keys, onActiveChange, publishBuryArm, renderMode]);
   if (!render) return null;
   const shownAt = <T extends Rect>(rect: T, inset: StickyInset | undefined): T =>
     visible ? stuckRect(rect, inset, visible) : rect;
@@ -512,7 +499,28 @@ export function AffordanceLayer({
       const exposed = shown.w > 0 && shown.h > 0;
       if (!holder || (!holder.exposed && exposed)) keyboardGroups.set(group, { index, exposed });
     }
-    return { across, rect, bands, shown, depth: affordancePaintDepth(aff), id, group };
+    const candidate = bindings.get(aff)!;
+    const gesture = gestureIdentity?.(aff) ?? aff.id;
+    const retain = renderMode === 'custom' || aff.kind === 'click';
+    const previous = retain ? retained.current.get(gesture) : undefined;
+    const compatible = previous && sameBinding(previous.binding, candidate);
+    const binding = compatible ? retainBinding(previous.binding, candidate) : candidate;
+    const epoch = previous ? previous.epoch + (compatible ? 0 : 1) : 0;
+    if (retain) nextBindings.set(gesture, { binding, epoch });
+    const key = renderMode === 'custom' ? JSON.stringify([gesture, epoch]) : gesture;
+    keys.add(key);
+    return {
+      across,
+      rect,
+      bands,
+      shown,
+      depth: affordancePaintDepth(aff),
+      id,
+      group,
+      binding,
+      key,
+      epoch,
+    };
   });
   // The seams and reveals that can hide a reveal, by what of them is still drawn.
   const seams: { x: Cover[]; y: Cover[] } = { x: [], y: [] };
@@ -525,10 +533,9 @@ export function AffordanceLayer({
   return (
     <>
       {ordered.map((placed, index) => {
-        const { across, rect, bands, shown, depth, id, group } = drawn[index]!;
+        const { across, rect, bands, shown, depth, id, group, binding, key, epoch } = drawn[index]!;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
-        const { binding, key, epoch } = controls.get(placed)!;
         // The store can hold a replacement for what this control still shows.
         const isLive = () =>
           isBound(binding, containerBinding(store, store.truth, parentId, registry), store.truth);
