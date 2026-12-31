@@ -160,7 +160,9 @@ function conflictingReferences(left: unknown, right: unknown): Set<object> {
     if (a instanceof Map && b instanceof Map) {
       for (const [key, item] of a) if (b.has(key)) visit(item, b.get(key));
     } else if (Array.isArray(a) && Array.isArray(b)) {
-      a.forEach((item, index) => visit(item, b[index]));
+      a.forEach((item, index) => {
+        visit(item, b[index]);
+      });
     } else if (isPlainRecord(a) && isPlainRecord(b)) {
       for (const key of Object.keys(a)) if (Object.hasOwn(b, key)) visit(a[key], b[key]);
     }
@@ -174,12 +176,9 @@ export type ConfigComparator = ((a: unknown, b: unknown) => boolean) & {
 };
 
 /** Compare parts of a pair of declarations with the identity rules of their whole graphs. */
-export function configComparator(
-  declared: unknown,
-  previous: unknown,
-): ConfigComparator {
+export function configComparator(declared: unknown, previous: unknown): ConfigComparator {
   let left: Set<object> | null | undefined;
-  let right: Set<object> | null | undefined;
+  let previousIdentities: Set<object> | null | undefined;
   let conflicts: Set<object> | undefined;
   const keepsIdentity = (value: unknown): boolean => {
     if (!isObject(value)) return false;
@@ -189,11 +188,12 @@ export function configComparator(
   };
   let pairs: WeakMap<object, WeakSet<object>> | undefined;
   const compare = (a: unknown, b: unknown): boolean => {
-    if (Object.is(a, b)) return true;
+    if (Object.is(a, b)) return !isObject(a) || conflicts?.has(a) !== true;
     if (!isObject(a) || !isObject(b)) return false;
     if (keepsIdentity(a)) return false;
-    if (right === undefined) right = collectionIdentities(previous) ?? null;
-    if (right?.has(b) || conflicts?.has(b)) return false;
+    if (previousIdentities === undefined)
+      previousIdentities = collectionIdentities(previous) ?? null;
+    if (previousIdentities?.has(b) || conflicts?.has(b)) return false;
     const leaf = sameLeaf(a, b);
     if (leaf !== undefined) return leaf;
     pairs ??= new WeakMap();
@@ -249,7 +249,24 @@ function compareContents(
 export function sameConfig(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (!isObject(a) || !isObject(b)) return false;
-  return configComparator(a, b)(a, b);
+  const leftIdentities = collectionIdentities(a);
+  const rightIdentities = collectionIdentities(b);
+  const rightOf = new WeakMap<object, object>();
+  const matched = new WeakSet<object>();
+  const compare = (left: unknown, right: unknown): boolean => {
+    const identical = Object.is(left, right);
+    if (!isObject(left) || !isObject(right)) return identical;
+    const partner = rightOf.get(left);
+    if (partner) return partner === right;
+    if (matched.has(right)) return false;
+    if (!identical && (leftIdentities?.has(left) || rightIdentities?.has(right))) return false;
+    rightOf.set(left, right);
+    matched.add(right);
+    if (identical && !(Array.isArray(left) || left instanceof Map || isPlainRecord(left)))
+      return true;
+    return sameLeaf(left, right) ?? compareContents(left, right, compare);
+  };
+  return compare(a, b);
 }
 
 /** JSON-safe placement values compare structurally, with either sign of zero equivalent. */
