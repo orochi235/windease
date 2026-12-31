@@ -2269,3 +2269,24 @@ it('compares an outgoing headless layout before considering a newly attached hos
   expect(adapter.spoken).toEqual([]);
   host?.destroy();
 });
+
+it.each(['hide', 'hide then close', 'hide then refocus and close'] as const)(
+  'announces the committed departure after %s',
+  (operation) => {
+    const store = row('source', ['editor']);
+    row('other', ['notes'], store);
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter);
+    store.transact(() => {
+      store.hideNode(id('editor'));
+      if (operation === 'hide then refocus and close') {
+        store.showNode(id('editor'));
+        store.focusNode(id('editor'));
+      }
+      if (operation !== 'hide') store.unregisterNode(id('editor'));
+    });
+    expect(adapter.spoken).toEqual([operation === 'hide' ? 'Editor hidden' : 'Editor closed']);
+  },
+);

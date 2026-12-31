@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Announce a pane as closed when it is hidden and removed in the same transaction.
+
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.
 
 - Preserve panes moved into a dissolving split group by departure hooks.

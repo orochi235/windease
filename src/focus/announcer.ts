@@ -197,23 +197,26 @@ export function bindAnnouncer(
     if (!departure) return;
     const identity = machineIdentity(departure.lifecycle);
     if (spokenDepartures?.has(identity)) return;
-    const live = store.truth.getNode(from);
-    if (
-      live &&
-      machineIdentity(live.lifecycle) === identity &&
-      live.lifecycle.state !== 'destroyed'
-    ) {
-      if (
-        reason === 'destroyed' ||
-        !store.truth
-          .getAncestors(from)
-          .some(({ lifecycle }) => lifecycle.state === 'hidden' || lifecycle.state === 'destroyed')
-      )
-        return;
+    let live = store.truth.getNode(from);
+    if (!live || machineIdentity(live.lifecycle) !== identity) {
+      live = undefined;
+      for (const node of store.truth.nodes.values()) {
+        if (machineIdentity(node.lifecycle) !== identity) continue;
+        live = node;
+        break;
+      }
     }
+    const survives = live?.lifecycle.state !== 'destroyed' ? live : undefined;
+    if (
+      survives &&
+      (reason === 'destroyed' ||
+        !store.truth
+          .getAncestors(survives.id)
+          .some(({ lifecycle }) => lifecycle.state === 'hidden' || lifecycle.state === 'destroyed'))
+    )
+      return;
     spokenDepartures?.add(identity);
-    const name = departure.name;
-    const what = `${name} ${DEPARTURE[reason]}`;
+    const what = `${departure.name} ${DEPARTURE[survives ? 'hidden' : 'destroyed']}`;
     // `to` is what the close itself found. Its operation may have focused another pane since.
     const emptied = to === null && !refused && store.truth.focusedId === null;
     say(emptied ? `${what}. Nothing left to focus` : what);
