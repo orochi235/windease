@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep drag-open panes out of focus navigation when their slots have no usable area.
+
 - Refresh headless visibility when the supplied registry changes nested size limits.
 
 - Use each drawing host’s strategy when projecting inherited resize locks for visibility.

@@ -448,7 +448,8 @@ function askHost(
       for (const id of asked.keys()) {
         const r = placements.get(id);
         if (!r) answers.set(id, 'unplaced');
-        else if (r.collapsed) put(id, 'collapsed');
+        else if (r.collapsed)
+          answers.set(id, openedByDrag.has(id) && usableRect(r) ? 'open' : 'collapsed');
         else if (!usableRect(r)) answers.set(id, 'small');
         else put(id, !enterable || enterable.has(id) ? 'open' : 'small');
       }
