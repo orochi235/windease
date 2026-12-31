@@ -655,6 +655,36 @@ describe('desktop affordances in <Container>', () => {
     expect(placementOf(store, 'a')).toMatchObject({ minimized: true });
   });
 
+  it.each([
+    [{ name: 'Refresh 2 results' }, { name: 'Refresh 3 results' }, 1],
+    [{ label: 'refresh', action: 'refresh' }, { label: 'reload', action: 'refresh' }, 1],
+    [{ label: 'refresh', action: 'refresh' }, { label: 'refresh', action: 'reset' }, 0],
+  ] as const)('binds a held click by its action (%o to %o)', (before, after, clicks) => {
+    const store = new Store();
+    const dispatch = vi.fn();
+    const control = (wording: Partial<Affordance>) => (
+      <AffordanceLayer
+        render
+        affordances={[
+          { id: 'refresh', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 }, ...wording },
+        ]}
+        dispatch={dispatch}
+        store={store}
+        hitPad={4}
+        keyStep={8}
+        tabStop
+        onActiveChange={() => {}}
+      />
+    );
+    const view = render(control(before));
+    const button = view.getByRole('button');
+    fireEvent.keyDown(button, { key: ' ' });
+    view.rerender(control(after));
+    fireEvent.keyUp(button, { key: ' ' });
+    fireEvent.click(button, { detail: 0 });
+    expect(dispatch).toHaveBeenCalledTimes(clicks);
+  });
+
   it('retains mounted handle order after a suspended removal', async () => {
     const store = new Store();
     const handles: Affordance[] = ['first', 'second'].map((id) => ({

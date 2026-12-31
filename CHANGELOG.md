@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep click affordances pressed across accessible name changes. Use `action` to distinguish actions of a name-only control that shares one ID.
+
 - Wrap quarter-turned content-sized panes at their upright width.
 
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.

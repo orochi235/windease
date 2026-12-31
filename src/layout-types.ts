@@ -313,6 +313,8 @@ export interface Affordance<TMeta = unknown> {
    * as `'resize'`, which is what every seam does.
    */
   label?: string;
+  /** Stable click action identity. This value is never displayed. */
+  action?: string;
   /**
    * A whole accessible name, used as is instead of composing `label` with the
    * panes' names: for a seam whose subject is not the panes it moves, like a

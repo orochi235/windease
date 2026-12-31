@@ -3350,6 +3350,8 @@ filling, the pane you split fell back to the container's corner. Now it asks the
 
 Strategy factories can set `pressSignature` to a stable string describing captured options. If both versions of a strategy provide a signature, changing it ends a held affordance press. Equal signatures preserve presses across equivalent factory calls.
 
+A click affordance can set `action` to a stable identifier so its wording can change during a press. The binding falls back to `label` when there is no `action`. If a name-only control reuses one ID for different actions, give each action a distinct `action`.
+
 The built-in strategies implement it, and the wrappers pass it on. Custom strategies should follow these rules:
 
 - One that keeps child IDs in state, config, or placement should add `renameChild`. The outgoing

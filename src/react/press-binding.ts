@@ -194,7 +194,7 @@ export interface PressBinding {
 
 /** What pressing a click control does. A drag reads its handle live, so its wording binds nothing. */
 export function clickAction(affordance: Affordance): string | undefined {
-  return affordance.kind === 'click' ? (affordance.label ?? affordance.name) : undefined;
+  return affordance.kind === 'click' ? (affordance.action ?? affordance.label) : undefined;
 }
 
 export function bindPress(
