@@ -308,12 +308,25 @@ export function StoreContainer({
     const placements = new Map<NodeId, PlacedRect>();
     const marked = chrome ? undefined : readOverlayMarkers();
     for (const child of drawnChildren) {
-      if (marked && !marked.has(child.id) && !baseMarkers.current.has(child.id)) continue;
+      if (
+        marked &&
+        !marked.has(child.id) &&
+        !(layout.isPreview && baseMarkers.current.has(child.id))
+      )
+        continue;
       const rect = base.placements.get(child.id);
       if (rect) placements.set(child.id, { ...rect, z: paint?.depths.get(child.id) ?? rect.z });
     }
     return { ...base, placements };
-  }, [chrome, drawnChildren, children, raises, readBaseLayout, readOverlayMarkers]);
+  }, [
+    chrome,
+    drawnChildren,
+    children,
+    raises,
+    readBaseLayout,
+    readOverlayMarkers,
+    layout.isPreview,
+  ]);
 
   const isFlow = layout.mode === 'flow';
   const parentLayout = useLayoutContext();
