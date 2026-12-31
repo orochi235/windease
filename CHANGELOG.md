@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Solve independent workspace size constraints separately when rows share a fixed-size pane.
+
 - Reject strict splits when their renderer reports overflow beyond the leading edge of a slot.
 
 - Keep the proportions of an undrawn split slot when a nested pane supplies its minimum size.
