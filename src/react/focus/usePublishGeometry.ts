@@ -36,6 +36,7 @@ import {
 import { useNode } from '../hooks.js';
 import { useLayoutContext } from '../LayoutContext.js';
 import { useStore } from '../Provider.js';
+import { useOptionalStrategyRegistry } from '../strategies.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { isRenderedFor, isVisibleFocusTarget } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
@@ -196,6 +197,7 @@ export function usePublishGeometry(
   enabled = true,
 ): GeometryOwner | null {
   const registry = useGeometryRegistry();
+  const strategies = useOptionalStrategyRegistry();
   const node = useNode(nodeId);
   const store = useStore();
   const parentLayout = useLayoutContext();
@@ -294,7 +296,7 @@ export function usePublishGeometry(
         placedChildren.set(id, placement);
   }
   const drawn =
-    publishes && registry ? drawnFrame(store.published, nodeId, layout.unplaced) : undefined;
+    publishes && registry ? drawnFrame(store.published, nodeId, layout.unplaced, strategies ?? undefined) : undefined;
   useLayoutEffect(() => {
     if (!publishes || !registry) return;
     publish.current = () => {

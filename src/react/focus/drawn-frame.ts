@@ -1,5 +1,6 @@
 import { isEmptyContainer } from '../../collapse.js';
-import type { Node, NodeId } from '../../index.js';
+import type { Node, NodeId, Size, StrategyRegistry } from '../../index.js';
+import { limitHints } from '../../layout-node-adapter.js';
 import type { StoreView } from '../../store/view.js';
 
 /** Every tree input a container's layout takes from one child. */
@@ -23,17 +24,22 @@ export interface DrawnFrame {
   readonly render: unknown;
   readonly order: readonly NodeId[];
   readonly unplaced: ReadonlySet<NodeId>;
+  readonly strategies: StrategyRegistry | undefined;
   readonly children: ReadonlyMap<NodeId, DrawnChild>;
 }
 
-function drawnChild(view: StoreView, id: NodeId): DrawnChild | undefined {
+function drawnChild(
+  view: StoreView,
+  id: NodeId,
+  strategies: StrategyRegistry | undefined,
+): DrawnChild | undefined {
   const node = view.getNode(id);
   return (
     node && {
       kind: node.kind,
       state: view.stateOf(node.lifecycle),
       placement: node.membership?.placement,
-      hints: node.hints,
+      hints: node.container ? limitHints(view, node, undefined, undefined, { registry: strategies, readNatural: undefined }) : node.hints,
       lock: node.lock,
       meta: node.meta,
       empty: isEmptyContainer(view, id),
@@ -41,13 +47,17 @@ function drawnChild(view: StoreView, id: NodeId): DrawnChild | undefined {
   );
 }
 
+function sameSize(a: Size | undefined, b: Size | undefined): boolean {
+  return a === b || (a?.w === b?.w && a?.h === b?.h);
+}
+
 /** The hints `nodeToLayoutItem` projects; the others never reach a layout. */
 function sameHints(a: Node['hints'], b: Node['hints']): boolean {
   return (
     a === b ||
-    (a?.minSize === b?.minSize &&
-      a?.maxSize === b?.maxSize &&
-      a?.preferredSize === b?.preferredSize &&
+    (sameSize(a?.minSize, b?.minSize) &&
+      sameSize(a?.maxSize, b?.maxSize) &&
+      sameSize(a?.preferredSize, b?.preferredSize) &&
       a?.aspect === b?.aspect &&
       a?.turn === b?.turn &&
       a?.sizing === b?.sizing)
@@ -73,13 +83,14 @@ export function drawnFrame(
   view: StoreView,
   parentId: NodeId,
   unplaced: readonly NodeId[] = [],
+  strategies?: StrategyRegistry,
 ): DrawnFrame | undefined {
   const parent = view.getNode(parentId);
   if (!parent?.container) return undefined;
   const { strategyId, config, state, childOrder } = parent.container;
   const children = new Map<NodeId, DrawnChild>();
   for (const id of childOrder) {
-    const child = drawnChild(view, id);
+    const child = drawnChild(view, id, strategies);
     if (child) children.set(id, child);
   }
   return {
@@ -91,6 +102,7 @@ export function drawnFrame(
     order: childOrder,
     unplaced: new Set(unplaced),
     children,
+    strategies,
   };
 }
 
@@ -110,7 +122,7 @@ export function describesChild(
   const parent = view.getNode(parentId);
   if (!parent?.container || !frame.children.has(id)) return false;
   const { strategyId, config, state, childOrder } = parent.container;
-  const same = (child: NodeId) => sameChild(frame.children.get(child), drawnChild(view, child));
+  const same = (child: NodeId) => sameChild(frame.children.get(child), drawnChild(view, child, frame.strategies));
   return (
     strategyId === frame.strategyId &&
     config === frame.config &&

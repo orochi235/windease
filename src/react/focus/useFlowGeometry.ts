@@ -12,6 +12,7 @@ import type { NodeId, Store, View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
+import { useOptionalStrategyRegistry } from '../strategies.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { isRenderedFor } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
@@ -79,6 +80,7 @@ export function useFlowGeometry(
   ownGeometry?: GeometryOwner | null,
 ): void {
   const registry = useGeometryRegistry();
+  const strategies = useOptionalStrategyRegistry();
   const store = useStore();
   const concealed = useContext(GeometryConcealed);
   const contextOwner = useContext(GeometryOwnership);
@@ -92,7 +94,7 @@ export function useFlowGeometry(
   const committedFrame = useRef<ReturnType<typeof drawnFrame>>(undefined);
   useLayoutEffect(() => {
     committedFrame.current =
-      publishes && registry ? drawnFrame(store.published, nodeId) : undefined;
+      publishes && registry ? drawnFrame(store.published, nodeId, undefined, strategies ?? undefined) : undefined;
   });
   const published = useRef(new Map<string, PageRect>());
   const composedAgainst = useRef<PageRect | null>(null);
