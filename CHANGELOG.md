@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep a lone visible pane filling a migrated strict split when its sibling is hidden.
+
 - Reject mismatched parent and child links before converting legacy split layouts.
 
 - Reject missing root and child records in current snapshots.

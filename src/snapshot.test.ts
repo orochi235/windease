@@ -1649,32 +1649,45 @@ describe('v4 → v5 split migration', () => {
     expect(store.getPinnedIndex(asNodeId('a'))).toBe(1);
   });
 
-  it.each(['saved horizontal', 'absent horizontal', 'saved vertical'])(
-    'fills the split axis for a single pane with %s state',
-    (scenario) => {
-      const snap = v4WithSplit();
-      const container = snap.nodes[0]!.container!;
-      const vertical = scenario === 'saved vertical';
-      container.childOrder = ['a'];
-      snap.nodes.length = 2;
-      Object.assign(container.config, { direction: vertical ? 'vertical' : 'horizontal' });
-      Object.assign(container, {
-        state: scenario === 'absent horizontal' ? undefined : { kind: 'leaf', id: 'a' },
-      });
-      Object.assign(snap.nodes[1]!.membership!.placement, { size: { w: 180, h: 180 } });
-      const store = deserialize(snap);
-      const pane = asNodeId('a');
-      const host = new ContainerHost(
-        store,
-        asNodeId('z'),
-        new Map([['strip', stripStrategy as never]]),
-      );
-      host.setViewport({ w: 600, h: 600 });
-      expect(host.layout().placements.get(pane)?.[vertical ? 'h' : 'w']).toBe(600);
-      expect(store.getPlacement(pane).size).toEqual(vertical ? { w: 180 } : { h: 180 });
-      host.destroy();
-    },
-  );
+  it.each([
+    'saved horizontal',
+    'absent horizontal',
+    'saved vertical',
+    'strict horizontal',
+    'strict vertical',
+  ])('fills the split axis for a single pane with %s state', (scenario) => {
+    const snap = v4WithSplit();
+    const container = snap.nodes[0]!.container!;
+    const vertical = scenario.endsWith('vertical');
+    const strict = scenario.startsWith('strict');
+    container.childOrder = strict ? ['a', 'b'] : ['a'];
+    snap.nodes.length = strict ? 3 : 2;
+    if (strict) {
+      Object.assign(container.config, { recursive: false });
+      snap.nodes[2]!.lifecycle = 'hidden';
+    }
+    Object.assign(container.config, { direction: vertical ? 'vertical' : 'horizontal' });
+    Object.assign(container, {
+      state: strict || scenario === 'absent horizontal' ? undefined : { kind: 'leaf', id: 'a' },
+    });
+    Object.assign(snap.nodes[1]!.membership!.placement, { size: { w: 180, h: 180 } });
+    const store = deserialize(snap);
+    const pane = asNodeId('a');
+    const host = new ContainerHost(
+      store,
+      asNodeId('z'),
+      new Map([['strip', stripStrategy as never]]),
+    );
+    host.setViewport({ w: 600, h: 600 });
+    expect(host.layout().placements.get(pane)?.[vertical ? 'h' : 'w']).toBe(600);
+    expect(store.getPlacement(pane).size).toEqual(vertical ? { w: 180 } : { h: 180 });
+    if (strict) {
+      const sibling = asNodeId('b');
+      store.showNode(sibling);
+      expect(host.layout().placements.has(sibling)).toBe(true);
+    }
+    host.destroy();
+  });
 
   it.each(['mounted', 'null', 'shown', 'destroyed', 'moved'])(
     'keeps the recursive split when a legacy snapshot is %s',

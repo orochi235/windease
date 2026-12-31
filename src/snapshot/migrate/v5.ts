@@ -114,8 +114,9 @@ function resolveSplitTree(
   strict: boolean,
 ): { state: LegacySplitTree; omitted: string[]; fillsSinglePane: boolean } | undefined {
   let state = savedState;
-  if (state == null && !strict) {
+  if (state == null) {
     const visible = children.filter((child) => child.lifecycle === 'visible');
+    if (strict && visible.length > 2) return undefined;
     state = initialSplitTree(
       direction,
       visible.length > 0 ? visible : children.filter((child) => child.lifecycle === 'mounted'),
