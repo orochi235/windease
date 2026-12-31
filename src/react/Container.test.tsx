@@ -382,7 +382,7 @@ describe('Container declarative children', () => {
     const sort = () => [b, a];
     const panes = [<Panel key={a} id={a} />, <Panel key={b} id={b} />];
     if (host === 'scope') {
-      store.registerNode(createNode({ id: z, container: { config: {} } }));
+      store.registerNode(createNode({ id: z, container: { strategyId: 'flow', config: {} } }));
       store.showNode(z);
     }
     const { container } = render(
