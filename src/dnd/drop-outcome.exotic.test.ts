@@ -4,6 +4,10 @@ import {
   previewLayout,
   usableOutcomeFor,
 } from '../container-host/outcome-preview.js';
+import { dropOutcomeFor } from '../drag-engine/accept/trial.js';
+import { applyDrop } from '../drag-engine/commit/apply.js';
+import { planDrop } from '../drag-engine/commit/plan.js';
+import type { DropCandidate } from '../drag-engine/types.js';
 import { Machine } from '../fsm.js';
 import { asNodeId, createNode, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
@@ -12,10 +16,6 @@ import type { NodeId } from '../node.js';
 import { prng } from '../nuts/invariants.js';
 import { coreOf } from '../store/core.js';
 import type { TruthView } from '../store/view.js';
-import { dropOutcomeFor } from './DragEngine/accept/trial.js';
-import { applyDrop } from './DragEngine/commit/apply.js';
-import { planDrop } from './DragEngine/commit/plan.js';
-import type { DropCandidate } from './DragEngine/types.js';
 import { createDropWorld } from './hand-preview.js';
 
 /**

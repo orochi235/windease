@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DragEngine } from '../../../dnd/DragEngine/index.js';
 import { visibleSeamOf } from '../../../dnd/seamIndex.js';
+import { DragEngine } from '../../../drag-engine/index.js';
 import { gridStrategy } from '../../../layout/grid/index.js';
 import { stripStrategy } from '../../../layout/strip/index.js';
 import type { LayoutCell } from '../../../layout-types.js';

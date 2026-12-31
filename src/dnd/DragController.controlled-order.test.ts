@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { applyDrop } from '../drag-engine/commit/apply.js';
+import { DragEngine } from '../drag-engine/index.js';
 import {
   asNodeId,
   ContainerHost,
@@ -13,8 +15,6 @@ import { applyMove } from '../move.js';
 import type { NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { DragController } from './DragController.js';
-import { applyDrop } from './DragEngine/commit/apply.js';
-import { DragEngine } from './DragEngine/index.js';
 
 function makeFakeElement(x: number, y: number, w: number, h: number): Element {
   return {

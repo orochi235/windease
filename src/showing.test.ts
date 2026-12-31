@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dropBranchVisible } from './dnd/DragEngine/branch.js';
+import { dropBranchVisible } from './drag-engine/branch.js';
 import { navigableLeaves } from './focus/navigable.js';
 import { isShownInAncestors } from './focus/successor.js';
 import type { GeometrySource } from './focus/types.js';

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
-import { AcceptVerdicts } from '../dnd/DragEngine/accept/verdicts.js';
+import { AcceptVerdicts } from '../drag-engine/accept/verdicts.js';
 import { LockedError } from '../errors.js';
 import type { Node } from '../node.js';
 import { asNodeId, type NodeId } from '../node.js';

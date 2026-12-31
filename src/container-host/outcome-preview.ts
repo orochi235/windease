@@ -1,7 +1,7 @@
 import { childSlotProjection } from '../child-slot-projection.js';
 import type { CollapseDrag } from '../collapse.js';
-import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
 import { type HeadlessPreviewRoot, tryHandPreview } from '../dnd/hand-preview.js';
+import type { DropTrial, DropTrials } from '../drag-engine/accept/outcomes.js';
 import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { PACK_EPSILON } from '../layout/pack.js';

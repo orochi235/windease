@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
-import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
-import { DragEngine } from './dnd/DragEngine/index.js';
 import { tryHandPreview } from './dnd/hand-preview.js';
+import { DropTrials } from './drag-engine/accept/outcomes.js';
+import { DragEngine } from './drag-engine/index.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';

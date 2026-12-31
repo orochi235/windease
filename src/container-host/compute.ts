@@ -1,4 +1,4 @@
-import { DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
+import { DropTrials } from '../drag-engine/accept/outcomes.js';
 import type { Affordance, LayoutResult, Size, StickyInset } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';

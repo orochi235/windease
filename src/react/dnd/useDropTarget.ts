@@ -7,7 +7,7 @@ import {
   useRef,
 } from 'react';
 import type { DragController, DropTargetOptions } from '../../dnd/DragController.js';
-import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
+import type { AcceptPolicy } from '../../drag-engine/index.js';
 import type { NodeId, Store } from '../../index.js';
 import { availableDropElement } from '../../view-dom.js';
 import { registerContainerControls } from '../container-controls.js';

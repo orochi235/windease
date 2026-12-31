@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { ChildSort } from '../../child-sort.js';
-import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import type { DropIntent } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
+import type { AcceptPolicy } from '../../drag-engine/index.js';
 import type { ChildOrderCommit, FitMode, NodeId, View } from '../../index.js';
 import type { ElementInput } from '../../view-dom.js';
 import type { AffordanceRenderer } from '../affordances.js';

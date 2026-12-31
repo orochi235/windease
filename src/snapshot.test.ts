@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
-import { DragEngine } from './dnd/DragEngine/index.js';
+import { DragEngine } from './drag-engine/index.js';
 import { DuplicateNodeError, InvariantViolationError, WindeaseError } from './errors.js';
 import { bindAnnouncer } from './focus/announcer.js';
 import { HistoryController } from './history.js';

@@ -1,6 +1,6 @@
 import type { CollapseDrag } from './collapse.js';
 import { runPreview } from './container-host/outcome-preview.js';
-import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
+import { DropTrials } from './drag-engine/accept/outcomes.js';
 import { focusHost, headlessIncludes, noteHeadlessStrategy } from './focus/strategy-visibility.js';
 import { machineIdentity } from './fsm.js';
 import { guardChildFilter, runStrategyWithOptions } from './layout-node-adapter.js';

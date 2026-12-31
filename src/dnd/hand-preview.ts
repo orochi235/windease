@@ -1,3 +1,10 @@
+import { redirectedTo, sourceSettled } from '../drag-engine/accept/check.js';
+import { checkIntent } from '../drag-engine/accept/intent.js';
+import { type DropTrial, DropTrials } from '../drag-engine/accept/outcomes.js';
+import { sourceFree, structuralTarget, targetOpen } from '../drag-engine/accept/site.js';
+import { applyDrop, type DropApplyWorld } from '../drag-engine/commit/apply.js';
+import { createIdMaker, type DropPlan, planDrop } from '../drag-engine/commit/plan.js';
+import type { DropCandidate, DropWorld } from '../drag-engine/types.js';
 import { departureNodes } from '../drop-departure.js';
 import {
   focusHost,
@@ -11,13 +18,6 @@ import type { Store } from '../store/index.js';
 import { recordTrialInput, runTrial } from '../store/trial.js';
 import { strategyGetter } from '../strategy-getter.js';
 import { trace } from '../trace.js';
-import { redirectedTo, sourceSettled } from './DragEngine/accept/check.js';
-import { checkIntent } from './DragEngine/accept/intent.js';
-import { type DropTrial, DropTrials } from './DragEngine/accept/outcomes.js';
-import { sourceFree, structuralTarget, targetOpen } from './DragEngine/accept/site.js';
-import { applyDrop, type DropApplyWorld } from './DragEngine/commit/apply.js';
-import { createIdMaker, type DropPlan, planDrop } from './DragEngine/commit/plan.js';
-import type { DropCandidate, DropWorld } from './DragEngine/types.js';
 
 export interface HeadlessPreviewRoot {
   readonly id: NodeId;

@@ -1,6 +1,5 @@
 import { type RefObject, useMemo } from 'react';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
-import type { AcceptPolicy } from '../../dnd/DragEngine/index.js';
 import {
   DEFAULT_BAND,
   type DropIntent,
@@ -14,6 +13,7 @@ import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
 import { stickyGutterAt, stickySlot } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
+import type { AcceptPolicy } from '../../drag-engine/index.js';
 import { dropRect, type ElementFrame, elementFrame, screenRectOf } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
 import { strategyNamed } from '../../focus/strategy-visibility.js';

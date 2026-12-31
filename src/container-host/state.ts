@@ -1,5 +1,5 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
-import type { DropTrial, DropTrials } from '../dnd/DragEngine/accept/outcomes.js';
+import type { DropTrial, DropTrials } from '../drag-engine/accept/outcomes.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   guardChildFilter,

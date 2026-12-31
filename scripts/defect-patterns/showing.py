@@ -10,7 +10,7 @@ import glob, json, re, sys, collections
 AWAY = re.compile(r'\b(hidden|collapsed|unplaced|withheld|filtered|inactive tab|another page|off.?screen|not shown|visib\w+)\b', re.I)
 READER = re.compile(r'\b(focus\w*|navigat\w*|successor|succession|announce\w*|tab stop|drop target|hit.?test\w*)\b', re.I)
 LIB = re.compile(r'^src/(?!react/stories|nuts)')
-SITES = re.compile(r'^src/(showing|focus/|react/focus/|dnd/DragEngine/(branch|targets))')
+SITES = re.compile(r'^src/(showing|focus/|react/focus/|drag-engine/(branch|targets))')
 
 rows = []
 for path in glob.glob('.skulkr/defects/*.jsonl'):

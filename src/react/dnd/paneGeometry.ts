@@ -1,5 +1,5 @@
-import type { ChildPoints } from '../../dnd/DragEngine/types.js';
 import { paneLayerAt } from '../../dnd/paneLayer.js';
+import type { ChildPoints } from '../../drag-engine/types.js';
 import { type ElementFrame, elementFrame, scrollClip, scrollOffset } from '../../element-frame.js';
 import {
   type ContainerLayout,

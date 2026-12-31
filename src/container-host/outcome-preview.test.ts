@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CollapsePolicy } from '../collapse.js';
-import { applyDrop } from '../dnd/DragEngine/commit/apply.js';
-import type { DropPlan } from '../dnd/DragEngine/commit/plan.js';
-import { DragEngine } from '../dnd/DragEngine/index.js';
+import { applyDrop } from '../drag-engine/commit/apply.js';
+import type { DropPlan } from '../drag-engine/commit/plan.js';
+import { DragEngine } from '../drag-engine/index.js';
 import { focusHosts } from '../focus/strategy-visibility.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';

@@ -1,6 +1,23 @@
 import { bodyClips, containsPaint, documentViewport, overflowOf } from '../clip-box.js';
 import type { CollapseDrag } from '../collapse.js';
 import {
+  type AcceptPolicy,
+  type ChildOrderCommit,
+  type DragCancelReason,
+  DragEngine,
+  type DragEngineOptions,
+  type DragState,
+  type FrameScheduler,
+  type StrategyLookup,
+} from '../drag-engine/index.js';
+import { mergedTarget } from '../drag-engine/targets.js';
+import {
+  type DropTarget,
+  type DropTargetRegistration,
+  type TargetClip,
+  withDropScope,
+} from '../drag-engine/types.js';
+import {
   dropRect,
   elementBorder,
   elementFrame,
@@ -31,23 +48,6 @@ import {
   svgLayoutExtent,
   transformedBounds,
 } from '../view-dom.js';
-import {
-  type AcceptPolicy,
-  type ChildOrderCommit,
-  type DragCancelReason,
-  DragEngine,
-  type DragEngineOptions,
-  type DragState,
-  type FrameScheduler,
-  type StrategyLookup,
-} from './DragEngine/index.js';
-import { mergedTarget } from './DragEngine/targets.js';
-import {
-  type DropTarget,
-  type DropTargetRegistration,
-  type TargetClip,
-  withDropScope,
-} from './DragEngine/types.js';
 import type { DropIntent, SplitPreviewMode } from './dropIntent.js';
 import type { EdgeScrollOptions } from './edgeScroll.js';
 import { topmostAt } from './paint-stack.js';
@@ -60,7 +60,7 @@ export type {
   DropTarget,
   FrameScheduler,
   StrategyLookup,
-} from './DragEngine/index.js';
+} from '../drag-engine/index.js';
 
 /**
  * How one element behaves as a drop target: which container it stands for,
