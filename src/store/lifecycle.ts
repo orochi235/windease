@@ -54,6 +54,7 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
+  REQUIRE_EMPTY_REHOME,
 } from './options.js';
 import { captureDeparture, departFrom, departOwed } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
@@ -360,6 +361,13 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     // A hook can also have moved a pane in, whose lock nothing has checked.
     if (rehome !== undefined) {
       assertRehomeTopology(c, id, rehome);
+      if (opts?.[REQUIRE_EMPTY_REHOME] && live.container?.childOrder.length) {
+        throw new InvariantViolationError(
+          'rehome-not-empty',
+          `a rehome hook left children in ${id}`,
+          { id, rehome },
+        );
+      }
       assertDestroyable(id);
     }
     // Where it was when it went: a hook can have moved it since the call began.

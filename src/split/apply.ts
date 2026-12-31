@@ -5,7 +5,13 @@ import type { SplitInput } from '../split-types.js';
 import { isSameRecord, isStillIn, requireNode, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { registerVisibleWrapper } from '../store/lifecycle.js';
-import { type GroupReplacementMoveOptions, REPLACE_GROUP_SLOT } from '../store/options.js';
+import {
+  type BindingRehomeOptions,
+  type GroupReplacementMoveOptions,
+  KEEP_REPLACED_SLOT_PARENT,
+  REPLACE_GROUP_SLOT,
+  REQUIRE_EMPTY_REHOME,
+} from '../store/options.js';
 import { captureSlot } from '../store/replace-slot.js';
 import { prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
@@ -240,13 +246,19 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
               },
             },
           };
-    // One batch, so the group settles once, emptied: moved a child at a time,
-    // an autoUnsplit group dissolves itself after the first.
-    store.moveNodes(children, parentId, at, arrival);
-    // An emptied autoPrune group has already been removed by the move, and a hook can have
-    // registered another under its ID.
-    if (isSameRecord(c, groupId, lifecycle)) store.unregisterNode(groupId, { force: true });
-    else trace('store', `unsplit: ${groupId} pruned when emptied`);
+    // The group stays available to departure hooks until the operation removes it.
+    store.moveNodes(children, parentId, at, {
+      ...arrival,
+      [KEEP_REPLACED_SLOT_PARENT]: new Set([groupId]),
+    } as GroupReplacementMoveOptions);
+    if (isSameRecord(c, groupId, lifecycle)) {
+      const removal: BindingRehomeOptions = {
+        force: true,
+        rehome: parentId,
+        [REQUIRE_EMPTY_REHOME]: true,
+      };
+      store.unregisterNode(groupId, removal);
+    }
     // Does nothing when removing an inner group coalesced the parent, whose
     // outer slot already superseded the vanished inner one.
     slot?.restore();

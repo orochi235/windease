@@ -82,6 +82,9 @@ export interface UnregisterOptions extends MutateOptions {
   rehome?: NodeId;
 }
 
+/** Require a rehome to leave the old container empty before it is removed. */
+export const REQUIRE_EMPTY_REHOME = Symbol('requireEmptyRehome');
+
 /** Binding-owned descendants to remove inside a rehome transaction. */
 export const DESTROY_BEFORE_REHOME = Symbol('destroyBeforeRehome');
 /** Give a mounting system time to finish a parent binding's own teardown. */
@@ -90,6 +93,7 @@ export const DEFER_PARENT_COALESCENCE = Symbol('deferParentCoalescence');
 export const REHOME_NESTED_BINDINGS = Symbol('rehomeNestedBindings');
 export type NestedRehomes = ReadonlyMap<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>;
 export type BindingRehomeOptions = UnregisterOptions & {
+  [REQUIRE_EMPTY_REHOME]?: true;
   [DESTROY_BEFORE_REHOME]?: readonly NodeId[];
   [DEFER_PARENT_COALESCENCE]?: (coalesce: () => void) => void;
   [REHOME_NESTED_BINDINGS]?: NestedRehomes;

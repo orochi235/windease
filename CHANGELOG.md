@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve panes moved into a dissolving split group by departure hooks.
+
 - Preserve pins set by departure hooks when splitting or stacking panes into a wrapper.
 
 - Roll back a split when a hook moves or replaces its original pane or wrapper.
