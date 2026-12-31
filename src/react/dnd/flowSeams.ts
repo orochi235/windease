@@ -1,3 +1,4 @@
+import { cssLength } from '../../css-length.js';
 import { axisFromRects } from '../../dnd/insertionIndex.js';
 import type { Rect } from '../../layout-types.js';
 import type { ScreenPoint, ScreenRect } from '../../space.js';
@@ -237,11 +238,12 @@ export function flowDirection(
   const across = sign(otherAxis(axis));
   const rowGap = (layoutAxis === 'x') !== vertical;
   const gap = css && (grid || isFlex(css)) ? (rowGap ? css.rowGap : css.columnGap) : undefined;
-  let gutter = gap === undefined ? Infinity : Number.parseFloat(gap) || 0;
-  if (gap?.endsWith('%')) {
+  let reference = 0;
+  if (gap?.includes('%')) {
     const { w, h } = contentBoxSize(element);
-    gutter *= (rowGap !== vertical ? h : w) / 100;
+    reference = rowGap !== vertical ? h : w;
   }
+  const gutter = gap === undefined ? Infinity : Math.max(0, cssLength(gap, reference) ?? 0);
   return {
     oneLine: isFlex(css)
       ? !css.flexWrap.startsWith('wrap')

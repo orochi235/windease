@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Honor calculated CSS gutters when choosing a drop insertion seam.
+
 - Keep wrapped flow seam lookup linear even when many panes overlap the hovered line.
 
 - Resolve flow and placed-grid insertion seams in layout coordinates under oblique rotations.

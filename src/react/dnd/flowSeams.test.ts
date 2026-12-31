@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
 import { onScreen } from '../../space.js';
-import { flowInline, seamInLines } from './flowSeams.js';
+import { flowDirection, flowInline, seamInLines } from './flowSeams.js';
 
 it('uses the inline role of the children of a boxless positioned pane', () => {
   const pane = document.body.appendChild(document.createElement('div'));
@@ -41,4 +41,24 @@ it('measures wrapped row candidates in linear time', () => {
     }),
   ).toBe(25);
   expect(reads).toBeLessThan(count * 12);
+});
+
+it('uses the full computed length of a calculated flex gutter', () => {
+  const row = document.body.appendChild(document.createElement('div'));
+  Object.assign(row.style, { display: 'flex', flexWrap: 'wrap', rowGap: 'calc(10% + 8px)' });
+  Object.defineProperty(row, 'clientHeight', { value: 200 });
+  try {
+    const direction = flowDirection(
+      row,
+      getComputedStyle(row),
+      undefined,
+      'x',
+      'x',
+      () => 1,
+      undefined,
+    );
+    expect(direction.gutter).toBe(28);
+  } finally {
+    row.remove();
+  }
 });
