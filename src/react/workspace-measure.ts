@@ -3,10 +3,9 @@ import {
   clippingBoxes,
   containsPaint,
   overflowOf,
-  shapeReference,
+  shapeClipBounds,
   visibleClips,
 } from '../clip-box.js';
-import { clipPathBounds } from '../clip-path.js';
 import { elementFrame } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
 import type { ExtentAxis } from '../layout/limits.js';
@@ -189,12 +188,7 @@ export function measure(
     const clipPath = style?.clipPath;
     let shape: Box | undefined;
     if (hasBox && style && clipPath && clipPath !== 'none') {
-      const border = borderBoxSize(parent);
-      const box = clipPathBounds(
-        clipPath,
-        (name) => shapeReference(name, style, border.w || outerW, border.h || outerH),
-        relative,
-      );
+      const box = shapeClipBounds(parent, style, relative, { w: outerW, h: outerH });
       if (box) shape = { ...box, x: box.x + origin.x, y: box.y + origin.y };
       else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }

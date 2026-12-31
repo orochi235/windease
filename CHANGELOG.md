@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve SVG view-box clips against the enclosing viewport and map nested SVG graphic bounds into the hit frame.
+
 - Measure ordinary inline text through observeNatural and refresh it when its text or wrapping changes.
 
 - Keep newer controlled resize offers pending after earlier answers, and undo only the placement fields the gesture changed.

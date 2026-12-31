@@ -138,3 +138,61 @@ test('drops over the rendered children of a display contents target', async ({ p
   );
   expect(parent).toBe('destination');
 });
+
+test('SVG hit clipping agrees with rendered view boxes and nested graphic bounds', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const clipPath = fileURLToPath(new URL('../src/clip-box.ts', import.meta.url)).replaceAll(
+    '\\',
+    '/',
+  );
+  const results = await page.evaluate(
+    async (modulePath) => {
+      const { pointInVisibleBox }: typeof import('../src/clip-box.js') = await import(modulePath);
+      const cases = [
+        {
+          tag: 'g',
+          close: 'g',
+          clip: 'inset(0 50% 0 0) view-box',
+          x: 10,
+          w: 120,
+          samples: [75, 105],
+        },
+        {
+          tag: 'svg x="0" y="0" width="50%" height="100%"',
+          close: 'svg',
+          clip: 'inset(0 50% 0 0)',
+          x: 10,
+          w: 60,
+          samples: [35, 45],
+        },
+      ];
+      return cases.map(({ tag, close, clip, x, w, samples }) => {
+        document.body.style.margin = '0';
+        document.body.innerHTML = `
+        <svg width="200" height="100" viewBox="0 0 200 100" style="overflow: visible">
+          <${tag} style="clip-path: ${clip}">
+            <rect id="pane" x="${x}" y="0" width="${w}" height="60" fill="red" />
+          </${close}>
+        </svg>`;
+        const pane = document.getElementById('pane')!;
+        return samples.map((x) => ({
+          browser: document.elementFromPoint(x, 25) === pane,
+          library: pointInVisibleBox({ x, y: 25 } as import('../src/space.js').ScreenPoint, pane),
+        }));
+      });
+    },
+    `/@fs/${clipPath.replace(/^\//, '')}`,
+  );
+  expect(results).toEqual([
+    [
+      { browser: true, library: true },
+      { browser: false, library: false },
+    ],
+    [
+      { browser: true, library: true },
+      { browser: false, library: false },
+    ],
+  ]);
+});

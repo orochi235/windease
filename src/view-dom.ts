@@ -678,8 +678,8 @@ function composed(outer: LinearTransform, inner: LinearTransform): LinearTransfo
   };
 }
 
-/** How an outermost `<svg>` stretches its viewBox over its own CSS box. */
-function viewBoxScale(svg: SVGSVGElement, { w, h } = contentBoxSize(svg)): AxisScale {
+/** How an SVG viewport stretches its viewBox over its own layout box. */
+export function viewBoxScale(svg: SVGSVGElement, { w, h } = contentBoxSize(svg)): AxisScale {
   const box = svg.viewBox?.baseVal;
   if (!box || !(box.width > 0 && box.height > 0 && w > 0 && h > 0)) return { x: 1, y: 1 };
   const x = w / box.width;
