@@ -1,4 +1,5 @@
 import type { NodeId } from '../node.js';
+import type { DepartureStanding } from './lifecycle.js';
 
 /** `container.strategyId` a stack carries. Named here because `stackNodes`
  *  recognises an existing stack by it. */
@@ -62,7 +63,11 @@ export type GroupReplacementMoveOptions = MoveOptions & {
   [KEEP_REPLACED_SLOT_PARENT]?: ReadonlySet<NodeId>;
 };
 
+/** Transfer the previous slot to the wrapper before its pane moves. */
+export const RELEASE_INHERITED_PIN = Symbol('releaseInheritedPin');
+
 export type WrapperMoveOptions = MoveOptions & {
+  [RELEASE_INHERITED_PIN]?: true;
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [FILL_NEW_WRAPPER]?: NodeId;
   [PLACE_ARRIVAL]?: (id: NodeId) => void;
@@ -78,6 +83,9 @@ export interface UnregisterOptions extends MutateOptions {
   rehome?: NodeId;
 }
 
+/** Require a rehome to leave the old container empty before it is removed. */
+export const REQUIRE_EMPTY_REHOME = Symbol('requireEmptyRehome');
+
 /** Binding-owned descendants to remove inside a rehome transaction. */
 export const DESTROY_BEFORE_REHOME = Symbol('destroyBeforeRehome');
 /** Give a mounting system time to finish a parent binding's own teardown. */
@@ -85,7 +93,12 @@ export const DEFER_PARENT_COALESCENCE = Symbol('deferParentCoalescence');
 /** Local child transfers that precede the removal of an enclosing binding. */
 export const REHOME_NESTED_BINDINGS = Symbol('rehomeNestedBindings');
 export type NestedRehomes = ReadonlyMap<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>;
+/** The tab order before a replacement temporarily moved the departing slot. */
+export const REPLACED_SLOT_TABS = Symbol('replacedSlotTabs');
+
 export type BindingRehomeOptions = UnregisterOptions & {
+  [REPLACED_SLOT_TABS]?: DepartureStanding;
+  [REQUIRE_EMPTY_REHOME]?: true;
   [DESTROY_BEFORE_REHOME]?: readonly NodeId[];
   [DEFER_PARENT_COALESCENCE]?: (coalesce: () => void) => void;
   [REHOME_NESTED_BINDINGS]?: NestedRehomes;

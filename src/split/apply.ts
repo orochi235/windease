@@ -1,11 +1,18 @@
 import { CapabilityMissingError, InvariantViolationError, NodeNotFoundError } from '../errors.js';
-import type { NodeId } from '../node.js';
+import type { Node, NodeId } from '../node.js';
 import { placeRunRespectingPins } from '../pinning.js';
 import type { SplitInput } from '../split-types.js';
-import { isSameRecord, requireNode, type StoreCore } from '../store/core.js';
+import { isSameRecord, isStillIn, requireNode, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
-import { registerVisibleWrapper } from '../store/lifecycle.js';
-import { type GroupReplacementMoveOptions, REPLACE_GROUP_SLOT } from '../store/options.js';
+import { captureRemovalTabs, registerVisibleWrapper } from '../store/lifecycle.js';
+import {
+  type BindingRehomeOptions,
+  type GroupReplacementMoveOptions,
+  KEEP_REPLACED_SLOT_PARENT,
+  REPLACE_GROUP_SLOT,
+  REPLACED_SLOT_TABS,
+  REQUIRE_EMPTY_REHOME,
+} from '../store/options.js';
 import { captureSlot } from '../store/replace-slot.js';
 import { prepareWrapDock } from '../tear.js';
 import { trace } from '../trace.js';
@@ -83,6 +90,8 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
     );
   }
 
+  const parent = requireNode(c, parentId);
+  const target = requireNode(c, id);
   const slot = captureSlot(c, id, groupId, { strict: input.strict });
   const dock = prepareWrapDock(store, [id], groupId, true);
 
@@ -107,8 +116,9 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   slot.transfer();
   const hints = strictHints(input.strict);
 
+  let firstColumn: Node | undefined;
   if (input.direction === 'both') {
-    buildColumns(
+    firstColumn = buildColumns(
       store,
       id,
       groupId,
@@ -129,6 +139,17 @@ function applyWrap(c: StoreCore, id: NodeId, input: SplitInput): void {
   dock.release();
   slot.restore();
   activate();
+  if (
+    !isStillIn(c, wrapper, parent) ||
+    !isStillIn(c, target, firstColumn ?? wrapper) ||
+    (firstColumn && !isStillIn(c, firstColumn, wrapper))
+  ) {
+    throw new InvariantViolationError(
+      'wrap-target-moved',
+      `a wrap hook moved or replaced ${id} while filling ${groupId}`,
+      { id, wrapperId: groupId },
+    );
+  }
 
   trace(
     'store',
@@ -201,7 +222,8 @@ function planUnsplit(store: Store, groupId: NodeId, opts?: MutateOptions) {
 export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions): void {
   const store = c.store;
   const { parentId, children, at } = planUnsplit(store, groupId, opts);
-  const { lifecycle } = requireNode(c, groupId);
+  const group = requireNode(c, groupId);
+  const { lifecycle } = group;
   store.transact(() => {
     const survivor = children.length === 1 ? children[0] : undefined;
     const slot = survivor === undefined ? undefined : captureSlot(c, groupId, survivor);
@@ -226,13 +248,23 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
               },
             },
           };
-    // One batch, so the group settles once, emptied: moved a child at a time,
-    // an autoUnsplit group dissolves itself after the first.
-    store.moveNodes(children, parentId, at, arrival);
-    // An emptied autoPrune group has already been removed by the move, and a hook can have
-    // registered another under its ID.
-    if (isSameRecord(c, groupId, lifecycle)) store.unregisterNode(groupId, { force: true });
-    else trace('store', `unsplit: ${groupId} pruned when emptied`);
+    // The group stays available to departure hooks until the operation removes it.
+    // A sole survivor inherits the selection with the slot.
+    const tabs = slot ? undefined : captureRemovalTabs(c, requireNode(c, parentId), group);
+    const move: GroupReplacementMoveOptions = {
+      ...arrival,
+      [KEEP_REPLACED_SLOT_PARENT]: new Set([groupId]),
+    };
+    store.moveNodes(children, parentId, at, move);
+    if (isSameRecord(c, groupId, lifecycle)) {
+      const removal: BindingRehomeOptions = {
+        force: true,
+        rehome: parentId,
+        [REQUIRE_EMPTY_REHOME]: true,
+        ...(tabs && { [REPLACED_SLOT_TABS]: tabs }),
+      };
+      store.unregisterNode(groupId, removal);
+    }
     // Does nothing when removing an inner group coalesced the parent, whose
     // outer slot already superseded the vanished inner one.
     slot?.restore();

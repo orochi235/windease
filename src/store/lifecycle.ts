@@ -54,6 +54,8 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
+  REPLACED_SLOT_TABS,
+  REQUIRE_EMPTY_REHOME,
 } from './options.js';
 import { captureDeparture, departFrom, departOwed } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
@@ -178,7 +180,7 @@ export function registerSnapshotNode(
   trace('store', `register: ${node.id} (kind=${node.kind})`);
 }
 
-interface DepartureStanding {
+export interface DepartureStanding {
   readonly parent: RecordRef;
   readonly siblings: readonly NodeId[];
   readonly standings: ReturnType<typeof captureStandings>;
@@ -193,13 +195,28 @@ interface DepartureRecord {
 const departureRecords = new WeakMap<LifecycleCap, DepartureRecord>();
 const detaching = new WeakSet<LifecycleCap>();
 
-function readDeparture(c: StoreCore, node: Node): DepartureRecord | undefined {
+export function captureRemovalTabs(
+  c: StoreCore,
+  parent: Node,
+  node: Node,
+): DepartureStanding | undefined {
+  const standings = captureCascadeStandings(c.store.truth, parent, node);
+  return standings && { parent, siblings: parent.container!.childOrder, standings };
+}
+
+function readDeparture(
+  c: StoreCore,
+  node: Node,
+  replacedSlotTabs?: DepartureStanding,
+): DepartureRecord | undefined {
   const parent = node.membership && c.nodes.get(node.membership.parentId);
   if (!parent?.container) return undefined;
-  const standings = captureCascadeStandings(c.store.truth, parent, node);
   return {
     parent,
-    tabs: standings && { parent, siblings: parent.container.childOrder, standings },
+    tabs:
+      replacedSlotTabs && isSameRecord(c, parent.id, replacedSlotTabs.parent.lifecycle)
+        ? replacedSlotTabs
+        : captureRemovalTabs(c, parent, node),
     layouts: captureDeparture(c, parent.id),
   };
 }
@@ -360,6 +377,13 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     // A hook can also have moved a pane in, whose lock nothing has checked.
     if (rehome !== undefined) {
       assertRehomeTopology(c, id, rehome);
+      if (opts?.[REQUIRE_EMPTY_REHOME] && live.container?.childOrder.length) {
+        throw new InvariantViolationError(
+          'rehome-not-empty',
+          `a rehome hook left children in ${id}`,
+          { id, rehome },
+        );
+      }
       assertDestroyable(id);
     }
     // Where it was when it went: a hook can have moved it since the call began.
@@ -508,7 +532,7 @@ function unregisterSubtree(
     const current = c.nodes.get(record.id);
     if (current && c.focusedId === record.id)
       captureRemovalFocus(c, current, 'destroyed', deferredProjection());
-    return detachAndRemove(c, record);
+    return detachAndRemove(c, record, record === node ? opts?.[REPLACED_SLOT_TABS] : undefined);
   };
   const descendants = collectDescendants(c, node.container?.childOrder ?? []);
   const descendantIds: NodeId[] = [];
@@ -565,12 +589,17 @@ function collectDescendants(c: StoreCore, children: readonly NodeId[]): Node[] {
 }
 
 /** End a node's lifecycle and remove just that record. Answers with nothing when it has gone already. */
-function detachAndRemove(c: StoreCore, expected: Node): Removal | undefined {
+function detachAndRemove(
+  c: StoreCore,
+  expected: Node,
+  replacedSlotTabs?: DepartureStanding,
+): Removal | undefined {
   const { id } = expected;
   const node = c.nodes.get(id);
   if (!node || !isSameRecord(c, id, expected.lifecycle)) return undefined;
   const { membership } = node;
-  const departure = node.lifecycle.state === 'destroyed' ? undefined : readDeparture(c, node);
+  const departure =
+    node.lifecycle.state === 'destroyed' ? undefined : readDeparture(c, node, replacedSlotTabs);
   const parent = departure?.parent ?? (membership && c.nodes.get(membership.parentId));
   // The original chain must be intact when its remembered pane is cleared.
   forgetFocus(c, membership?.parentId, id);

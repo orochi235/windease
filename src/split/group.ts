@@ -5,6 +5,7 @@ import type { Store } from '../store/index.js';
 import {
   APPLY_DOCK_METADATA,
   KEEP_REPLACED_SLOT_PARENT,
+  RELEASE_INHERITED_PIN,
   type WrapperMoveOptions,
 } from '../store/options.js';
 import { stripConfig } from './config.js';
@@ -39,8 +40,10 @@ export function createPane(id: NodeId, parentId: NodeId, hints?: NodeHints): Nod
   return createNode({ kind: 'panel', focus: true, id, parentId, hints });
 }
 
-export function registerGroup(store: Store, input: Parameters<typeof createGroup>[0]): void {
-  store.registerNode(createGroup(input));
+export function registerGroup(store: Store, input: Parameters<typeof createGroup>[0]): Node {
+  const group = createGroup(input);
+  store.registerNode(group);
+  return group;
 }
 
 /** Give `id` a container with `strategyId`/`config`, whether it had one already.
@@ -74,15 +77,17 @@ export function buildColumns(
   extra: Record<string, unknown> | undefined,
   hints: NodeHints | undefined,
   applyDockMetadata: ((id: NodeId) => void) | undefined,
-): void {
+): Node | undefined {
   let cursor = 0;
-  columnIds.forEach((columnId, col) => {
-    registerGroup(store, {
+  let first: Node | undefined;
+  for (const [col, columnId] of columnIds.entries()) {
+    const column = registerGroup(store, {
       id: columnId,
       parentId: outerId,
       strategyId: 'strip',
       config: stripConfig('y', extra),
     });
+    if (col === 0) first = column;
     store.showNode(columnId);
     for (let row = 0; row < rows; row += 1) {
       if (col === 0 && row === 0) {
@@ -101,7 +106,8 @@ export function buildColumns(
       store.registerNode(createPane(newId, columnId, hints));
       store.showNode(newId);
     }
-  });
+  }
+  return first;
 }
 
 /** The wrapper owns the previous slot, including the pane's strategy-specific placement. */
@@ -120,10 +126,10 @@ export function moveIntoSplit(
   );
   const options: WrapperMoveOptions = {
     force: true,
+    [RELEASE_INHERITED_PIN]: true,
     arrivalPlacement,
     [APPLY_DOCK_METADATA]: applyDockMetadata,
     ...(membership ? { [KEEP_REPLACED_SLOT_PARENT]: new Set([membership.parentId]) } : {}),
   };
   store.moveNode(id, parentId, 0, options);
-  store.unpin(id, { force: true });
 }

@@ -865,11 +865,17 @@ export function focusLayoutInputs(
   retired?: HeadlessLayout | null,
   trackSource = true,
   drawnBy?: StrategyRegistry,
+  inheritedRegistry = false,
 ) {
   const past = retired !== undefined;
   if (past) host = undefined;
   else host ??= trackSource ? focusHost(store, parent.id) : defaultHost(store, parent.id);
   const noted = past ? (retired ?? undefined) : host ? undefined : notedLayout(store, parent);
+  // An inherited registry answers only for a container without its own rendering.
+  if (inheritedRegistry && noted?.inputs) {
+    drawnBy = undefined;
+    supplied = undefined;
+  }
   if (!past && trackSource) recordLayoutSource(store, parent, host, noted);
   const strategy = past
     ? parent.hints?.render === 'flow' || !parent.container

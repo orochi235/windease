@@ -13,7 +13,7 @@ import { mergeConfigRecord } from '../layout/inner-config.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
-import { applyStrictFloor, assertSplitIntoFits, paneLimits, targetWasDrawn } from '../split.js';
+import { applyStrictFloor, assertSplitIntoFits, paneLimits, strictTarget } from '../split.js';
 import type { SplitStrict } from '../split-types.js';
 import { dockingInto, holdsFloat } from '../tear/metadata.js';
 import { assertFloatWrapPlacement, prepareDock, prepareWrapDock } from '../tear.js';
@@ -38,6 +38,7 @@ import {
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
+  RELEASE_INHERITED_PIN,
   SPLIT_STRATEGY_ID,
   STACK_ARRIVAL,
   STACK_STRATEGY_ID,
@@ -327,7 +328,7 @@ export function splitInto(
   const { strict } = opts;
   const panes = opts.edge === 'start' ? [sourceId, ontoId] : [ontoId, sourceId];
   const limits = strict && paneLimits(store, panes, strict.minSize);
-  const wasDrawn = strict && targetWasDrawn(store, ontoId, strict);
+  const target = strict && strictTarget(store, ontoId, strict);
   store.transact(() => {
     const slot = captureSlot(c, ontoId, opts.id, { strict: opts.strict });
     // The configured source wrapper carries its own docking policy.
@@ -400,7 +401,7 @@ export function splitInto(
     slot.restore(promoted);
     activateSourceWrapper?.();
     activateWrapper();
-    if (strict && limits) {
+    if (strict && limits && target) {
       assertSplitIntoFits(
         store,
         ontoId,
@@ -408,7 +409,7 @@ export function splitInto(
         opts.axis,
         strict,
         limits,
-        wasDrawn,
+        target,
         sourceId,
         sourceWrapper?.id,
       );
@@ -447,12 +448,12 @@ function moveIntoWrapper(
   // Moving a descendant can empty the target before its own move.
   if (sourceInsideTarget) keepSource.add(ontoId);
   const store = c.store;
-  const options: WrapperMoveOptions = { ...fill, [KEEP_REPLACED_SLOT_PARENT]: keepSource };
-  const move = (id: NodeId, at?: number) => {
-    store.moveNode(id, wrapperId, at, options);
-    // The original pin must not route the other pane away from its edge.
-    store.unpin(id, { force: true });
+  const options: WrapperMoveOptions = {
+    ...fill,
+    [KEEP_REPLACED_SLOT_PARENT]: keepSource,
+    [RELEASE_INHERITED_PIN]: true,
   };
+  const move = (id: NodeId, at?: number) => store.moveNode(id, wrapperId, at, options);
   const sourceFirst = edge === 'start' || sourceInsideTarget;
   const first = sourceFirst ? source : onto;
   const second = sourceFirst ? onto : source;

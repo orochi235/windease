@@ -8,6 +8,22 @@ section below.
 
 ## Unreleased
 
+- Choose a stack’s fallback tab from the original slot when dissolving its active split group.
+
+- Preserve panes moved into a dissolving split group by departure hooks.
+
+- Preserve pins set by departure hooks when splitting or stacking panes into a wrapper.
+
+- Roll back a split when a hook moves or replaces its original pane or wrapper.
+
+- Use registered row and grid layouts for strict admission, and check split pane floors in the settled built-in row.
+
+- Judge strict splits in the view that draws the target and require its registry to support newly wrapped containers.
+
+- Report a space error when a strict two-axis split leaves a column without a slot.
+
+- Use the supplied measurements when allocating columns in a strict two-axis split.
+
 - Keep focus geometry scoped to its renderer and reuse alternate measurements when another view withdraws.
 
 - Refresh coordinates and focus eligibility after positioning and query containers resize or panes move between slots.

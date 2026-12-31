@@ -15,6 +15,7 @@ import { containerStateFor } from '../tear.js';
 import {
   type StrictLimits,
   type StrictPane,
+  type StrictView,
   strictContext,
   strictNatural,
   stripFloor,
@@ -38,9 +39,11 @@ export function layOutRow(
     strategy: NonNullable<ReturnType<typeof focusLayoutInputs>['strategy']>;
   },
   atViewport = false,
+  view?: StrictView,
+  slotPanes?: readonly NodeId[],
 ): LaidRow {
   const { strategy, includeChild, pointer } = inputs;
-  const inherited = strictContext(store, parent.id);
+  const inherited = strictContext(store, parent.id, view);
   const context = {
     ...inherited,
     includeChild,
@@ -48,12 +51,16 @@ export function layOutRow(
     pointer,
     registry: inputs.registry ?? inherited.registry,
   };
+  const children =
+    slotPanes && store.truth.getChildren(parent.id).filter((child) => slotPanes.includes(child.id));
   const row = layoutRow(store.truth, parent.id, context, {
+    ...(children && { children }),
     readNatural: atViewport
       ? (read, id) => strict.naturalSizes?.get(id) ?? read()
       : strictNatural(strict),
   });
-  const options = strategyOptions(parent.container?.config);
+  const parentOptions = strategyOptions(parent.container?.config);
+  const options = slotPanes ? { ...parentOptions, padding: 0, zoom: undefined } : parentOptions;
   const { items } = row;
   const state = containerStateFor(store.truth, parent.id, strategy, { items, options });
   return {
@@ -106,6 +113,27 @@ const EPSILON = 1e-6;
 
 /** Whether `rect` gives a pane its floor on `key`. */
 const meets = (floor: number, rect: Size, key: keyof Size) => floor <= rect[key] + EPSILON;
+
+/** Check only the new split's panes against the floors in the settled row. */
+export function flattenFloorShortfall(
+  own: ReadonlySet<string>,
+  after: LaidRow,
+  axis: 'x' | 'y',
+): SplitShortfall | null {
+  const floor = stripFloor(axis);
+  const axes = axis === 'x' ? (['x', 'y'] as const) : (['y', 'x'] as const);
+  for (const pane of after.items) {
+    if (!own.has(pane.id)) continue;
+    const rect = after.layout.placements.get(pane.id);
+    if (!rect) continue;
+    for (const axis of axes) {
+      const key = axis === 'x' ? 'w' : 'h';
+      const needed = floor(pane, key);
+      if (!meets(needed, rect, key)) return { axis, needed, available: rect[key] };
+    }
+  }
+  return null;
+}
 
 /**
  * Judge a flattened split by the row it leaves, in `area`, the part of the container the row is

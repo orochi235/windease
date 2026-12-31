@@ -1,5 +1,5 @@
 import { NoSpaceError } from '../errors.js';
-import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import { type AttachedHost, focusLayoutInputs } from '../focus/strategy-visibility.js';
 import { layoutStrip } from '../layout/strip/layout.js';
 import { type LayoutContext, layoutItem, limitHints, UNHOSTED } from '../layout-node-adapter.js';
 import type { LayoutItem, Size } from '../layout-types.js';
@@ -53,6 +53,7 @@ export function assertCapsAllow(
   axis: 'x' | 'y' | undefined,
   strict: SplitStrict,
   limits: StrictLimits,
+  view?: StrictView,
 ): void {
   for (const [pane, { ownFloor, requestedFloor }] of limits) {
     const node = store.truth.getNode(pane);
@@ -60,7 +61,7 @@ export function assertCapsAllow(
     const visible = node.lifecycle.state === 'visible';
     if (visible ? axis === undefined : !requestedFloor) continue;
     const { minSize: _raised, ...own } = node.hints ?? {};
-    const { drag, registry } = strictContext(store, node.membership?.parentId);
+    const { drag, registry } = strictContext(store, node.membership?.parentId, view);
     const hints = limitHints(
       store.truth,
       { ...node, hints: { ...own, ...(ownFloor && { minSize: ownFloor }) } },
@@ -77,16 +78,26 @@ export function assertCapsAllow(
       if (typeof max !== 'number' || !Number.isFinite(max) || max < 0 || floor[key] <= max)
         continue;
       // A row draws a held pane at the extent it is held at, whatever its cap.
-      if (visible && strictPane(store, node, strict, limits).collapse) continue;
+      if (visible && strictPane(store, node, strict, limits, view).collapse) continue;
       refuse(id, operation, { axis: a, needed: floor[key], available: max });
     }
   }
 }
 
+export interface StrictView {
+  parentId: NodeId;
+  host: AttachedHost;
+}
+
+export function viewHost(view: StrictView | undefined, parentId: NodeId) {
+  return view?.parentId === parentId ? view.host : undefined;
+}
+
 /** The visible children `parentId` lays out: its host's `includeChild` can leave some out. */
-export function shownChildren(store: Store, parentId: NodeId): Node[] {
+export function shownChildren(store: Store, parentId: NodeId, view?: StrictView): Node[] {
   const parent = store.truth.getNode(parentId);
-  const includeChild = parent && focusLayoutInputs(store, parent).includeChild;
+  const includeChild =
+    parent && focusLayoutInputs(store, parent, undefined, viewHost(view, parentId)).includeChild;
   return store.truth
     .getChildren(parentId)
     .filter((child) => child.lifecycle.state === 'visible' && includeChild?.(child) !== false);
@@ -100,9 +111,10 @@ export function assertDrawn(
   parentId: NodeId | undefined,
   panes: readonly NodeId[],
   axis: 'x' | 'y',
+  view?: StrictView,
 ): void {
   if (parentId === undefined) return;
-  const drawn = new Set(shownChildren(store, parentId).map((child) => child.id));
+  const drawn = new Set(shownChildren(store, parentId, view).map((child) => child.id));
   const visible = panes.filter((pane) => store.truth.getNode(pane)?.lifecycle.state === 'visible');
   const available = visible.filter((pane) => drawn.has(pane)).length;
   if (available < visible.length) {
@@ -113,11 +125,20 @@ export function assertDrawn(
 /** What a strict split lays the panes of `parentId` out with: the drag their row is drawn under, so
  *  a container held open for it is held here too. A wrapper nothing draws yet is under the drag of
  *  the nearest container that is drawn. */
-export function strictContext(store: Store, parentId: NodeId | undefined): LayoutContext {
+export function strictContext(
+  store: Store,
+  parentId: NodeId | undefined,
+  view?: StrictView,
+): LayoutContext & { host?: AttachedHost | undefined } {
   let parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
   while (parent) {
-    const { host, noted, drag, registry } = focusLayoutInputs(store, parent);
-    if (host || noted) return { ...UNHOSTED, drag, registry };
+    const { host, noted, drag, registry } = focusLayoutInputs(
+      store,
+      parent,
+      undefined,
+      viewHost(view, parent.id),
+    );
+    if (host || noted) return { ...UNHOSTED, drag, registry, host };
     parent = store.truth.getParent(parent.id);
   }
   return UNHOSTED;
@@ -142,8 +163,9 @@ export function strictPane(
   node: Node,
   strict: SplitStrict,
   limits: StrictLimits,
+  view?: StrictView,
 ): StrictPane {
-  const context = strictContext(store, node.membership?.parentId);
+  const context = strictContext(store, node.membership?.parentId, view);
   const item = layoutItem(store.truth, node, context, { readNatural: strictNatural(strict) });
   return withStrictFloor(item, limits);
 }

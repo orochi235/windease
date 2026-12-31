@@ -1,5 +1,11 @@
 import { arrangementOf } from '../focus/arrangement.js';
-import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import {
+  type AttachedHost,
+  focusHost,
+  focusHosts,
+  focusLayoutInputs,
+  layoutAdmission,
+} from '../focus/strategy-visibility.js';
 import { readCount } from '../layout/capacity.js';
 import { hasHeldTrack } from '../layout/grid/axis.js';
 import type { GridConfig } from '../layout/grid/config.js';
@@ -31,15 +37,19 @@ import {
   refuse,
   type StrictLimits,
   type StrictPane,
+  type StrictView,
   shownChildren,
   strictContext,
   strictLimits,
+  strictNatural,
   strictPane,
   strictStripLayout,
   stripFloor,
+  viewHost,
 } from './limits.js';
 import type { SplitMode } from './mode.js';
 import {
+  flattenFloorShortfall,
   flattenWithheldShortfall,
   type LaidRow,
   layOutRow,
@@ -91,17 +101,69 @@ function strictStripShortfall(
 }
 
 /** Resolve the renderer before selecting an admission path. */
-function resolveSplitLayout(store: Store, node: Node, builtIn: LayoutStrategy<void, string>) {
-  const { registry } = strictContext(store, node.membership?.parentId);
-  const inputs = focusLayoutInputs(store, node, registry);
+function resolveSplitLayout(
+  store: Store,
+  node: Node,
+  builtIn: LayoutStrategy<void, string>,
+  view?: StrictView,
+) {
+  const { host, registry } = strictContext(store, node.membership?.parentId, view);
+  const inputs = focusLayoutInputs(
+    store,
+    node,
+    registry,
+    viewHost(view, node.id),
+    undefined,
+    true,
+    host?.registry,
+    true,
+  );
   const { strategy } = inputs;
   if (!strategy) return { kind: 'none' } as const;
   return {
     kind: strategy === builtIn ? ('built-in' as const) : ('registered' as const),
     viewport: inputs.viewport,
-    layout: (size: Size, strict: SplitStrict, limits: StrictLimits, atViewport = false) =>
-      layOutRow(store, node, size, strict, limits, { ...inputs, strategy }, atViewport),
+    layout: (
+      size: Size,
+      strict: SplitStrict,
+      limits: StrictLimits,
+      atViewport = false,
+      slotPanes?: readonly NodeId[],
+    ) =>
+      layOutRow(
+        store,
+        node,
+        size,
+        strict,
+        limits,
+        { ...inputs, strategy },
+        atViewport,
+        view,
+        slotPanes,
+      ),
   };
+}
+
+function judgingView(store: Store, id: NodeId): StrictView | undefined {
+  const parent = store.truth.getParent(id);
+  const target = store.truth.getNode(id);
+  if (!parent?.container || !target) return undefined;
+  const parentId = parent.id;
+  const strategy = parent.container.strategyId;
+  const admits = (host: AttachedHost) =>
+    (parent.hints?.render === 'flow' || host.registry.has(strategy)) &&
+    layoutAdmission(store, host.includeChild)(target);
+  const preferred = focusHost(store, parentId);
+  if (preferred && admits(preferred)) return { parentId, host: preferred };
+  let latest: AttachedHost | undefined;
+  let measured: AttachedHost | undefined;
+  for (const host of focusHosts(store, parentId)) {
+    if (host === preferred || !admits(host)) continue;
+    latest = host;
+    if (focusLayoutInputs(store, parent, undefined, host).viewport) measured = host;
+  }
+  const host = measured ?? latest ?? preferred;
+  return host && { parentId, host };
 }
 
 const undrawn = (axis: 'x' | 'y', needed: number): SplitShortfall => ({
@@ -146,20 +208,23 @@ function columnsPlacementShortfall(
   columnIds: readonly NodeId[],
   strict: SplitStrict,
   limits: StrictLimits,
+  view?: StrictView,
 ): SplitShortfall | null {
   const { size } = strict;
   const outer = optionsOf(store, outerId);
-  const pane = (child: Node) => strictPane(store, child, strict, limits);
+  const pane = (child: Node) => strictPane(store, child, strict, limits, view);
   const shown = shownChildren(store, outerId);
   const retained = shown.filter((child) => !columnIds.includes(child.id)).map(pane);
+  const context = strictContext(store, outerId, view);
+  const projection = { readNatural: strictNatural(strict) };
   const groups = columnIds.map((columnId) =>
-    layoutItem(store.truth, store.truth.getNode(columnId)!, strictContext(store, outerId)),
+    layoutItem(store.truth, store.truth.getNode(columnId)!, context, projection),
   );
   const columns = columnIds.map((columnId) => shownChildren(store, columnId).map(pane));
   const byId = new Map([...retained, ...groups].map((item) => [item.id, item]));
   const outerItems = shown.map((child): LayoutItem => byId.get(child.id)!);
   const outerAxis = actualAxis(outer);
-  const resolved = resolveSplitLayout(store, store.truth.getNode(outerId)!, stripStrategy);
+  const resolved = resolveSplitLayout(store, store.truth.getNode(outerId)!, stripStrategy, view);
   if (resolved.kind === 'none') return undrawn(outerAxis, outerItems.length);
   const custom = resolved.kind === 'registered' ? resolved.layout(size, strict, limits) : undefined;
   if (!custom) assertStripCapacity(id, 'split', outer, outerItems.length, outerAxis);
@@ -170,13 +235,17 @@ function columnsPlacementShortfall(
       placementShortfall(outerItems, layout, size, outerAxis, stripFloor(outerAxis)));
   if (outerShort) return outerShort;
   for (const [i, group] of groups.entries()) {
+    const slot = layout.placements.get(group.id);
+    if (!slot) {
+      const available = columnIds.filter((columnId) => layout.placements.has(columnId)).length;
+      return { axis: outerAxis, needed: columnIds.length, available, unit: 'panes' };
+    }
     const panes = columns[i]!;
     if (panes.length === 0) continue;
     const columnId = columnIds[i]!;
     const inner = optionsOf(store, columnId);
     const axis = actualAxis(inner);
-    const slot = layout.placements.get(group.id)!;
-    const resolved = resolveSplitLayout(store, store.truth.getNode(columnId)!, stripStrategy);
+    const resolved = resolveSplitLayout(store, store.truth.getNode(columnId)!, stripStrategy, view);
     if (resolved.kind === 'none') return undrawn(axis, panes.length);
     const column =
       resolved.kind === 'registered' ? resolved.layout(slot, strict, limits) : undefined;
@@ -258,10 +327,15 @@ function gridPlacementShortfall(
 }
 
 /** Read the target's holder at the renderer's viewport, when it has one. */
-function holderLayout(store: Store, id: NodeId, strict: SplitStrict): LaidRow | undefined {
+function holderLayout(
+  store: Store,
+  id: NodeId,
+  strict: SplitStrict,
+  view?: StrictView,
+): LaidRow | undefined {
   const holder = store.truth.getParent(id);
   if (!holder) return undefined;
-  const inputs = focusLayoutInputs(store, holder);
+  const inputs = focusLayoutInputs(store, holder, undefined, viewHost(view, holder.id));
   if (!inputs.viewport || !inputs.strategy) return undefined;
   return layOutRow(
     store,
@@ -271,11 +345,13 @@ function holderLayout(store: Store, id: NodeId, strict: SplitStrict): LaidRow | 
     new Map(),
     { ...inputs, strategy: inputs.strategy },
     true,
+    view,
   );
 }
 
-export function targetWasDrawn(store: Store, id: NodeId, strict: SplitStrict): boolean | undefined {
-  return holderLayout(store, id, strict)?.layout.placements.has(id);
+export function strictTarget(store: Store, id: NodeId, strict: SplitStrict) {
+  const view = judgingView(store, id);
+  return { view, drawn: holderLayout(store, id, strict, view)?.layout.placements.has(id) };
 }
 
 function assertReplacementDrawn(
@@ -286,16 +362,25 @@ function assertReplacementDrawn(
   axis: 'x' | 'y',
   strict: SplitStrict,
   wasDrawn: boolean | undefined,
+  view?: StrictView,
 ): void {
   if (wasDrawn === false) return;
   if (wasDrawn) {
-    const layout = holderLayout(store, replacement, strict);
+    const layout = holderLayout(store, replacement, strict, view);
     if (!layout?.layout.placements.has(replacement)) {
       refuse(id, operation, { axis, needed: 1, available: 0, unit: 'panes' });
     }
     return;
   }
-  assertDrawn(store, id, operation, store.truth.getParent(replacement)?.id, [replacement], axis);
+  assertDrawn(
+    store,
+    id,
+    operation,
+    store.truth.getParent(replacement)?.id,
+    [replacement],
+    axis,
+    view,
+  );
 }
 
 /** Hooks can move or remove a pane before the finished split is measured. */
@@ -318,6 +403,7 @@ function assertSplitPanes(
 export interface StrictBefore {
   limits: StrictLimits;
   targetDrawn: boolean | undefined;
+  view: StrictView | undefined;
   /** The row a flatten joins, at the size the caller gave or the renderer's viewport. */
   row: LaidRow | undefined;
   tiledBefore: ReadonlySet<string> | undefined;
@@ -331,8 +417,9 @@ export function strictBefore(
   strict: SplitStrict,
 ): StrictBefore {
   const limits = strictLimits(store, id, input, mode);
+  const view = mode === 'reconfigure' ? undefined : judgingView(store, id);
   const parent = mode === 'flatten' ? store.truth.getParent(id) : undefined;
-  const resolved = parent && resolveSplitLayout(store, parent, stripStrategy);
+  const resolved = parent && resolveSplitLayout(store, parent, stripStrategy, view);
   const rowSize = strict.rowSize;
   const size = rowSize ?? (resolved?.kind !== 'none' ? resolved?.viewport : undefined);
   const row =
@@ -342,7 +429,11 @@ export function strictBefore(
   const arrangement = row && parent && arrangementOf(store.truth, parent);
   return {
     limits,
-    targetDrawn: mode === 'wrap' ? targetWasDrawn(store, id, strict) : undefined,
+    targetDrawn:
+      mode === 'wrap'
+        ? holderLayout(store, id, strict, view)?.layout.placements.has(id)
+        : undefined,
+    view,
     row,
     tiledBefore:
       row &&
@@ -363,7 +454,7 @@ export function assertSplitFits(
   strict: SplitStrict,
   before: StrictBefore,
 ): void {
-  const { limits } = before;
+  const { limits, view } = before;
   let short: SplitShortfall | null;
   const capAxis = {
     x: 'x',
@@ -374,7 +465,7 @@ export function assertSplitFits(
   const groupId = input.direction === 'both' ? input.groupIds[0] : input.groupId;
   const axis = input.direction === 'y' ? 'y' : 'x';
   if (mode === 'wrap') {
-    assertReplacementDrawn(store, id, 'split', groupId!, axis, strict, before.targetDrawn);
+    assertReplacementDrawn(store, id, 'split', groupId!, axis, strict, before.targetDrawn, view);
   }
   if (input.direction === 'both') {
     const [wrapper, ...columnIds] = input.groupIds;
@@ -385,25 +476,26 @@ export function assertSplitFits(
     for (const [i, columnId] of columnIds.entries()) {
       assertSplitPanes(store, id, 'split', columnId, panes.slice(i * rows, (i + 1) * rows), 'y');
     }
-    assertCapsAllow(store, id, 'split', capAxis.both, strict, limits);
-    short = columnsPlacementShortfall(store, id, outerId, columnIds, strict, limits);
+    assertCapsAllow(store, id, 'split', capAxis.both, strict, limits, view);
+    short = columnsPlacementShortfall(store, id, outerId, columnIds, strict, limits, view);
   } else if (mode === 'flatten') {
-    assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits);
+    assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits, view);
     short = flattenShortfall(store, id, input.direction as 'x' | 'y', input.newIds, strict, before);
   } else {
     const parentId = mode === 'reconfigure' ? id : input.groupId!;
     const panes = mode === 'wrap' ? [id, ...input.newIds] : input.newIds;
     assertSplitPanes(store, id, 'split', parentId, panes, axis);
-    assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits);
+    assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits, view);
     const options = optionsOf(store, parentId);
     const items = shownChildren(store, parentId).map((child) =>
-      strictPane(store, child, strict, limits),
+      strictPane(store, child, strict, limits, view),
     );
     const grid = input.direction === 'grid';
     const resolved = resolveSplitLayout(
       store,
       store.truth.getNode(parentId)!,
       grid ? gridStrategy : stripStrategy,
+      view,
     );
     const layoutAxis = grid ? 'y' : actualAxis(options);
     if (resolved.kind === 'none') {
@@ -411,11 +503,13 @@ export function assertSplitFits(
     } else if (resolved.kind === 'registered') {
       const row = resolved.layout(strict.size, strict, limits);
       const floor = grid
-        ? gridFloor(
-            row.items.some((item) => item.collapse)
-              ? gridGeometry(row.items, strict.size, options as GridConfig)
-              : undefined,
-          )
+        ? (pane: StrictPane, key: keyof Size) => {
+            const held = pane.collapse?.extent;
+            const drawn = row.layout.placements.get(pane.id)?.[key];
+            return held !== undefined && drawn !== undefined && Math.abs(drawn - held) <= 1e-6
+              ? (pane.requestedFloor?.[key] ?? 0)
+              : pane.hints.minSize[key];
+          }
         : stripFloor(layoutAxis);
       short = customShortfall(row, strict.size, layoutAxis, floor);
     } else if (grid) {
@@ -437,21 +531,22 @@ function flattenShortfall(
   axis: 'x' | 'y',
   newIds: readonly NodeId[],
   strict: SplitStrict,
-  { limits, row: before, tiledBefore }: StrictBefore,
+  { limits, row: before, tiledBefore, view }: StrictBefore,
 ): SplitShortfall | null {
   const parent = store.truth.getParent(id)!;
   const row = arrangementOf(store.truth, parent);
   const parentConfig = row?.options ?? {};
-  const shown = shownChildren(store, parent.id);
+  const shown = shownChildren(store, parent.id, view);
   const parentItems = (row ? shown.filter(row.tiles) : shown).map((child) =>
-    strictPane(store, child, strict, limits),
+    strictPane(store, child, strict, limits, view),
   );
   const own = [id, ...newIds].filter(
     (pane) => store.truth.getNode(pane)?.lifecycle.state === 'visible',
   );
-  const items = parentItems.filter((item) => own.includes(item.id as NodeId));
+  const ownSet = new Set<string>(own);
+  const items = parentItems.filter((item) => ownSet.has(item.id));
   const capacity = parentItems.length;
-  const resolved = resolveSplitLayout(store, parent, stripStrategy);
+  const resolved = resolveSplitLayout(store, parent, stripStrategy, view);
   if (resolved.kind === 'none') return undrawn(axis, capacity);
   const viewport = strict.rowSize ?? resolved.viewport;
   const after = viewport && resolved.layout(viewport, strict, limits, strict.rowSize === undefined);
@@ -480,33 +575,35 @@ function flattenShortfall(
       scrolls,
     );
   }
-  const key = axis === 'x' ? 'w' : 'h';
-  const original = items.find((item) => item.id === id);
-  const fixed = original && !original.collapse ? explicitAxis(original, axis) : undefined;
-  const floor = original?.hints.minSize[key] ?? 0;
-  if (fixed !== undefined && fixed < floor) {
-    refuse(id, 'split', { axis, needed: floor, available: fixed });
+  if (resolved.kind === 'built-in') {
+    const key = axis === 'x' ? 'w' : 'h';
+    const original = items.find((item) => item.id === id);
+    const fixed = original && !original.collapse ? explicitAxis(original, axis) : undefined;
+    const floor = original?.hints.minSize[key] ?? 0;
+    if (fixed !== undefined && fixed < floor) {
+      refuse(id, 'split', { axis, needed: floor, available: fixed });
+    }
+    // Share only the original slot, using the sizing mode of the full row.
+    const short = strictStripShortfall(
+      items,
+      strict.size,
+      { ...parentConfig, axis, padding: 0, zoom: undefined },
+      sizedByHints(parentItems, axis),
+    );
+    if (short || !after) return short;
+  } else if (!after) {
+    return customShortfall(
+      resolved.layout(strict.size, strict, limits, false, own),
+      strict.size,
+      axis,
+    );
   }
-  // Share only the original slot, using the sizing mode of the full row.
-  const short = strictStripShortfall(
-    items,
-    strict.size,
-    { ...parentConfig, axis, padding: 0, zoom: undefined },
-    sizedByHints(parentItems, axis),
-  );
-  if (short || !after) return short;
   const withheld =
     before && tiledBefore
       ? flattenWithheldShortfall(own, after, before, tiled, tiledBefore, axis)
       : withheldShortfall(after, own, axis);
-  if (withheld || resolved.kind === 'built-in') return withheld;
-  return placementShortfall(
-    after.items.filter(({ id }) => own.includes(id as NodeId)),
-    { placements: after.layout.placements },
-    { w: Number.POSITIVE_INFINITY, h: Number.POSITIVE_INFINITY },
-    axis,
-    stripFloor(axis),
-  );
+  if (withheld) return withheld;
+  return flattenFloorShortfall(ownSet, after, axis);
 }
 
 /** Throw when a finished strict `splitInto` leaves either pane below its floor
@@ -518,10 +615,11 @@ export function assertSplitIntoFits(
   axis: 'x' | 'y',
   strict: SplitStrict,
   limits: StrictLimits,
-  wasDrawn: boolean | undefined,
+  target: ReturnType<typeof strictTarget>,
   sourceId: NodeId,
   sourceWrapperId: NodeId | undefined,
 ): void {
+  const { view, drawn } = target;
   assertSplitPanes(
     store,
     ontoId,
@@ -533,9 +631,9 @@ export function assertSplitIntoFits(
   if (sourceWrapperId !== undefined) {
     assertSplitPanes(store, ontoId, 'splitInto', sourceWrapperId, [sourceId], axis);
   }
-  assertCapsAllow(store, ontoId, 'splitInto', axis, strict, limits);
-  assertReplacementDrawn(store, ontoId, 'splitInto', wrapperId, axis, strict, wasDrawn);
-  const resolved = resolveSplitLayout(store, store.truth.getNode(wrapperId)!, stripStrategy);
+  assertCapsAllow(store, ontoId, 'splitInto', axis, strict, limits, view);
+  assertReplacementDrawn(store, ontoId, 'splitInto', wrapperId, axis, strict, drawn, view);
+  const resolved = resolveSplitLayout(store, store.truth.getNode(wrapperId)!, stripStrategy, view);
   if (resolved.kind === 'none') refuse(ontoId, 'splitInto', undrawn(axis, limits.size));
   if (resolved.kind === 'registered') {
     const short = customShortfall(resolved.layout(strict.size, strict, limits), strict.size, axis);
@@ -544,7 +642,7 @@ export function assertSplitIntoFits(
   }
   const options = optionsOf(store, wrapperId);
   const panes = shownChildren(store, wrapperId).map((node) =>
-    strictPane(store, node, strict, limits),
+    strictPane(store, node, strict, limits, view),
   );
   assertStripCapacity(ontoId, 'splitInto', options, panes.length, axis);
   const short = strictStripShortfall(panes, strict.size, options);
