@@ -63,11 +63,9 @@ function intrinsicExtent(
       box.style.setProperty(`max-${property}`, 'none', 'important');
       box.style.setProperty(`min-${property}`, '0', 'important');
     }
-    if (axis === 'width') {
-      box.style.setProperty('flex-shrink', '0', 'important');
-      box.style.setProperty('flex-grow', '0', 'important');
-      box.style.setProperty('flex-basis', 'auto', 'important');
-    }
+    box.style.setProperty('flex-shrink', '0', 'important');
+    box.style.setProperty('flex-grow', '0', 'important');
+    box.style.setProperty('flex-basis', 'auto', 'important');
     const style = view.getComputedStyle(box);
     return contentExtent(box, style, axis);
   } finally {

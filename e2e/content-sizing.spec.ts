@@ -353,11 +353,11 @@ test.describe('the measurement box', () => {
     const panel = page.locator('[data-node="width-only-card"]');
     const toggle = page.getByRole('button', { name: 'Toggle card height' });
     const height = async () => (await boxOf(panel)).h;
-    await expect.poll(height).toBe(80);
+    await expect.poll(height).toBe(82);
     await toggle.click();
-    await expect.poll(height).toBe(100);
+    await expect.poll(height).toBe(102);
     await toggle.click();
-    await expect.poll(height).toBe(80);
+    await expect.poll(height).toBe(82);
   });
 
   test('a turned panel keeps its size when its border is measured again', async ({ page }) => {
