@@ -159,14 +159,18 @@ export class Store {
         readGlobals: () => ({ rootIds: c.rootIds, focusedId: c.focusedId }),
         shown: {
           version: () => c.version,
-          inputs: (view, parentId) => publicationLayoutInputs(this[view], parentId),
+          inputs: (view, parentId) =>
+            publicationLayoutInputs(
+              view === 'truth' ? this.truth : this.published,
+              (view === 'published' ? this.published : this.truth).getNode(parentId),
+            ),
           draws: (view, parentId, childId) => {
-            const parent = this[view].getNode(parentId);
-            return parent && drawsChild(this[view], parent, childId);
+            const parent = (view === 'published' ? this.published : this.truth).getNode(parentId);
+            return parent && drawsChild(this.published, parent, childId);
           },
-          chosen: (parentId) => {
+          chosen: (view, parentId) => {
             const parent = this.truth.getNode(parentId);
-            return parent && chosenChild(this.truth, parent);
+            return parent && chosenChild(view === 'truth' ? this.truth : this.published, parent);
           },
         },
         notify: () => {

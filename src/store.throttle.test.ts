@@ -3,6 +3,7 @@ import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { viewOf } from './fsm.js';
 import { HistoryController } from './history.js';
+import { floatingStrategy } from './layout/floating.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
 import { swell, warp } from './layout/warp.js';
@@ -2608,6 +2609,7 @@ describe('a container publishes with the child its layout has chosen', () => {
   const strategies: Record<string, LayoutStrategy<unknown, string, unknown>> = {
     warped: warp(stackStrategy, [swell({})]) as never,
     paged: pageStrategy(stackStrategy) as never,
+    floating: floatingStrategy(stackStrategy) as never,
   };
   type Layout = readonly [strategyId: string, choose: (id: NodeId) => Record<string, unknown>];
   const layouts: readonly [Layout, ...Layout[]] = [
@@ -2737,6 +2739,109 @@ describe('a container publishes with the child its layout has chosen', () => {
     expect(store.published.getNode(b)?.lifecycle.state).not.toBe('visible');
     host.destroy();
   });
+
+  it.each(['filtered', 'assigned page', 'already eligible'] as const)(
+    'switches to a %s tab on the appropriate gate',
+    (scenario) => {
+      const paged = scenario === 'assigned page';
+      const { clock, store, choose } = shown(layouts[paged ? 2 : 0]!, {
+        notifyMs: 10,
+        dwell: { lifecycle: 100 },
+      });
+      const host =
+        scenario === 'filtered'
+          ? new ContainerHost(
+              store,
+              region,
+              new Map([['stack', stackStrategy as LayoutStrategy]]),
+              {
+                includeChild: (child) => child.id !== a || child.meta?.title === 'available',
+              },
+            )
+          : undefined;
+      host?.setViewport({ w: 300, h: 200 });
+      if (paged) {
+        store.patchPlacement(b, { page: 0 });
+        store.patchPlacement(a, { page: 2 });
+        store.setContainerState(region, { page: 0 });
+        store.flushNow();
+      }
+
+      store.hideNode(a);
+      store.showNode(a);
+      if (scenario === 'filtered') store.setMeta(a, { title: 'available' });
+      if (paged) {
+        store.patchPlacement(a, { page: 1 });
+        store.setContainerState(region, { page: 1 });
+      }
+      store.updateContainerConfig(region, choose(a));
+
+      expect(store.truth.getNode(region)?.container?.config).toEqual(choose(a));
+      const shownNow = () => shownChildren(store.published, store.published.getNode(region)!);
+      clock.advance(10);
+      expect(store.published.getNode(region)?.container?.config).toEqual(
+        choose(scenario === 'already eligible' ? a : b),
+      );
+      expect(shownNow()).toEqual(new Set([scenario === 'already eligible' ? a : b]));
+      expect(store.getPending(a)).toBeDefined();
+      clock.advance(90);
+      expect(shownNow()).toEqual(new Set([a]));
+      host?.destroy();
+    },
+  );
+
+  it('tiles a floating pane in the wave that selects it', () => {
+    const choose = (id: NodeId) => ({ inner: { activeId: id } });
+    const { clock, store } = shown(['floating', choose], {
+      notifyMs: 10,
+      stagger: { batch: 1, ms: 40 },
+    });
+    store.registerNode(panel(c, region));
+    store.showNode(c);
+    store.patchPlacement(a, { floating: true, size: { w: 160, h: 96 } });
+    store.flushNow();
+
+    store.transact(() => {
+      store.updateContainerConfig(region, choose(a));
+      store.patchPlacement(a, { floating: false });
+    });
+    clock.advance(10);
+    expect(store.published.getNode(region)?.container?.config).toEqual(choose(a));
+    expect(store.published.getNode(a)?.membership?.placement.floating).toBe(false);
+  });
+
+  it.each(['hidden tab', 'flow container'] as const)(
+    'publishes a switch from a %s with the focus handoff',
+    (scenario) => {
+      const { clock, store, choose } = shown(layouts[0], {
+        notifyMs: 10,
+        dwell: { focus: 100 },
+      });
+      if (scenario === 'flow container') {
+        store.setHints(region, { render: 'flow' });
+        store.flushNow();
+      }
+      const before = store.published.getNode(region);
+
+      store.transact(() => {
+        if (scenario === 'hidden tab') {
+          store.blurAll();
+          store.hideNode(b);
+        } else {
+          store.setHints(region, { render: 'placed' });
+          store.focusNode(a);
+        }
+        store.updateContainerConfig(region, choose(a));
+      });
+
+      clock.advance(10);
+      expect(store.published.getNode(region)).toBe(before);
+      expect(store.published.focusedId).toBe(b);
+      clock.advance(90);
+      expect(store.published.getNode(region)?.container?.config).toEqual(choose(a));
+      expect(store.published.focusedId).toBe(scenario === 'hidden tab' ? null : a);
+    },
+  );
 
   it('publishes an edit to a container that shows the same child without waiting for focus', () => {
     const { clock, store } = shown(layouts[0], { notifyMs: 10, dwell: { focus: 100 } });

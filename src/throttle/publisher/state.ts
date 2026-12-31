@@ -49,17 +49,20 @@ export type ScheduledFlush = {
   timer?: { handle: TimerHandle };
 };
 
+/** The mixed query applies the truth parent to published child records. */
+export type LayoutView = 'truth' | 'published' | 'mixed';
+
 /** What container layouts show, for a store that can ask them. */
 export interface ShownLookup {
   /** Differs after every write to truth. */
   version(): number;
   /** Undefined when a layout answer cannot be cached across reads. */
-  inputs(view: 'truth' | 'published', parent: NodeId): readonly unknown[] | undefined;
+  inputs(view: LayoutView, parent: NodeId): readonly unknown[] | undefined;
   /** Whether the parent's layout draws the child or leaves it out; undefined
    *  where the layout has no say. */
-  draws(view: 'truth' | 'published', parent: NodeId, child: NodeId): boolean | undefined;
-  /** The one child the parent's layout draws in place of others, in truth. */
-  chosen(parent: NodeId): NodeId | undefined;
+  draws(view: 'published' | 'mixed', parent: NodeId, child: NodeId): boolean | undefined;
+  /** The one child the parent's layout draws in place of others. */
+  chosen(view: 'truth' | 'mixed', parent: NodeId): NodeId | undefined;
 }
 
 /** What publishes together beyond structural groups, kept while nothing it reads has changed. */
@@ -67,7 +70,7 @@ export interface PublicationLinks {
   readonly revision: number;
   readonly version: number;
   readonly layouts: readonly {
-    view: 'truth' | 'published';
+    view: LayoutView;
     parent: NodeId;
     inputs: readonly unknown[] | undefined;
   }[];

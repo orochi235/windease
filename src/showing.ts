@@ -638,10 +638,9 @@ function layoutAnswerInputs(
 /** Layout inputs for an unprojected publication query. Collapse policy reads live drag state. */
 export function publicationLayoutInputs(
   view: StoreView,
-  parentId: NodeId,
+  parent: Node | undefined,
 ): readonly unknown[] | undefined {
   if (view.store.collapsePolicy) return undefined;
-  const parent = view.getNode(parentId);
   if (!parent) return [];
   const projection = {};
   return layoutAnswerInputs(
@@ -712,6 +711,7 @@ export function shownChildren(
 export function drawsChild(view: StoreView, parent: Node, child: NodeId): boolean | undefined {
   const showing = childrenShowing(view, parent).get(child);
   if (showing === 'unplaced') return false;
+  if (showing === 'unknown' && parent.hints?.render === 'flow') return true;
   return showing === 'open' || showing === 'small' || showing === 'collapsed' ? true : undefined;
 }
 
@@ -733,10 +733,15 @@ export function chosenChild(
   if (!leavesOut) return undefined;
   if (drawn.length <= 1) return drawn[0];
   // A wrapper can draw some children outside the arrangement that chooses.
-  const members = arrangementOf(view, parent)?.members(
-    view.getChildren(parent.id).filter((child) => view.stateOf(child.lifecycle) === 'visible'),
-  );
-  const chosen = members ? drawn.filter((id) => members.has(id)) : drawn;
+  const arrangement = arrangementOf(view, parent);
+  if (!arrangement) return undefined;
+  const visible: Node[] = [];
+  for (const id of parent.container?.childOrder ?? []) {
+    const child = view.getNode(id);
+    if (child && view.stateOf(child.lifecycle) === 'visible') visible.push(child);
+  }
+  const members = arrangement.members(visible);
+  const chosen = drawn.filter((id) => members.has(id));
   return chosen.length === 1 ? chosen[0] : undefined;
 }
 
