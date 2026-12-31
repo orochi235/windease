@@ -115,8 +115,9 @@ describe('PaneStrip', () => {
 
   it('puts each class where its rules reach', async () => {
     const panes = PANES.map((p) => ({ ...p, className: `my-${p.id}` }));
-    const { container } = await show({ panes, className: 'my-strip' });
+    const { container } = await show({ panes, className: 'my-strip', id: 'mine' });
     expect(container.querySelector('.my-strip.windease-zone .my-files')?.textContent).toBe('files');
+    expect(container.querySelector('[data-node="mine-files"].my-files')).not.toBeNull();
     // Only the seams are tab stops; what a pane holds brings its own.
     expect(
       [...container.querySelectorAll('[tabindex]')].map((el) => el.getAttribute('role')),

@@ -46,6 +46,8 @@ export interface StripPane {
 
 /** Props for {@link PaneStrip}. */
 export interface PaneStripProps {
+  /** The strip's node id. A pane's is this, a hyphen, and the pane's `id`, which it carries as `data-node`. */
+  id?: string;
   /** `'x'` lays the panes side by side, `'y'` stacks them. */
   axis: 'x' | 'y';
   /** The panes in order. */
@@ -162,6 +164,7 @@ function StripRoom({
  * @group Components
  */
 export function PaneStrip({
+  id,
   axis,
   panes,
   unit = 'px',
@@ -174,9 +177,10 @@ export function PaneStrip({
   scrollRef,
 }: PaneStripProps) {
   const [store] = useState(() => new Store());
-  const zone = asNodeId(useId());
+  const ownId = useId();
+  const zone = asNodeId(id ?? ownId);
   const side = axis === 'x' ? 'w' : 'h';
-  const nodeId = (id: string) => asNodeId(`${zone}:${id}`);
+  const nodeId = (id: string) => asNodeId(`${zone}-${id}`);
   const [own, setOwn] = useState(NO_SIZES);
   const chosen = sizes ?? own;
   const [held, setHeld] = useState<HeldSizes>(() => new Map());

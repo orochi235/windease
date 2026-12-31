@@ -3,7 +3,7 @@ export default { title: 'Pane strip' };
 import type { Story } from '@ladle/react';
 import { useState } from 'react';
 import { PaneStrip, type StripPane } from '../index.js';
-import './windease.css';
+import '../styles.css';
 import './strip.css';
 
 const PANES: StripPane[] = [
@@ -27,7 +27,7 @@ export const SavedSizes: Story = () => {
     hidden: pane.id === 'outline' && !open,
     folded: pane.id === 'files' && folded,
     content: (
-      <div data-testid={`pane-${pane.id}`} style={{ height: '100%' }}>
+      <div data-testid={`pane-${pane.id}`} style={{ height: '100%', background: '#eef1f6' }}>
         {pane.title}
       </div>
     ),
