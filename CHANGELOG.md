@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Allow stepped strip seams to reach a valid width when several followers share the rounding remainder.
+
 - Use the row width budget for seams beside fill panes in scroll and overlap layouts.
 
 - Make strip seam travel follow the drawn layout through overlaps, fill reflow, and end-aligned limits.

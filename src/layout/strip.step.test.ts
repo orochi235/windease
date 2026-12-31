@@ -406,7 +406,20 @@ it.each([
       const endpoint = drag(row, config, after, { dx: end - bounds.valueNow! }, w);
       expect(seam(endpoint, config, after, w).bounds?.valueNow).toBeCloseTo(end);
       if (end === at)
-        expect((endpoint[pane]?.placement?.size as { w: number } | undefined)?.w).toBeCloseTo(stored);
+        expect((endpoint[pane]?.placement?.size as { w: number } | undefined)?.w).toBeCloseTo(
+          stored,
+        );
     }
   },
 );
+
+it('lets two followers absorb rounding drift when the leading pane is at its floor', () => {
+  const row = [sized('a', 100, 110), sized('b', 100, 95), sized('c', 100, 95)];
+  const options = { step: 10 };
+  expect(seam(row, options, 'a', 300).bounds?.valueMax).toBe(110);
+  expect(widths(drag(row, options, 'a', { dx: 10 }, 300), options, 300)).toEqual({
+    a: 110,
+    b: 95,
+    c: 95,
+  });
+});
