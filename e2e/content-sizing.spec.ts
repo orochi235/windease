@@ -82,7 +82,10 @@ test.describe('content-driven sizing', () => {
   });
 
   for (const box of ['border-box', 'content-box']) {
-    test(`excludes a persistent scrollbar gutter from ${box} natural widths`, async ({ page }) => {
+    test(`excludes a persistent scrollbar gutter from ${box} natural widths`, async ({
+      page,
+      browserName,
+    }) => {
       const story = `/?story=content-sizing--scrollbar-measurement&box=${box}`;
       await page.goto(story);
       const measure = page.getByTestId('scroll-measure');
@@ -92,7 +95,8 @@ test.describe('content-driven sizing', () => {
         width: el.clientWidth - 10,
         gutter: (el as HTMLElement).offsetWidth - el.clientWidth - 4,
       }));
-      expect(gutter).toBeGreaterThan(0);
+      // Firefox has no `::-webkit-scrollbar` to force a gutter, so its overlay scrollbars leave none.
+      if (browserName !== 'firefox') expect(gutter).toBeGreaterThan(0);
       await expect(reportedWidth).toHaveText(String(width));
       const height = Number(await reportedHeight.textContent());
       await page.getByRole('button', { name: 'Pad shell' }).click();
