@@ -11,6 +11,7 @@ import {
   type LayoutItem,
   type LayoutStrategy,
   type NodeId,
+  pageStrategy,
   resolveMove,
   runStrategyForContainer,
   type ScreenRectInput,
@@ -1986,3 +1987,45 @@ it.each(['hover', 'release'] as const)(
     expect(s.truth.getParent(source)?.id).toBe(STACK);
   },
 );
+
+it('previews the settled order when a pane docks in place from another page', () => {
+  const pane = id('a');
+  const sibling = id('b');
+  const last = id('c');
+  const strategy = {
+    ...pageStrategy(floatingStrategy(stackStrategy)),
+    land: ({ state, store }: Parameters<NonNullable<AnyLayoutStrategy['land']>>[0]) => {
+      store.reorderInParent(last, 0);
+      store.reorderInParent(pane, 2);
+      return state;
+    },
+  } as AnyLayoutStrategy;
+  const { s } = setup({
+    stackStrategyId: 'paged-stack',
+    stackConfig: { mode: 'assigned', inner: { inner: { tear: 'float' } } },
+  });
+  s.patchPlacement(pane, { floating: true, page: 2 });
+  s.patchPlacement(sibling, { page: 1 });
+  s.registerNode(createNode({ id: last, parentId: STACK, placement: { page: 1 } }));
+  s.showNode(last);
+  const host = new ContainerHost(s, STACK, new Map([['paged-stack', strategy]]));
+  try {
+    host.setViewport({ w: 200, h: 300 });
+    s.setContainerState(STACK, { page: 1 });
+    const engine = new DragEngine(s, {
+      getStrategy: (name) => (name === 'paged-stack' ? strategy : undefined),
+    });
+    engine.addDropTarget(STACK, { bounds: () => STACK_BOX, getInsertionIndex: () => 0 });
+    expect(engine.tryBegin(pane)).toBe(true);
+    engine.updateHoverByPoint(150, 100);
+    expect(engine.state()?.hover).toMatchObject({
+      accepted: true,
+      insertIndex: 2,
+      insertOrder: [last, sibling, pane],
+    });
+    engine.drop();
+    expect(s.truth.getNode(STACK)?.container?.childOrder).toEqual([last, sibling, pane]);
+  } finally {
+    host.destroy();
+  }
+});
