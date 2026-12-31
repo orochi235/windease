@@ -264,6 +264,78 @@
    "at": "2026-12-29T05:39:30.057Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5214829000000001,
+   "minutes": 2.4105,
+   "at": "2026-12-30T20:03:49.217Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5042986,
+   "minutes": 1.90685,
+   "at": "2026-12-30T20:05:45.314Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.4541125,
+   "minutes": 1.5967,
+   "at": "2026-12-30T20:07:22.355Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5033775,
+   "minutes": 2.0619,
+   "at": "2026-12-30T20:09:27.720Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.6011436,
+   "minutes": 2.3646166666666666,
+   "at": "2026-12-30T20:11:51.909Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5295207,
+   "minutes": 2.30965,
+   "at": "2026-12-30T20:14:11.762Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -3188,6 +3260,276 @@
      20
     ]
    }
+  },
+  {
+   "id": "D130",
+   "claim": "A refused fixture affordance can still commit its configuration change",
+   "where": "src/test-utils/dispatch-strategy-affordance.ts:59 (dispatch)",
+   "severity": "medium",
+   "scenario": "Use the real-store fixture with a strategy hook that updates the parent's gap and proposes a new size for a resize-locked pane omitted from the affordance's optional affects list. The placement validator returns PLACEMENTS_REFUSED, but the helper discards that result and commits the gap change. ContainerHost rolls back the hook's writes when placement application returns that refusal.",
+   "size": "function",
+   "cause": "ignored placement refusal sentinel",
+   "confidence": "sure",
+   "recurs": "D85",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     26,
+     27,
+     28
+    ]
+   },
+   "fix": [
+    "src/test-utils/dispatch-strategy-affordance.test.ts"
+   ]
+  },
+  {
+   "id": "D131",
+   "claim": "Recorded strategy changes lose the previous container record",
+   "where": "src/test-utils/record-events.ts:35 (recordEvents)",
+   "severity": "medium",
+   "scenario": "Record container.strategyChanged on a grid container, then call store.setStrategy to install strip. beforeStrategyChange can read the former grid node from the event delivered to a listener, but returns undefined for the recorder's payload. The helper copies the payload and transfers the other event contexts, while carryEventContext omits the strategy origin.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "line",
+   "cause": "missing strategy origin in the event context copy",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    28
+   ],
+   "sources": {
+    "codex": [
+     23,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D132",
+   "claim": "A stopped recorder retained for its log also retains the store",
+   "where": "src/test-utils/record-events.ts:43 (recordEvents)",
+   "severity": "low",
+   "scenario": "Create a recorder for node.kindChanged on a fixture store, then stop it and retain the recorder for later assertions while dropping the fixture. Even if the log is empty, the exposed stop function still holds the emitter through the unsubscribe closure, and the emitter holds the store core and nodes. Teardown can release that reference while keeping the log readable and stop idempotent.",
+   "size": "function",
+   "cause": "retained unsubscribe closure after teardown",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D133",
+   "claim": "Packing contract skips pocket channel validation when rotation is enabled",
+   "where": "src/test-utils/pack-contract.ts:94 (expectPackLayout)",
+   "severity": "low",
+   "scenario": "The bounded rotation test supplies both rotate and pocket. A packer can return the same valid geometry and rotation flags but report pocket: 2 for pocketed boxes only in that combined mode. The shared assertion passes because rotation bypasses the pocket check, even though pocketed placements are required to carry pocket: 1.",
+   "size": "function",
+   "cause": "mutually exclusive channel checks for compatible options",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     23,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D134",
+   "claim": "The pack contract rejects valid shapes when its size source differs from the strategy's",
+   "where": "src/test-utils/pack-contract.ts:102 (expectPackLayout)",
+   "severity": "low",
+   "scenario": "Use the existing justified test's pane with aspect 2, a 30×10 measurement, and a 10×10 preferred size in a scaling contract case. Justified correctly places a 100×50 rect at row height 50, but the shared checker expects aspect 3 from the measurement. The same lookup also picks a zero-axis measurement over a usable preferred size, although the packers fall back to the preferred size when either measured axis is zero.",
+   "size": "function",
+   "cause": "size oracle skips aspect precedence and measurement validation",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    27
+   ],
+   "sources": {
+    "codex": [
+     24,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D135",
+   "claim": "The event recorder snapshots reused values at delivery instead of emission, so a value changed in between is recorded wrongly",
+   "where": "src/test-utils/record-events.ts:32 (recordEvents)",
+   "severity": "low",
+   "scenario": "Wrap the size-reuse case from src/test-utils/record-events.test.ts in one store.transact. Patch a pane with a shared size of 100, patch it again with a fresh size of 50, then change the now-detached shared object's width to 200 before returning. The first event's to value and second event's from value are recorded as 200 because StoreEmitter invokes its taps after commit. Both should preserve the 100 that the patches reported, while the recorder should still discard events from rolled-back operations.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "snapshotting deferred until delivery",
+   "confidence": "sure",
+   "recurs": "D114",
+   "firstOccasion": 25,
+   "sightings": [
+    25,
+    27
+   ],
+   "sources": {
+    "codex": [
+     25,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D136",
+   "claim": "Plain copies keep Map keys as live references, so a key object mutated later changes the copy",
+   "where": "src/test-utils/copy-plain.ts:17 (copyPlain)",
+   "severity": "low",
+   "scenario": "Store metadata contains a Map keyed by a plain pane descriptor, with the same descriptor also used as a value → a store-state capture copies the value but retains the original key. Editing the descriptor later rewrites the captured key, and the value can no longer be used to look up its own entry. The snapshot should preserve the shared identity within the copy without retaining the original plain object. src/history.test.ts exercises plain-object Map keys as in-memory state.",
+   "fix": [
+    "src/test-utils/store-state.test.ts"
+   ],
+   "size": "line",
+   "cause": "map keys bypass the copy memo",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D137",
+   "claim": "Plain copies split several references to the same object into separate copies, losing shared identity",
+   "where": "src/test-utils/copy-plain.ts:17 (copyPlain)",
+   "severity": "low",
+   "scenario": "Store metadata contains a Map keyed by a plain pane descriptor, with the same descriptor also used as a value → a store-state capture copies the value but retains the original key. Editing the descriptor later rewrites the captured key, and the value can no longer be used to look up its own entry. The snapshot should preserve the shared identity within the copy without retaining the original plain object. src/history.test.ts exercises plain-object Map keys as in-memory state.",
+   "fix": [
+    "src/test-utils/store-state.test.ts"
+   ],
+   "size": "line",
+   "cause": "map keys bypass the copy memo",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D138",
+   "claim": "Store snapshots omit the turn generation that controls reentrant frames, so a change to it goes unnoticed",
+   "where": "src/test-utils/store-state.ts:56 (captureStoreState)",
+   "severity": "low",
+   "scenario": "A turn.frame listener starts a nested tick and rolls it back, as in src/turn.store.test.ts. If rollback restores the turn records but leaks the nested tick's generation, captures immediately before and after the failed operation still compare equal. The enclosing tick then sees a different generation and skips the remaining panes.",
+   "fix": [
+    "src/test-utils/store-state.test.ts"
+   ],
+   "size": "line",
+   "cause": "the snapshot omits turnTickGeneration",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D139",
+   "claim": "planOf returns a drop plan for sources the controller refuses to plan",
+   "where": "src/test-utils/drop-outcome.ts:29 (planOf)",
+   "severity": "low",
+   "scenario": "Call planOf for a registered pane with lock.move and an ordinary insert request into a visible container → planDrop returns an insert plan. The controller's plannedDrop first checks siteFor, which refuses the source before any plan is made. The helper can therefore return a plan in a test that expects the controller's planning decision.",
+   "fix": [
+    "src/test-utils/drop-outcome.test.ts"
+   ],
+   "size": "function",
+   "cause": "planning bypasses the controller's site preflight",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "The rotated width contract passes if the packer places nothing",
+   "where": "src/test-utils/pack-contract.ts:331 (describePackContract)",
+   "severity": "medium",
+   "scenario": "A shelf, column, or skyline regression returns empty placements, an empty rotation channel map, and all 40 box IDs in unplaced for the unbounded rotate-and-gap fixture. The shared layout checker accepts that partition and the width loop checks zero rects, so this case passes despite losing every box that fits.",
+   "size": "line",
+   "cause": "missing placement count before bounds loop",
+   "confidence": "sure",
+   "recurs": "D59",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D141",
+   "claim": "Rollback snapshots miss the identity that keeps a strategy installation current, so a change to it goes unnoticed",
+   "where": "src/test-utils/store-state.ts:32 (captureStoreMachineIdentities)",
+   "severity": "medium",
+   "scenario": "A rollback test captures a container with a held strategy guard, switches the strategy inside a failed transaction, then compares both snapshot helpers. If rollback restores the node and machine records but leaves the new strategy installation token, both comparisons still pass, while the previously valid guard now refuses dispatches. The installation tokens need identity comparison just as the machine attachments do.",
+   "size": "function",
+   "cause": "installation identities omitted from rollback comparison",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3530,7 +3872,7 @@
   "lines": 691
  },
  "lines": 858,
- "reviewAt": "23d063d70691664c08a1479aac96e88d9882ebd0",
+ "reviewAt": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
  "fixMoves": [
   {
    "run": 294,
@@ -3558,6 +3900,13 @@
    "after": 17,
    "from": "a7f181a2c5f687bf5e9a4404dab018759f5cc345",
    "to": "6e90375753be0579b3e384a12e364159cc50c4b6",
+   "changed": true
+  },
+  {
+   "run": 541,
+   "after": 22,
+   "from": "23d063d70691664c08a1479aac96e88d9882ebd0",
+   "to": "47f60adf861e38225c39a293cf37b91d8ab19b89",
    "changed": true
   }
  ],
@@ -3624,6 +3973,33 @@
    "from": "6e90375753be0579b3e384a12e364159cc50c4b6",
    "to": "6e90375753be0579b3e384a12e364159cc50c4b6",
    "changed": false
+  },
+  {
+   "id": "D121",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "47f60adf861e38225c39a293cf37b91d8ab19b89",
+   "to": "47f60adf861e38225c39a293cf37b91d8ab19b89",
+   "changed": false
+  },
+  {
+   "id": "D122",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "47f60adf861e38225c39a293cf37b91d8ab19b89",
+   "to": "47f60adf861e38225c39a293cf37b91d8ab19b89",
+   "changed": false
+  },
+  {
+   "id": "D124",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "47f60adf861e38225c39a293cf37b91d8ab19b89",
+   "to": "47f60adf861e38225c39a293cf37b91d8ab19b89",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3651,6 +4027,12 @@
    "from": "6e90375753be0579b3e384a12e364159cc50c4b6",
    "to": "23d063d70691664c08a1479aac96e88d9882ebd0",
    "kept": 0.99
+  },
+  {
+   "after": 22,
+   "from": "47f60adf861e38225c39a293cf37b91d8ab19b89",
+   "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "kept": 0.999
   }
  ]
 }

@@ -5,7 +5,7 @@ Repeated blind reviews of the area `test-utils` (9 files, 858 lines) at the froz
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
 finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D121 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.64. `skulkr ledger report test-utils` rewrites this file from the ledger.
+Stopped: D130 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr ledger report test-utils` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -37,6 +37,12 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  20 | codex  |        4 |   1 |       54 |  32 |  10 |      102.6 |   48.6 |    31.0% | $0.56 |    $0.16 |     3.7 |
 |  21 | codex  |        4 |   0 |       54 |  32 |   9 |      108.2 |   54.2 |    29.9% | $0.58 |    $0.17 |     4.0 |
 |  22 | codex  |        5 |   0 |       54 |  31 |  10 |       99.9 |   45.9 |    27.6% | $0.52 |    $0.18 |     3.7 |
+|  23 | codex  |        4 |   4 |       58 |  35 |  10 |      116.6 |   58.6 |    30.2% | $0.52 |    $0.17 |     2.4 |
+|  24 | codex  |        2 |   1 |       59 |  35 |  11 |      112.4 |   53.4 |    29.6% | $0.50 |    $0.18 |     1.9 |
+|  25 | codex  |        2 |   1 |       60 |  35 |  12 |      109.0 |   49.0 |    29.1% | $0.45 |    $0.18 |     1.6 |
+|  26 | codex  |        5 |   4 |       64 |  39 |  10 |      137.1 |   73.1 |    31.1% | $0.50 |    $0.18 |     2.1 |
+|  27 | codex  |        6 |   2 |       66 |  39 |  12 |      127.0 |   61.0 |    29.8% | $0.60 |    $0.18 |     2.4 |
+|  28 | codex  |        2 |   0 |       66 |  38 |  13 |      119.6 |   53.6 |    28.5% | $0.53 |    $0.19 |     2.3 |
 
 ## Estimates
 
@@ -45,8 +51,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         5 |        9 |       11.4 |    2.4 |    14.2% |       – |
-| all sources | Chao2     |        52 |      117 |       22.0 |  124.4 |    34.2% |       – |
+| codex       | Chao2     |         6 |       12 |       18.8 |    6.8 |    28.5% |       – |
+| all sources | Chao2     |        58 |      129 |       28.0 |  131.0 |    34.1% |       – |
 
 ## Defects
 
@@ -183,3 +189,15 @@ Each source's column counts the occasions that found the defect.
 | D127 | Seeded strip rows never exercise shares that leave space for unsized panes                                                                                | src/test-utils/strip-rows.ts:30 (rowFor)                                       |    19 |     1 | low      |
 | D128 | Bounded packing size checks allow quarter turns with rotation disabled                                                                                    | src/test-utils/pack-contract.ts:102 (expectBoundedLayout)                      |    19 |     1 | low      |
 | D129 | The packing contract misses incorrect depths on bounded overflow                                                                                          | src/test-utils/pack-contract.ts:79 (expectBoundedLayout)                       |    20 |     1 | low      |
+| D130 | A refused fixture affordance can still commit its configuration change                                                                                    | src/test-utils/dispatch-strategy-affordance.ts:59 (dispatch)                   |    23 |     5 | medium   |
+| D131 | Recorded strategy changes lose the previous container record                                                                                              | src/test-utils/record-events.ts:35 (recordEvents)                              |    23 |     2 | medium   |
+| D132 | A stopped recorder retained for its log also retains the store                                                                                            | src/test-utils/record-events.ts:43 (recordEvents)                              |    23 |     1 | low      |
+| D133 | Packing contract skips pocket channel validation when rotation is enabled                                                                                 | src/test-utils/pack-contract.ts:94 (expectPackLayout)                          |    23 |     3 | low      |
+| D134 | The pack contract rejects valid shapes when its size source differs from the strategy's                                                                   | src/test-utils/pack-contract.ts:102 (expectPackLayout)                         |    24 |     2 | low      |
+| D135 | The event recorder snapshots reused values at delivery instead of emission, so a value changed in between is recorded wrongly                             | src/test-utils/record-events.ts:32 (recordEvents)                              |    25 |     2 | low      |
+| D136 | Plain copies keep Map keys as live references, so a key object mutated later changes the copy                                                             | src/test-utils/copy-plain.ts:17 (copyPlain)                                    |    26 |     1 | low      |
+| D137 | Plain copies split several references to the same object into separate copies, losing shared identity                                                     | src/test-utils/copy-plain.ts:17 (copyPlain)                                    |    26 |     1 | low      |
+| D138 | Store snapshots omit the turn generation that controls reentrant frames, so a change to it goes unnoticed                                                 | src/test-utils/store-state.ts:56 (captureStoreState)                           |    26 |     1 | low      |
+| D139 | planOf returns a drop plan for sources the controller refuses to plan                                                                                     | src/test-utils/drop-outcome.ts:29 (planOf)                                     |    26 |     1 | low      |
+| D140 | The rotated width contract passes if the packer places nothing                                                                                            | src/test-utils/pack-contract.ts:331 (describePackContract)                     |    27 |     1 | medium   |
+| D141 | Rollback snapshots miss the identity that keeps a strategy installation current, so a change to it goes unnoticed                                         | src/test-utils/store-state.ts:32 (captureStoreMachineIdentities)               |    27 |     1 | medium   |
