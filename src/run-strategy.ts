@@ -1,4 +1,3 @@
-import type { LayoutPoint } from './space.js';
 import type { CollapseDrag } from './collapse.js';
 import { runPreview } from './container-host/outcome-preview.js';
 import { DropTrials } from './dnd/DragEngine/accept/outcomes.js';
@@ -14,6 +13,7 @@ import type {
 } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
+import type { LayoutPoint } from './space.js';
 import type { Store } from './store/index.js';
 import { installedStrategy } from './store/installation.js';
 
@@ -68,7 +68,10 @@ export function runStrategyForContainer<TState>(
     headlessIncludes(store, parentId, node),
   );
   if (preview && parent?.container) {
-    const strategies = registry ?? new Map();
+    const strategies =
+      stored && stored !== registry
+        ? new Map([...stored, ...(registry ?? [])])
+        : (registry ?? new Map());
     const run = runPreview(
       store,
       parentId,
