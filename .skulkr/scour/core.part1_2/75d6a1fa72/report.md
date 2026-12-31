@@ -1,11 +1,11 @@
 # core.part1_2: saturation
 
-Repeated blind reviews of the area `core.part1_2` (6 files, 1343 lines) at the frozen commit
+Repeated blind reviews of the area `core.part1_2` (5 files, 1343 lines) at the frozen commit
 `75d6a1fa72`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Not stopped yet. The next defect should cost about $0.32. `skulkr ledger report core.part1_2` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.43, or 40 occasions have run.
+Stopped: D167 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.23. `skulkr ledger report core.part1_2` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -25,6 +25,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |   8 | codex  |        5 |   1 |       24 |   9 |   7 |       29.1 |    5.1 |    14.4% | $0.39 |    $0.14 |     2.6 |
 |   9 | codex  |        6 |   2 |       26 |  11 |   5 |       36.8 |   10.8 |    17.3% | $0.47 |    $0.15 |     2.4 |
 |  10 | codex  |        5 |   0 |       26 |  10 |   6 |       33.5 |    7.5 |    14.2% | $0.42 |    $0.16 |     2.4 |
+|  11 | codex  |        5 |   5 |       31 |  15 |   6 |       48.0 |   17.0 |    20.7% | $0.52 |    $0.15 |     3.1 |
+|  12 | codex  |        6 |   3 |       34 |  15 |   9 |       45.5 |   11.5 |    18.5% | $0.54 |    $0.16 |     2.9 |
+|  13 | codex  |        5 |   3 |       37 |  18 |   7 |       58.4 |   21.4 |    21.7% | $0.45 |    $0.16 |     2.4 |
+|  14 | codex  |        5 |   1 |       38 |  17 |   9 |       52.9 |   14.9 |    18.9% | $0.63 |    $0.17 |     3.9 |
+|  15 | codex  |        6 |   3 |       41 |  18 |  11 |       54.7 |   13.7 |    18.6% | $0.52 |    $0.17 |     3.0 |
 
 ## Estimates
 
@@ -33,7 +38,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        68 |      140 |       10.0 |   93.8 |    25.1% |       – |
+| codex       | Chao2     |         5 |       15 |       20.1 |    5.1 |    22.6% |       – |
+| all sources | Chao2     |        73 |      155 |       15.0 |   98.0 |    25.4% |       – |
 
 ## Defects
 
@@ -205,3 +211,18 @@ Each source's column counts the occasions that found the defect.
 | D162 | Projected unsplit rewrites float sizing even when the commit has no float context, so the projection and the committed result differ                                   | src/drop-departure.ts:78 (projectPromotion)                                     |     – |     0 | medium   |
 | D163 | A published departure projection uses the grandparent's live lifecycle instead of its published one                                                                    | src/drop-departure.ts:71 (projectPromotion)                                     |     – |     0 | low      |
 | D164 | Promotion projection can miss the rendered size of a floating slot, so the promoted survivor is projected without it                                                   | src/drop-departure.ts:80 (projectPromotion)                                     |     – |     0 | low      |
+| D165 | A declined controlled resize accumulates every distinct pointer proposal                                                                                               | src/drag-log.ts:330 (chain)                                                     |    11 |     4 | medium   |
+| D166 | A resize lock prevents Escape from undoing a desktop window move                                                                                                       | src/drag-log.ts:597 (restoreDrag)                                               |    11 |     2 | medium   |
+| D167 | Promoting a survivor projects a fixed width that the committed unsplit removes                                                                                         | src/drop-departure.ts:148 (projectPromotion)                                    |    11 |     5 | medium   |
+| D168 | A failed controlled resize leaves its placement handoff registered                                                                                                     | src/drag-log.ts:170 (handOff)                                                   |    11 |     1 | medium   |
+| D169 | A boxless drop target can be hit outside its clipping ancestor                                                                                                         | src/element-frame.ts:294 (holdingAncestors)                                     |    11 |     2 | medium   |
+| D170 | A rolled-back controlled resize can discard the previous step's pending answer                                                                                         | src/drag-log.ts:177 (handOff)                                                   |    12 |     1 | medium   |
+| D171 | Canceling a drag can replace an opaque strategy config with a plain patch                                                                                              | src/drag-log.ts:625 (restoreDrag)                                               |    12 |     2 | medium   |
+| D172 | An independent height update consumes a pending controlled width report                                                                                                | src/drag-log.ts:125 (watchAnswers)                                              |    12 |     2 | medium   |
+| D173 | Canceling a drag leaves an earlier controlled width in place after a cross-axis edit                                                                                   | src/drag-log.ts:299 (putBack)                                                   |    13 |     2 | medium   |
+| D174 | An answer to an earlier controlled resize step can suppress the final resize report                                                                                    | src/drag-log.ts:125 (watchAnswers)                                              |    13 |     1 | medium   |
+| D175 | A shadow slot used as a drop target has no bounds for its assigned contents                                                                                            | src/element-frame.ts:96 (dropRect)                                              |    13 |     1 | low      |
+| D176 | Element frames lose the origin of edge-only host rectangles                                                                                                            | src/element-frame.ts:138 (elementFrame)                                         |    14 |     1 | low      |
+| D177 | Canceling an affordance leaves its own `__proto__` placement key in the store                                                                                          | src/drag-log.ts:556 (restorePane)                                               |    15 |     1 | low      |
+| D178 | Canceling a grid resize can overflow the stack after cyclic options are redeclared                                                                                     | src/drag-log.ts:219 (rebase)                                                    |    15 |     1 | low      |
+| D179 | A zero-width scrollport falls back to a positive layout viewport                                                                                                       | src/element-frame.ts:67 (scrollClip)                                            |    15 |     1 | low      |

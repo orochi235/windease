@@ -2,13 +2,15 @@
  "area": "core.part1_1",
  "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "files": [
+  "src/child-slot-projection.ts",
   "src/child-sort.ts",
   "src/clip-box.ts",
   "src/clip-path.ts",
   "src/close.ts",
   "src/collapse.ts",
   "src/constructors.ts",
-  "src/container-config.ts"
+  "src/container-config.ts",
+  "src/css-length.ts"
  ],
  "occasions": [
   {
@@ -130,6 +132,66 @@
    "at": "2026-12-29T17:43:25.709Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5172507,
+   "minutes": 3.2485333333333335,
+   "at": "2026-12-31T02:13:56.757Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 10
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.4681503,
+   "minutes": 2.4248833333333333,
+   "at": "2026-12-31T02:16:28.613Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.41339440000000005,
+   "minutes": 2.1089166666666666,
+   "at": "2026-12-31T02:18:45.553Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.44757,
+   "minutes": 2.691466666666667,
+   "at": "2026-12-31T02:21:36.465Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.3941811,
+   "minutes": 2.3375666666666666,
+   "at": "2026-12-31T02:24:06.980Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 9
   }
  ],
  "defects": [
@@ -2289,7 +2351,9 @@
     "src/container-host/dom.ts",
     "src/dnd/DragController.ts",
     "src/react/workspace-measure.ts",
-    "src/react/clip-box.test.ts"
+    "src/react/clip-box.test.ts",
+    "src/clip-box-dom.ts",
+    "src/react/dnd/overlayMount.ts"
    ],
    "size": "function",
    "cause": "browser measurement in a core path",
@@ -2299,14 +2363,16 @@
     6,
     7,
     8,
-    10
+    10,
+    11
    ],
    "sources": {
     "codex": [
      6,
      7,
      8,
-     10
+     10,
+     11
     ]
    }
   },
@@ -2708,6 +2774,346 @@
    "sources": {
     "codex": [
      10
+    ]
+   }
+  },
+  {
+   "id": "D100",
+   "claim": "A pane's own clip-path does not limit its pointer hit, so clipped-away parts of the pane still take the pointer",
+   "where": "src/clip-box.ts:186 (pointInVisibleBox)",
+   "severity": "medium",
+   "scenario": "A pane has a 200px border box and clip-path: inset(0 50% 0 0). A pointer in the right half passes the pane's border-box check and the ancestor checks. The host counts it as over the pane even though the pane's own clip cuts that half away.",
+   "size": "function",
+   "cause": "shape clipping is checked only on ancestors",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/clip-box.ts"
+   ]
+  },
+  {
+   "id": "D101",
+   "claim": "Ancestor clip paths suppress pointer hits on modal dialogs in the top layer, which those clips do not affect",
+   "where": "src/clip-box.ts:194 (pointInVisibleBox)",
+   "severity": "medium",
+   "scenario": "An app renders a dialog inside a sidebar with clip-path: inset(0), opens it with showModal(), and mounts a pointer-aware container in the dialog. A pointer inside the dialog but outside the sidebar is rejected by the sidebar's shape. The dialog is drawn in the top layer and escapes that clip.",
+   "size": "line",
+   "cause": "the ancestor walk ignores its aboveTopLayer flag before applying shape clips",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/clip-box.ts"
+   ]
+  },
+  {
+   "id": "D102",
+   "claim": "An empty rectangular clip acquires visible bounds when turned",
+   "where": "src/clip-path.ts:123 (clipPathBounds)",
+   "severity": "medium",
+   "scenario": "A workspace root is rotated 45 degrees and has clip-path: inset(0 50%). The inset has zero width and paints nothing. Transforming its degenerate rectangle produces an enclosing box with positive width and height, so workspace seam clipping can leave a seam across the fully clipped root.",
+   "size": "function",
+   "cause": "degenerate shape bounds are transformed as visible geometry",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/clip-path.ts",
+    "src/react/workspace-measure.ts"
+   ]
+  },
+  {
+   "id": "D103",
+   "claim": "Collapse projection omits the visible viewport from departure hooks",
+   "where": "src/collapse.ts:366 (projectedDepartureState)",
+   "severity": "medium",
+   "scenario": "A scrolled container installs a strategy whose depart hook chooses its next state based on context.layoutViewport.x. During an auto-unsplit, the predicted state used by a collapse policy receives no layoutViewport and takes the hook's fallback. The committed move supplies the actual scrolled viewport via the host, so the policy can see a different state and give a different collapse extent.",
+   "size": "design",
+   "cause": "projected departure context drops the host's layoutViewport",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/collapse.ts",
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/strategy-calls.ts"
+   ]
+  },
+  {
+   "id": "D104",
+   "claim": "Projected stack fallback chooses the active tab from the page as it was before the departure hook ran",
+   "where": "src/collapse.ts:395 (projectContainerDeparture)",
+   "severity": "medium",
+   "scenario": "A custom strategy wrapping a paged stack switches from page 0 to page 1 in depart. Moving the active page-0 tab out of the container runs depart before stack fallback in the store, so fallback can select a page-1 tab. The collapse projection chooses the replacement tab first with the old page state, then attaches the new state to that config. A collapse policy that reads activeId can answer differently for the prospective and committed trees.",
+   "size": "function",
+   "cause": "projected fallback runs before state settlement",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D105",
+   "claim": "Percentage rounding in a computed transform length resolves to zero",
+   "where": "src/css-length.ts:49 (cssLength)",
+   "severity": "low",
+   "scenario": "A pane authors translate: round(down, 50%, 10px). The browser keeps percentage-dependent math in the computed value and evaluates it against the pane width. When windease resolves the length for its resized frame, the parser rejects round and the transform reader substitutes zero, so its predicted position disagrees with the drawn pane.",
+   "size": "function",
+   "cause": "the transform length reader omits CSS rounding functions",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/css-length.ts",
+    "src/react/css-length.ts"
+   ]
+  },
+  {
+   "id": "D106",
+   "claim": "An explicitly hidden pane still takes pointer hits",
+   "where": "src/clip-box.ts:186 (pointInVisibleBox)",
+   "severity": "medium",
+   "scenario": "A host keeps a pane mounted with visibility: hidden during a CSS transition. The pane retains its border box, so pointer sampling still reports a hit inside it and the host treats the pointer as over the pane. Workspace seam measurement already excludes panes whose computed visibility is hidden.",
+   "size": "line",
+   "cause": "the hit check ignores the pane's computed visibility",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   "fix": [
+    "src/clip-box.ts"
+   ]
+  },
+  {
+   "id": "D107",
+   "claim": "SVG view-box clip paths are resolved against the clipped element's own bounds instead of the view box",
+   "where": "src/clip-box.ts:99 (shapeReference)",
+   "severity": "medium",
+   "scenario": "An SVG has viewBox=\"0 0 200 100\", and a group occupying the leftmost 100 user units contains an HTML pane in a foreignObject. With clip-path: inset(0 50% 0 0) view-box on the group, the full 100-unit width remains visible. The reference resolver uses the group's 100-unit bounds, so pointer clipping rejects its right half.",
+   "fix": [
+    "src/react/workspace-measure.ts",
+    "src/view-dom.ts",
+    "src/clip-box.ts"
+   ],
+   "size": "function",
+   "cause": "the reference resolver treats view-box as the element's border box",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "A new preview wrapper filters a promoted child by its unmounted record",
+   "where": "src/child-slot-projection.ts:28 (childSlotProjection)",
+   "severity": "medium",
+   "scenario": "A throttled host still draws auto-unsplit group G while truth has already promoted its survivor S. Its includeChild admits G and excludes S. A hand preview wraps S with a dragged pane. The wrapper borrows S from the pre-drop truth row and is filtered out, even though its incumbent's mounted slot is G and would pass the same filter for a preview without the wrapper.",
+   "size": "function",
+   "cause": "the created-wrapper branch skips mounted-slot resolution for the incumbent",
+   "confidence": "likely",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Drop admission loses the old slot of a promoted pane in an unthrottled store",
+   "where": "src/child-slot-projection.ts:19 (childSlotProjection)",
+   "severity": "medium",
+   "scenario": "A host includes a two-pane autoUnsplit group by ID, and the destination strategy requires both destination slots when a pane is dropped out of that group into the group's parent. The preview maps the survivor to the included group. During admission inside the move, published is truth in an unthrottled store, so the starting parent lookup already returns the survivor's new parent. The filter sees the survivor's ID, excludes that slot and can reject the otherwise valid drop. The pre-move records are available to the admission caller.",
+   "fix": [
+    "src/child-slot-projection.ts",
+    "src/dnd/DragEngine/accept/check.ts"
+   ],
+   "size": "function",
+   "cause": "mounted ancestry comes from the post-move view during admission",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "SVG fill-box clipping uses the wrong origin for offset artwork",
+   "where": "src/clip-box.ts:114 (shapeReference)",
+   "severity": "medium",
+   "scenario": "Put a foreignObject at x=100 in an SVG group whose clip-path is inset(0) fill-box. The browser bases the clip on the group's painted bounds starting at x=100. The pointer test transforms into SVG user coordinates but uses the group's width and height with origin (0,0), so it can reject every visible point in the foreignObject when it is less than 100 units wide.",
+   "fix": [
+    "src/clip-box.ts",
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "SVG fill-box is treated as a zero-origin CSS content box",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "SVG viewport clip paths can resolve against descendant bounds",
+   "where": "src/clip-box.ts:128 (clipsByShape)",
+   "severity": "medium",
+   "scenario": "Put a nested SVG viewport with percentage width and height around a small foreignObject and add `clip-path: inset(0 50% 0 0)` to that viewport. The pointer is mapped to its viewport border frame, but `borderBoxSize` can fall back to the graphics bounding box for its percentage dimensions. The right clip edge then follows the size of the graphics rather than the width of the viewport, rejecting visible hits.",
+   "fix": [
+    "src/clip-box.ts"
+   ],
+   "size": "line",
+   "cause": "shape dimensions and point use different frames",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D112",
+   "claim": "Departure projections stop after the first successful host",
+   "where": "src/collapse.ts:373 (projectedDepartureState)",
+   "severity": "medium",
+   "scenario": "Attach two ContainerHosts to the same container with different registry implementations of its strategy. When the first depart hook leaves state unchanged and the second removes the departing child's entry, commit calls both hooks and removes the entry. The collapse and focus projections return the first hook's answer and retain the entry.",
+   "fix": [
+    "src/collapse.ts"
+   ],
+   "size": "function",
+   "cause": "returns from the participant loop",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
     ]
    }
   }
@@ -3163,7 +3569,7 @@
   "lines": 1380
  },
  "lines": 1214,
- "reviewAt": "26733477098102c744a3c8dc13f73130059bea34",
+ "reviewAt": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
  "fixMoves": [
   {
    "run": 476,
@@ -3177,6 +3583,13 @@
    "after": 10,
    "from": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
    "to": "26733477098102c744a3c8dc13f73130059bea34",
+   "changed": true
+  },
+  {
+   "run": 632,
+   "after": 10,
+   "from": "26733477098102c744a3c8dc13f73130059bea34",
+   "to": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
    "changed": true
   }
  ],
