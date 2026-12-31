@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh observed scroll clips when styles change the padding box without resizing the border or content boxes.
+
 - Preserve Golden Layout split-slot minimums when closing tabs promotes a pane into another strip.
 
 - Preserve the paint order of overlapping panes and slots in flattened split previews.

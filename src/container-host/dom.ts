@@ -1,4 +1,5 @@
 import { pointInVisibleBox } from '../clip-box.js';
+import { watchStylesheets } from '../dom-stylesheets.js';
 import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
@@ -394,6 +395,32 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void) {
   };
 }
 
+/** The client box can change while both ResizeObserver boxes stay the same. */
+function watchScrollClip(el: Element, doc: Document, sample: () => void): () => void {
+  const sheets = watchStylesheets(doc, sample);
+  const refresh = () => {
+    ancestry.refresh();
+    sample();
+  };
+  const Observer = doc.defaultView?.MutationObserver;
+  const observer = Observer && new Observer(refresh);
+  const ancestry = createAncestryWatch(el, observer, refresh, (ancestors) => {
+    observer?.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+    sheets.follow(
+      ancestors.filter((node): node is ShadowRoot => node.nodeType === 11 && 'host' in node),
+    );
+  });
+  el.addEventListener('transitionend', sample);
+  el.addEventListener('transitioncancel', sample);
+  ancestry.refresh();
+  return () => {
+    ancestry.disconnect();
+    sheets.stop();
+    el.removeEventListener('transitionend', sample);
+    el.removeEventListener('transitioncancel', sample);
+  };
+}
+
 export function observeScroll(s: HostState, dom: DomBindings, el: Element): () => void {
   const previous = dom.scrollTeardown;
   dom.scrollTeardown = null;
@@ -411,6 +438,7 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const borderResizes =
     !page && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sample) : undefined;
   borderResizes?.observe(el, { box: 'border-box' });
+  const stopStyles = !page && doc?.defaultView ? watchScrollClip(el, doc, sample) : undefined;
   // The page's scroller shows the window, whose height its own box doesn't follow.
   const win = page ? doc.defaultView : null;
   win?.addEventListener('resize', sample);
@@ -418,6 +446,7 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
     scrollTarget.removeEventListener('scroll', sample);
     resizes?.disconnect();
     borderResizes?.disconnect();
+    stopStyles?.();
     win?.removeEventListener('resize', sample);
     if (dom.scrollTeardown !== off) return;
     dom.scrollTeardown = null;

@@ -244,6 +244,57 @@ describe('ContainerHost — observeScroll', () => {
     }
   });
 
+  it.each(['class', 'style'] as const)(
+    'samples the clip when a %s change trades border for padding',
+    (attribute) => {
+      const { host } = seeded();
+      const observers: { callback: MutationCallback; targets: Set<Node> }[] = [];
+      class Observer {
+        private readonly watch: (typeof observers)[number];
+        constructor(callback: MutationCallback) {
+          this.watch = { callback, targets: new Set() };
+          observers.push(this.watch);
+        }
+        observe(target: Node) {
+          this.watch.targets.add(target);
+        }
+        disconnect() {
+          this.watch.targets.clear();
+        }
+      }
+      const doc = Object.assign(new EventTarget(), { defaultView: { MutationObserver: Observer } });
+      const parent = Object.assign(new EventTarget(), {
+        ownerDocument: doc,
+        parentNode: null,
+        parentElement: null,
+      });
+      const el = Object.assign(new EventTarget(), {
+        scrollLeft: 0,
+        scrollTop: 0,
+        clientWidth: 160,
+        clientHeight: 80,
+        ownerDocument: doc,
+        parentNode: parent,
+        parentElement: parent,
+      });
+      const off = host.observeScroll(el as unknown as Element);
+      expect(host.layout().visible).toMatchObject({ w: 160, h: 80 });
+      el.clientWidth = 164;
+      el.clientHeight = 84;
+      const target = (attribute === 'class' ? parent : el) as unknown as Node;
+      for (const { callback, targets } of observers)
+        if (targets.has(target))
+          callback(
+            [{ target, type: 'attributes', attributeName: attribute } as MutationRecord],
+            {} as MutationObserver,
+          );
+      expect(host.layout().visible).toMatchObject({ w: 164, h: 84 });
+      off();
+      expect(observers.every(({ targets }) => targets.size === 0)).toBe(true);
+      host.destroy();
+    },
+  );
+
   it('detaches on teardown and on destroy', () => {
     const { host } = seeded();
     const el = fakeScroller();
