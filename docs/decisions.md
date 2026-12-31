@@ -135,3 +135,10 @@ order. This keeps recurring hover samples from redoing identical trials.
 ## Raising a pane in multiple views
 
 Only views admitting the pane participate in its raise. The default admitting view supplies the raise mode when configured. A pane already on top in every admitting view keeps its rank. Otherwise the shared rank clears the peers in all participating layers, including held ranks of hidden siblings.
+
+## Focus cycling with stale branches
+
+A stale leaf uses the smallest ancestor with a current rectangle as its cycle
+block. The block participates in the spatial order at that rectangle, and its
+leaves follow the local layout traversal. If the branch has no current ancestor
+rectangle, its root follows the spatial entries in traversal order.

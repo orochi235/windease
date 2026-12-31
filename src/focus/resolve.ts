@@ -129,7 +129,8 @@ function cyclePlacements(
   check: NavigationCheck,
   geometry: GeometrySource,
 ) {
-  const inputs = focusLayoutInputs(store, parent, check.strategies);
+  const host = navigationHost(store, parent.id, check.sourceHost, check.strategies);
+  const inputs = focusLayoutInputs(store, parent, check.strategies, host);
   const { strategy } = inputs;
   const viewport = inputs.viewport ?? geometry.rectOf(parent.id);
   if (!strategy || !viewport || parent.hints?.render === 'flow') return undefined;
@@ -157,61 +158,94 @@ export function cycleOrder(
 ): NodeId[] {
   const view = check.view ?? store.published;
   const leaves = navigableLeaves(store, geometry, check);
-  // Mixing old positions with new ones cannot give a coherent spatial order.
-  let dated = true;
   const created = new Map([...store.truth.nodes.keys()].map((id, index) => [id, index]));
+  const byCreation = (a: NodeId, b: NodeId) => (created.get(a) ?? 0) - (created.get(b) ?? 0);
+  const current = (id: NodeId) => geometry.isCurrent?.(id, view) !== false;
+  const currentBox = (id: NodeId) => (current(id) ? geometry.rectOf(id) : null);
   const positions = leaves.map((id) => {
-    if (geometry.isCurrent?.(id, view) === false) dated = false;
-    return { id, rect: geometry.rectOf(id), index: created.get(id) ?? 0 };
+    const dated = current(id);
+    return { id, rect: dated ? geometry.rectOf(id) : null, current: dated };
   });
-  return dated
-    ? positions
-        .sort((a, b) => {
-          if (a.rect && b.rect) {
-            return a.rect.y - b.rect.y || a.rect.x - b.rect.x || a.index - b.index;
-          }
-          return a.index - b.index;
-        })
-        .map(({ id }) => id)
-    : navigableLeaves(store, geometry, check, undefined, (parent, children) => {
-        const byCreation = (a: NodeId, b: NodeId) => (created.get(a) ?? 0) - (created.get(b) ?? 0);
-        const boxes = new Map<NodeId, Pick<Rect, 'x' | 'y'>>();
-        for (const id of children) {
-          if (geometry.isCurrent?.(id, view) === false) break;
-          const rect = geometry.rectOf(id);
-          if (!rect) break;
-          boxes.set(id, rect);
-        }
-        const placements =
-          boxes.size === children.length
-            ? boxes
-            : parent && cyclePlacements(store, parent, check, geometry);
-        if (placements && children.some((id) => placements.get(id))) {
-          children.sort((a, b) => {
-            const first = placements.get(a);
-            const second = placements.get(b);
-            if (first && second)
-              return first.y - second.y || first.x - second.x || byCreation(a, b);
-            if (first) return -1;
-            if (second) return 1;
-            return 0;
-          });
-        } else if (
-          parent &&
-          parent.hints?.render !== 'flow' &&
-          raiseModeFor(view, parent, check.strategies)
-        ) {
-          const desktop = desktopArrangement(view, parent, check.strategies)?.[0];
-          if (
-            !desktop ||
-            children.some((id) => {
-              const child = view.getNode(id);
-              return child && !desktop.holds(child);
-            })
-          )
-            children.sort(byCreation);
-        }
+  if (positions.every((entry) => entry.current))
+    return positions
+      .sort(
+        (a, b) =>
+          (a.rect && b.rect ? a.rect.y - b.rect.y || a.rect.x - b.rect.x : 0) ||
+          byCreation(a.id, b.id),
+      )
+      .map(({ id }) => id);
+
+  // Keep projected positions local to their container. Its current box can order
+  // the block in page space even when the children have no current positions.
+  const blocks = new Map<NodeId, Rect | null>();
+  for (const entry of positions) {
+    if (entry.current) continue;
+    let id = entry.id;
+    let rect = null;
+    for (let parent = view.getParent(id); parent; parent = view.getParent(id)) {
+      id = parent.id;
+      rect = currentBox(id);
+      if (rect) break;
+    }
+    blocks.set(id, rect);
+  }
+  const traversal = navigableLeaves(store, geometry, check, undefined, (parent, children) => {
+    const boxes = new Map<NodeId, Pick<Rect, 'x' | 'y'>>();
+    for (const id of children) {
+      if (geometry.isCurrent?.(id, view) === false) break;
+      const rect = geometry.rectOf(id);
+      if (!rect) break;
+      boxes.set(id, rect);
+    }
+    const placements =
+      boxes.size === children.length
+        ? boxes
+        : parent && cyclePlacements(store, parent, check, geometry);
+    if (placements && children.some((id) => placements.get(id))) {
+      children.sort((a, b) => {
+        const first = placements.get(a);
+        const second = placements.get(b);
+        if (first && second) return first.y - second.y || first.x - second.x || byCreation(a, b);
+        if (first) return -1;
+        if (second) return 1;
+        return 0;
       });
+    } else if (
+      parent &&
+      parent.hints?.render !== 'flow' &&
+      raiseModeFor(view, parent, check.strategies)
+    ) {
+      const desktop = desktopArrangement(view, parent, check.strategies)?.[0];
+      if (
+        !desktop ||
+        children.some((id) => {
+          const child = view.getNode(id);
+          return child && !desktop.holds(child);
+        })
+      )
+        children.sort(byCreation);
+    }
+  });
+  const entries = new Map<NodeId, { rect: Rect | null; ids: NodeId[] }>();
+  for (const leaf of traversal) {
+    let owner = leaf;
+    for (let parent = view.getParent(leaf); parent; parent = view.getParent(parent.id)) {
+      if (blocks.has(parent.id)) owner = parent.id;
+    }
+    let entry = entries.get(owner);
+    if (!entry) {
+      entry = { rect: blocks.has(owner) ? (blocks.get(owner) ?? null) : currentBox(leaf), ids: [] };
+      entries.set(owner, entry);
+    }
+    entry.ids.push(leaf);
+  }
+  return [...entries]
+    .sort(([a, first], [b, second]) => {
+      if (first.rect && second.rect)
+        return first.rect.y - second.rect.y || first.rect.x - second.rect.x || byCreation(a, b);
+      return Number(second.rect !== null) - Number(first.rect !== null);
+    })
+    .flatMap(([, entry]) => entry.ids);
 }
 
 function builtinResolve(
@@ -336,6 +370,7 @@ const consulting = new WeakSet<Store>();
 export function resolveNavigation(input: ResolveInput): NodeId | null {
   const { store } = input;
   const check = navigationCheck(input.geometry, input.strategies);
+  check.sourceHost = input.sourceHost;
   const policy = store.navigationPolicy;
   if (!policy || consulting.has(store)) return builtinResolve(input, check);
   let chosen: NodeId | null | undefined;

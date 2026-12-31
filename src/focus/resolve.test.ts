@@ -658,3 +658,58 @@ it.each(['cycleNext', 'cyclePrev'] as const)(
     ).toBe(id(intent === 'cycleNext' ? 'b' : 'c'));
   },
 );
+
+it('interleaves current roots when a third root has stale geometry', () => {
+  const store = new Store();
+  const boxes = new Map<NodeId, Rect>();
+  for (const [x, name] of ['left', 'right', 'stale'].entries()) {
+    const parent = id(name);
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.showNode(parent);
+    boxes.set(parent, { x: x * 100, y: 0, z: 0, w: 100, h: 200 });
+    for (const [y, slot] of ['top', 'bottom'].entries()) {
+      const child = id(`${name}-${slot}`);
+      store.registerNode(createNode({ id: child, parentId: parent, focus: true }));
+      store.showNode(child);
+      boxes.set(child, { x: x * 100, y: y * 100, z: 0, w: 100, h: 100 });
+    }
+  }
+  const order = cycleOrder(store, {
+    rectOf: (node) => boxes.get(node) ?? null,
+    isCurrent: (node) => node !== id('stale-top'),
+  });
+  expect(order.filter((node) => !node.startsWith('stale'))).toEqual([
+    'left-top',
+    'right-top',
+    'left-bottom',
+    'right-bottom',
+  ]);
+});
+
+it('projects stale cycle positions using the source host', () => {
+  const { store, geometry } = grid();
+  const parent = id('z');
+  const source = new ContainerHost(store, parent, new Map([['grid', gridStrategy]]));
+  const reversed: typeof gridStrategy = {
+    ...gridStrategy,
+    layout: (input) =>
+      gridStrategy.layout({
+        ...input,
+        items: [...input.items.slice(0, 1), ...input.items.slice(1).reverse()],
+      }),
+  };
+  const other = new ContainerHost(store, parent, new Map([['grid', reversed]]));
+  source.setViewport({ w: 220, h: 220 });
+  other.setViewport({ w: 220, h: 220 });
+  expect(
+    resolveNavigation({
+      store,
+      from: id('a'),
+      intent: 'cycleNext',
+      sourceHost: source,
+      geometry: { ...geometry, isCurrent: () => false },
+    }),
+  ).toBe(id('b'));
+  source.destroy();
+  other.destroy();
+});

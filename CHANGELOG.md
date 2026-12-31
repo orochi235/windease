@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve spatial focus cycling around stale branches and project stale positions in the host that initiated navigation.
+
 - Exclude explicitly unplaced panes from focus reorder announcements when only their size changed.
 
 - Honor measured focus boundaries under mounted roots that already render children.

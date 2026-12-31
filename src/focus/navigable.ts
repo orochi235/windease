@@ -13,6 +13,7 @@ import type { GeometrySource } from './types.js';
 export interface NavigationCheck {
   drag: CollapseDrag | null | undefined;
   strategies?: StrategyRegistry | undefined;
+  sourceHost?: object | undefined;
   /** The tree the panes are judged in. Navigation asks about the published one. */
   view?: StoreView;
   trees: Map<NodeId, (id: NodeId) => Showing>;
