@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Hide window controls for placed panes omitted by an overlay that marks its visible panes.
+
 - Draw split previews over overlay panes at their rendered depth and use the drawn contents of boxless flow panes.
 
 - Enable configured drop gestures on standalone declarative Containers.

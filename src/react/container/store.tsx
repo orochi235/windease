@@ -217,7 +217,29 @@ export function StoreContainer({
     const drawn = new Set(chromeChildren);
     return children.filter((child) => !drawn.has(child)).map(({ id }) => id);
   }, [chrome, children, chromeChildren]);
+  const {
+    settleMs: effectiveSettleMs,
+    resizing,
+    draggingAffordanceId,
+    setDraggingAffordanceId,
+  } = useSettle(settleMs, layout.viewport);
   const markers = useRef(NO_MARKERS);
+  const [controlMarkers, setControlMarkers] = useState(NO_MARKERS);
+  const trackControls = useRef(false);
+  const syncControlMarkers = useCallback(() => {
+    if (!trackControls.current) return;
+    const drawn = markers.current;
+    setControlMarkers((previous) => {
+      if (previous.size === drawn.size) {
+        for (const id of drawn) if (!previous.has(id)) return drawn;
+        return previous;
+      }
+      return drawn;
+    });
+  }, []);
+  useLayoutEffect(() => {
+    trackControls.current = !!affordances && !chrome && !layout.isPreview && !draggingAffordanceId;
+  }, [affordances, chrome, layout.isPreview, draggingAffordanceId]);
   const baseMarkers = useRef(NO_MARKERS);
   const markerPreview = useRef(layout.isPreview);
   useLayoutEffect(() => {
@@ -230,6 +252,7 @@ export function StoreContainer({
       const read = () => {
         markers.current = overlayMarkers(box);
         if (!markerPreview.current) baseMarkers.current = markers.current;
+        syncControlMarkers();
       };
       const Observer = box.ownerDocument.defaultView?.MutationObserver;
       const observer = Observer && new Observer(read);
@@ -255,12 +278,13 @@ export function StoreContainer({
         baseMarkers.current = NO_MARKERS;
       };
     },
-    [parentId],
+    [parentId, syncControlMarkers],
   );
   useElementBinding(ref, !chrome && overlay ? bindMarkers : null);
   useLayoutEffect(() => {
     syncMarkers.current?.();
     if (!layout.isPreview) baseMarkers.current = markers.current;
+    syncControlMarkers();
   });
   const readOverlayMarkers = useCallback(() => markers.current, []);
   const geometryOwner = usePublishGeometry(
@@ -357,12 +381,6 @@ export function StoreContainer({
     scopedStyle,
   );
   const leadingOverflow = !viewport && !scroller ? overflowExtent : undefined;
-  const {
-    settleMs: effectiveSettleMs,
-    resizing,
-    draggingAffordanceId,
-    setDraggingAffordanceId,
-  } = useSettle(settleMs, layout.viewport);
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
 
   const extent = viewport || scroller ? overflowExtent : undefined;
@@ -676,7 +694,10 @@ export function StoreContainer({
           renderedPlacements,
           paint,
           previewSourceId,
-          (id) => !chrome || live.has(id),
+          (id) =>
+            chrome
+              ? live.has(id)
+              : controlMarkers.size === 0 || controlMarkers.has(id) || !layout.placements.has(id),
         )}
         dispatch={layout.dispatchAffordance}
         store={store}
