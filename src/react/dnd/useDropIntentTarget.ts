@@ -21,7 +21,12 @@ import type { ContainerLayout, NodeId, StickyInset } from '../../index.js';
 import type { LayoutDropCell } from '../../layout-types.js';
 import type { LayoutPoint, ScreenPoint, ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
-import { bindingElement, type ElementInput, renderedBranch } from '../../view-dom.js';
+import {
+  bindingElement,
+  borderBoxSize,
+  type ElementInput,
+  renderedBranch,
+} from '../../view-dom.js';
 import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import {
@@ -295,7 +300,18 @@ export function useDropIntentTarget(
           const rect = paneBox(element, css);
           if (!rect) return [];
           const inline = isFlow ? flowInline(element, css) : undefined;
-          return [inline === undefined ? { id, rect } : { id, rect, flowInline: inline }];
+          const pane: DropChild = { id, rect };
+          if (inline !== undefined) pane.flowInline = inline;
+          if (oblique) {
+            const center = frame.toLayout({
+              ...rect,
+              x: rect.x + rect.w / 2,
+              y: rect.y + rect.h / 2,
+            });
+            const { w, h } = borderBoxSize(element);
+            pane.layoutRect = { x: center.x - w / 2, y: center.y - h / 2, w, h, z: rect.z };
+          }
+          return [pane];
         });
       }
       if (order) children.sort((a, b) => rank(a.id) - rank(b.id));
@@ -416,11 +432,13 @@ export function useDropIntentTarget(
             ? children.filter((pane) => pane.flowInline !== undefined)
             : children;
         const localRects =
-          quarter && isFlow
-            ? flowChildren.map(({ rect }) => ({
-                rect: { ...rect, x: rect.y, y: rect.x, w: rect.h, h: rect.w },
-              }))
-            : flowChildren;
+          oblique && isFlow
+            ? flowChildren.map((pane) => ({ rect: pane.layoutRect ?? pane.rect }))
+            : quarter && isFlow
+              ? flowChildren.map(({ rect }) => ({
+                  rect: { ...rect, x: rect.y, y: rect.x, w: rect.h, h: rect.w },
+                }))
+              : flowChildren;
         const cssGrid = gridFlow(css);
         const loneInline = flowChildren.length === 1 && flowChildren[0]?.flowInline === true;
         const layoutAxis: 'x' | 'y' =
@@ -517,6 +535,19 @@ export function useDropIntentTarget(
           const next = panes[seam];
           return next ? mapped.indexOf(next) : mapped.indexOf(panes[seam - 1]!) + 1;
         };
+        const localFlow =
+          flow && oblique
+            ? flowDirection(
+                el,
+                css,
+                isPlacedGrid ? Number(arranged.options.gap ?? 0) : undefined,
+                layoutAxis,
+                layoutAxis,
+                () => 1,
+                cssGrid,
+              )
+            : undefined;
+        const localFlowPoint = localFlow ? frame.toLayout(point) : undefined;
         const resolve = (bands?: DropBands): DropIntent => {
           const tuning = { ...options, ...bands };
           const band =
@@ -535,7 +566,19 @@ export function useDropIntentTarget(
             const under = front && layer.includes(front) ? front : undefined;
             seam =
               layer.length > 0
-                ? seamAmongMapped(layer, seamInLines(layer, under, point, axis, flow))
+                ? seamAmongMapped(
+                    layer,
+                    localFlow && localFlowPoint
+                      ? seamInLines(
+                          layer,
+                          under,
+                          localFlowPoint,
+                          layoutAxis,
+                          localFlow,
+                          (pane) => pane.layoutRect ?? pane.rect,
+                        )
+                      : seamInLines(layer, under, point, axis, flow),
+                  )
                 : seamAmongMapped(targetRects, targetRects.length);
           } else if (rowPoint) {
             const slot = targetRects.findIndex(({ layoutRect }) => {

@@ -11,7 +11,7 @@ export function otherAxis(axis: 'x' | 'y'): 'x' | 'y' {
 }
 
 export function flowAxis(
-  rects: readonly { rect: ScreenRect }[],
+  rects: readonly { rect: Rect | ScreenRect }[],
   css: CSSStyleDeclaration | undefined,
   loneInline: boolean,
   grid: ReturnType<typeof gridFlow>,
@@ -103,26 +103,32 @@ function descendingFlow(
 export function seamInLines(
   panes: readonly DropChild[],
   front: DropChild | undefined,
-  point: ScreenPoint,
+  point: Pick<ScreenPoint, 'x' | 'y'>,
   axis: 'x' | 'y',
   { oneLine, gutter, spanningGutter, descending, backwards }: FlowDirection,
+  rectOf: (pane: DropChild) => Rect | ScreenRect = (pane) => pane.rect,
 ): number {
   const across = otherAxis(axis);
-  const end = (rect: ScreenRect, on: 'x' | 'y') => rect[on] + (on === 'x' ? rect.w : rect.h);
-  const away = ({ rect }: DropChild, on: 'x' | 'y') =>
-    Math.max(rect[on] - point[on], point[on] - end(rect, on), 0);
-  const overlaps = ({ rect: a }: DropChild, { rect: b }: DropChild) =>
-    a[across] === b[across] || (a[across] < end(b, across) && end(a, across) > b[across]);
-  let near = front;
+  const end = (rect: Rect | ScreenRect, on: 'x' | 'y') => rect[on] + (on === 'x' ? rect.w : rect.h);
+  const away = (pane: DropChild, on: 'x' | 'y') => {
+    const rect = rectOf(pane);
+    return Math.max(rect[on] - point[on], point[on] - end(rect, on), 0);
+  };
+  const overlaps = (pane: DropChild, other: DropChild) => {
+    const a = rectOf(pane);
+    const b = rectOf(other);
+    return a[across] === b[across] || (a[across] < end(b, across) && end(a, across) > b[across]);
+  };
+  let near = front && away(front, axis) === 0 && away(front, across) === 0 ? front : undefined;
   if (!near) {
     let under = oneLine ? panes : panes.filter((pane) => away(pane, across) === 0);
-    const isAhead = ({ rect }: DropChild) => rect[across] > point[across] !== backwards;
+    const isAhead = (pane: DropChild) => rectOf(pane)[across] > point[across] !== backwards;
     const firstOnLine = (next: DropChild): number => {
       let first = next;
-      let start = next.rect[axis];
+      let start = rectOf(next)[axis];
       for (const pane of panes) {
         if (!isAhead(pane) || !overlaps(pane, next)) continue;
-        const at = pane.rect[axis];
+        const at = rectOf(pane)[axis];
         if (
           (descending ? at > start : at < start) ||
           (at === start && away(pane, across) < away(first, across))
@@ -168,7 +174,8 @@ export function seamInLines(
     }
   }
   if (!near) return panes.length;
-  const past = point[axis] - (near.rect[axis] + end(near.rect, axis)) / 2;
+  const rect = rectOf(near);
+  const past = point[axis] - (rect[axis] + end(rect, axis)) / 2;
   return panes.indexOf(near) + Number(descending ? past <= 0 : past >= 0);
 }
 

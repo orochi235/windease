@@ -2231,6 +2231,74 @@ it.each([30, 100, 150])('finds both ends of a placed strip turned %s degrees', a
   }
 });
 
+it.each([30, 100, 150].flatMap((angle) => ['flex', 'grid'].map((layout) => ({ angle, layout }))))(
+  'uses the local midpoint of a $layout pane turned $angle degrees',
+  async ({ angle, layout }) => {
+    const store = storeWithNodes();
+    const placed = layout === 'grid';
+    if (placed) store.setStrategy(Z, 'grid');
+    const size = { w: 100, h: 200 };
+    const base: ContainerLayout = {
+      placements: new Map([
+        [HEADER, { x: 0, y: 0, z: 0, w: 100, h: 100 }],
+        [BODY, { x: 0, y: 100, z: 0, w: 100, h: 100 }],
+      ]),
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: size,
+      visible: { ...size, x: 0, y: 0 },
+      view: IDENTITY_VIEW,
+    };
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            {...(placed
+              ? { strategyId: 'grid', readBaseLayout: () => base, stickyAxis: false as const }
+              : { flow: 'inferred' as const })}
+            useBuiltin
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      rotate: `${angle}deg`,
+      display: 'flex',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    });
+    const radians = (angle * Math.PI) / 180;
+    const extent = 100 * (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
+    bounds(target, 0, extent, 2 * extent);
+    bounds(getByTestId('inner'), 0, extent, 2 * extent);
+    Object.defineProperties(target, { offsetWidth: { value: 100 }, offsetHeight: { value: 200 } });
+    const frame = elementFrame(target);
+    for (const [name, y] of [
+      ['header', 0],
+      ['body', 100],
+    ] as const) {
+      const pane = getByTestId(name);
+      Object.assign(pane.style, { width: '100px', height: '100px' });
+      const box = frame.toScreen({ x: 0, y, z: 0, w: 100, h: 100 });
+      pane.getBoundingClientRect = () => new DOMRect(box.x, box.y, box.w, box.h);
+    }
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    const at = frame.toScreen({ x: 55, y: 90, z: 0, w: 0, h: 0 });
+    await sample(controller, at.x, at.y);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);
+
 it.each(['strip', 'desktop'])(
   'reports the screen direction of a quarter-turned %s',
   async (strategyId) => {

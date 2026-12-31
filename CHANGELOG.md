@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Resolve flow and placed-grid insertion seams in layout coordinates under oblique rotations.
+
 - Keep stepped strip resize recipients from moving opposite to the requested trade.
 
 - Restore the active drag overlay if an app dismisses its popover.
