@@ -1,6 +1,12 @@
 import { resolveCollapse } from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
-import { childrenShowing, measuredCollapsed, measuredUnplaced, usableRect } from '../showing.js';
+import {
+  childrenShowing,
+  measuredCollapsed,
+  measuredUnplaced,
+  rootShowing,
+  usableRect,
+} from '../showing.js';
 import type { Store } from '../store/index.js';
 import { ProjectedView } from '../store/view.js';
 import {
@@ -132,7 +138,9 @@ export function undrawnGeometry(
       before !== undefined &&
       now?.lifecycle === before.lifecycle &&
       now.membership?.parentId === before.membership?.parentId &&
-      drawn.stateOf(before.lifecycle) === 'visible';
+      (parent
+        ? drawn.stateOf(before.lifecycle) === 'visible'
+        : rootShowing(drawn, before) === 'open');
     let visible = locallyVisible;
     if (visible && parent) {
       visible = drawnBranch(parent.id);

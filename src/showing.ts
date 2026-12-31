@@ -741,7 +741,7 @@ export function chosenChild(
 }
 
 /** How a node with no parent to lay it out shows. A mounted root can still render its subtree. */
-function rootShowing(view: StoreView, node: Node): Showing {
+export function rootShowing(view: StoreView, node: Node): Showing {
   const state = view.stateOf(node.lifecycle);
   if (state === 'visible') return 'open';
   if (state !== 'mounted') return 'hidden';

@@ -2179,11 +2179,21 @@ it.each(['move', 'reorder', 'return', 'unregister'] as const)(
   },
 );
 
-it.each(['transient hide', 'shown ancestor'] as const)(
+it.each(['transient hide', 'shown ancestor', 'mounted root'] as const)(
   'dates destination geometry by the drawn tree after a %s',
   async (operation) => {
     const store = row('source', ['editor']);
-    row('frame', ['grandparent'], store);
+    if (operation === 'mounted root') {
+      store.registerNode(
+        createNode({
+          id: id('frame'),
+          kind: 'zone',
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      store.registerNode(createNode({ id: id('grandparent'), parentId: id('frame') }));
+      store.showNode(id('grandparent'));
+    } else row('frame', ['grandparent'], store);
     store.ensureContainer(id('grandparent'), 'strip', { fill: true });
     store.registerNode(
       createNode({
@@ -2211,7 +2221,8 @@ it.each(['transient hide', 'shown ancestor'] as const)(
     });
     store.transact(() => {
       if (operation === 'transient hide') store.hideNode(id('dock'));
-      store.showNode(id(operation === 'transient hide' ? 'dock' : 'grandparent'));
+      if (operation !== 'mounted root')
+        store.showNode(id(operation === 'transient hide' ? 'dock' : 'grandparent'));
       store.moveNode(id('editor'), id('dock'));
     });
     await Promise.resolve();
