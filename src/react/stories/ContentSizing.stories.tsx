@@ -303,12 +303,17 @@ export const WidthOnlyFill: Story = () => {
     s.registerNode(
       createNode({ id: FILL_ROW, container: { strategyId: 'strip', config: { axis: 'x' } } }),
     );
+    s.showNode(FILL_ROW);
     addFillPane(s, FILL_ROW);
     return s;
   }, []);
   useEffect(() => {
     const id = addFillPane(store, FILL_ZONE);
-    return () => store.unregisterNode(id);
+    return () => {
+      // Zone teardown removes its children before passive effects clean up.
+      // Effect replay can clean up while the Zone is still mounted.
+      if (store.truth.getNode(id)) store.unregisterNode(id);
+    };
   }, [store]);
   const fill = (id: string) => (
     <div data-testid={id} className="cs-fill">

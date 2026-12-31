@@ -6,7 +6,6 @@ import { asNodeId, createNode, type NodeId, Store, stripStrategy } from '../../i
 import {
   type ChromeMap,
   Container,
-  FocusProvider,
   GeometryProvider,
   Provider,
   StrategyRegistryProvider,
@@ -52,13 +51,11 @@ function makeStore(locked: boolean): Store {
   }
   s.setAutoUnsplit(SRC, true);
   for (const [id, title] of SOURCE_PANES) {
-    s.registerNode(createNode({ kind: 'panel', focus: true, id, parentId: SRC, meta: { title } }));
+    s.registerNode(createNode({ kind: 'panel', id, parentId: SRC, meta: { title } }));
     s.showNode(id);
   }
   const docked = asNodeId('echo');
-  s.registerNode(
-    createNode({ kind: 'panel', focus: true, id: docked, parentId: DST, meta: { title: 'Echo' } }),
-  );
+  s.registerNode(createNode({ kind: 'panel', id: docked, parentId: DST, meta: { title: 'Echo' } }));
   s.showNode(docked);
   if (locked) s.setLock(asNodeId('charlie'), { move: true });
   return s;
@@ -261,34 +258,30 @@ export const OneBatchVersusALoop: Story = () => {
       <div className="pol-row" key={generation}>
         <Provider store={loopStore}>
           <GeometryProvider>
-            <FocusProvider>
-              <Board
-                label="A loop"
-                note="moveNode ×n in one transact"
-                batch={false}
-                picked={picked}
-                moved={loopMoved}
-                selectionFixed={selectionFixed}
-                onToggle={onToggle}
-                onMoved={() => setLoopMoved(true)}
-              />
-            </FocusProvider>
+            <Board
+              label="A loop"
+              note="moveNode ×n in one transact"
+              batch={false}
+              picked={picked}
+              moved={loopMoved}
+              selectionFixed={selectionFixed}
+              onToggle={onToggle}
+              onMoved={() => setLoopMoved(true)}
+            />
           </GeometryProvider>
         </Provider>
         <Provider store={batchStore}>
           <GeometryProvider>
-            <FocusProvider>
-              <Board
-                label="One batch"
-                note="moveNodes"
-                batch={true}
-                picked={picked}
-                moved={batchMoved}
-                selectionFixed={selectionFixed}
-                onToggle={onToggle}
-                onMoved={() => setBatchMoved(true)}
-              />
-            </FocusProvider>
+            <Board
+              label="One batch"
+              note="moveNodes"
+              batch={true}
+              picked={picked}
+              moved={batchMoved}
+              selectionFixed={selectionFixed}
+              onToggle={onToggle}
+              onMoved={() => setBatchMoved(true)}
+            />
           </GeometryProvider>
         </Provider>
       </div>
@@ -299,11 +292,18 @@ export const OneBatchVersusALoop: Story = () => {
           <code>transact</code>; the right calls <code>moveNodes</code> once.
         </p>
         <p>
-          Press both buttons. The loop inserts each node at 0 in turn, so the run arrives reversed —{' '}
-          <code>charlie bravo alpha</code> — while the batch resolves the insertion point once and
-          keeps source order. Incrementing the index by hand fails once the destination holds a pin:
-          with Echo pinned at 0, Alpha asks for 0 and lands at 1, then Bravo asks for 1 and lands in
-          front of Alpha.
+          Both buttons take the picked panes in tree order: Src panes before Dock panes. The loop
+          inserts each pane at 0, reversing the run. The batch resolves one insertion point and
+          keeps the run in order. With the starting selection, that puts{' '}
+          <code>charlie bravo alpha</code> at the front of Dock in the loop and{' '}
+          <code>alpha bravo charlie</code> in the batch. Pick Echo too and it joins the run, first
+          in the loop result and last in the batch result.
+        </p>
+        <p>
+          Pick all four Src panes to see when Src dissolves. The loop settles after each move. When
+          only Delta remains, Src dissolves and lifts Delta into the root before its move to Dock.
+          The batch settles once, after all four panes have moved. Auto-unsplit dissolves a source
+          with exactly one child, so the batch leaves an empty Src.
         </p>
         <p>
           Each board moves once; press Reset to change the selection or run them again. Locking

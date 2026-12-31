@@ -9,6 +9,7 @@ section below.
 ## Unreleased
 
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.
+- Refuse strict cell drops on flowed page switchers while allowing ordered drops in the content area.
 
 - Keep mounted React panes connected through snapshot restores that temporarily omit them, and bound restore ownership checks.
 

@@ -77,9 +77,10 @@ function makeBoard(mode: 'assigned' | 'flowed'): Store {
     );
     s.showNode(asNodeId(id));
   };
-  for (let i = 0; i < 6; i++) add(`full-${i + 1}`, BOARD, { page: 0 });
-  add('room-1', BOARD, { page: 1, cell: { col: 0, row: 0 } });
-  add('room-2', BOARD, { page: 1, cell: { col: 2, row: 1 } });
+  const assigned = mode === 'assigned';
+  for (let i = 0; i < 6; i++) add(`full-${i + 1}`, BOARD, assigned ? { page: 0 } : {});
+  add('room-1', BOARD, assigned ? { page: 1, cell: { col: 0, row: 0 } } : {});
+  add('room-2', BOARD, assigned ? { page: 1, cell: { col: 2, row: 1 } } : {});
   add('new-1', INBOX, {});
   add('new-2', INBOX, {});
   return s;

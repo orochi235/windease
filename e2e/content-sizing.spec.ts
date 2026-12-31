@@ -303,6 +303,16 @@ test.describe('the measurement box', () => {
     }
   });
 
+  test('leaving Width Only Fill releases the imperative pane with its zone', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await openStory(page, 'content-sizing--width-only-fill');
+    await expect(page.getByTestId('fill-imperative')).toBeVisible();
+    await page.getByRole('link', { name: 'Withheld card', exact: true }).click();
+    await expect(page.getByTestId('toggle-wide')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('a withheld card is measured without scroll range or paint', async ({ page }) => {
     await openStory(page, 'content-sizing--withheld-card');
     const hosts = ['container', 'zone'].map((kind) => page.locator(`.cs-hand-${kind}`));
@@ -332,6 +342,10 @@ test.describe('the measurement box', () => {
     for (const card of cards) {
       await expect.poll(async () => (await boxOf(card.locator('.cs-badge'))).w).toBe(80);
     }
+    const [chromeBadge, panelBadge] = await Promise.all(
+      cards.map((card) => settledBox(card.locator('.cs-badge'))),
+    );
+    expect(chromeBadge!.y + chromeBadge!.h).toBeLessThanOrEqual(panelBadge!.y);
   });
 
   test('a turned panel keeps its size when its border is measured again', async ({ page }) => {
