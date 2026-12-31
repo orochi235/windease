@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Retire custom affordance presses and renderer state together when the strategy signature or bury action changes.
+
 - End held affordance presses when a strategy changes a prototype hook or replaces the behavior inside a wrapper.
 
 - Keep click affordances pressed across accessible name changes. Use `action` to distinguish actions of a name-only control that shares one ID.

@@ -37,14 +37,16 @@ import {
 } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import {
-  bindingKey,
   bindPress,
+  buryActionOf,
   clickAction,
   containerBinding,
   isBound,
   matchesParticipants,
   type PressBinding,
+  retainBinding,
   sameBinding,
+  signaturesMatch,
 } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
@@ -213,17 +215,14 @@ function CustomAffordance({
   onArm,
   onActive,
   store,
-  pressBinding,
   ...args
 }: Omit<AffordanceRenderArgs, 'onActive'> & {
   render: AffordanceRenderer;
   store: Store;
-  pressBinding: PressBinding;
   onActive: (active: boolean, finalResize?: boolean, writes?: ReadonlySet<NodeId>) => void;
 }) {
   const [binding, setBinding] = useState(() => ({ live: false, retired: false }));
   const latest = useRef({ dispatch, reveal, onArm, onActive });
-  const previous = useRef(pressBinding);
   const active = useRef<Set<NodeId> | null>(null);
   const armed = useRef<NodeId | null>(null);
   useInsertionEffect(() => {
@@ -250,13 +249,6 @@ function CustomAffordance({
       }
     };
   }, [binding]);
-  useLayoutEffect(() => {
-    const before = previous.current;
-    previous.current = pressBinding;
-    if (sameBinding(before, pressBinding)) return;
-    binding.live = false;
-    setBinding({ live: false, retired: false });
-  }, [binding, pressBinding]);
   return render({
     ...args,
     dispatch: (...event) => {
@@ -387,13 +379,24 @@ export function AffordanceLayer({
     publishBuryArm([...armedVictims.current.values()].at(-1) ?? null);
   };
   const renderMode = typeof render === 'function' ? 'custom' : render ? 'default' : 'off';
-  const keyFor = useCallback(
-    (aff: Affordance) => {
-      const key = gestureIdentity?.(aff) ?? aff.id;
-      return renderMode === 'custom' ? bindingKey(bindings.get(aff)!, key) : key;
-    },
-    [bindings, renderMode, gestureIdentity],
-  );
+  const retained = useRef(new Map<string, { binding: PressBinding; epoch: number }>());
+  const nextBindings = new Map<string, { binding: PressBinding; epoch: number }>();
+  const controls = new Map<Affordance, { binding: PressBinding; key: string; epoch: number }>();
+  for (const aff of render ? affordances : []) {
+    const candidate = bindings.get(aff)!;
+    const gesture = gestureIdentity?.(aff) ?? aff.id;
+    const retain = renderMode === 'custom' || aff.kind === 'click';
+    const previous = retain ? retained.current.get(gesture) : undefined;
+    const compatible = previous && sameBinding(previous.binding, candidate);
+    const binding = compatible ? retainBinding(previous.binding, candidate) : candidate;
+    const epoch = previous ? previous.epoch + (compatible ? 0 : 1) : 0;
+    if (retain) nextBindings.set(gesture, { binding, epoch });
+    const key = renderMode === 'custom' ? JSON.stringify([gesture, epoch]) : gesture;
+    controls.set(aff, { binding, key, epoch });
+  }
+  useLayoutEffect(() => {
+    retained.current = nextBindings;
+  }, [nextBindings]);
   const handoffs = useRef(new Set<() => void>());
   const holdHandoff = useCallback((cancel: () => void) => {
     handoffs.current.add(cancel);
@@ -432,8 +435,7 @@ export function AffordanceLayer({
     const changedMode = renderMode !== previousMode.current;
     previousMode.current = renderMode;
     const active = activeIds.current;
-    const mounted = renderMode === 'off' ? [] : affordances;
-    const keys = new Set(mounted.map(keyFor));
+    const keys = new Set([...controls.values()].map(({ key }) => key));
     let released = false;
     for (const key of active.keys()) {
       if (changedMode || !keys.has(key)) released = active.delete(key) || released;
@@ -447,7 +449,7 @@ export function AffordanceLayer({
       }
     }
     if (changed) publishBuryArm([...victims.values()].at(-1) ?? null);
-  }, [affordances, keyFor, onActiveChange, publishBuryArm, renderMode]);
+  }, [controls, onActiveChange, publishBuryArm, renderMode]);
   if (!render) return null;
   const shownAt = <T extends Rect>(rect: T, inset: StickyInset | undefined): T =>
     visible ? stuckRect(rect, inset, visible) : rect;
@@ -526,7 +528,7 @@ export function AffordanceLayer({
         const { across, rect, bands, shown, depth, id, group } = drawn[index]!;
         const aff = shown === placed.rect ? placed : { ...placed, rect: shown };
         const reveal = aff.reveal;
-        const binding = bindings.get(placed)!;
+        const { binding, key, epoch } = controls.get(placed)!;
         // The store can hold a replacement for what this control still shows.
         const isLive = () =>
           isBound(binding, containerBinding(store, store.truth, parentId, registry), store.truth);
@@ -536,7 +538,6 @@ export function AffordanceLayer({
           (parentId === undefined ||
             store.truth.getNode(reveal.id as NodeId)?.membership?.parentId === parentId) &&
           (permitsReveal?.(aff) ?? true);
-        const key = keyFor(placed);
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
@@ -575,6 +576,7 @@ export function AffordanceLayer({
             rest[2] = (live) =>
               live !== undefined &&
               live.kind === binding.kind &&
+              signaturesMatch(binding.buryAction, buryActionOf(live)) &&
               matchesParticipants(store.truth, live, binding.panes) &&
               (permits?.(live) ?? true);
           }
@@ -646,7 +648,6 @@ export function AffordanceLayer({
             key={key}
             render={render}
             store={store}
-            pressBinding={binding}
             affordance={aff}
             dispatch={dispatchAtTrack}
             tabStop={canTab}
@@ -668,7 +669,7 @@ export function AffordanceLayer({
           <ClickAffordance
             key={key}
             affordance={aff}
-            binding={binding}
+            epoch={epoch}
             dispatch={dispatchAtTrack}
             tabStop={canTab}
             label={affordanceLabel(store, aff)}
@@ -728,7 +729,7 @@ interface KeyPress {
 
 interface ClickAffordanceProps {
   affordance: Affordance;
-  binding: PressBinding;
+  epoch: number;
   dispatch: ContainerLayout['dispatchAffordance'];
   tabStop: boolean;
   label: string | undefined;
@@ -736,19 +737,19 @@ interface ClickAffordanceProps {
 
 /** A `click` affordance: an empty native button, which sends one `'click'` event
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
-function ClickAffordance({ affordance, binding, dispatch, tabStop, label }: ClickAffordanceProps) {
+function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickAffordanceProps) {
   const [pressed] = useState(() => new Set<number | undefined>());
   const keyed = useRef<Partial<Record<'Enter' | ' ', KeyPress>>>({});
-  const rendered = useRef(binding);
+  const rendered = useRef(epoch);
   useLayoutEffect(() => {
     const before = rendered.current;
-    rendered.current = binding;
-    if (sameBinding(before, binding)) return;
+    rendered.current = epoch;
+    if (before === epoch) return;
     pressed.clear();
     const { Enter, ' ': space } = keyed.current;
     if (Enter) Enter.spent = true;
     if (space) space.spent = true;
-  }, [binding, pressed]);
+  }, [epoch, pressed]);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (event.detail > 0) {
       const pointer = (event.nativeEvent as Partial<PointerEvent>).pointerId;

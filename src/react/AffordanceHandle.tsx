@@ -52,10 +52,12 @@ import { buryArmed, hitArea, raiseOnPress } from './affordance-hit.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import {
   affectedPanes,
+  buryActionOf,
   matchesParticipants,
   type PressStrategy,
   resolvedStrategy,
   samePressStrategy,
+  signaturesMatch,
 } from './press-binding.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
 import type { ContainerLayout } from './useContainerLayout.js';
@@ -74,12 +76,6 @@ function keyOf(e: ReactKeyboardEvent): string {
   return e.code || e.key;
 }
 
-type BuryAction = 'hide' | 'destroy';
-
-function buryActionOf({ bury }: Affordance): BuryAction | undefined {
-  return bury && (bury.action ?? 'destroy');
-}
-
 interface ResizeParticipants {
   store: Store;
   kind: Affordance['kind'];
@@ -90,7 +86,7 @@ interface ResizeParticipants {
   /** What the host resolved that strategy to. */
   strategy: PressStrategy | undefined;
   /** What a push past the clamp does. Unset until the seam first offers one. */
-  buryAction: BuryAction | undefined;
+  buryAction: ReturnType<typeof buryActionOf>;
   affected: ReturnType<typeof affectedPanes>;
 }
 
@@ -251,7 +247,7 @@ function samePress(
     held.parentId !== parentId ||
     !held.isInstalled() ||
     !samePressStrategy(held.strategy, resolvedStrategy(store, parentId, registry)) ||
-    (held.buryAction !== undefined && action !== undefined && held.buryAction !== action)
+    !signaturesMatch(held.buryAction, action)
   )
     return false;
   return matchesParticipants(store.truth, affordance, held.affected);

@@ -229,6 +229,7 @@ export interface PressBinding {
   readonly kind: string;
   /** What a click does. One id can minimize a window and then restore it. */
   readonly action: string | undefined;
+  readonly buryAction: ReturnType<typeof buryActionOf>;
   readonly reveal: Affordance['reveal'];
   readonly panes: readonly BoundPane[];
 }
@@ -236,6 +237,10 @@ export interface PressBinding {
 /** What pressing a click control does. A drag reads its handle live, so its wording binds nothing. */
 export function clickAction(affordance: Affordance): string | undefined {
   return affordance.kind === 'click' ? (affordance.action ?? affordance.label) : undefined;
+}
+
+export function buryActionOf({ bury }: Affordance): 'hide' | 'destroy' | undefined {
+  return bury && (bury.action ?? 'destroy');
 }
 
 export function bindPress(
@@ -250,7 +255,15 @@ export function bindPress(
   };
   if (kind === 'click' && childId !== undefined) include(childId);
   if (reveal) include(reveal.id);
-  return { container, id, kind, action: clickAction(affordance), reveal, panes };
+  return {
+    container,
+    id,
+    kind,
+    action: clickAction(affordance),
+    buryAction: buryActionOf(affordance),
+    reveal,
+    panes,
+  };
 }
 
 const sameContainer = (a: readonly unknown[], b: readonly unknown[]) =>
@@ -268,6 +281,7 @@ export function sameBinding(a: PressBinding, b: PressBinding): boolean {
     (a.id === b.id &&
       a.kind === b.kind &&
       a.action === b.action &&
+      signaturesMatch(a.buryAction, b.buryAction) &&
       a.reveal?.id === b.reveal?.id &&
       a.reveal?.direction === b.reveal?.direction &&
       sameContainer(a.container, b.container) &&
@@ -288,21 +302,18 @@ export function isBound(
   );
 }
 
-/** `binding` as a React key, for a handle that is remounted when it changes. */
-export function bindingKey(binding: PressBinding, gesture: string): string {
-  const { container, kind, action, reveal, panes } = binding;
-  return JSON.stringify([
-    ...container.slice(0, -1),
-    (container.at(-1) as PressStrategy | undefined)?.definition.id,
-    gesture,
-    kind,
-    action,
-    reveal && [reveal.id, reveal.direction],
-    panes.map(({ id, registration, state, parentId }) => [
-      id,
-      bindingId(registration),
-      state,
-      parentId,
-    ]),
-  ]);
+/** Carry the known parts of a binding across a compatible, partially unsigned render. */
+export function retainBinding(held: PressBinding, next: PressBinding): PressBinding {
+  const a = held.container.at(-1) as PressStrategy | undefined;
+  const b = next.container.at(-1) as PressStrategy | undefined;
+  const buryAction = held.buryAction ?? next.buryAction;
+  if (!a || !b || a === b) return buryAction === held.buryAction ? held : { ...held, buryAction };
+  const signatures = a.signatures.map((signature, i) => signature ?? b.signatures[i]);
+  if (signatures.every((signature, i) => signature === a.signatures[i]))
+    return buryAction === held.buryAction ? held : { ...held, buryAction };
+  return {
+    ...held,
+    buryAction,
+    container: [...held.container.slice(0, -1), { ...a, signatures }],
+  };
 }
