@@ -12,12 +12,16 @@ import type { NodeId, Store, View } from '../../index.js';
 import { type PageRect, type ScreenRect, toPage, type WindowScroll } from '../../space.js';
 import { useNode } from '../hooks.js';
 import { useStore } from '../Provider.js';
+import { useOptionalStrategyRegistry } from '../strategies.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { isRenderedFor } from './domFocusAdapter.js';
 import { drawnFrame } from './drawn-frame.js';
+import { enclosingGeometryOwner } from './geometry-owner.js';
+import { geometryRecords } from './geometry-records.js';
 import { watchGeometryShell } from './geometry-watch.js';
 import { paneDrawing, walkPaneTree } from './pane-tree.js';
 import { placementSlotBox } from './placement-scroll.js';
+import { addResizePath } from './resize-path.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -44,7 +48,7 @@ function flowPaneElements(
     (element) => {
       const id = element.getAttribute('data-node') as NodeId | null;
       if (id === null) return element.hasAttribute('data-node-container-root');
-      candidates.add(element);
+      addResizePath(candidates, element, container);
       if (
         store.published.getNode(id)?.membership?.parentId === nodeId &&
         isRenderedFor(store, element)
@@ -79,6 +83,7 @@ export function useFlowGeometry(
   ownGeometry?: GeometryOwner | null,
 ): void {
   const registry = useGeometryRegistry();
+  const strategies = useOptionalStrategyRegistry();
   const store = useStore();
   const concealed = useContext(GeometryConcealed);
   const contextOwner = useContext(GeometryOwnership);
@@ -92,32 +97,22 @@ export function useFlowGeometry(
   const committedFrame = useRef<ReturnType<typeof drawnFrame>>(undefined);
   useLayoutEffect(() => {
     committedFrame.current =
-      publishes && registry ? drawnFrame(store.published, nodeId) : undefined;
+      publishes && registry
+        ? drawnFrame(store.published, nodeId, undefined, strategies ?? undefined)
+        : undefined;
   });
-  const published = useRef(new Map<string, PageRect>());
+  const renderer = useRef({});
   const composedAgainst = useRef<PageRect | null>(null);
   const viewX = view?.x ?? 0;
   const viewY = view?.y ?? 0;
   const viewScale = view?.scale ?? 1;
 
-  const clear = useCallback(
-    (restoreNow = false, exclusionsChanged = false) => {
-      if (!registry) return;
-      let removed = false;
-      for (const [id, rect] of published.current) {
-        if (registry.rects.get(id) !== rect) continue;
-        registry.rects.delete(id);
-        removed = true;
-      }
-      published.current.clear();
-      if (removed) {
-        if (restoreNow) registry.refreshFlowGeometry();
-        if (!restoreNow) queueMicrotask(() => registry.refreshFlowGeometry());
-      }
-      if (removed || exclusionsChanged) registry.commit();
-    },
-    [registry],
-  );
+  const clear = useCallback(() => {
+    if (!registry) return;
+    geometryRecords(registry).write(renderer, null);
+    registry.owners.get(nodeId)?.publishExclusions();
+    registry.commit();
+  }, [registry, nodeId]);
 
   const observeMeasurement =
     useRef<(boundaries: ReadonlySet<Node>, boxes: ReadonlySet<Element>) => void>(NO_OBSERVATION);
@@ -125,11 +120,11 @@ export function useFlowGeometry(
     const el = elementRef.current;
     if (!publishes || !el || !registry) return;
     if (!el.isConnected || isGeometryConcealed(concealed, el)) {
-      shared?.share(published, null);
-      clear(false, registry.owners.get(nodeId)?.publishExclusions());
+      shared?.share(renderer, null);
+      clear();
       return;
     }
-    const panes: { id: string; box: ScreenRect }[] = [];
+    const panes: { id: string; box: ScreenRect; element: Element }[] = [];
     const hidden = new Set<NodeId>();
     const visible = new Set<NodeId>();
     const drawn = new Set<string>();
@@ -147,10 +142,10 @@ export function useFlowGeometry(
         continue;
       }
       // An empty box is unmeasured, not left out: only CSS hiding excludes a pane.
-      candidates.add(drawing);
+      addResizePath(candidates, drawing, el);
       const box = screenBox(drawing);
       if (box.w > 0 && box.h > 0) {
-        panes.push({ id, box });
+        panes.push({ id, box, element: drawing });
         drawn.add(id);
       }
     }
@@ -159,7 +154,7 @@ export function useFlowGeometry(
     // Reported before asking who owns the geometry, since what each view
     // shows is what decides it.
     if (
-      shared?.share(published, {
+      shared?.share(renderer, {
         drawn,
         shown: visible,
         unplaced,
@@ -169,12 +164,16 @@ export function useFlowGeometry(
     ) {
       queueMicrotask(() => registry.refreshFlowGeometry());
     }
-    if (shared ? !shared.available() : owner?.supplies(nodeId) === false) {
+    if (shared ? !shared.available() : owner?.available() === false) {
       clear();
       return;
     }
     const self = screenBox(el);
-    const selfOrigin = parentPlacesShell ? registry.rects.get(String(nodeId)) : undefined;
+    const records = geometryRecords(registry);
+    const parentOwner = shared ? enclosingGeometryOwner(shared) : owner;
+    const selfOrigin = parentPlacesShell
+      ? records.origin(nodeId, parentOwner ?? undefined, el)
+      : undefined;
     composedAgainst.current = selfOrigin ?? null;
     const window = el.ownerDocument.defaultView;
     const outer = selfOrigin ? placementSlotBox(el, nodeId, parentId) : undefined;
@@ -190,25 +189,23 @@ export function useFlowGeometry(
             scrollX: selfOrigin.x - (outer?.x ?? self.x - shiftX),
             scrollY: selfOrigin.y - (outer?.y ?? self.y - shiftY),
           };
-    const current = new Map<string, PageRect>();
-    for (const { id, box } of panes) {
-      if (shared && !shared.supplies(id)) continue;
-      const rect = markFlowRect(toPage(box, page));
-      registry.frameRect(id as NodeId, rect, committedFrame.current);
-      current.set(id, rect);
-      registry.rects.set(id, rect);
+    const current = new Map<string, { rect: PageRect; element: Element }>();
+    for (const { id, box, element } of panes) {
+      current.set(id, { rect: markFlowRect(toPage(box, page)), element });
     }
-    let removed = false;
-    for (const [id, rect] of published.current) {
-      if (!current.has(id) && registry.rects.get(id) === rect) {
-        registry.rects.delete(id);
-        removed = true;
-      }
-    }
-    published.current = current;
+    records.write(renderer, {
+      parent: nodeId,
+      owner: shared,
+      shell: el,
+      frame: committedFrame.current,
+      measuresFlow: true,
+      drawn,
+      shown: visible,
+      unplaced,
+      rects: current,
+    });
     registry.owners.get(nodeId)?.publishExclusions();
     registry.commit();
-    if (removed) queueMicrotask(() => registry.refreshFlowGeometry());
   }, [
     elementRef,
     registry,
@@ -232,6 +229,8 @@ export function useFlowGeometry(
     return (el: Element) => {
       const watch = watchGeometryShell(el, () => ({ schedule: measure, release: NO_OBSERVATION }), {
         scrollAncestors: true,
+        resizeAncestors: !parentPlacesShell,
+        deferStyles: true,
       });
       observeMeasurement.current = watch.update;
       const unregister = registerElementMeasurement(registry, el, () => {
@@ -244,11 +243,11 @@ export function useFlowGeometry(
         watch.stop();
         if (observeMeasurement.current === watch.update)
           observeMeasurement.current = NO_OBSERVATION;
-        shared?.share(published, null);
-        clear(true, registry.owners.get(nodeId)?.publishExclusions());
+        shared?.share(renderer, null);
+        clear();
       };
     };
-  }, [publishes, registry, nodeId, measure, shared, clear]);
+  }, [publishes, registry, measure, shared, clear, parentPlacesShell]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after
@@ -258,12 +257,17 @@ export function useFlowGeometry(
   useEffect(() => {
     if (!publishes || !registry || !parentPlacesShell) return;
     return registry.subscribe(() => {
-      const now = registry.rects.get(String(nodeId));
+      const enclosing = shared ? enclosingGeometryOwner(shared) : owner;
+      const now = geometryRecords(registry).origin(
+        nodeId,
+        enclosing ?? undefined,
+        elementRef.current,
+      );
       const was = composedAgainst.current;
       if (now?.x === was?.x && now?.y === was?.y) return;
       measure();
     });
-  }, [publishes, registry, nodeId, parentPlacesShell, measure]);
+  }, [publishes, registry, nodeId, parentPlacesShell, measure, shared, owner, elementRef]);
 
   // A class toggle can move a pane without resizing anything, which no
   // observer reports. Re-measuring per commit covers every such change that

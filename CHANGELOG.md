@@ -8,6 +8,34 @@ section below.
 
 ## Unreleased
 
+- Keep focus geometry scoped to its renderer and reuse alternate measurements when another view withdraws.
+
+- Refresh coordinates and focus eligibility after positioning and query containers resize or panes move between slots.
+
+- Keep fixed and absolute pane coordinates aligned with their CSS containing block and scroll ancestry.
+
+- Refresh pane geometry and tab stops after stylesheet edits, sibling DOM changes, and CSS transition and animation events.
+
+- Keep focus eligible in the topmost modal when its controls lose focus.
+
+- Keep focus inside a nested provider in a closed shadow root without selecting its enclosing pane.
+
+- Refresh directional navigation when surviving siblings trade places.
+
+- Reconsider excluded panes when a nested pane’s size limits change.
+
+- Recover focus and pane geometry when a boxless layout with shadow content is attached in a new shadow tree.
+
+- Restore keyboard focus after a flow pane is reordered in place.
+
+- Keep a portaled container from borrowing the placement offset of an unrelated view.
+
+- Keep pane focus, caret ownership, and drag handling working after a layout moves between same-origin documents.
+
+- Keep arrow, Home, and End keys in editors that use their own data-node attributes.
+
+- Keep multi-line pane wrappers reachable when a later fragment has a visible box.
+
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
 
 - Keep the drawn corner of an aligned flex or grid item in place when zooming out.

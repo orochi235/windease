@@ -1,6 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { type ReactNode, useRef, useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   createNode,
@@ -16,10 +16,12 @@ import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
 import {
+  GeometryOwnership,
   GeometryProvider,
   type GeometryRegistry,
   useGeometryRegistry,
   useGeometrySource,
+  useScopedGeometrySource,
 } from './useGeometrySource.js';
 import { usePublishGeometry } from './usePublishGeometry.js';
 
@@ -226,14 +228,14 @@ describe('useGeometrySource', () => {
 
     y = 30;
     wrapper.dispatchEvent(new Event('transitionend', { bubbles: true }));
-    expect(fixture.registry.rects.get('a')?.y).toBe(30);
+    await waitFor(() => expect(fixture.registry.rects.get('a')?.y).toBe(30));
 
     y = 50;
     await act(async () => wrapper.setAttribute('data-density', 'compact'));
-    expect(fixture.registry.rects.get('a')?.y).toBe(50);
+    await waitFor(() => expect(fixture.registry.rects.get('a')?.y).toBe(50));
 
     await act(async () => pane.setAttribute('data-muted', ''));
-    expect(fixture.registry.rects.has('a')).toBe(false);
+    await waitFor(() => expect(fixture.registry.rects.has('a')).toBe(false));
   });
 
   it('keeps a flow shell inset when its outer placement slot is still settling', () => {
@@ -251,10 +253,12 @@ describe('useGeometrySource', () => {
     const fixture = flowRegistry(store);
     const view = render(
       fixture.tree(
-        <div data-placement-box={flow} data-testid="slot">
-          <Flow id={flow} placed shell>
-            <div data-node={child} data-testid="child" />
-          </Flow>
+        <div data-node-container-root="" data-node-container="z">
+          <div data-placement-box={flow} data-testid="slot">
+            <Flow id={flow} placed shell>
+              <div data-node={child} data-testid="child" />
+            </Flow>
+          </div>
         </div>,
       ),
     );
@@ -287,7 +291,7 @@ describe('useGeometrySource', () => {
         visible: { x: 0, y: 0, w: 0, h: 0 },
       });
       return (
-        <div ref={ref} data-node-container={parent}>
+        <div ref={ref} data-node-container-root="" data-node-container={parent}>
           {children}
         </div>
       );
@@ -459,4 +463,159 @@ describe('useGeometrySource', () => {
     await act(async () => store.updateContainerConfig(asNodeId('z'), { markCollapsed: false }));
     expect(geometry.isCollapsed?.(pane)).toBe(false);
   });
+});
+
+it.each([false, true])('projects positioning outside the inner scroller (fixed: %s)', (fixed) => {
+  const fixture = flowRegistry(makeStore());
+  const pane = asNodeId('a');
+  function Placed() {
+    const shell = useRef<HTMLDivElement>(null);
+    const scroller = useRef<HTMLDivElement>(null);
+    usePublishGeometry(
+      asNodeId('z'),
+      shell,
+      {
+        placements: new Map([[pane, { x: 20, y: 10, z: 0, w: 80, h: 40 }]]),
+        visible: { x: 0, y: 40, w: 100, h: 100 },
+      },
+      scroller,
+    );
+    return (
+      <div ref={shell} data-testid="position-shell" style={{ position: 'relative' }}>
+        <div ref={scroller} data-testid="position-scroller" style={{ overflow: 'auto' }}>
+          <div data-node={pane} style={{ position: fixed ? 'fixed' : 'absolute' }} />
+        </div>
+      </div>
+    );
+  }
+  const view = render(fixture.tree(<Placed />));
+  view.getByTestId('position-shell').getBoundingClientRect = () => new DOMRect(100, 50, 100, 100);
+  view.getByTestId('position-scroller').scrollTop = 40;
+  fixture.registry.refreshFlowGeometry();
+  expect(fixture.registry.rects.get(pane)).toMatchObject(
+    fixed ? { x: 20, y: 10 } : { x: 120, y: 60 },
+  );
+});
+
+it('resolves the same pane ID in each asking focus scope', () => {
+  const fixture = flowRegistry(makeStore());
+  const pane = asNodeId('a');
+  const root = asNodeId('z');
+  const sources = new Map<string, GeometrySource>();
+  function Scope({ name }: { name: string }) {
+    const ref = useRef<HTMLDivElement>(null);
+    sources.set(name, useScopedGeometrySource(ref));
+    return (
+      <div ref={ref} className="windease-focus-root">
+        <Flow id={root}>
+          <div data-node={pane} data-testid={name} />
+        </Flow>
+      </div>
+    );
+  }
+  const view = render(
+    fixture.tree(
+      <>
+        <Scope name="left" />
+        <Scope name="right" />
+      </>,
+    ),
+  );
+  view.getByTestId('left').getBoundingClientRect = () => new DOMRect(10, 0, 40, 20);
+  view.getByTestId('right').getBoundingClientRect = () => new DOMRect(90, 0, 40, 20);
+  fixture.registry.refreshFlowGeometry();
+  expect(sources.get('left')?.rectOf(pane)?.x).toBe(10);
+  expect(sources.get('right')?.rectOf(pane)?.x).toBe(90);
+});
+
+it('keeps the outer renderer’s rectangle when a nested copy refreshes', () => {
+  const fixture = flowRegistry(makeStore());
+  const pane = asNodeId('a');
+  const root = asNodeId('z');
+  function Outer({ children }: { children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const owner = usePublishGeometry(root, ref, {
+      placements: new Map([[pane, { x: 10, y: 0, z: 0, w: 80, h: 40 }]]),
+      visible: { x: 0, y: 0, w: 100, h: 100 },
+    });
+    return (
+      <div ref={ref}>
+        <GeometryOwnership.Provider value={owner}>{children}</GeometryOwnership.Provider>
+      </div>
+    );
+  }
+  const view = render(
+    fixture.tree(
+      <Outer>
+        <div data-node={pane} />
+        <Flow id={root}>
+          <div data-node={pane} data-testid="nested-copy" />
+        </Flow>
+      </Outer>,
+    ),
+  );
+  view.getByTestId('nested-copy').getBoundingClientRect = () => new DOMRect(110, 0, 80, 40);
+  fixture.registry.refreshFlowGeometry();
+  expect(fixture.registry.rects.get(pane)?.x).toBe(10);
+});
+
+it('uses a cached alternate when the preferred view stops drawing a boxless group', () => {
+  const store = makeStore();
+  const parent = asNodeId('z');
+  const group = asNodeId('a');
+  const inner = asNodeId('inner');
+  const other = asNodeId('b');
+  store.ensureContainer(group, 'strip', {});
+  store.registerNode(createNode({ id: inner, parentId: group }));
+  store.showNode(inner);
+  const fixture = flowRegistry(store);
+  let source!: GeometrySource;
+  function Preferred() {
+    const [show, setShow] = useState(true);
+    const shell = useRef<HTMLDivElement>(null);
+    usePublishGeometry(parent, shell, {
+      placements: new Map([
+        [group, { x: 0, y: 0, z: 0, w: 40, h: 40 }],
+        [other, { x: 40, y: 0, z: 0, w: 40, h: 40 }],
+      ]),
+      visible: { x: 0, y: 0, w: 80, h: 40 },
+      readDrawn: () => new Set(show ? [group, other] : [other]),
+    });
+    return (
+      <div ref={shell}>
+        <button type="button" onClick={() => setShow(false)}>
+          Hide group
+        </button>
+        <div data-node={group} style={{ display: 'contents' }}>
+          <div data-node={inner} />
+        </div>
+        <div data-node={other} />
+      </div>
+    );
+  }
+  const view = render(
+    fixture.tree(
+      <>
+        <Flow id={parent}>
+          <div data-node={group} data-testid="alternate" />
+        </Flow>
+        <Preferred />
+        <Probe
+          onSource={(geometry) => {
+            source = geometry;
+          }}
+        />
+      </>,
+    ),
+  );
+  const measure = vi
+    .spyOn(view.getByTestId('alternate'), 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(110, 0, 40, 40));
+  fixture.registry.refreshFlowGeometry();
+  expect(fixture.registry.rects.has(group)).toBe(false);
+  measure.mockClear();
+  fireEvent.click(view.getByRole('button', { name: 'Hide group' }));
+  expect(fixture.registry.rects.get(group)?.x).toBe(110);
+  expect(source.isPlaced?.(group)).toBe(true);
+  expect(measure).not.toHaveBeenCalled();
 });

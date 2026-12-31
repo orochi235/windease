@@ -1,5 +1,13 @@
 import { asNodeId, type FocusAdapter, type NodeId, type Store } from '../../index.js';
-import { composedContains, composedParent, isNativeModal, renderedBranch } from '../../view-dom.js';
+import {
+  composedContains,
+  composedParent,
+  isElement,
+  isHTMLElement,
+  isNativeModal,
+  nativeModalAt,
+  renderedBranch,
+} from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -13,13 +21,46 @@ export interface DomFocusAdapterOptions {
   speak: (text: string) => void;
 }
 
-const focusRoots = new WeakMap<Element, { store: Store; retire: Set<() => void> }>();
+const focusRoots = new WeakMap<
+  Element,
+  { store: Store; retire: Set<() => void>; shadows: Set<ShadowRoot> }
+>();
+const closedRoots = new WeakMap<Element, { tree: ShadowRoot; bindings: number }>();
+
+function releaseShadow(tree: ShadowRoot) {
+  const held = closedRoots.get(tree.host);
+  if (held && --held.bindings === 0) closedRoots.delete(tree.host);
+}
+
+export function followFocusRoot(root: Element): void {
+  const binding = focusRoots.get(root);
+  if (!binding) return;
+  const next = new Set<ShadowRoot>();
+  for (
+    let tree = root.getRootNode();
+    'host' in tree;
+    tree = (tree as ShadowRoot).host.getRootNode()
+  ) {
+    const shadow = tree as ShadowRoot;
+    if (shadow.mode === 'closed') next.add(shadow);
+  }
+  for (const tree of binding.shadows) if (!next.has(tree)) releaseShadow(tree);
+  for (const tree of next) {
+    if (binding.shadows.has(tree)) continue;
+    const held = closedRoots.get(tree.host);
+    if (held) held.bindings++;
+    else closedRoots.set(tree.host, { tree, bindings: 1 });
+  }
+  binding.shadows = next;
+}
 
 export function bindFocusRoot(root: Element, store: Store): () => void {
-  const binding = { store, retire: new Set<() => void>() };
+  const binding = { store, retire: new Set<() => void>(), shadows: new Set<ShadowRoot>() };
   focusRoots.set(root, binding);
+  followFocusRoot(root);
   return () => {
     if (focusRoots.get(root) === binding) focusRoots.delete(root);
+    for (const tree of binding.shadows) releaseShadow(tree);
     for (const cancel of binding.retire) cancel();
   };
 }
@@ -87,22 +128,15 @@ export function findInDomScope(
   within: (element: Element) => boolean = () => true,
   boundaries?: Set<Node>,
 ): HTMLElement | null {
-  const HTMLElementHere = root.ownerDocument.defaultView?.HTMLElement;
-  if (!HTMLElementHere) return null;
   const visited = new Set<Element | ShadowRoot>();
   const find = (scope: Element | ShadowRoot): HTMLElement | null => {
     if (visited.has(scope)) return null;
     visited.add(scope);
-    if (
-      scope instanceof HTMLElementHere &&
-      scope.matches(selector) &&
-      within(scope) &&
-      accept(scope)
-    ) {
+    if (isHTMLElement(scope) && scope.matches(selector) && within(scope) && accept(scope)) {
       return scope;
     }
     for (const wrapper of scope.querySelectorAll(selector)) {
-      if (wrapper instanceof HTMLElementHere && within(wrapper) && accept(wrapper)) return wrapper;
+      if (isHTMLElement(wrapper) && within(wrapper) && accept(wrapper)) return wrapper;
     }
     const findComposedChildren = (element: Element): HTMLElement | null => {
       if (!within(element)) return null;
@@ -178,37 +212,76 @@ function renderableBranch(wrapper: Element, descendants: boolean): boolean {
 const rememberedModals = new WeakMap<HTMLElement, Element>();
 
 /** Resolve the modal even when it has no focused descendant. */
-export function nativeModalFor(root: HTMLElement, active = activeElementFor(root)): Element | null {
+export function nativeModalFor(
+  root: HTMLElement,
+  active = activeElementFor(root),
+  observed?: Set<Element>,
+): Element | null {
+  let activeModal: Element | null = null;
   for (let node = active; node; node = composedParent(node)) {
     if (!isNativeModal(node)) continue;
+    activeModal = node;
     rememberedModals.set(root, node);
-    return node;
+    if (!observed) return node;
+    break;
   }
-  const remembered = rememberedModals.get(root);
-  if (remembered && isNativeModal(remembered)) return remembered;
-  rememberedModals.delete(root);
-  const selector = 'dialog:modal';
-  let modal: Element | null;
-  try {
-    modal = root.ownerDocument.querySelector(selector);
-    if (!modal) {
-      for (const shadow of openShadowAncestry(root)) {
-        modal = shadow.querySelector(selector);
-        if (modal) break;
+  const doc = root.ownerDocument;
+  const candidates = observed ?? new Set<Element>();
+  if (activeModal) candidates.add(activeModal);
+  const selector = 'dialog[open]';
+  const collect = (dialog: Element) => {
+    if (isNativeModal(dialog)) candidates.add(dialog);
+  };
+  doc.querySelectorAll(selector).forEach(collect);
+  for (
+    let tree = root.getRootNode();
+    'host' in tree;
+    tree = (tree as ShadowRoot).host.getRootNode()
+  ) {
+    (tree as ShadowRoot).querySelectorAll(selector).forEach(collect);
+  }
+  findInDomScope(root, selector, (dialog) => {
+    collect(dialog);
+    return false;
+  });
+  if (activeModal) return activeModal;
+  let last: Element | null = null;
+  for (const dialog of candidates) last = dialog;
+  if (candidates.size > 1) {
+    const view = doc.defaultView;
+    if (view) {
+      for (const [x, y] of [
+        [0.5, 0.5],
+        [0.1, 0.1],
+        [0.9, 0.9],
+        [0.1, 0.9],
+        [0.9, 0.1],
+      ]) {
+        const hit = nativeModalAt(
+          doc,
+          x! * view.innerWidth,
+          y! * view.innerHeight,
+          (host) => closedRoots.get(host)?.tree,
+        );
+        if (hit && candidates.has(hit)) {
+          rememberedModals.set(root, hit);
+          return hit;
+        }
       }
     }
-    modal ??= findInDomScope(root, selector);
-  } catch {
-    // Older DOM implementations do not support the native modal selector.
-    return null;
+    const remembered = rememberedModals.get(root);
+    if (remembered && candidates.has(remembered)) return remembered;
   }
-  if (modal) rememberedModals.set(root, modal);
-  return modal;
+  if (last) rememberedModals.set(root, last);
+  else rememberedModals.delete(root);
+  return last;
 }
 
 export function hasFocusBox(element: HTMLElement): boolean {
-  const box = element.getClientRects()[0];
-  return !box || (box.width > 0 && box.height > 0);
+  const boxes = element.getClientRects();
+  if (boxes.length === 0) return true;
+  for (const box of boxes) if (box.width > 0 && box.height > 0) return true;
+  return false;
 }
 
 export function visibleFocusWrapper(
@@ -233,12 +306,29 @@ export function inFocusScope(root: HTMLElement, element: Element | null): elemen
 
 export function activeElementFor(root: HTMLElement): Element | null {
   const scope = root.getRootNode();
-  let active =
+  const active =
     'activeElement' in scope
       ? ((scope as Document | ShadowRoot).activeElement ?? root.ownerDocument.activeElement)
       : root.ownerDocument.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
+  return resolveFocusTarget(active);
+}
+
+/** Follow a retargeted event into a shadow tree whose active element we can read. */
+export function resolveFocusTarget(target: EventTarget | null | undefined): Element | null {
+  if (!isElement(target)) return null;
+  let active: Element = target;
+  for (;;) {
+    const tree = active.shadowRoot ?? closedRoots.get(active)?.tree;
+    if (!tree?.activeElement || tree.activeElement === active) return active;
+    active = tree.activeElement;
+  }
+}
+
+export function blurredFocusTarget(target: EventTarget | undefined, last: Element | null) {
+  if (!isElement(target)) return null;
+  if (last && (target.shadowRoot || closedRoots.has(target)) && composedContains(target, last))
+    return last;
+  return target;
 }
 
 // Standard HTML elements that can host an author shadow root. Autonomous
@@ -246,8 +336,17 @@ export function activeElementFor(root: HTMLElement): Element | null {
 const shadowHosts =
   /^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
 
-export function isOpaqueFocusHost(target: Element | null): boolean {
-  if (!target || target.shadowRoot || target.hasAttribute('data-node')) return false;
+export function focusWrapperId(root: HTMLElement, target: Element | null): NodeId | null {
+  const raw = target?.getAttribute('data-node');
+  if (raw == null) return null;
+  const id = asNodeId(raw);
+  const store = focusRoots.get(root)?.store;
+  if (!store?.truth.getNode(id)) return null;
+  return focusWrapper(root, id) === target ? id : null;
+}
+
+export function isOpaqueFocusHost(root: HTMLElement, target: Element | null): boolean {
+  if (!target || target.shadowRoot || focusWrapperId(root, target) !== null) return false;
   const { localName } = target;
   return localName.includes('-') || shadowHosts.test(localName);
 }

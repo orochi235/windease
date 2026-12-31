@@ -1,5 +1,7 @@
 import { isEmptyContainer } from '../../collapse.js';
-import type { Node, NodeId } from '../../index.js';
+import { raiseModeFor } from '../../focus/arrangement.js';
+import type { Node, NodeId, Size, StrategyRegistry } from '../../index.js';
+import { limitHints } from '../../layout-node-adapter.js';
 import type { StoreView } from '../../store/view.js';
 
 /** Every tree input a container's layout takes from one child. */
@@ -23,17 +25,27 @@ export interface DrawnFrame {
   readonly render: unknown;
   readonly order: readonly NodeId[];
   readonly unplaced: ReadonlySet<NodeId>;
+  readonly strategies: StrategyRegistry | undefined;
   readonly children: ReadonlyMap<NodeId, DrawnChild>;
 }
 
-function drawnChild(view: StoreView, id: NodeId): DrawnChild | undefined {
+function drawnChild(
+  view: StoreView,
+  id: NodeId,
+  strategies: StrategyRegistry | undefined,
+): DrawnChild | undefined {
   const node = view.getNode(id);
   return (
     node && {
       kind: node.kind,
       state: view.stateOf(node.lifecycle),
       placement: node.membership?.placement,
-      hints: node.hints,
+      hints: node.container
+        ? limitHints(view, node, undefined, undefined, {
+            registry: strategies,
+            readNatural: undefined,
+          })
+        : node.hints,
       lock: node.lock,
       meta: node.meta,
       empty: isEmptyContainer(view, id),
@@ -41,13 +53,17 @@ function drawnChild(view: StoreView, id: NodeId): DrawnChild | undefined {
   );
 }
 
+function sameSize(a: Size | undefined, b: Size | undefined): boolean {
+  return a === b || (a?.w === b?.w && a?.h === b?.h);
+}
+
 /** The hints `nodeToLayoutItem` projects; the others never reach a layout. */
 function sameHints(a: Node['hints'], b: Node['hints']): boolean {
   return (
     a === b ||
-    (a?.minSize === b?.minSize &&
-      a?.maxSize === b?.maxSize &&
-      a?.preferredSize === b?.preferredSize &&
+    (sameSize(a?.minSize, b?.minSize) &&
+      sameSize(a?.maxSize, b?.maxSize) &&
+      sameSize(a?.preferredSize, b?.preferredSize) &&
       a?.aspect === b?.aspect &&
       a?.turn === b?.turn &&
       a?.sizing === b?.sizing)
@@ -73,13 +89,14 @@ export function drawnFrame(
   view: StoreView,
   parentId: NodeId,
   unplaced: readonly NodeId[] = [],
+  strategies?: StrategyRegistry,
 ): DrawnFrame | undefined {
   const parent = view.getNode(parentId);
   if (!parent?.container) return undefined;
   const { strategyId, config, state, childOrder } = parent.container;
   const children = new Map<NodeId, DrawnChild>();
   for (const id of childOrder) {
-    const child = drawnChild(view, id);
+    const child = drawnChild(view, id, strategies);
     if (child) children.set(id, child);
   }
   return {
@@ -91,13 +108,53 @@ export function drawnFrame(
     order: childOrder,
     unplaced: new Set(unplaced),
     children,
+    strategies,
   };
+}
+
+const orderChanges = new WeakMap<
+  readonly NodeId[],
+  WeakMap<readonly NodeId[], ReadonlySet<NodeId>>
+>();
+
+/** Find inversions among surviving siblings once for each pair of orders. */
+function sameRelativeOrder(before: readonly NodeId[], after: readonly NodeId[], id: NodeId) {
+  if (before === after) return true;
+  let comparisons = orderChanges.get(before);
+  if (!comparisons) {
+    comparisons = new WeakMap();
+    orderChanges.set(before, comparisons);
+  }
+  let changed = comparisons.get(after);
+  if (!changed) {
+    const moved = new Set<NodeId>();
+    const positions = new Map(before.map((child, index) => [child, index]));
+    let highest = -1;
+    for (const child of after) {
+      const position = positions.get(child);
+      if (position === undefined) continue;
+      if (position < highest) moved.add(child);
+      else highest = position;
+    }
+    let lowest = before.length;
+    for (let i = after.length - 1; i >= 0; i--) {
+      const child = after[i]!;
+      const position = positions.get(child);
+      if (position === undefined) continue;
+      if (position > lowest) moved.add(child);
+      else lowest = position;
+    }
+    changed = moved;
+    comparisons.set(after, changed);
+  }
+  return !changed.has(id);
 }
 
 /**
  * Whether what `frame` drew of this child still answers for `view`. A sibling
  * coming, going, or changing leaves the boxes of drawn panes usable, but can
  * make room for one the frame left out, or one `excluded` from its rects.
+ * A surviving sibling crossing a pane can change its slot in layout order.
  */
 export function describesChild(
   frame: DrawnFrame,
@@ -110,7 +167,8 @@ export function describesChild(
   const parent = view.getNode(parentId);
   if (!parent?.container || !frame.children.has(id)) return false;
   const { strategyId, config, state, childOrder } = parent.container;
-  const same = (child: NodeId) => sameChild(frame.children.get(child), drawnChild(view, child));
+  const same = (child: NodeId) =>
+    sameChild(frame.children.get(child), drawnChild(view, child, frame.strategies));
   return (
     strategyId === frame.strategyId &&
     config === frame.config &&
@@ -118,7 +176,9 @@ export function describesChild(
     parent.hints?.render === frame.render &&
     (excluded || frame.unplaced.has(id)
       ? childOrder === frame.order && childOrder.every(same)
-      : same(id))
+      : same(id) &&
+        (sameRelativeOrder(frame.order, childOrder, id) ||
+          raiseModeFor(view, parent, frame.strategies, view.getNode(id)) !== undefined))
   );
 }
 
@@ -141,6 +201,8 @@ export function sameChildFrame(
     a.render === b.render &&
     unplaced === b.unplaced.has(id) &&
     same(id) &&
-    ((!excluded && !unplaced) || (a.order === b.order && a.order.every(same)))
+    (excluded || unplaced
+      ? a.order === b.order && a.order.every(same)
+      : sameRelativeOrder(a.order, b.order, id))
   );
 }

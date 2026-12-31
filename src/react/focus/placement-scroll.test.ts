@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { placementScroll, stickyCorrection } from './placement-scroll.js';
+import { placementScroll, placementSlotBox, stickyCorrection } from './placement-scroll.js';
 
 it('reads both the scroll and the sticky correction of the placement slot', () => {
   const shell = document.createElement('div');
@@ -64,4 +64,17 @@ it('keeps skewed movement along the unconstrained local axis', () => {
   const direction = { axis: 'y', matrix: { a: 1, b: 0.5, c: 0, d: 1 } } as const;
   // A 30px horizontal settle introduces a 15px screen Y component.
   expect(stickyCorrection(direction, 30, 35)).toEqual({ x: 0, y: 20 });
+});
+
+it('uses a slot only below the shell of the parent that placed it', () => {
+  const host = document.createElement('div');
+  const slot = host.appendChild(document.createElement('div'));
+  const shell = slot.appendChild(document.createElement('div'));
+  host.dataset.nodeContainerRoot = '';
+  host.dataset.nodeContainer = 'other';
+  slot.dataset.placementBox = 'group';
+  slot.getBoundingClientRect = () => new DOMRect(20, 30, 40, 50);
+  expect(placementSlotBox(shell, 'group', 'parent')).toBeUndefined();
+  host.dataset.nodeContainer = 'parent';
+  expect(placementSlotBox(shell, 'group', 'parent')).toMatchObject({ x: 20, y: 30 });
 });

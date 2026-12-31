@@ -12,8 +12,16 @@ import { Context, Provider } from '../Provider.js';
 import { Panel } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
-import { activeElementFor, markRenderer, visibleFocusWrapper } from './domFocusAdapter.js';
+import { watchAncestry } from './ancestry-watch.js';
+
+import {
+  activeElementFor,
+  markRenderer,
+  nativeModalFor,
+  visibleFocusWrapper,
+} from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding, usePaneFocusScope } from './FocusProvider.js';
+import { watchGeometryShell } from './geometry-watch.js';
 import { createPaneScopes } from './pane-scopes.js';
 import { placementScroll } from './placement-scroll.js';
 import { useFlowGeometry } from './useFlowGeometry.js';
@@ -2355,3 +2363,279 @@ it.each([false, true])(
     else expect(store.truth.focusedId).toBe(c);
   },
 );
+
+it('accepts a focus wrapper with a visible fragment after an empty one', () => {
+  const root = document.createElement('div');
+  root.className = 'windease-focus-root';
+  const pane = root.appendChild(document.createElement('span'));
+  pane.dataset.node = 'a';
+  vi.spyOn(pane, 'getClientRects').mockReturnValue([
+    new DOMRect(0, 0, 0, 20),
+    new DOMRect(0, 20, 100, 20),
+  ] as unknown as DOMRectList);
+  document.body.append(root);
+  try {
+    expect(visibleFocusWrapper(root, asNodeId('a'))).toBe(pane);
+  } finally {
+    root.remove();
+  }
+});
+
+it('leaves navigation keys to an editor with an application data-node', async () => {
+  const policy = vi.fn(() => asNodeId('a'));
+  const store = makeStore(new Store({ navigationPolicy: policy }));
+  const { getByRole } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <div data-node="a" tabIndex={-1} />
+          <div data-node="b" tabIndex={-1}>
+            <input data-node="editor" />
+          </div>
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const editor = getByRole('textbox');
+  await act(async () => editor.focus());
+  expect(store.truth.focusedId).toBe('b');
+  for (const key of ['Home', 'End', 'ArrowLeft', 'ArrowRight']) {
+    expect(fireEvent.keyDown(editor, { key })).toBe(true);
+    expect(fireEvent.keyDown(editor, { key, shiftKey: true })).toBe(true);
+  }
+  expect(document.activeElement).toBe(editor);
+  expect(policy).not.toHaveBeenCalled();
+  fireEvent.keyDown(editor, { key: 'F6' });
+  expect(policy).toHaveBeenCalledWith(expect.objectContaining({ from: 'b', intent: 'cycleNext' }));
+});
+
+it('finds pane wrappers after adoption into another document', () => {
+  const iframe = document.body.appendChild(document.createElement('iframe'));
+  const root = iframe.contentDocument!.createElement('div');
+  root.className = 'windease-focus-root';
+  const pane = root.appendChild(iframe.contentDocument!.createElement('div'));
+  pane.dataset.node = 'a';
+  document.body.append(root);
+  try {
+    expect(visibleFocusWrapper(root, asNodeId('a'))).toBe(pane);
+  } finally {
+    root.remove();
+    iframe.remove();
+  }
+});
+
+it('restores the caret when a focused wrapper moves within the same parent', async () => {
+  const store = makeStore();
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+        <FocusProvider>
+          <div data-node="a" data-testid="first" tabIndex={-1} />
+          <div data-node="b" tabIndex={-1} />
+        </FocusProvider>
+      </StrategyRegistryProvider>
+    </Provider>,
+  );
+  const pane = getByTestId('first');
+  await act(async () => pane.focus());
+  await act(async () => {
+    // Simulate the focusout some browsers fire during a keyed DOM move.
+    pane.blur();
+    pane.parentElement!.appendChild(pane);
+  });
+  expect(store.truth.focusedId).toBe('a');
+  expect(document.activeElement).toBe(pane);
+  await act(async () => pane.blur());
+  expect(document.activeElement).toBe(document.body);
+});
+
+it('observes rendered boxes inside a detached boxless shadow host', async () => {
+  const observers = new Map<Element, () => void>();
+  class ArrivalObserver {
+    constructor(private readonly onSize: () => void) {}
+    observe(element: Element) {
+      observers.set(element, this.onSize);
+    }
+    disconnect() {
+      observers.clear();
+    }
+  }
+  vi.stubGlobal('ResizeObserver', ArrivalObserver);
+  const landing = document.body.appendChild(document.createElement('div'));
+  const destination = landing.attachShadow({ mode: 'open' });
+  const root = document.body.appendChild(document.createElement('div'));
+  const host = root.appendChild(document.createElement('div'));
+  host.style.display = 'contents';
+  const shadow = host.attachShadow({ mode: 'open' });
+  const moved = vi.fn();
+  const watch = watchAncestry(root, moved);
+  try {
+    root.remove();
+    await Promise.resolve();
+    const pane = shadow.appendChild(document.createElement('div'));
+    await Promise.resolve();
+    expect(observers.has(pane)).toBe(true);
+    moved.mockClear();
+    destination.append(root);
+    observers.get(pane)?.();
+    expect(moved).toHaveBeenCalledOnce();
+  } finally {
+    watch.stop();
+    landing.remove();
+    root.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([false, true])(
+  'keeps closed shadow focus scopes separate (shared store: %s)',
+  async (shared) => {
+    const outer = makeStore();
+    const inner = shared ? outer : makeStore();
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'closed' });
+    const widget = shadow.appendChild(document.createElement('input'));
+    const { getByTestId } = render(
+      barePanes(outer, [
+        <div key="a" data-node="a" tabIndex={-1} data-testid="outer-first" />,
+        <div
+          key="b"
+          data-node="b"
+          tabIndex={-1}
+          ref={(element) => {
+            element?.append(host);
+          }}
+        >
+          {createPortal(
+            barePanes(
+              inner,
+              <div data-node="a" tabIndex={-1}>
+                <input />
+              </div>,
+            ),
+            shadow,
+          )}
+        </div>,
+      ]),
+    );
+    const editor = shadow.querySelector('.windease-focus-root input') as HTMLInputElement;
+    await act(async () => getByTestId('outer-first').focus());
+    await act(async () => editor.focus());
+    expect(outer.truth.focusedId).toBe('a');
+    expect(inner.truth.focusedId).toBe('a');
+    expect(shadow.activeElement).toBe(editor);
+    await act(async () => getByTestId('outer-first').focus());
+    await act(async () => widget.focus());
+    expect(outer.truth.focusedId).toBe('b');
+  },
+);
+
+it('uses top-layer hit order for stacked dialogs without a focused control', () => {
+  const lower = document.createElement('dialog');
+  const upper = document.createElement('dialog');
+  const root = upper.appendChild(document.createElement('div'));
+  document.body.append(lower, upper);
+  lower.open = upper.open = true;
+  const matches = Element.prototype.matches;
+  vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
+    if (selector === 'dialog:modal') return matches.call(this, 'dialog[open]');
+    return matches.call(this, selector);
+  });
+  const hit = vi.fn(() => upper);
+  const previous = document.elementFromPoint;
+  document.elementFromPoint = hit;
+  try {
+    expect(nativeModalFor(root, document.body)).toBe(upper);
+    expect(hit).toHaveBeenCalled();
+    upper.open = false;
+    expect(nativeModalFor(root, document.body)).toBe(lower);
+  } finally {
+    document.elementFromPoint = previous;
+    lower.remove();
+    upper.remove();
+  }
+});
+
+it('invalidates focus and geometry from document-wide CSS inputs', async () => {
+  const parent = document.body.appendChild(document.createElement('div'));
+  const sibling = parent.appendChild(document.createElement('div'));
+  const status = sibling.appendChild(document.createElement('span'));
+  const text = status.appendChild(document.createTextNode(''));
+  const root = parent.appendChild(document.createElement('div'));
+  const sheet = document.head.appendChild(document.createElement('link'));
+  sheet.rel = 'stylesheet';
+  const refresh = vi.fn();
+  const schedule = vi.fn();
+  const visibility = watchVisibility(root, createPaneScopes(), vi.fn(), refresh, vi.fn());
+  visibility.follow();
+  const geometry = watchGeometryShell(root, () => ({ schedule, release() {} }), {});
+  try {
+    for (const change of [
+      () => {
+        text.data = 'editing';
+      },
+      () => {
+        status.className = 'editing';
+      },
+      () => {
+        sheet.media = 'screen';
+      },
+      () => sibling.dispatchEvent(new Event('transitionend', { bubbles: true })),
+      () => sibling.dispatchEvent(new Event('animationstart', { bubbles: true })),
+    ]) {
+      schedule.mockClear();
+      refresh.mockClear();
+      change();
+      await waitFor(() => {
+        expect(refresh).toHaveBeenCalled();
+        expect(schedule).toHaveBeenCalled();
+      });
+    }
+  } finally {
+    geometry.stop();
+    visibility.stop();
+    parent.remove();
+    sheet.remove();
+  }
+});
+
+it('follows query containers of unregistered panes between slots', async () => {
+  const sized = new Set<Element>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(element: Element) {
+        sized.add(element);
+      }
+      unobserve(element: Element) {
+        sized.delete(element);
+      }
+      disconnect() {
+        sized.clear();
+      }
+    },
+  );
+  const root = document.body.appendChild(document.createElement('div'));
+  const host = root.appendChild(document.createElement('div'));
+  const shadow = host.attachShadow({ mode: 'open' });
+  const first = shadow.appendChild(document.createElement('section'));
+  first.appendChild(document.createElement('slot')).name = 'first';
+  const second = shadow.appendChild(document.createElement('section'));
+  second.appendChild(document.createElement('slot')).name = 'second';
+  const marker = host.appendChild(document.createElement('div'));
+  marker.dataset.node = 'a';
+  marker.slot = 'first';
+  const visibility = watchVisibility(root, createPaneScopes(), vi.fn(), vi.fn(), vi.fn());
+  try {
+    visibility.follow();
+    expect(sized.has(first)).toBe(true);
+    expect(sized.has(second)).toBe(false);
+    marker.slot = 'second';
+    await waitFor(() => expect(sized.has(second)).toBe(true));
+    expect(sized.has(first)).toBe(false);
+  } finally {
+    visibility.stop();
+    root.remove();
+    vi.unstubAllGlobals();
+  }
+});

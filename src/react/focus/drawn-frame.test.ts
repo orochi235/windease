@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asNodeId, collapse, createNode, Store } from '../../index.js';
+import { asNodeId, collapse, createNode, Store, stripStrategy } from '../../index.js';
 import { describesChild, drawnFrame, sameChildFrame } from './drawn-frame.js';
 
 const id = asNodeId;
@@ -101,4 +101,35 @@ describe('whether a drawn frame still answers for a pane', () => {
     store.registerNode(createNode({ id: id('arrival'), parentId: ROOT }));
     expect(describes('arrival')).toBe(false);
   });
+});
+
+it('doubts an exclusion when a nested size floor changes', () => {
+  const store = new Store();
+  const container = { strategyId: 'strip', config: { axis: 'x' } };
+  store.registerNode(
+    createNode({
+      id: ROOT,
+      container: { ...container, config: { ...container.config, overflowMode: 'unplaced' } },
+    }),
+  );
+  store.registerNode(createNode({ id: id('group'), parentId: ROOT, container }));
+  store.registerNode(createNode({ id: id('nested'), parentId: id('group'), container }));
+  store.registerNode(createNode({ id: id('inner'), parentId: id('nested') }));
+  store.registerNode(createNode({ id: id('late'), parentId: ROOT }));
+  for (const name of [ROOT, id('group'), id('nested'), id('inner'), id('late')])
+    store.showNode(name);
+  store.setHints(id('inner'), { minSize: { w: 400, h: 40 } });
+  const strategies = new Map([['strip', stripStrategy as never]]);
+  const frame = drawnFrame(store.truth, ROOT, [id('late')], strategies)!;
+  expect(describesChild(frame, store.truth, id('late'))).toBe(true);
+  store.setHints(id('inner'), { minSize: { w: 40, h: 40 } });
+  expect(describesChild(frame, store.truth, id('late'))).toBe(false);
+});
+
+it('doubts drawn coordinates when a surviving sibling crosses the pane', () => {
+  const { store, frame, describes } = tree();
+  store.setChildOrder(ROOT, [id('b'), id('a'), id('late')]);
+  expect(['a', 'b', 'late'].map(describes)).toEqual([false, false, false]);
+  const next = drawnFrame(store.truth, ROOT, [id('late')])!;
+  expect(sameChildFrame(frame, next, id('b'))).toBe(false);
 });

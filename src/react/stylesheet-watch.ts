@@ -132,6 +132,7 @@ export function watchStyleInputs(
   stateEvents: readonly string[] = [],
   deferredEvents: readonly string[] = [],
   deferMutation?: (record: MutationRecord) => boolean,
+  watchViewport = true,
 ): StylesheetWatch & { settled(): void } {
   const view = doc.defaultView;
   const options = {
@@ -230,7 +231,7 @@ export function watchStyleInputs(
     watched.delete(tree);
   };
   listen(doc);
-  view?.addEventListener('resize', onEffect);
+  if (watchViewport) view?.addEventListener('resize', onEffect);
   return {
     follow(trees) {
       const next = new Set(trees);
@@ -253,7 +254,7 @@ export function watchStyleInputs(
     },
     stop() {
       changes?.disconnect();
-      view?.removeEventListener('resize', onEffect);
+      if (watchViewport) view?.removeEventListener('resize', onEffect);
       if (frame !== undefined) view?.cancelAnimationFrame(frame);
       for (const tree of watched) unlisten(tree);
     },

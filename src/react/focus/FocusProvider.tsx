@@ -23,32 +23,37 @@ import {
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
+import { isElement } from '../../view-dom.js';
 import { containerControl } from '../container-controls.js';
 import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
 import { useStrategyRegistry } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
-import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
+import { watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
   bindFocusRoot,
+  blurredFocusTarget,
   closestInComposedTree,
   createDomFocusAdapter,
   delegatesFocusTo,
   findInFocusScope,
   focusOwner,
   focusWrapper,
+  focusWrapperId,
+  followFocusRoot,
   inFocusScope,
   isOpaqueFocusHost,
   isVisibleFocusTarget,
   markRenderer,
   nativeModalFor,
+  resolveFocusTarget,
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
 import { type FocusBinding, FocusBindingContext } from './FocusBindingContext.js';
 import { createPaneScopes } from './pane-scopes.js';
-import { useGeometryRegistry, useGeometrySource } from './useGeometrySource.js';
+import { useGeometryRegistry, useScopedGeometrySource } from './useGeometrySource.js';
 import { watchVisibility } from './visibility-watch.js';
 
 function visibleGeometry(
@@ -157,7 +162,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const recomputeEntry = useRef<(() => void) | null>(null);
   const onWrapperMount = useRef<(() => void) | null>(null);
   const rebindHome = useRef<(() => void) | null>(null);
-  const rootAncestry = useRef<{ watch: AncestryWatch; refresh: () => void } | null>(null);
+  const refreshAfterMove = useRef<(() => void) | null>(null);
   // The DOM reports neither a rule such as `:checked` hiding a pane, nor a
   // pane's host gaining a shadow root, nor a boxless root landing in a shadow
   // tree. So the scopes and geometry are re-read when the tab stop is used.
@@ -236,12 +241,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     const onPointerDown = (e: Event) => {
       const path = readPath(e);
-      const ElementHere = el.ownerDocument.defaultView?.Element;
       aimedOutside.current =
-        path.find(
-          (target) =>
-            ElementHere && target instanceof ElementHere && target.matches('.windease-focus-root'),
-        ) !== el;
+        path.find((target) => isElement(target) && target.matches('.windease-focus-root')) !== el;
       if (aimedOutside.current) {
         caretOurs.current = false;
         pendingBlur.current = null;
@@ -274,9 +275,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if ((event as KeyboardEvent).key === 'Tab') settleFor(event);
     };
     const handled = new WeakSet<Event>();
+    let lastFocusTarget: Element | null = null;
     const onIn = (event?: Event) => {
       if (event && handled.has(event)) return;
-      const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
+      const target = resolveFocusTarget(event?.composedPath()[0]) ?? activeElementFor(el);
+      lastFocusTarget = target;
       if (!inFocusScope(el, target)) return;
       if (event) handled.add(event);
       if (event && !caretOurs.current) settle.current?.();
@@ -290,9 +293,10 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if (event || store.truth.focusedId === null) focusFrom(target);
       if (event) recomputeEntry.current?.();
     };
+    const blurWatches = new Set<ReturnType<typeof watchAncestry>>();
     const onOut = (e: Event) => {
       if (handled.has(e)) return;
-      const blurred = e.composedPath()[0] as Element | null;
+      const blurred = blurredFocusTarget(e.composedPath()[0], lastFocusTarget);
       if (!inFocusScope(el, blurred)) return;
       handled.add(e);
       const next = (e as FocusEvent).relatedTarget as Element | null;
@@ -308,16 +312,18 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         return;
       }
       pendingBlur.current = blurred;
-      const ancestry = rootAncestry.current;
-      const removals = ancestry?.watch.removals();
+      const ancestry = watchAncestry(blurred, () => {});
+      blurWatches.add(ancestry);
       // A removing element may still be connected when focusout fires.
       // If it remains after the event, this was an explicit blur.
       queueMicrotask(() => {
-        if (!blurred || pendingBlur.current !== blurred) return;
-        const rootMoved = ancestry && ancestry.watch.removals() !== removals;
+        if (!blurWatches.delete(ancestry)) return;
+        const moved = ancestry.removals() > 0;
+        ancestry.stop();
+        if (pendingBlur.current !== blurred) return;
         pendingBlur.current = null;
-        if (rootMoved) {
-          ancestry.refresh();
+        if (moved) {
+          refreshAfterMove.current?.();
           return;
         }
         if (
@@ -332,7 +338,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       });
     };
     const onDocumentFocus = (event: Event) => {
-      const target = readPath(event)[0] as Element | null;
+      const target = resolveFocusTarget(readPath(event)[0]);
       if (!target || target === el.ownerDocument.body || inFocusScope(el, target)) return;
       caretOurs.current = false;
       pendingBlur.current = null;
@@ -350,6 +356,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       boundTrees.delete(tree);
     };
     const followHome = () => {
+      followFocusRoot(el);
       const next = new Set<Node>([el.ownerDocument]);
       let tree = el.getRootNode();
       while ('host' in tree) {
@@ -384,6 +391,8 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       for (const tree of boundTrees) unbind(tree);
       el.removeEventListener('focusin', onIn, true);
       el.removeEventListener('focusout', onOut, true);
+      for (const watch of blurWatches) watch.stop();
+      blurWatches.clear();
       pendingBlur.current = null;
     };
   }, [store, paneScopes]);
@@ -455,7 +464,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (presentSeq !== 0) presentPending();
   }, [presentSeq, presentPending]);
 
-  const rects = useGeometrySource();
+  const rects = useScopedGeometrySource(rootRef);
   const geometry = useMemo(
     () => (drag ? { ...rects, activeDrag: () => drag.collapseDrag() } : rects),
     [rects, drag],
@@ -474,16 +483,21 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    let watchedModal: Element | null = null;
+    let watchedModals = new Set<Element>();
     const Observer = root.ownerDocument.defaultView?.MutationObserver;
     const modalChanges = Observer && new Observer(() => recompute());
     const recompute = () => {
       const active = activeElementFor(root);
-      const modal = nativeModalFor(root, active);
-      if (modal !== watchedModal) {
+      const modals = new Set<Element>();
+      const modal = nativeModalFor(root, active, modals);
+      if (
+        modals.size !== watchedModals.size ||
+        [...watchedModals].some((dialog) => !modals.has(dialog))
+      ) {
         modalChanges?.disconnect();
-        watchedModal = modal;
-        if (modal) modalChanges?.observe(modal, { attributes: true, attributeFilter: ['open'] });
+        watchedModals = modals;
+        for (const dialog of modals)
+          modalChanges?.observe(dialog, { attributes: true, attributeFilter: ['open'] });
       }
       const visible = navigableLeaves(store, visibleGeometry(root, geometry, modal));
       const current = store.published.focusedId;
@@ -551,7 +565,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       registry?.refreshFlowGeometry();
       refreshVisible();
     });
-    rootAncestry.current = { watch: ancestry, refresh: refreshVisible };
+    refreshAfterMove.current = refreshVisible;
     const followDom = () => {
       if (ancestry.sync()) {
         rebindHome.current?.();
@@ -583,7 +597,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       settle.current = null;
       onWrapperMount.current = null;
       unwatch();
-      rootAncestry.current = null;
+      refreshAfterMove.current = null;
       ancestry.stop();
       visibility.stop();
       modalChanges?.disconnect();
@@ -595,15 +609,15 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const path = e.nativeEvent.composedPath();
-    const target = (path[0] ?? e.target) as Element | null;
+    const target = resolveFocusTarget(path[0] ?? e.target);
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
       return;
-    const wrapperId = target?.getAttribute('data-node');
+    const wrapperId = focusWrapperId(el, target);
     const canFocus = (candidate: NodeId) => store.truth.canFocus(candidate);
     // A key pressed in content leaves the pane holding it. A separator belongs
     // to its container, so navigation from one starts at the selection.
     const from =
-      wrapperId !== null && wrapperId !== undefined
+      wrapperId !== null
         ? focusOwner(el, target, canFocus)
         : ((e.key === 'F6' && !target?.matches('[data-affordance-hit]')
             ? focusOwner(el, target, canFocus)
@@ -705,7 +719,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     if (!targetWrapper) return;
     // A modal inside a closed tree is opaque here, but the browser still
     // refuses to move focus out of it. Ask the browser before selecting.
-    const probe = cycling && target === activeElementFor(el) && isOpaqueFocusHost(target);
+    const probe = cycling && target === activeElementFor(el) && isOpaqueFocusHost(el, target);
     if (probe) {
       const prior = applying.current;
       const priorTarget = applyingTarget.current;

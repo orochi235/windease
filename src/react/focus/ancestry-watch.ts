@@ -1,4 +1,4 @@
-import { composedParent } from '../../view-dom.js';
+import { composedParent, isElement, renderedChildren } from '../../view-dom.js';
 
 export interface AncestryWatch {
   /** Re-read the composed ancestry, reporting whether it changed. */
@@ -34,22 +34,25 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
   };
   const changes = win?.MutationObserver && new win.MutationObserver(changed);
   let arrival: ResizeObserver | undefined;
+  const shadowChanges = win?.MutationObserver && new win.MutationObserver(() => watchArrival());
   const watchArrival = () => {
     arrival?.disconnect();
+    shadowChanges?.disconnect();
     arrival =
       win?.ResizeObserver &&
       new win.ResizeObserver(() => {
         if (element.isConnected) settle();
       });
     const observeBoxes = (item: Element) => {
-      // A display:contents wrapper never gains a box of its own.
-      if (item !== element && win?.getComputedStyle(item).display !== 'contents') {
-        arrival?.observe(item);
-      } else {
-        for (const child of item.children) observeBoxes(child);
+      const display = win?.getComputedStyle(item).display;
+      if (item === element || display !== 'contents') arrival?.observe(item);
+      // Some browsers give detached elements no computed display.
+      if (item !== element && display && display !== 'contents') return;
+      if (item.shadowRoot) {
+        shadowChanges?.observe(item.shadowRoot, { childList: true, subtree: true });
       }
+      for (const child of renderedChildren(item)) if (isElement(child)) observeBoxes(child);
     };
-    arrival?.observe(element);
     observeBoxes(element);
   };
   const sync = () => {
@@ -65,6 +68,7 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
     detached = !element.isConnected;
     changes?.disconnect();
     arrival?.disconnect();
+    shadowChanges?.disconnect();
     arrival = undefined;
     for (const node of path) {
       if (node.parentNode) changes?.observe(node.parentNode, { childList: true });
@@ -89,6 +93,7 @@ export function watchAncestry(element: Element, moved: () => void): AncestryWatc
     stop() {
       changes?.disconnect();
       arrival?.disconnect();
+      shadowChanges?.disconnect();
     },
   };
 }

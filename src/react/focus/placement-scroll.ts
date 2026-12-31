@@ -37,6 +37,8 @@ export function placementScroll(
   let sticky: StickyDirection | undefined;
   let basis: ReturnType<typeof elementFrame> | undefined;
   let layoutScrollMeasured = false;
+  let layoutScrollEscaped = false;
+  let outsideShell = false;
   const view = slot.ownerDocument.defaultView;
   const ownStyle = view?.getComputedStyle(slot);
   const positioned = ownStyle?.position === 'absolute' || ownStyle?.position === 'fixed';
@@ -82,7 +84,11 @@ export function placementScroll(
       )
         basis = elementFrame(element);
     }
-    if (element === layoutScroller && basis) layoutScrollMeasured = true;
+    if (element === layoutScroller) {
+      if (!holds) layoutScrollEscaped = true;
+      else if (basis) layoutScrollMeasured = true;
+    }
+    if (outsideShell && holds) break;
     if (holds && !basis && element !== layoutScroller) {
       const { x, y } = scrollOffset(element);
       if (x !== 0 || y !== 0) {
@@ -91,12 +97,25 @@ export function placementScroll(
         moved.y += b * x + d * y;
       }
     }
-    if (element === shell) break;
+    if (element === shell) {
+      if (!positioned || basis || holds) break;
+      outsideShell = true;
+    }
   }
   const transform = placement && placementTransform(slot, ownStyle, placement);
   return {
     ...moved,
     ...(basis ? { basis: { frame: basis, layoutScrollMeasured } } : {}),
+    ...(layoutScrollEscaped ? { layoutScrollEscaped } : {}),
+    ...(outsideShell
+      ? {
+          outside: basis
+            ? ('element' as const)
+            : ownStyle?.position === 'fixed'
+              ? ('viewport' as const)
+              : ('page' as const),
+        }
+      : {}),
     ...(sticky ? { sticky } : {}),
     ...(transform ? { transform } : {}),
   };
@@ -120,10 +139,10 @@ export function placementSlotBox(
       el.hasAttribute('data-node-container-root') &&
       el.getAttribute('data-node-container') === parentId
     )
-      break;
+      return slot;
     if (!el.matches(marker)) continue;
     const box = screenBox(el);
     if (box.w > 0 || box.h > 0) slot = box;
   }
-  return slot;
+  return undefined;
 }
