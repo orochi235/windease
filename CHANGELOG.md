@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use resolved grid tracks and configured gutters for placed-grid insertion.
+
 - Allow stepped strip seams to reach a valid width when several followers share the rounding remainder.
 
 - Use the row width budget for seams beside fill panes in scroll and overlap layouts.

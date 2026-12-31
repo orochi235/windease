@@ -243,7 +243,8 @@ export function flowDirection(
     const { w, h } = contentBoxSize(element);
     reference = rowGap !== vertical ? h : w;
   }
-  const gutter = gap === undefined ? Infinity : Math.max(0, cssLength(gap, reference) ?? 0);
+  const gutter =
+    placedGap ?? (gap === undefined ? Infinity : Math.max(0, cssLength(gap, reference) ?? 0));
   return {
     oneLine: isFlex(css)
       ? !css.flexWrap.startsWith('wrap')
@@ -251,7 +252,7 @@ export function flowDirection(
         ? grid.tracks === 1 && layoutAxis !== grid.preferred
         : placedGap === undefined && layoutAxis === (vertical ? 'x' : 'y'),
     gutter: gutter * Math.abs(across),
-    spanningGutter: (placedGap ?? (grid ? gutter : 0)) * Math.abs(across),
+    spanningGutter: (grid || placedGap !== undefined ? gutter : 0) * Math.abs(across),
     descending: descendingFlow(css, layoutAxis) !== sign(axis) < 0,
     backwards:
       (descendingFlow(css, otherAxis(layoutAxis), false) !== across < 0) !==

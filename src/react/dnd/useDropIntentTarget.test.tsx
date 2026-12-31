@@ -3589,3 +3589,62 @@ it('uses placed paint order only while overlapping panes match their base rects'
     else Reflect.deleteProperty(document, 'elementsFromPoint');
   }
 });
+
+it.each([
+  { config: { cols: 1 }, point: [290, 101], index: 1 },
+  { config: { cols: 1 }, point: [10, 190], index: 2 },
+  { config: { maxCols: 1 }, point: [290, 101], index: 1 },
+  { config: { flow: 'column', rows: 2, gap: 8, justify: 'between' }, point: [110, 115], index: 1 },
+  { config: { flow: 'column', rows: 2, gap: 0, justify: 'between' }, point: [110, 110], index: 1 },
+])(
+  'uses the resolved placed grid flow with $config at $point',
+  async ({ config, point, index }) => {
+    const store = storeWithNodes();
+    store.setStrategy(Z, 'grid');
+    store.updateContainerConfig(Z, config);
+    store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+    store.showNode(THIRD);
+    const size = { w: 300, h: 300 };
+    const columnFlow = config.flow === 'column';
+    const result = gridStrategy.layout({
+      items: [HEADER, BODY, THIRD].map((id) => ({ id })),
+      options: columnFlow ? { ...config, cell: { w: 100, h: 100 } } : config,
+      state: undefined,
+      container: size,
+    });
+    const base: ContainerLayout = {
+      placements: result.placements as ContainerLayout['placements'],
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: size,
+      visible: { ...size, x: 0, y: 0 },
+      view: IDENTITY_VIEW,
+    };
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            strategyId="grid"
+            readBaseLayout={() => base}
+            stickyAxis={false}
+            useBuiltin
+            measureThird
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    for (const id of ['target', 'inner']) bounds(getByTestId(id), 0, size.w, size.h);
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, point[0]!, point[1]!);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+  },
+);

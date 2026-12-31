@@ -18,6 +18,7 @@ import { dropRect, type ElementFrame, elementFrame, screenRectOf } from '../../e
 import { arrangementOf } from '../../focus/arrangement.js';
 import { strategyNamed } from '../../focus/strategy-visibility.js';
 import type { ContainerLayout, NodeId, StickyInset } from '../../index.js';
+import { placedGridFlow } from '../../layout/grid/layout.js';
 import type { LayoutDropCell } from '../../layout-types.js';
 import type { LayoutPoint, ScreenPoint, ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
@@ -439,19 +440,25 @@ export function useDropIntentTarget(
                   rect: { ...rect, x: rect.y, y: rect.x, w: rect.h, h: rect.w },
                 }))
               : flowChildren;
-        const cssGrid = gridFlow(css);
+        const placedFlow = isPlacedGrid && base ? placedGridFlow.get(base.placements) : undefined;
+        const grid = placedFlow ?? gridFlow(css);
+        const placedGap = isPlacedGrid
+          ? (placedFlow?.gap ?? Number(arranged.options.gap ?? 0))
+          : undefined;
         const loneInline = flowChildren.length === 1 && flowChildren[0]?.flowInline === true;
         const layoutAxis: 'x' | 'y' =
           declaredAxis ??
           (isFlow
-            ? flowAxis(localRects, css, loneInline, cssGrid)
+            ? flowAxis(localRects, css, loneInline, grid)
             : isRow
               ? arranged.options.axis === 'y'
                 ? 'y'
                 : 'x'
-              : isPlacedGrid && arranged.options.flow !== 'column'
-                ? 'x'
-                : 'y');
+              : placedFlow
+                ? flowAxis(localRects, undefined, false, placedFlow)
+                : isPlacedGrid && arranged.options.flow !== 'column'
+                  ? 'x'
+                  : 'y');
         const axis = quarter ? otherAxis(layoutAxis) : layoutAxis;
         const sign = (screenAxis: 'x' | 'y') => frameAxis(frame, screenAxis, quarter);
         const reflected = sign(axis) < 0;
@@ -512,15 +519,7 @@ export function useDropIntentTarget(
         const heldAcross = otherAxis(layoutAxis);
         const flow =
           isFlow || isPlacedGrid
-            ? flowDirection(
-                el,
-                css,
-                isPlacedGrid ? Number(arranged.options.gap ?? 0) : undefined,
-                layoutAxis,
-                axis,
-                sign,
-                cssGrid,
-              )
+            ? flowDirection(el, css, placedGap, layoutAxis, axis, sign, grid)
             : undefined;
         // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.
         const inFrozen = !!gutter && gutter.held === heldAcross;
@@ -537,15 +536,7 @@ export function useDropIntentTarget(
         };
         const localFlow =
           flow && oblique
-            ? flowDirection(
-                el,
-                css,
-                isPlacedGrid ? Number(arranged.options.gap ?? 0) : undefined,
-                layoutAxis,
-                layoutAxis,
-                () => 1,
-                cssGrid,
-              )
+            ? flowDirection(el, css, placedGap, layoutAxis, layoutAxis, () => 1, grid)
             : undefined;
         const localFlowPoint = localFlow ? frame.toLayout(point) : undefined;
         const resolve = (bands?: DropBands): DropIntent => {

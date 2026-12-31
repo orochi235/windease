@@ -10,6 +10,12 @@ import { spanLimits } from './resize.js';
 import { trackSeams } from './seams.js';
 import { stickCells } from './sticky.js';
 
+/** Resolved flow of a placed grid, kept with the placements it describes. */
+export const placedGridFlow = new WeakMap<
+  ReadonlyMap<string, PlacedRect>,
+  { preferred: 'x' | 'y'; tracks: number; gap: number }
+>();
+
 /** Says why an explicit cell was ignored or went unplaced. Off the hot path:
  *  each branch only runs for an item holding a cell. */
 function traceCells(
@@ -142,6 +148,12 @@ export function layoutGrid(
     }
   }
 
+  const columns = cfg.flow === 'column';
+  placedGridFlow.set(placements, {
+    preferred: columns ? 'y' : 'x',
+    tracks: columns ? y.count : x.count,
+    gap: cfg.gap ?? 0,
+  });
   const result: LayoutResult<string> = { placements, affordances };
   const sticky = stickCells(items, geom, placements, affordances);
   if (sticky.size > 0) result.sticky = sticky;
