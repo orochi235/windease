@@ -424,7 +424,7 @@ describe('Container declarative children', () => {
         </Zone>,
       ),
     );
-    expect(getByTestId('placed-pane').style).toMatchObject({
+    expect(getByTestId('placed-pane').parentElement?.style).toMatchObject({
       position: 'absolute',
       width: '200px',
       height: '100px',
