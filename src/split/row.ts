@@ -3,6 +3,7 @@ import { layoutInput, layoutRow } from '../layout-node-adapter.js';
 import type { LayoutResult, PlacedRect, Size } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
+import { shownChildren } from '../showing.js';
 import {
   placementShortfall,
   rowShortfall,
@@ -60,12 +61,23 @@ export function layOutRow(
       : strictNatural(strict),
   });
   const parentOptions = strategyOptions(parent.container?.config);
-  const options = slotPanes ? { ...parentOptions, padding: 0, zoom: undefined } : parentOptions;
+  const options = slotPanes ? { ...parentOptions, padding: 0 } : parentOptions;
+  const shown =
+    slotPanes &&
+    strategy.shownChildren &&
+    shownChildren(store.truth, parent, {
+      strategy,
+      host: inputs.host,
+      navigation: { drag: context.drag },
+    });
   const { items } = row;
   const state = containerStateFor(store.truth, parent.id, strategy, { items, options });
   return {
     items: items.map((item) => withStrictFloor(item, limits)),
-    layout: strategy.layout(layoutInput(row, context, { container: size, state, options })),
+    layout:
+      shown && slotPanes?.some((id) => !shown.includes(id))
+        ? { placements: new Map() }
+        : strategy.layout(layoutInput(row, context, { container: size, state, options })),
   };
 }
 

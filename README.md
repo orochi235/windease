@@ -2301,9 +2301,10 @@ axis, the pixels needed and the pixels available, before anything is changed.
 `splitInto` checks the two panes against the onto-pane's slot. Drop-driven
 splits pass no `strict`.
 
-A strict split that flattens into a built-in same-axis strip checks the split pane's
-slot budget and, when the viewport is known, the floors in the resulting row.
-A registered row judges the split in its viewport when known, or lays out the split
+A strict split that flattens into a same-axis strip checks the split pane's slot
+budget and, when the viewport is known, the floors in the resulting row. This
+applies to wrappers and registrations that use the built-in strip layout.
+A row with its own layout judges the split in its viewport when known, or lays out the split
 panes within the supplied slot when no viewport is available. Pass the row's
 viewport as `strict.rowSize` to judge the whole row: a
 split passes when an automatic sibling, or the rest of a row with shares, can

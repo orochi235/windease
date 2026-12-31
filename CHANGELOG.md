@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Apply strip slot budgets through wrappers and copied registrations, and use custom row placement rules for other rows.
+
 - Use the target pane’s drawn view to choose split mode and check strict geometry.
 
 - Scroll a pane into view when F6 successfully leaves an editor after probing focus.

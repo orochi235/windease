@@ -497,12 +497,13 @@ function flattenShortfall(
   const capacity = parentItems.length;
   const resolved = resolveSplitLayout(store, parent, stripStrategy, view);
   if (resolved.kind === 'none') return undrawn(axis, capacity);
+  const usesStrip = row?.strategy.layout === stripStrategy.layout;
   const viewport = strict.rowSize ?? resolved.viewport;
   const after = viewport && resolved.layout(viewport, strict, limits, strict.rowSize === undefined);
-  if (!after && resolved.kind === 'built-in' && zoomedOf(parentItems, parentConfig.zoom)) {
+  if (!after && usesStrip && zoomedOf(parentItems, parentConfig.zoom)) {
     return { axis, needed: capacity, available: 1, unit: 'panes' };
   }
-  if (!after && resolved.kind === 'built-in') {
+  if (!after && usesStrip) {
     assertStripCapacity(id, 'split', parentConfig, capacity, axis);
   }
   if (items.length < own.length) {
@@ -520,11 +521,11 @@ function flattenShortfall(
       tiledBefore,
       area,
       axis,
-      spacingOf(parentConfig),
-      scrolls,
+      usesStrip ? spacingOf(parentConfig) : { gap: 0, padding: 0 },
+      usesStrip && scrolls,
     );
   }
-  if (resolved.kind === 'built-in') {
+  if (usesStrip) {
     const key = axis === 'x' ? 'w' : 'h';
     const original = items.find((item) => item.id === id);
     const fixed = original && !original.collapse ? explicitAxis(original, axis) : undefined;

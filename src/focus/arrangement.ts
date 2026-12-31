@@ -394,6 +394,7 @@ function buildArrangement(
     tabFilters.reduce((result, filter) => filter(result), [nodeToLayoutItem(child)]).length > 0;
   return {
     arranges,
+    strategy: strategy as AnyLayoutStrategy,
     undeformedStrategy: deformed ? (strategy as AnyLayoutStrategy) : undefined,
     undeformedState: deformed ? state : undefined,
     host: layout?.host,

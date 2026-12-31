@@ -3026,3 +3026,37 @@ it('keeps the cross extent of an undrawn turned container with a derived floor',
   );
   expect(layout.placements.get(id('g'))).toMatchObject({ w: 180, h: 100 });
 });
+
+it('holds a measured copy of strip to the original slot budget', () => {
+  const registry = new Map([['strip', { ...stripStrategy } as never]]);
+  const s = seeded({ axis: 'x', fill: true }, new Store({ strategies: registry }));
+  const host = new ContainerHost(s, id('z'), registry);
+  host.setViewport({ w: 400, h: 100 });
+  expect(
+    catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('new')],
+        strict: { size: { w: 200, h: 100 }, minSize: { w: 120, h: 0 } },
+      }),
+    ),
+  ).toMatchObject({ code: 'no-space', axis: 'x' });
+  host.destroy();
+});
+
+it.each([
+  ['page', pageStrategy(stripStrategy), { bar: 30 }],
+  ['floating', floatingStrategy(stripStrategy), {}],
+] as const)('shares the supplied slot inside a %s wrapper', (name, strategy, config) => {
+  const s = seeded(
+    { ...config, inner: { axis: 'x', fill: true, padding: 20 } },
+    new Store({ strategies: new Map([[name, strategy as never]]) }),
+  );
+  s.setStrategy(id('z'), name);
+  s.split(id('b'), {
+    direction: 'x',
+    newIds: [id('new')],
+    strict: { size: { w: 100, h: 80 }, minSize: { w: 50, h: 60 } },
+  });
+  expect(order(s, id('z'))).toEqual(['a', 'b', 'new']);
+});
