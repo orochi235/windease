@@ -2220,7 +2220,14 @@ describe('strict admission against renderer placements', () => {
     const s = seeded();
     s.setStrategy(id('z'), 'stack');
     s.updateContainerConfig(id('z'), { activeId: id('a') });
-    const host = new ContainerHost(s, id('z'), new Map([['stack', stackStrategy as never]]));
+    const host = new ContainerHost(
+      s,
+      id('z'),
+      new Map([
+        ['stack', stackStrategy as never],
+        ['strip', stripStrategy as never],
+      ]),
+    );
     host.setViewport(size);
     expect(host.layout().placements.has(id('b'))).toBe(false);
     s.split(id('b'), {
@@ -2523,7 +2530,7 @@ it.each([false, true])('wraps beside measured content, handed sizes=%s', (handed
   host.destroy();
 });
 
-it.each(['split', 'splitInto'] as const)(
+it.each(['split', 'splitInto', 'non-strict split'] as const)(
   'rolls back %s when a depart hook moves the target',
   (operation) => {
     const s = seeded({ axis: 'x', fill: true });
@@ -2541,13 +2548,18 @@ it.each(['split', 'splitInto'] as const)(
     const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
     const strict = { size: { w: 300, h: 300 } };
     const error = catchIt(() => {
-      if (operation === 'split')
-        s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
+      if (operation !== 'splitInto')
+        s.split(id('b'), {
+          direction: 'y',
+          groupId: id('g'),
+          newIds: [id('n')],
+          ...(operation === 'split' && { strict }),
+        });
       else s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end', strict });
     });
     expect(error).toMatchObject(
-      operation === 'split'
-        ? { code: 'no-space', unit: 'panes' }
+      operation !== 'splitInto'
+        ? { code: 'wrap-target-moved' }
         : { code: 'wrap-target-moved', context: { sourceId: 'a', ontoId: 'b', wrapperId: 'g' } },
     );
     expect(order(s, id('z'))).toEqual(['a', 'b']);
@@ -2588,4 +2600,277 @@ it.each([
   if (handed > 120) expect(error).toBeUndefined();
   else expect(error).toMatchObject({ code: 'no-space', needed: 120, available: 80 });
   host.destroy();
+});
+
+describe('strict split renderer inputs', () => {
+  const hostFor = (s: Store, strategy: LayoutStrategy<void, string>) =>
+    new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+  const size = { w: 400, h: 300 };
+  const strict = { size };
+  const columns = {
+    direction: 'both',
+    into: [2, 2],
+    groupIds: [id('g'), id('left'), id('right')],
+    newIds: [id('n'), id('n2'), id('n3')],
+  } as const;
+
+  it.each(['wrap', 'columns', 'splitInto'])('uses the enclosing registry for %s', (operation) => {
+    const s = seeded();
+    s.setStrategy(id('z'), 'stack');
+    const host = new ContainerHost(s, id('z'), new Map([['stack', stackStrategy as never]]));
+    host.setViewport(size);
+    const error = catchIt(() => {
+      if (operation === 'columns') s.split(id('b'), { ...columns, strict });
+      else if (operation === 'wrap')
+        s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
+      else s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end', strict });
+    });
+    expect(error).toMatchObject({ code: 'no-space' });
+    host.destroy();
+  });
+
+  it('rejects a column hidden by a depart hook', () => {
+    const s = seeded();
+    s.setContainerState(id('z'), {});
+    const host = hostFor(s, {
+      ...stripStrategy,
+      depart: (leaving, state) => {
+        if (leaving === id('b')) s.hideNode(id('left'));
+        return state;
+      },
+    });
+    expect(catchIt(() => s.split(id('b'), { ...columns, strict }))).toMatchObject({
+      code: 'no-space',
+      unit: 'panes',
+    });
+    host.destroy();
+  });
+
+  it('uses handed measurements to allocate columns', () => {
+    const strategy = {
+      ...stripStrategy,
+      limits: ({ items }) => ({ min: { w: items[0]?.natural?.w ?? 0 } }),
+    } satisfies LayoutStrategy<void, string>;
+    const s = seeded();
+    s.ensureContainer(id('b'), 'measured', {});
+    s.registerNode(createNode({ id: id('content'), parentId: id('b') }));
+    s.showNode(id('content'));
+    const host = new ContainerHost(s, id('b'), new Map([['measured', strategy as never]]));
+    host.setNaturalSize(id('content'), { w: 200, h: 30 });
+    s.split(id('b'), {
+      ...columns,
+      strict: {
+        size: { w: 200, h: 300 },
+        minSize: { w: 80, h: 0 },
+        naturalSizes: new Map([[id('content'), { w: 80, h: 30 }]]),
+      },
+    });
+    expect(order(s, id('left'))).toEqual(['b', 'n']);
+    host.destroy();
+  });
+
+  it.each([false, true])('uses the registered gap with a mounted row=%s', (mounted) => {
+    const strategy = {
+      ...stripStrategy,
+      layout: (input) => stripStrategy.layout({ ...input, options: { ...input.options, gap: 0 } }),
+    } satisfies LayoutStrategy<void, string>;
+    const registry = new Map([['strip', strategy as never]]);
+    const s = seeded({ axis: 'x', gap: 20, fill: true }, new Store({ strategies: registry }));
+    const host = mounted ? new ContainerHost(s, id('z'), registry) : undefined;
+    host?.setViewport(size);
+    s.split(id('b'), {
+      direction: 'x',
+      newIds: [id('n')],
+      strict: { size: { w: 100, h: 100 }, minSize: { w: 50, h: 0 } },
+    });
+    expect(order(s, id('z'))).toEqual(['a', 'b', 'n']);
+    host?.destroy();
+  });
+
+  it.each(
+    ['flatten', 'wrap', 'splitInto'].flatMap((operation) =>
+      [false, true].map((reverse) => ({ operation, reverse })),
+    ),
+  )(
+    'uses the view drawing the target for $operation, reverse=$reverse',
+    ({ operation, reverse }) => {
+      const s = seeded({ axis: 'x', fill: true });
+      const registry = new Map([['strip', stripStrategy as never]]);
+      const mount = (drawsTarget: boolean) => {
+        const host = new ContainerHost(s, id('z'), registry, {
+          includeChild: (node) => (drawsTarget ? node.id !== id('a') : node.id === id('a')),
+        });
+        host.setViewport(size);
+        return host;
+      };
+      const hosts = [mount(!reverse), mount(reverse)];
+      if (operation === 'splitInto')
+        s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end', strict });
+      else if (operation === 'wrap')
+        s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
+      else
+        s.split(id('b'), {
+          direction: 'x',
+          newIds: [id('n')],
+          strict: { ...strict, rowSize: size },
+        });
+      expect(s.truth.getNode(id(operation === 'flatten' ? 'n' : 'g'))).toBeDefined();
+      hosts.forEach((host) => host.destroy());
+    },
+  );
+
+  it.each(['wrap', 'splitInto'])(
+    'requires a replacement slot in the target view for %s',
+    (operation) => {
+      const s = seeded();
+      const registry = new Map([['strip', stripStrategy as never]]);
+      const target = new ContainerHost(s, id('z'), registry, {
+        includeChild: ({ id: pane }) => pane !== id('g'),
+      });
+      const other = new ContainerHost(s, id('z'), registry, {
+        includeChild: ({ id: pane }) => pane === id('a'),
+      });
+      target.setViewport(size);
+      other.setViewport(size);
+      expect(
+        catchIt(() => {
+          if (operation === 'splitInto')
+            s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end', strict });
+          else s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')], strict });
+        }),
+      ).toMatchObject({ code: 'no-space', unit: 'panes' });
+      expect(order(s, id('z'))).toEqual(['a', 'b']);
+      target.destroy();
+      other.destroy();
+    },
+  );
+
+  it('asks the registered row to place the new pane without a viewport', () => {
+    const strategy = {
+      ...stripStrategy,
+      layout: (input) =>
+        stripStrategy.layout({ ...input, items: input.items.filter(({ id }) => id !== 'n') }),
+    } satisfies LayoutStrategy<void, string>;
+    const s = seeded({}, new Store({ strategies: new Map([['strip', strategy as never]]) }));
+    expect(
+      catchIt(() => s.split(id('b'), { direction: 'x', newIds: [id('n')], strict })),
+    ).toMatchObject({ code: 'no-space', unit: 'panes' });
+  });
+});
+
+it('checks the floors in a settled strip even when the isolated split fits', () => {
+  const size = { w: 400, h: 200 };
+  const s = seeded(
+    { axis: 'x', fill: true, crossAlign: 'center' },
+    new Store({
+      collapsePolicy: ({ id: pane, getNode }) =>
+        pane === id('a') ? { extent: getNode(id('n')) ? 300 : 0 } : null,
+    }),
+  );
+  s.ensureContainer(id('a'), 'strip', {});
+  s.setHints(id('b'), { aspect: 2 });
+  const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
+  host.setViewport(size);
+  expect(host.layout().placements.get(id('b'))?.h).toBe(200);
+  expect(
+    catchIt(() =>
+      s.split(id('b'), {
+        direction: 'x',
+        newIds: [id('n')],
+        strict: { size, minSize: { w: 0, h: 80 } },
+      }),
+    ),
+  ).toMatchObject({ code: 'no-space', axis: 'y' });
+  host.destroy();
+});
+
+it('lets a registered grid interpret collapse with its own track configuration', () => {
+  const strategy = {
+    ...gridStrategy,
+    layout: (input) =>
+      gridStrategy.layout({ ...input, options: { ...input.options, maxRows: undefined } }),
+  } satisfies typeof gridStrategy;
+  const s = seeded(
+    {},
+    new Store({ collapsePolicy: ({ id: pane }) => (pane === id('a') ? { extent: 24 } : null) }),
+  );
+  s.ensureContainer(id('a'), 'strip', {});
+  const host = new ContainerHost(s, id('z'), new Map([['grid', strategy as never]]));
+  s.split(id('z'), {
+    direction: 'grid',
+    into: 2,
+    newIds: [id('n')],
+    cols: 3,
+    config: { maxItems: 3, maxRows: 1 },
+    strict: { size: { w: 400, h: 200 } },
+  });
+  expect(order(s, id('z'))).toEqual(['a', 'b', 'n']);
+  host.destroy();
+});
+
+it.each(
+  (['split', 'splitInto', 'stackNodes'] as const).flatMap((operation) =>
+    [false, true].map((pinned) => ({ operation, pinned })),
+  ),
+)(
+  'preserves a new pin set by a depart hook in $operation, inherited=$pinned',
+  ({ operation, pinned }) => {
+    const s = seeded();
+    if (pinned) s.setPinned(id('b'), 1);
+    s.setContainerState(id('z'), {});
+    const strategy = {
+      ...stripStrategy,
+      depart: (leaving: string, state: unknown) => {
+        if (leaving === 'b') s.setPinned(id('b'), 0);
+        return state;
+      },
+    };
+    const host = new ContainerHost(s, id('z'), new Map([['strip', strategy as never]]));
+    if (operation === 'split')
+      s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+    else if (operation === 'splitInto')
+      s.splitInto(id('a'), id('b'), { id: id('g'), axis: 'y', edge: 'end' });
+    else s.stackNodes(id('a'), id('b'), { id: id('g') });
+    expect(s.truth.getPlacement(id('b')).pinned).toBe(true);
+    expect(s.getPinnedIndex(id('g')) !== null).toBe(pinned);
+    host.destroy();
+  },
+);
+
+it.each([false, true])('rehomes a pane moved into a dissolving group, locked=%s', (locked) => {
+  const s = seeded();
+  s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+  s.registerNode(createNode({ id: id('other'), container: { strategyId: 'strip', config: {} } }));
+  s.registerNode(
+    createNode({ id: id('incoming'), parentId: id('other'), lock: { destroy: locked } }),
+  );
+  s.showNode(id('incoming'));
+  s.setContainerState(id('g'), {});
+  const strategy = {
+    ...stripStrategy,
+    depart: (_leaving: string, state: unknown) => {
+      if (s.truth.getNode(id('incoming'))?.membership?.parentId === id('other'))
+        s.moveNode(id('incoming'), id('g'));
+      return state;
+    },
+  };
+  const host = new ContainerHost(s, id('g'), new Map([['strip', strategy as never]]));
+  s.unsplit(id('g'));
+  expect(order(s, id('z'))).toEqual(['a', 'b', 'n', 'incoming']);
+  host.destroy();
+});
+
+it.each([
+  ['prev', 'a'],
+  ['next', 'c'],
+])('uses the original group slot for %s fallback', (fallback, active) => {
+  const s = seeded();
+  s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+  s.registerNode(createNode({ id: id('c'), parentId: id('z') }));
+  s.showNode(id('c'));
+  s.setStrategy(id('z'), 'stack');
+  s.updateContainerConfig(id('z'), { activeId: id('g'), fallback });
+  s.unsplit(id('g'));
+  expect(order(s, id('z'))).toEqual(['a', 'b', 'n', 'c']);
+  expect(s.truth.getNode(id('z'))?.container?.config).toMatchObject({ activeId: active });
 });
