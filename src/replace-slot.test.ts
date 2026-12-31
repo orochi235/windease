@@ -242,13 +242,21 @@ describe('a hidden child', () => {
     host.destroy();
   });
 
-  it('keeps its place in a wrapped row, whose filter it passes', () => {
-    const { s, host } = build(KEEPERS['strip in desktop']!);
-    s.hideNode(id('b'));
-    REPLACE.split!(s, id('b'));
-    expect(kept(s)).not.toContain('"b"');
-    host.destroy();
-  });
+  it.each(Object.entries(REPLACE))(
+    '%s leaves its zoom dormant in a wrapped row',
+    (_op, replace) => {
+      const { s, host } = build(KEEPERS['strip in desktop']!);
+      s.hideNode(id('b'));
+      const drawn = () => [...host.layout().placements.keys()].sort();
+      expect(drawn()).toEqual(['a', 'c']);
+
+      replace(s, id('b'));
+
+      expect(s.truth.getNode(Z)?.container?.config).toEqual({ inner: { zoom: 'b' } });
+      expect(drawn()).toEqual(['a', 'c', 'w']);
+      host.destroy();
+    },
+  );
 });
 
 describe('a pane other panes are anchored to, or fill', () => {

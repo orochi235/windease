@@ -54,11 +54,25 @@ export interface Pass {
     affordance?: Affordance,
   ): LayoutPoint;
   /**
+   * A moving pass maps placements, affordance rectangles, sticky insets, and
+   * rectangles declared in channelRects, respecting their enclosing frames.
+   * Warp carries the geometry returned by the pass.
+   *
    * Carry the input overflow by retaining its reference, for example by spreading the result.
    * Return a fresh overflow object to state an extent, or omit the previous object to clear it.
    */
   apply(result: LayoutResult<string>, args: PassArgs): LayoutResult<string>;
   invert?(point: LayoutPoint, args: PassArgs): LayoutPoint;
+}
+
+/** Where a strip seam sits, wherever its slice of a band shared with others is drawn. */
+export function seamCenter(
+  rect: Rect,
+  axis: 'x' | 'y',
+  seamSlice?: Affordance['seamSlice'],
+): number {
+  const at = seamSlice ? seamSlice.count / 2 - seamSlice.index : 0.5;
+  return rect[axis] + rect[axis === 'x' ? 'w' : 'h'] * at;
 }
 
 export const SPLIT_GRID_SEAMS = Symbol('splitGridSeams');
@@ -74,6 +88,7 @@ export interface TranslatingPass extends Pass {
     args: PassArgs,
     grab: {
       screen: LayoutPoint;
+      previousPointer?: LayoutPoint | undefined;
       ratio?: LayoutPoint | undefined;
       affordance?: Affordance | undefined;
     },

@@ -1,6 +1,8 @@
 import type { LayoutItem } from '../../../layout-types.js';
 import { asNodeId } from '../../../node.js';
+import { samePlacementValue } from '../../../same-config.js';
 import { placementOf, withPlacement } from '../../placement-of.js';
+import { type ControlledLayoutItem, LOCKED_PLACEMENT_CONTROL } from '../../placement-proposal.js';
 import type { StripConfig } from '../config.js';
 import {
   collapseOf,
@@ -40,11 +42,19 @@ export function placementWrites(
   const stored =
     unsqueezed(items, writes, cfg, axis, usableMain) ??
     toStored(items, writes, cfg, axis, usableMain, true);
-  return items.flatMap((item) => {
+  const proposals = [];
+  for (const item of items as ControlledLayoutItem[]) {
     const value = stored.get(item.id);
-    if (!value || collapseOf(item) !== undefined) return [];
-    return [{ id: asNodeId(item.id), patch: storedPatch(item, axis, value) }];
-  });
+    if (!value || collapseOf(item) !== undefined) continue;
+    const patch = storedPatch(item, axis, value);
+    if (
+      item[LOCKED_PLACEMENT_CONTROL] &&
+      Object.keys(patch).some((key) => !samePlacementValue(item.placement?.[key], patch[key]))
+    )
+      return [];
+    proposals.push({ id: asNodeId(item.id), patch });
+  }
+  return proposals;
 }
 
 /**

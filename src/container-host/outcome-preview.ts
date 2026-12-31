@@ -5,6 +5,7 @@ import { type HeadlessPreviewRoot, tryHandPreview } from '../dnd/hand-preview.js
 import { arrangementOf } from '../focus/arrangement.js';
 import { mapChannelRects } from '../layout/channel-rects.js';
 import { PACK_EPSILON } from '../layout/pack.js';
+import { copyStickyTracks } from '../layout/sticky-track.js';
 import {
   layoutInput,
   layoutRow,
@@ -349,7 +350,22 @@ export function previewLayout(
   const declareChannelRects = (layout: LayoutResult<NodeId, unknown>) => {
     if (!layout.channels?.size) return;
     for (const def of layout.channelRects ?? []) {
-      channelRects.set(JSON.stringify([def.x, def.y, def.w, def.h]), def);
+      const key = JSON.stringify([def.x, def.y, def.w, def.h]);
+      const prior = channelRects.get(key);
+      const owners = typeof prior?.enclosing === 'object' ? prior.enclosing.owners : undefined;
+      const enclosing = def.enclosing;
+      channelRects.set(
+        key,
+        owners && typeof enclosing === 'object'
+          ? {
+              ...def,
+              enclosing: {
+                ...enclosing,
+                owners: new Map([...owners, ...(enclosing.owners ?? [])]),
+              },
+            }
+          : def,
+      );
     }
   };
   const sticky = new Map<NodeId, StickyInset>();
@@ -770,7 +786,7 @@ function insetWithinSlot(inset: StickyInset, slot: PlacedRect, pane: PlacedRect)
   if (inset.y !== undefined) {
     projected.y = inset.y + (inset.trailingY ? slot.y + slot.h - pane.y - pane.h : pane.y - slot.y);
   }
-  return projected;
+  return copyStickyTracks(inset, projected);
 }
 
 /**

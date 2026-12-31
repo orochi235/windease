@@ -62,6 +62,28 @@ section below.
 
 - Treat empty batch moves as a no-op even if the destination has closed.
 
+- Keep the free edge of a warped desktop corner at the pointer when the other edge reaches a resize limit.
+
+- Report unavailable strip seam travel when a resize-locked placement controller would refuse a required hold.
+
+- Preserve drawn spacing and stable track order when warping frozen panes.
+
+- Project each warped grid divider band through its bordering cells and keep empty bands whole.
+
+- Invert warped divider slices at their shared anchor and tall custom grips at their drawn depth.
+
+- Let rectangle channels name the owning pane for withheld children, including overlapping tab bands.
+
+- Keep desktop drags under the pointer when swell infers the grab from a fixed layout pointer.
+
+- Scale warped tab bands with their body even when the header fills the container.
+
+- Keep warped reveal handles attached to the sticky pane that carries them.
+
+- Keep dormant zoom from activating when a hidden strip pane or tab is replaced.
+
+- Clarify how custom warp passes project rectangle channels.
+
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.
 
 - Keep the drawn corner of an aligned flex or grid item in place when zooming out.

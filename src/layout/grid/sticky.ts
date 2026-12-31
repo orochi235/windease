@@ -2,6 +2,7 @@ import type { Affordance, LayoutItem, PlacedRect, Rect, StickyInset } from '../.
 import { trace } from '../../trace.js';
 import type { ReservedCell } from '../cell-packer.js';
 import { placementOf } from '../placement-of.js';
+import { copyStickyTracks, setStickyTrack, stickyTrack } from '../sticky-track.js';
 import type { Axis } from './axis.js';
 import type { GridGeometry } from './geometry.js';
 import { GRID_SEAM_BANDS, type GridSeam } from './seams.js';
@@ -106,8 +107,14 @@ export function stickCells(
   const rowAt = stickyInsets(rows, geom.y);
   for (const [it, cell, axes] of marked) {
     const inset: StickyInset = {};
-    if (axes.x) inset.x = colAt.get(cell.col) ?? 0;
-    if (axes.y) inset.y = rowAt.get(cell.row) ?? 0;
+    if (axes.x) {
+      inset.x = colAt.get(cell.col) ?? 0;
+      setStickyTrack(inset, 'x', cell.col);
+    }
+    if (axes.y) {
+      inset.y = rowAt.get(cell.row) ?? 0;
+      setStickyTrack(inset, 'y', cell.row);
+    }
     out.set(it.id, inset);
     const rect = placements.get(it.id);
     if (rect) placements.set(it.id, { ...rect, z: axes.x && axes.y ? 4 : 2 });
@@ -124,10 +131,11 @@ export function stickCells(
     const rect = pane === undefined ? undefined : placements.get(pane);
     if (inset && rect) {
       a.rect = { ...a.rect, z: rect.z + 1 };
-      a.sticky = {
+      a.sticky = copyStickyTracks(inset, {
+        ...inset,
         ...(inset.x === undefined ? {} : { x: inset.x + a.rect.x - rect.x }),
         ...(inset.y === undefined ? {} : { y: inset.y + a.rect.y - rect.y }),
-      };
+      });
     }
     const track = /^track-([xy])-(\d+)$/.exec(a.id);
     if (!track) continue;
@@ -138,14 +146,21 @@ export function stickCells(
     const joined = (across ? xEdges : yEdges)?.joined.has(i);
     a.rect = { ...a.rect, z: owner !== undefined && joined ? 5 : 3 };
     const seamInset = anchoredInset(owner, a.rect, axis);
-    if (seamInset !== undefined) a.sticky = { [axis]: seamInset };
+    if (seamInset !== undefined)
+      a.sticky = copyStickyTracks(out.get(owner!), { [axis]: seamInset });
     const bands = (a as GridSeam)[GRID_SEAM_BANDS];
     const crossOwners = across ? rows : cols;
     const crossKey = across ? 'y' : 'x';
     for (const [index, band] of (bands ?? []).entries()) {
-      const inset = anchoredInset(crossOwners.get(index), band, crossKey);
+      const crossOwner = crossOwners.get(index);
+      const inset = anchoredInset(crossOwner, band, crossKey);
       if (inset !== undefined || a.sticky) {
-        band.sticky = { ...a.sticky, ...(inset === undefined ? {} : { [crossKey]: inset }) };
+        band.sticky = copyStickyTracks(a.sticky, { ...a.sticky });
+        if (inset !== undefined) {
+          band.sticky[crossKey] = inset;
+          const track = stickyTrack(out.get(crossOwner!), crossKey);
+          if (track) setStickyTrack(band.sticky, crossKey, track.index);
+        }
       }
     }
   }

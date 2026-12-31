@@ -1289,13 +1289,15 @@ The channel keys are `scale` and `keystone` from `tilt`, `focus` and `lift` from
 host. These channels are optional decoration. A strategy can also declare geometry
 as groups of four rectangle keys in
 `LayoutResult.channelRects`. Each entry needs four distinct keys that no
-other entry reuses. Desktop mirroring and warp transform those
-coordinates into the same space as the placements. Use keys that also differ
+other entry reuses. Desktop mirroring and the built-in `tilt` and `swell` passes transform those
+coordinates into the same space as the placements. A custom moving pass must
+map the declared rectangles too, following any enclosing rectangle or pane. Use keys that also differ
 from those emitted by the composed passes, such as `scale`, `keystone`,
 `focus`, `lift`, and `angle`. For a rectangle that
 should move with an enclosing rectangle, set `enclosing` to the enclosing
 entry's `x` channel key. Use `enclosing: { pane: true }` to attach to the
-associated placement. Stack attaches its tabs to their band and the band
+associated placement. Include an `owners` map from child id to placement id
+for children with withheld placements. Stack attaches its tabs to their band and the band
 to the active pane.
 
 ```tsx
@@ -2370,7 +2372,8 @@ It takes whatever the other panes leave, at every width. That outranks any `size
 measurement of its own, and a seam beside it resizes only the other pane. Its `hints.minSize` and
 `hints.maxSize` still bound it. Beside shares of `0.5` and `0.4` it gets the tenth they leave, not a mean
 share. Panes with no size of their own split the rest equally with it, so a seam between two fill panes
-has no travel.
+has no travel. The seam after a capped leading fill pane has no travel while the row
+has unused space.
 
 When the row is squeezed, a seam between two sized panes leaves every other pane's stored size alone. A
 seam beside the fill pane has to hold the others at the sizes they are drawn at.

@@ -2,7 +2,7 @@
 
 import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
-import { invertInFrame, mapResult, splitGridSeams } from './map-result.js';
+import { invertInFrame, mapResult, seamOwners, splitGridSeams } from './map-result.js';
 import { atLeastZero, clamp01, finiteOr, fractionOr } from './options.js';
 import {
   desktopResizeEdge,
@@ -12,6 +12,7 @@ import {
   type Pass,
   type PassArgs,
   SPLIT_GRID_SEAMS,
+  seamCenter,
   type TiltPass,
   type TranslatingPass,
 } from './pass.js';
@@ -219,9 +220,11 @@ export function tilt(camera: Camera = {}): Pass {
                 ? { turn: { ...rect.turn, w: rect.turn.w * near.s, h: rect.turn.h * near.s } }
                 : {}),
             },
+            collapsedScale: near.s,
             channels: { scale: near.s, keystone: near.s > 0 ? far / near.s : 1 },
           };
         },
+        true,
         true,
       );
       trace(
@@ -277,8 +280,11 @@ export function tilt(camera: Camera = {}): Pass {
         return affine;
       }
       const lens = lensOf(camera, args);
-      const projectedCenter = project({ x: original.x, y: original.y + original.h / 2 }, lens).y;
-      const y = point.y - (shown.y + shown.h / 2) + projectedCenter;
+      const center = seamCenter(original, 'y', affordance.seamSlice);
+      if (!seamOwners.has(shown))
+        return { ...affine, y: unproject(point, lens, original.y + original.h - center).y };
+      const projectedCenter = project({ x: original.x, y: center }, lens).y;
+      const y = point.y - seamCenter(shown, 'y', affordance.seamSlice) + projectedCenter;
       return { ...affine, y: unproject({ x: point.x, y }, lens).y };
     },
   };

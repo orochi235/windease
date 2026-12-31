@@ -16,6 +16,10 @@ import {
 } from './focus/strategy-visibility.js';
 import { type LimitScale, withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
+import {
+  type ControlledLayoutItem,
+  LOCKED_PLACEMENT_CONTROL,
+} from './layout/placement-proposal.js';
 import type { StripConfig } from './layout/strip/config.js';
 import { stripPanes } from './layout/strip/placed.js';
 import { couplesAxes } from './layout/strip/shape.js';
@@ -85,6 +89,7 @@ type NaturalSizes = ReadonlyMap<string, Size> | ((id: NodeId) => Size | undefine
  * and ask about panes other than the ones drawn. Start from `layoutContextOf`.
  */
 export interface LayoutContext {
+  placementControls?: { parent: NodeId; children: ReadonlyMap<NodeId, unknown> };
   natural: NaturalSizes | undefined;
   /** The drag in flight, for a collapse policy that opens a container to take one. */
   drag: CollapseDrag | undefined;
@@ -204,6 +209,8 @@ export function layoutRow(
   const strip = stripOver(tree, lockTree, parentId, inside, ctx, children, undefined, departing);
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
+  const controls =
+    ctx.placementControls?.parent === parentId ? ctx.placementControls.children : undefined;
   for (const child of children) {
     if (ctx.includeChild?.(child) === false) continue;
     const state = tree.stateOf(child.lifecycle);
@@ -211,9 +218,17 @@ export function layoutRow(
       const placement = child.membership?.placement;
       hidden.push({ id: child.id, before: items.length, ...(placement ? { placement } : {}) });
     } else if (state === 'visible') {
-      items.push(
-        itemIn(tree, child, inside, { ...projection, parentId, readNatural }, strip, lockTree),
+      const item: ControlledLayoutItem = itemIn(
+        tree,
+        child,
+        inside,
+        { ...projection, parentId, readNatural },
+        strip,
+        lockTree,
       );
+      if (controls?.has(child.id) && lockTree.isLocked(child.id, 'resize'))
+        item[LOCKED_PLACEMENT_CONTROL] = true;
+      items.push(item);
     }
   }
   return { items, hidden };

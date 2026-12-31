@@ -1,4 +1,4 @@
-import type { LayoutItem, LayoutResult, Rect, Size } from '../layout-types.js';
+import type { HiddenItem, LayoutItem, LayoutResult, Rect, Size } from '../layout-types.js';
 import { trace } from '../trace.js';
 
 /** The open child `zoom` names, when it names one of `items`. */
@@ -19,8 +19,11 @@ export function renamedZoom(
   options: Record<string, unknown>,
   from: string,
   to: string,
+  hidden: HiddenItem[] | undefined,
 ): { zoom?: string } {
-  return options.zoom === from && !items.find(({ id }) => id === from)?.collapse
+  return options.zoom === from &&
+    !hidden?.some(({ id }) => id === from) &&
+    items.find(({ id }) => id === from)?.collapse === undefined
     ? { zoom: to }
     : {};
 }

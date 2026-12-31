@@ -11,6 +11,12 @@ import type {
 } from '../../layout-types.js';
 import type { LayoutPoint } from '../../space.js';
 import { DESKTOP_DRAG_PREFIX } from '../desktop/config.js';
+import {
+  applyResizeAxis,
+  DESKTOP_RESIZE_PLAN,
+  type DesktopResizeAffordance,
+  limitResize,
+} from '../desktop/resize.js';
 import { desktopResizeAnchor } from '../desktop/resize-edge.js';
 import { mapLayoutViewport, unscopedAffordanceId } from '../forward.js';
 import {
@@ -55,9 +61,15 @@ export function invertPoint(
     panes: readonly (Rect | undefined)[];
     ratio?: LayoutPoint | undefined;
     resize?: boolean;
+    previousArgs: PassArgs;
   },
 ): LayoutPoint {
   const pointers = pointersFor(passes, args.pointer, args);
+  const previousPointers = translation
+    ? translation.previousArgs === args
+      ? pointers
+      : pointersFor(passes, translation.previousArgs.pointer, translation.previousArgs)
+    : undefined;
   let at = point;
   let previous = translation?.previous;
   for (let i = passes.length - 1; i >= 0; i--) {
@@ -79,6 +91,7 @@ export function invertPoint(
       pane && previous && previousScreen
         ? move?.(at, previous, pane, passArgs, {
             screen: previousScreen,
+            previousPointer: previousPointers?.[i],
             ratio: translation?.ratio,
             affordance,
           })
@@ -168,6 +181,66 @@ function desktopGrip(
   };
 }
 
+/** Reproject the pane desktop can commit when a corner hits a limit. */
+function settleDesktopCorner(
+  passes: readonly Pass[],
+  args: PassArgs,
+  mapped: WarpFrames,
+  payload: LayoutEvent['payload'],
+  target: LayoutPoint,
+  previous: LayoutPoint,
+  edge: string,
+): void {
+  const original = mapped.original as DesktopResizeAffordance;
+  const plan = original[DESKTOP_RESIZE_PLAN];
+  const id = original.childId;
+  const pane = mapped.panes?.[0];
+  const shown = mapped.panes?.at(-1);
+  if (!plan || !pane || !shown || id === undefined || !payload.point) return;
+  const offset = payload.edgeGrabOffset;
+  const anchor = desktopResizeAnchor(edge, pane);
+  const dx = offset ? payload.point.x - anchor.x - offset.x : (payload.dx ?? 0);
+  const dy = offset ? payload.point.y - anchor.y - offset.y : (payload.dy ?? 0);
+  const delta = { x: limitResize(plan.x, dx), y: limitResize(plan.y, dy) };
+  const heldX = !plan.x || Math.abs(dx - delta.x) > 1e-9;
+  const heldY = !plan.y || Math.abs(dy - delta.y) > 1e-9;
+  if (!heldX && !heldY) return;
+  if (heldX !== heldY && passes.every((pass) => !pass.moves || INVERT_PANE_EDGE in pass)) {
+    const free = heldX ? 'y' : 'x';
+    const range = plan[free];
+    const shownAnchor = desktopResizeAnchor(edge, shown);
+    const wanted = shownAnchor[free] + target[free] - previous[free];
+    const pointers = pointersFor(passes, args.pointer, args);
+    const passArgs = passes.map((_, i) => ({ ...args, pointer: pointers[i] }));
+    const project = (value: number) => {
+      const rect = { ...pane };
+      applyResizeAxis(rect, plan.x, free === 'x' ? value : delta.x);
+      applyResizeAxis(rect, plan.y, free === 'y' ? value : delta.y);
+      let result: LayoutResult<string> = { placements: new Map([[id, rect]]), affordances: [] };
+      for (const [i, pass] of passes.entries()) result = pass.apply(result, passArgs[i]!);
+      return desktopResizeAnchor(edge, result.placements.get(id) ?? rect)[free];
+    };
+    // Solve the remaining edge in base coordinates using the projected, settled pane.
+    let value = delta[free];
+    for (let i = 0; i < 8; i++) {
+      const position = project(value);
+      const error = wanted - position;
+      if (Math.abs(error) < 1e-7) break;
+      const sample = limitResize(range, value + (error > 0 ? 0.01 : -0.01));
+      if (sample === value) break;
+      const slope = (project(sample) - position) / (sample - value);
+      if (slope <= 1e-9) break;
+      const next = limitResize(range, value + error / slope);
+      if (next === value) break;
+      value = next;
+    }
+    delta[free] = value;
+  }
+  payload.dx = delta.x;
+  payload.dy = delta.y;
+  payload.point = { x: payload.point.x + delta.x - dx, y: payload.point.y + delta.y - dy };
+}
+
 /**
  * A `LayoutEvent` with its screen-space coordinates carried back into table
  * space. `point` is inverted directly; a delta is inverted as the difference
@@ -222,6 +295,13 @@ export function invertEvent(
     const { point: _point, ...rest } = event.payload;
     return { ...forwarded, payload: { ...rest, dx: 0, dy: 0 } };
   }
+  const previousAt =
+    previous && followsGesture && (edge === undefined || !grip)
+      ? {
+          ...at,
+          pointer: rawPoint ? { x: rawPoint.x - (dx ?? 0), y: rawPoint.y - (dy ?? 0) } : previous,
+        }
+      : at;
   const to = invertPoint(
     passes,
     point,
@@ -229,7 +309,7 @@ export function invertEvent(
     frames,
     affordance,
     previous && panes
-      ? { previous, panes, ratio: grabRatio, resize: edge !== undefined }
+      ? { previous, panes, ratio: grabRatio, resize: edge !== undefined, previousArgs: previousAt }
       : undefined,
   );
   payload.point = to;
@@ -252,14 +332,13 @@ export function invertEvent(
   }
   if (previous) {
     const isResize = affordance?.kind.startsWith('resize-');
-    const previousAt =
-      !grip && isResize && followsGesture
-        ? {
-            ...at,
-            pointer: rawPoint ? { x: rawPoint.x - (dx ?? 0), y: rawPoint.y - (dy ?? 0) } : previous,
-          }
-        : at;
-    const from = invertPoint(passes, previous, previousAt, frames, affordance);
+    const from = invertPoint(
+      passes,
+      previous,
+      !grip && isResize ? previousAt : at,
+      frames,
+      affordance,
+    );
     if (dx !== undefined || Math.abs(to.x - from.x) > 1e-9) payload.dx = to.x - from.x;
     if (dy !== undefined || Math.abs(to.y - from.y) > 1e-9) payload.dy = to.y - from.y;
     if (grip && mapped) {
@@ -272,6 +351,8 @@ export function invertEvent(
       }
     }
   }
+  if (edge && previous && mapped)
+    settleDesktopCorner(passes, at, mapped, payload, point, previous, edge);
   return { ...forwarded, payload };
 }
 

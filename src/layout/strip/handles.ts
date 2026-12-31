@@ -9,6 +9,7 @@ import type {
 } from '../../layout-types.js';
 import { placementOf } from '../placement-of.js';
 import { DEFAULT_BURY_THRESHOLD, SEAM_SIZE } from '../seam-bury.js';
+import { setStickyTrack } from '../sticky-track.js';
 import type { StripConfig } from './config.js';
 import { EPS } from './step.js';
 
@@ -187,12 +188,12 @@ export function stickTo(
     const size = sizes[i] ?? 0;
     const rect = placements.get(it.id);
     if (rect) placements.set(it.id, { ...rect, z: STICKY_Z });
-    out.set(it.id, axis === 'x' ? { x: at } : { y: at });
+    out.set(it.id, setStickyTrack({ [axis]: at }, axis, i));
     const seam = seams.get(it.id);
     if (seam && rect) {
       seam.rect = { ...seam.rect, z: STICKY_Z };
       // From the pane's edge, so seams stuck on one edge get equal insets.
-      seam.sticky = { [axis]: at + size - SEAM_SIZE / 2 };
+      seam.sticky = setStickyTrack({ [axis]: at + size - SEAM_SIZE / 2 }, axis, i);
     }
     // A reveal occupying the pane's slot must travel with its frozen surface.
     if (rect) {
@@ -207,7 +208,8 @@ export function stickTo(
         )
           continue;
         reveal.rect = { ...hit, z: STICKY_Z };
-        reveal.sticky = { [axis]: at + hit[axis] - rect[axis] };
+        reveal.sticky = setStickyTrack({ [axis]: at + hit[axis] - rect[axis] }, axis, i);
+        (reveal as RevealAffordance)[REVEAL_ANCHOR] = it.id;
       }
     }
     // A negative gap wider than the pane must not stack the next one back

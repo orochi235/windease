@@ -495,7 +495,13 @@ export interface RectChannelKeys {
   w: string;
   h: string;
   /** An enclosing rectangle’s x channel key, or `{ pane: true }` for the associated placement. */
-  enclosing?: string | { readonly pane: true };
+  enclosing?:
+    | string
+    | {
+        readonly pane: true;
+        /** Placement ids for children whose own placement is withheld. */
+        readonly owners?: ReadonlyMap<string, string>;
+      };
 }
 
 export interface LayoutResult<TId extends string = string, TMeta = unknown> {
@@ -524,8 +530,9 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
   overflow?: Overflow;
   /**
    * Numeric values carried to the host, such as opacity, rotation and
-   * level of detail. Rectangles declared in `channelRects` are transformed
-   * by layout wrappers that change the coordinate space.
+   * level of detail. Rectangles declared in `channelRects` follow desktop
+   * mirroring and the built-in tilt and swell passes. Custom moving passes
+   * must map these rectangles, following any declared enclosing frame.
    */
   channels?: Map<TId, Record<string, number>>;
   /**

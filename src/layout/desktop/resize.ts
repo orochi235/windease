@@ -30,10 +30,13 @@ export function resizeEdges(item: LayoutItem, cfg: DesktopConfig): readonly Edge
 }
 
 /** Which side an edge moves on each axis, or null where it moves none. */
-export function sidesOf(edge: Edge): { x: 'w' | 'e' | null; y: 'n' | 's' | null } {
+export function sidesOf(
+  edge: Edge,
+  moveLocked?: boolean,
+): { x: 'w' | 'e' | null; y: 'n' | 's' | null } {
   const x = edge.includes('w') ? 'w' : edge.includes('e') ? 'e' : null;
   const y = edge.startsWith('n') ? 'n' : edge.startsWith('s') ? 's' : null;
-  return { x, y };
+  return { x: moveLocked && x === 'w' ? null : x, y: moveLocked && y === 'n' ? null : y };
 }
 
 interface EdgeRange {
@@ -90,6 +93,60 @@ export function edgeRange(
     max = Math.min(max, lastStart);
   }
   return { now: start, min: Math.min(min, start), max: Math.max(max, start) };
+}
+
+type Side = NonNullable<ReturnType<typeof sidesOf>['x' | 'y']>;
+export interface ResizeAxis extends EdgeRange {
+  side: Side;
+}
+export interface ResizePlan {
+  x?: ResizeAxis | undefined;
+  y?: ResizeAxis | undefined;
+}
+
+export const DESKTOP_RESIZE_PLAN = Symbol('desktopResizePlan');
+export interface DesktopResizeAffordance extends Affordance {
+  [DESKTOP_RESIZE_PLAN]?: ResizePlan;
+}
+
+/** The desktop's movable edges and the coordinates it can commit. */
+export function resizePlan(
+  edge: Edge,
+  rect: Rect,
+  item: LayoutItem,
+  container: Size,
+  cfg: DesktopConfig,
+  moveLocked = item.lock?.move,
+): ResizePlan {
+  const sides = sidesOf(edge, moveLocked);
+  const range = (side: Side | null) =>
+    side ? { side, ...edgeRange(side, rect, item, container, cfg, moveLocked) } : undefined;
+  return { x: range(sides.x), y: range(sides.y) };
+}
+
+export function limitResize(range: ResizeAxis | undefined, delta: number): number {
+  return range ? Math.max(range.min - range.now, Math.min(range.max - range.now, delta)) : 0;
+}
+
+/** Move one edge, retaining the coordinate of its opposite. */
+export function applyResizeAxis(next: Rect, range: ResizeAxis | undefined, delta: number): void {
+  if (!range || delta === 0) return;
+  switch (range.side) {
+    case 'e':
+      next.w += delta;
+      break;
+    case 's':
+      next.h += delta;
+      break;
+    case 'w':
+      next.x += delta;
+      next.w -= delta;
+      break;
+    case 'n':
+      next.y += delta;
+      next.h -= delta;
+      break;
+  }
 }
 
 function edgeRect(
@@ -163,11 +220,9 @@ export function resizeAffordances(
   for (const edge of active) {
     const at = edgeRect(edge, rect, edgeSize, active, titleBand, hasControls);
     if (!at) continue;
-    const { x: xSide, y: ySide } = sidesOf(edge);
-    const x = item.lock?.move && xSide === 'w' ? null : xSide;
-    const y = item.lock?.move && ySide === 'n' ? null : ySide;
+    const { x, y } = sidesOf(edge, item.lock?.move);
     if (!x && !y) continue;
-    const aff: Affordance = {
+    const aff: DesktopResizeAffordance = {
       id: `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`,
       kind: x && y ? 'resize-xy' : x ? 'resize-x' : 'resize-y',
       rect: at,
@@ -176,6 +231,7 @@ export function resizeAffordances(
       childId: item.id,
       affects: [item.id],
     };
+    if (edge.length === 2) aff[DESKTOP_RESIZE_PLAN] = resizePlan(edge, rect, item, container, cfg);
     if (x && y) aff.travel = { x: true, y: true };
     const side = x ?? y;
     if (side && !(x && y)) {

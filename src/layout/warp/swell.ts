@@ -15,6 +15,7 @@ import {
   SWELL_AXIS,
   SWELL_SPLIT_AXIS,
   type SwellPass,
+  seamCenter,
 } from './pass.js';
 
 /**
@@ -211,6 +212,7 @@ export function swell(options: SwellOptions = {}): Pass {
                   }
                 : {}),
             },
+            collapsedScale: scale,
             channels: { focus, lift: field.lift * focus },
           };
         },
@@ -240,7 +242,7 @@ export function swell(options: SwellOptions = {}): Pass {
       const crossExtent = mainAxis === 'x' ? pane.h : pane.w;
       if (mainExtent <= 0 || crossExtent <= 0) return point;
 
-      const oldField = fieldOf(options, { ...args, pointer: grab.screen }) ?? field;
+      const oldField = fieldOf(options, { ...args, pointer: grab.previousPointer }) ?? field;
       const oldStart = swellMain(pane[mainAxis], oldField);
       const oldLength = swellMain(pane[mainAxis] + mainExtent, oldField) - oldStart;
       const mainRatio = grab.ratio?.[mainAxis] ?? (grab.screen[mainAxis] - oldStart) / oldLength;
@@ -318,14 +320,19 @@ export function swell(options: SwellOptions = {}): Pass {
       if (affordance?.kind === `resize-${main}` || affordance?.kind === 'resize-xy') {
         const coordinate = point[main];
         // A desktop grip is measured from the window edge, which the field maps exactly.
-        if (!owner || desktopResizeEdge(affordance) !== undefined)
+        if (desktopResizeEdge(affordance) !== undefined)
           return { ...affine, [main]: swellMainInverse(coordinate, field) };
         const extent = main === 'x' ? 'w' : 'h';
-        const center = original[main] + original[extent] / 2;
+        const center = seamCenter(original, main, affordance.seamSlice);
+        const shownCenter = seamCenter(shown, main, affordance.seamSlice);
+        if (!owner) {
+          const drawnGap = affordance.seamSlice ? shownCenter - swellMain(center, field) : 0;
+          return { ...affine, [main]: swellMainInverse(coordinate - drawnGap, field) };
+        }
         const atEnd = center >= owner.flat[main] + owner.flat[extent] / 2;
         const flatEdge = owner.flat[main] + (atEnd ? owner.flat[extent] : 0);
         const drawnEdge = owner.drawn[main] + (atEnd ? owner.drawn[extent] : 0);
-        const drawnGap = shown[main] + shown[extent] / 2 - drawnEdge;
+        const drawnGap = shownCenter - drawnEdge;
         return {
           ...affine,
           [main]: swellMainInverse(coordinate - drawnGap, field) + center - flatEdge,
@@ -334,7 +341,7 @@ export function swell(options: SwellOptions = {}): Pass {
       const cross = main === 'x' ? 'y' : 'x';
       if (affordance?.kind !== `resize-${cross}`) return affine;
       const extent = cross === 'x' ? 'w' : 'h';
-      const center = (rect: Rect) => rect[cross] + rect[extent] / 2;
+      const center = (rect: Rect) => seamCenter(rect, cross, affordance.seamSlice);
       // The owner center moves half as far as the dragged edge.
       const travel = owner ? (1 + frameScale(owner.flat[extent], owner.drawn[extent])) / 2 : 1;
       return { ...affine, [cross]: center(original) + (point[cross] - center(shown)) / travel };

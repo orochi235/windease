@@ -233,7 +233,11 @@ function seamAt(
 /** The flat bands a perspective pass can project separately. */
 export const GRID_SEAM_BANDS = Symbol('gridSeamBands');
 export const GRID_SEAM_NEIGHBORS = Symbol('gridSeamNeighbors');
+export const GRID_BAND_BEFORE = Symbol('gridBandBefore');
+export const GRID_BAND_AFTER = Symbol('gridBandAfter');
 export interface GridSeamBand extends Rect {
+  [GRID_BAND_BEFORE]?: string;
+  [GRID_BAND_AFTER]?: string;
   sticky?: StickyInset;
 }
 
@@ -333,11 +337,20 @@ export function trackSeams(
       endAligned && pixelOnly && after.size > 0 && held?.[i + 1] === undefined
         ? [...new Set([...before, ...after])]
         : undefined;
-    const bands = Array.from({ length: across.count }, (_, index) =>
-      cols
-        ? { x: seam.center - 2, y: across.start(index), z: 0, w: 4, h: across.size(index) }
-        : { x: across.start(index), y: seam.center - 2, z: 0, w: across.size(index), h: 4 },
+    const bands = Array.from(
+      { length: across.count },
+      (_, index): GridSeamBand =>
+        cols
+          ? { x: seam.center - 2, y: across.start(index), z: 0, w: 4, h: across.size(index) }
+          : { x: across.start(index), y: seam.center - 2, z: 0, w: across.size(index), h: 4 },
     );
+    for (const id of neighbors) {
+      const cell = geom.cells.get(id)!;
+      const start = cols ? cell.row : cell.col;
+      const span = cols ? cell.rows : cell.cols;
+      const side = before.has(id) ? GRID_BAND_BEFORE : GRID_BAND_AFTER;
+      for (let k = start; k < start + span && k < bands.length; k++) bands[k]![side] = id;
+    }
     out.push({
       [GRID_SEAM_BANDS]: bands,
       [GRID_SEAM_NEIGHBORS]: neighbors,
