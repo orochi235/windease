@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep reversed scrollers anchored when their range stays fixed and restore the scroll displacement a container introduced when it unmounts.
+
 - Preserve inline transforms and margins that override class styles when fitting a Container or Zone.
 
 - Measure the natural height of width-only panes independently of the shelf slot they fill.

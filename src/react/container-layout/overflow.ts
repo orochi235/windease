@@ -385,6 +385,10 @@ export function useOverflowOrigin(
         top: number;
         rangeX: number;
         rangeY: number;
+        movedX: number;
+        movedY: number;
+        reversedX: boolean;
+        reversedY: boolean;
       }
     >(),
   );
@@ -405,28 +409,35 @@ export function useOverflowOrigin(
     const dy = top - (previous?.top ?? 0);
     const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
     const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-    applied.current.set(el, { left, top, rangeX, rangeY });
-    if (dx === 0 && dy === 0) return;
+    if (previous && dx === 0 && dy === 0) {
+      previous.rangeX = rangeX;
+      previous.rangeY = rangeY;
+      return;
+    }
     const k = known.current.get(el);
     const reversed = reversedAxes(el);
-    const nextLeft = compensatedScroll(
-      el.scrollLeft,
-      k?.left,
-      rangeX,
-      previous?.rangeX ?? Math.max(0, rangeX - left),
-      dx,
-      reversed.x,
-    );
-    const nextTop = compensatedScroll(
-      el.scrollTop,
-      k?.top,
-      rangeY,
-      previous?.rangeY ?? Math.max(0, rangeY - top),
-      dy,
-      reversed.y,
-    );
-    scrollAtOnce(el, nextLeft, nextTop);
+    const priorX = previous?.rangeX ?? Math.max(0, rangeX - left);
+    const priorY = previous?.rangeY ?? Math.max(0, rangeY - top);
+    const fromX = unclamped(el.scrollLeft, k?.left, rangeX, priorX, reversed.x);
+    const fromY = unclamped(el.scrollTop, k?.top, rangeY, priorY, reversed.y);
+    if (dx !== 0 || dy !== 0) {
+      scrollAtOnce(
+        el,
+        compensatedScroll(el.scrollLeft, fromX, rangeX, priorX, dx, reversed.x),
+        compensatedScroll(el.scrollTop, fromY, rangeY, priorY, dy, reversed.y),
+      );
+    }
     const offset = { left: el.scrollLeft, top: el.scrollTop };
+    applied.current.set(el, {
+      left,
+      top,
+      rangeX,
+      rangeY,
+      movedX: (previous?.movedX ?? 0) + offset.left - fromX,
+      movedY: (previous?.movedY ?? 0) + offset.top - fromY,
+      reversedX: reversed.x,
+      reversedY: reversed.y,
+    });
     known.current.set(el, offset);
     trace(
       'container',
@@ -440,17 +451,17 @@ export function useOverflowOrigin(
     const k = known.current.get(el);
     applied.current.delete(el);
     known.current.delete(el);
-    if (!previous || (previous.left === 0 && previous.top === 0)) return;
-    // The far end stays put on a reversed axis, so only a forward one was ever moved.
-    const reversed = reversedAxes(el);
+    if (!previous || (previous.movedX === 0 && previous.movedY === 0)) return;
     const rangeX = Math.max(0, el.scrollWidth - el.clientWidth);
     const rangeY = Math.max(0, el.scrollHeight - el.clientHeight);
-    const left = reversed.x
-      ? el.scrollLeft
-      : unclamped(el.scrollLeft, k?.left, rangeX, previous.rangeX) - previous.left;
-    const top = reversed.y
-      ? el.scrollTop
-      : unclamped(el.scrollTop, k?.top, rangeY, previous.rangeY) - previous.top;
+    const left = previous.movedX
+      ? unclamped(el.scrollLeft, k?.left, rangeX, previous.rangeX, previous.reversedX) -
+        previous.movedX
+      : el.scrollLeft;
+    const top = previous.movedY
+      ? unclamped(el.scrollTop, k?.top, rangeY, previous.rangeY, previous.reversedY) -
+        previous.movedY
+      : el.scrollTop;
     scrollAtOnce(el, left, top);
     trace('container', `overflow origin: released → scroll (${el.scrollLeft}, ${el.scrollTop})`);
   }, []);
@@ -537,22 +548,26 @@ function reversedAxes(el: Element): { x: boolean; y: boolean } {
 
 function compensatedScroll(
   now: number,
-  was: number | undefined,
+  from: number,
   range: number,
   priorRange: number,
   delta: number,
   reversed: boolean,
 ): number {
-  if (delta === 0 && (!reversed || range === priorRange)) return now;
-  if (!reversed) return unclamped(now, was, range, priorRange) + delta;
-  // The leading edge is at the far end of a reversed axis. Adjust from the
-  // physical left/top edge and then return to the browser's negative range.
-  const from = unclamped(-now, was === undefined ? undefined : -was, range, priorRange);
-  return priorRange - from + delta - range;
+  if (!reversed) return delta === 0 ? now : from + delta;
+  // With the same range, a right- or bottom-anchored box stays put.
+  return range === priorRange ? now : from + priorRange + delta - range;
 }
 
 /** Recover the prior offset when a smaller range clamped it to the far end. */
-function unclamped(now: number, was: number | undefined, max: number, priorMax: number): number {
-  if (priorMax <= max || was === undefined || now >= was) return now;
-  return now >= max - 1 ? was : now;
+function unclamped(
+  now: number,
+  was: number | undefined,
+  max: number,
+  priorMax: number,
+  reversed: boolean,
+): number {
+  const sign = reversed ? -1 : 1;
+  if (priorMax <= max || was === undefined || sign * now >= sign * was) return now;
+  return sign * now >= max - 1 ? was : now;
 }

@@ -339,6 +339,33 @@ describe('container element bindings', () => {
     expect(scroller.scrollLeft).toBe(50);
   });
 
+  it.each([
+    { direction: 'rtl' },
+    { display: 'flex', flexDirection: 'row-reverse' },
+  ] as CSSProperties[])(
+    'restores scroll on reversed axes without shifting a box that stays anchored (%o)',
+    (style) => {
+      const scroller = document.createElement('div');
+      Object.assign(scroller.style, style);
+      let width = 400;
+      Object.defineProperty(scroller, 'scrollWidth', { get: () => width });
+      scroller.scrollLeft = -100;
+      const { rerender, unmount } = renderHook(
+        (marginLeft: number) => useOverflowOrigin(scroller, { marginLeft }),
+        { initialProps: 0 },
+      );
+      rerender(30);
+      expect(scroller.scrollLeft).toBe(-100);
+      width = 410;
+      rerender(60);
+      expect(scroller.scrollLeft).toBe(-80);
+      scroller.scrollLeft = -90;
+      fireEvent.scroll(scroller);
+      unmount();
+      expect(scroller.scrollLeft).toBe(-110);
+    },
+  );
+
   it('corrects a changed RTL range while compensating the other axis', () => {
     const scroller = document.createElement('div');
     scroller.style.direction = 'rtl';
