@@ -670,7 +670,8 @@ export function AffordanceHandle({
       const writes = unreported.current?.wrote;
       const unpainted =
         paint.pending() ||
-        ((drag.wrote || landing.current !== 'no') &&
+        landing.current !== 'no' ||
+        (drag.wrote &&
           [...(writes ?? []), ...(affordance.affects ?? []), affordance.childId, parentId].some(
             (id) => id !== undefined && store.getPending(id as NodeId) !== null,
           ));
