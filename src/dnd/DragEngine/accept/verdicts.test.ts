@@ -128,3 +128,31 @@ it('asks a target again once the answer it assumed in a cycle turns out otherwis
   expect(verdicts.settle(() => read(second) && read(first))).toBe(true);
   for (const ask of Object.values(asks)) expect(ask).not.toHaveBeenCalled();
 });
+
+it.each([false, true])('settles an alternating cycle to refusal (reverse order: %s)', (reverse) => {
+  const store = new Store();
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  const ids = reverse ? [b, a] : [a, b];
+  let inOperation = false;
+  const read = (id: typeof a) => {
+    inOperation = true;
+    try {
+      return verdicts.answer(id, () => false);
+    } finally {
+      inOperation = false;
+    }
+  };
+  const ask = vi.fn((id: typeof a) => !read(id === a ? b : a));
+  const verdicts: AcceptVerdicts = new AcceptVerdicts(
+    store,
+    () => inOperation,
+    (id) => verdicts.answer(id, () => ask(id)),
+  );
+  const sample = () => verdicts.settle(() => ids.map(read));
+  expect(sample()).toEqual([false, false]);
+  expect(ask).toHaveBeenCalledTimes(4);
+  ask.mockClear();
+  expect(sample()).toEqual([false, false]);
+  expect(ask).not.toHaveBeenCalled();
+});

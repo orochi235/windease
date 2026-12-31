@@ -6,12 +6,14 @@ import {
   trialInputCurrent,
   withTrialInputChecks,
 } from '../../../store/trial.js';
+import { trace } from '../../../trace.js';
 
 interface KeptVerdict {
   readonly verdict: boolean;
   readonly generation: number;
   readonly isCurrent: () => boolean;
   readonly inputs: readonly (() => boolean)[];
+  readonly held?: true;
 }
 
 /**
@@ -24,12 +26,15 @@ interface KeptVerdict {
 export class AcceptVerdicts {
   readonly #kept = new Map<NodeId, KeptVerdict>();
   #generation = 0;
-  #settling = 0;
+  #settling = false;
+  #next: Map<NodeId, KeptVerdict> | undefined;
+  #filling: NodeId | undefined;
+  readonly #verdictInputs = new WeakSet<() => boolean>();
+  readonly #unanswered = new Map<NodeId, KeptVerdict['isCurrent']>();
   #detached = false;
   readonly #used = new Set<NodeId>();
   readonly #missed = new Set<NodeId>();
   readonly #checking = new Set<NodeId>();
-  readonly #asking = new Set<NodeId>();
 
   constructor(
     private readonly store: Store,
@@ -41,44 +46,58 @@ export class AcceptVerdicts {
     private readonly onKept: () => void = () => {},
   ) {}
 
-  /** The answer for `targetId`: the kept one inside an operation, else `ask`'s. */
+  /** Read a frozen verdict inside a trial or fill, and settle direct questions too. */
   answer(targetId: NodeId, ask: () => boolean): boolean {
-    // A detached probe inside another trial cannot start a trial or keep a missed answer.
-    if (this.#detached && !this.#asking.size && !this.#settling && this.inOperation()) return false;
+    if (this.#detached && !this.#settling && this.inOperation()) return false;
     this.#used.add(targetId);
+    if (this.#filling === targetId) {
+      this.#filling = undefined;
+      this.#next?.set(targetId, this.ask(targetId, ask));
+      return this.#kept.get(targetId)?.verdict ?? false;
+    }
+    if (!this.#settling && !this.inOperation()) {
+      const kept = this.#kept.get(targetId);
+      if (kept?.held && this.current(targetId, false)) return false;
+      return this.resolve(
+        () => this.#kept.get(targetId)?.verdict ?? false,
+        new Map([[targetId, ask]]),
+      );
+    }
     const kept = this.#kept.get(targetId);
-    if (this.#asking.has(targetId)) {
-      // Asked about itself, by way of another target: that target's answer
-      // holds only while this one settles as it is assumed to here.
-      const assumed = kept?.verdict ?? false;
-      recordTrialInput(this.store, kept?.isCurrent ?? (() => this.current(targetId, assumed)));
-      return assumed;
-    }
-    if (this.inOperation()) {
-      if (kept) recordTrialInput(this.store, kept.isCurrent);
-      if (kept?.generation !== this.#generation || !trialInputCurrent(this.store, kept.isCurrent))
-        this.#missed.add(targetId);
-      return kept?.verdict ?? false;
-    }
-    this.#asking.add(targetId);
-    const generation = this.#generation;
-    try {
-      const { outcome: verdict, inputs } = this.settle(() => captureTrialInputs(this.store, ask));
-      if (kept?.verdict !== verdict) this.onKept();
-      this.#kept.delete(targetId);
-      this.#kept.set(targetId, {
-        verdict,
-        generation,
-        inputs,
-        isCurrent:
-          kept?.verdict === verdict ? kept.isCurrent : () => this.current(targetId, verdict),
-      });
+    const isCurrent = kept?.isCurrent ?? this.unanswered(targetId);
+    recordTrialInput(this.store, isCurrent);
+    if (!kept || (!this.#next && !trialInputCurrent(this.store, isCurrent)))
+      this.#missed.add(targetId);
+    return kept?.verdict ?? false;
+  }
 
-      return verdict;
-    } finally {
-      this.#asking.delete(targetId);
-      if (this.#detached) this.trim();
-    }
+  private verdictInput(id: NodeId, verdict: boolean): KeptVerdict['isCurrent'] {
+    const check = () => this.current(id, verdict);
+    this.#verdictInputs.add(check);
+    return check;
+  }
+
+  private unanswered(id: NodeId): KeptVerdict['isCurrent'] {
+    const check = this.#unanswered.get(id) ?? this.verdictInput(id, false);
+    this.#unanswered.set(id, check);
+    return check;
+  }
+
+  private ask(id: NodeId, ask: () => boolean): KeptVerdict {
+    const generation = this.#generation;
+    const { outcome: verdict, inputs } = captureTrialInputs(this.store, ask);
+    const kept = this.#kept.get(id);
+    return {
+      verdict,
+      generation,
+      inputs,
+      isCurrent:
+        kept?.verdict === verdict
+          ? kept.isCurrent
+          : verdict
+            ? this.verdictInput(id, true)
+            : this.unanswered(id),
+    };
   }
 
   private current(target: NodeId, verdict: boolean): boolean {
@@ -96,24 +115,16 @@ export class AcceptVerdicts {
     }
   }
 
-  /**
-   * Run `check`; while it asked about targets with no kept answer, answer them
-   * and run it again. Each round keeps new answers, so it ends.
-   */
+  /** Resolve one outer operation against complete rounds of answers. */
   settle<T>(check: () => T): T {
-    this.#settling++;
-    try {
-      return this.resolve(check);
-    } finally {
-      this.#settling--;
-      this.trim();
-    }
+    return this.#settling ? check() : this.resolve(check);
   }
 
   private trim(): void {
-    if (this.#settling || this.#asking.size) return;
+    if (this.#settling) return;
     if (this.#detached) {
       this.#kept.clear();
+      this.#unanswered.clear();
       this.#missed.clear();
       this.#used.clear();
       return;
@@ -122,26 +133,83 @@ export class AcceptVerdicts {
     for (const id of this.#kept.keys()) {
       if (!this.#used.has(id)) this.#kept.delete(id);
     }
+    for (const id of this.#unanswered.keys()) {
+      if (!this.#used.has(id)) this.#unanswered.delete(id);
+    }
     this.#used.clear();
   }
 
-  private resolve<T>(check: () => T): T {
-    const filled = new Set<NodeId>();
-    let result = check();
-    while (this.#missed.size > 0 && !this.inOperation()) {
-      const missed = [...this.#missed];
-      this.#missed.clear();
-      let changed = false;
-      for (const id of missed) {
-        if (filled.has(id)) continue;
-        filled.add(id);
-        this.fill(id);
-        changed = true;
+  private resolve<T>(check: () => T, direct?: ReadonlyMap<NodeId, () => boolean>): T {
+    const changedBefore = new Set<NodeId>();
+    const held = new Set<NodeId>();
+    this.#settling = true;
+    try {
+      let result = check();
+      if (direct) for (const id of direct.keys()) this.#missed.add(id);
+      while (this.#missed.size > 0 && !this.inOperation()) {
+        const missed = [...this.#missed];
+        this.#missed.clear();
+        const next = new Map<NodeId, KeptVerdict>();
+        this.#next = next;
+        for (const id of missed) {
+          if (held.has(id)) continue;
+          const ask = direct?.get(id);
+          if (ask) next.set(id, this.ask(id, ask));
+          else {
+            this.#filling = id;
+            this.fill(id);
+            this.#filling = undefined;
+          }
+        }
+        this.#next = undefined;
+
+        let changed = false;
+        for (const [id, answer] of next) {
+          const previous = this.#kept.get(id);
+          let kept = answer;
+          if ((previous?.verdict ?? false) !== answer.verdict) {
+            if (changedBefore.has(id)) {
+              held.add(id);
+              kept = {
+                ...answer,
+                verdict: false,
+                held: true,
+                isCurrent: this.unanswered(id),
+                inputs: answer.inputs.filter((input) => !this.#verdictInputs.has(input)),
+              };
+              trace('dnd', `collapse verdict for ${id} refused after alternating in one settle`);
+            }
+            changedBefore.add(id);
+          }
+          changed ||= previous?.verdict !== kept.verdict;
+          this.#kept.set(id, kept);
+          this.#missed.delete(id);
+        }
+        if (changed) this.onKept();
+        result = check();
+        if (!changed && ![...this.#missed].some((id) => !next.has(id))) break;
+        if (changed) {
+          withTrialInputChecks(this.store, () => {
+            for (const id of this.#used) {
+              const kept = this.#kept.get(id);
+              if (
+                kept?.inputs.some((input) => this.#verdictInputs.has(input)) &&
+                !trialInputCurrent(this.store, kept.isCurrent)
+              ) {
+                this.#missed.add(id);
+              }
+            }
+          });
+        }
+        for (const id of held) this.#missed.delete(id);
       }
-      if (!changed) break;
-      result = check();
+      return result;
+    } finally {
+      this.#filling = undefined;
+      this.#next = undefined;
+      this.#settling = false;
+      this.trim();
     }
-    return result;
   }
 
   /** The old answer can break a cycle, but must be asked again before settling. */
@@ -151,6 +219,8 @@ export class AcceptVerdicts {
 
   forget(id: NodeId): void {
     this.#kept.delete(id);
+    this.#next?.delete(id);
+    this.#unanswered.delete(id);
     this.#missed.delete(id);
     this.#used.delete(id);
   }
@@ -164,7 +234,8 @@ export class AcceptVerdicts {
     this.invalidate();
     this.#kept.clear();
     this.#missed.clear();
-    this.#asking.clear();
+    this.#unanswered.clear();
+    this.#next?.clear();
     this.#used.clear();
   }
 }

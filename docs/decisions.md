@@ -165,3 +165,12 @@ Browsers do not report an open shadow root being attached. A child registry
 rediscovers roots at its next snapshot, shell resize notification, or host
 interaction. An idle page can keep the previous order until one of those
 signals. Once the root is found, mutation and slotchange listeners follow it.
+
+### Collapse acceptance uses frozen rounds
+
+A probe can ask whether a sibling accepts the drag. Every probe in a round
+reads the verdicts the preceding round kept, with unanswered targets treated
+as refusing. Newly discovered and invalidated targets share one worklist.
+The round publishes its answers together. A verdict that would change twice
+in one settle holds at refused until an external input invalidates it.
+Hover, preview, direct acceptance questions, and release settle by this rule.

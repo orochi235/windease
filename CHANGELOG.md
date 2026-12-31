@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Settle collapse acceptance in rounds so sibling drop targets do not recursively probe one another.
+
 - Keep the last resize write immediate when a listener detaches its handle during dispatch.
 
 - Skip resize completion reports when strategy tracks return to their starting sizes.
