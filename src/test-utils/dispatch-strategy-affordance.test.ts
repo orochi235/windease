@@ -198,6 +198,23 @@ it('refuses before calling the strategy under the parent arrange lock', () => {
   expect(store.getPlacement(left).size).toEqual({ w: 100 });
 });
 
+it('rolls back config when a proposed resize is refused outside the affects list', () => {
+  const { store, root, right, dispatch, seam } = fixture();
+  store.setLock(right, { resize: true });
+  const listener = vi.fn();
+  store.events.on('container.configChanged', listener);
+
+  expect(() =>
+    dispatch(({ store: live, parentId }) => {
+      live.updateContainerConfig(parentId, { gap: 10 });
+      return seam();
+    }),
+  ).not.toThrow();
+
+  expect(store.getContainerView(root)?.config).toEqual({});
+  expect(listener).not.toHaveBeenCalled();
+});
+
 it('rolls back a dispatch config write if a later placement fails', () => {
   const { store, root, left, dispatch } = fixture();
   const listener = vi.fn();

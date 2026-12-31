@@ -18,8 +18,10 @@ import {
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
+import type { StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { isResizePatch } from '../store/patches.js';
+import { mutate } from '../store/transaction.js';
 import { trace } from '../trace.js';
 import { type HostState, invalidate } from './state.js';
 import type { PlacementCommit } from './types.js';
@@ -141,7 +143,20 @@ export function holdsRenderedSize(
   });
 }
 
-export const PLACEMENTS_REFUSED = Symbol('placements refused');
+const PLACEMENTS_REFUSED = Symbol('placements refused');
+
+/**
+ * Run the hook, its post-hook checks, and placement writes in one savepoint.
+ * A placement refusal takes back the hook's writes before returning to the caller.
+ */
+export function mutateAffordance<T>(core: StoreCore, run: () => T): T | undefined {
+  try {
+    return mutate(core, run);
+  } catch (error) {
+    if (error === PLACEMENTS_REFUSED) return;
+    throw error;
+  }
+}
 
 /** Commit placement and state together before notifying any placement owner. */
 export function applyPlacements(
@@ -155,8 +170,8 @@ export function applyPlacements(
   prepareState?: () => (() => void) | undefined,
   held?: Set<NodeId>,
   log?: DragLog,
-): (() => void) | typeof PLACEMENTS_REFUSED | undefined {
-  if (s.destroyed || !isCurrent()) return PLACEMENTS_REFUSED;
+): (() => void) | undefined {
+  if (s.destroyed || !isCurrent()) throw PLACEMENTS_REFUSED;
   const atomic = proposals[APPLY_ATOMIC_PLACEMENT];
   const moving = proposals[REQUIRES_UNLOCKED_MOVE];
   const atomicWrites = atomic && new Map<NodeId, Node['lifecycle']>();
@@ -190,12 +205,12 @@ export function applyPlacements(
   };
   for (const [id, patch] of patches) {
     const node = s.store.truth.getNode(id);
-    if (!node || node.membership?.parentId !== s.parentId) return PLACEMENTS_REFUSED;
+    if (!node || node.membership?.parentId !== s.parentId) throw PLACEMENTS_REFUSED;
     const { membership } = node;
     const locked = isResizePatch(patch) && s.store.truth.isLocked(id, 'resize');
     if (locked && !holdsRenderedSize(membership.placement, patch, rendered(id))) {
       trace('layout', `affordance ${affordanceId}: resize proposal refused for locked child ${id}`);
-      return PLACEMENTS_REFUSED;
+      throw PLACEMENTS_REFUSED;
     }
     s.store.assertPlacementPatch(id, patch, locked ? { force: true } : undefined);
     planned.push({ id, patch, lifecycle: node.lifecycle });
@@ -289,7 +304,7 @@ export function applyPlacements(
   if (atomic || planned.length > 1 || (planned.length === 1 && commitState)) {
     s.store.transact(commit, affordanceId);
   } else commit();
-  if (!started) return PLACEMENTS_REFUSED;
+  if (!started) throw PLACEMENTS_REFUSED;
   if (!atomic) return;
   return () => {
     for (const [id, lifecycle] of atomicWrites ?? []) {
