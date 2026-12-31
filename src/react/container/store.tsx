@@ -315,6 +315,8 @@ export function StoreContainer({
     ref,
     effectiveFit,
     scopedStyle,
+    true,
+    scroller,
   );
   const leadingOverflow = !viewport && !scroller ? overflowExtent : undefined;
   const {

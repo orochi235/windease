@@ -19,6 +19,7 @@ import {
   resolvesSelfAlignment,
   type WritingAxes,
 } from './logical.js';
+import { leadingOverflow, useOverflowProjection } from './overflow-projection.js';
 import { splitFrameStyles } from './styles.js';
 
 /**
@@ -35,6 +36,7 @@ export function scrollExtentStyle(
   layout: Pick<ContainerLayout, 'overflow' | 'viewport' | 'view'>,
   fit?: FitMode,
   style?: Pick<CSSProperties, 'margin' | 'marginLeft' | 'marginTop'>,
+  projected?: { left: number; top: number },
 ): CSSProperties | undefined {
   // A fitted container scales its designed viewport into the frame it
   // measures, so growing the box to the overflow extent moves what the scale
@@ -46,10 +48,11 @@ export function scrollExtentStyle(
   const out: CSSProperties = {};
   if (overflow.w > 0) out.width = viewport.w + overflow.w;
   if (overflow.h > 0) out.height = viewport.h + overflow.h;
-  if (overflow.left && style?.margin === undefined && style?.marginLeft === undefined)
-    out.marginLeft = overflow.left * layout.view.scale;
-  if (overflow.top && style?.margin === undefined && style?.marginTop === undefined)
-    out.marginTop = overflow.top * layout.view.scale;
+  const left = projected?.left ?? (overflow.left ?? 0) * layout.view.scale;
+  const top = projected?.top ?? (overflow.top ?? 0) * layout.view.scale;
+  if (left > 0 && style?.margin === undefined && style?.marginLeft === undefined)
+    out.marginLeft = left;
+  if (top > 0 && style?.margin === undefined && style?.marginTop === undefined) out.marginTop = top;
   return out;
 }
 
@@ -135,11 +138,32 @@ export function useOverflowExtent(
   fit?: FitMode,
   style?: CSSProperties,
   enabled = true,
+  scroller: Element | null = null,
 ): { css: CSSProperties | undefined; origin: CSSProperties | undefined } {
   const hasLogicalMargins = enabled && !fit && hasLogicalEdges(style);
   const axes = useBoxStyle(ref, hasLogicalMargins);
+  const { overflow, viewport, view } = layout;
+  const projection = useOverflowProjection(
+    ref,
+    scroller,
+    enabled &&
+      !fit &&
+      !!viewport &&
+      !!(overflow?.w || overflow?.h || overflow?.left || overflow?.top),
+    style,
+    view,
+  );
+  const projected =
+    overflow && viewport && projection
+      ? leadingOverflow(overflow, viewport, projection.transform)
+      : undefined;
   const extent = enabled
-    ? scrollExtentStyle(layout, fit, hasLogicalMargins ? physicalMargins(style, axes) : style)
+    ? scrollExtentStyle(
+        layout,
+        fit,
+        hasLogicalMargins ? physicalMargins(style, axes) : style,
+        projected,
+      )
     : undefined;
   const left = typeof extent?.marginLeft === 'number' ? extent.marginLeft : undefined;
   const top = typeof extent?.marginTop === 'number' ? extent.marginTop : undefined;
@@ -231,9 +255,10 @@ export function useOverflowExtent(
 
   if (!extent || !leading) return { css: extent, origin: undefined };
   const { marginLeft, marginTop, ...size } = extent;
+  const zoom = projection?.zoom ?? 1;
   const origin = {
-    ...(margin.left && left !== undefined ? { marginLeft } : {}),
-    ...(margin.top && top !== undefined ? { marginTop } : {}),
+    ...(margin.left && marginLeft !== undefined ? { marginLeft: left! * zoom } : {}),
+    ...(margin.top && marginTop !== undefined ? { marginTop: top! * zoom } : {}),
   };
   return { css: size, origin };
 }

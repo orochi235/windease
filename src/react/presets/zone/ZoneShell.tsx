@@ -142,6 +142,7 @@ export function ZoneShell(props: ZoneShellProps) {
     props.fit,
     scopedStyle,
     placesChildren,
+    scroller,
   );
   const extent = placesChildren ? overflowExtent : undefined;
   const fitted = useFittedStyle(ref, props.fit !== undefined, scopedStyle);

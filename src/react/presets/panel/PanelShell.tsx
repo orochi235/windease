@@ -165,6 +165,7 @@ export function PanelShell(props: PanelShellProps) {
     undefined,
     scopedStyle,
     hostsLayout,
+    scroller,
   );
   const extent = hostsLayout ? overflowExtent : undefined;
   const panelStyle: CSSProperties | undefined = hostsLayout

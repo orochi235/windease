@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Reserve leading overflow for a container’s drawn transform and account for CSS zoom when compensating its scroller.
+
 - Bound SVG seam clips by their filled paths, excluding retraced lines and contours canceled by the fill rule.
 
 - Remap a stationary drop preview when its container or an ancestor scrolls under the pointer.

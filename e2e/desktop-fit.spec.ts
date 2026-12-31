@@ -333,6 +333,28 @@ test('owns overflow margins before the baseline arrives in a shadow root', async
   await expect.poll(scroll).toBe(40);
 });
 
+test('reserves leading scroll room in the drawn box coordinates', async ({ page }) => {
+  await page.goto('/?story=desktop--overflow-cascade');
+  const scroller = page.getByTestId('cascade-scroller');
+  const box = page.locator('[data-node-container="cascade-desktop"]');
+  const scroll = () => scroller.evaluate((el) => el.scrollLeft);
+  await expect(box).toHaveCSS('margin-left', '80px', { timeout: 25_000 });
+  await page.addStyleTag({
+    content: `.cascade-scale { scale: 2; transform-origin: 0 0; }
+    .cascade-rotate { rotate: 90deg; transform-origin: 0 0; }
+    .cascade-zoom { zoom: 2; }`,
+  });
+  await box.evaluate((el) => el.classList.add('cascade-scale'));
+  await expect(box).toHaveCSS('margin-left', '160px');
+  await expect.poll(scroll).toBe(160);
+  await box.evaluate((el) => el.classList.replace('cascade-scale', 'cascade-rotate'));
+  await expect(box).toHaveCSS('margin-left', '100px');
+  await expect(box).toHaveCSS('margin-top', '80px');
+  await box.evaluate((el) => el.classList.replace('cascade-rotate', 'cascade-zoom'));
+  await expect(box).toHaveCSS('margin-left', '80px');
+  await expect.poll(scroll).toBe(160);
+});
+
 test('keeps an authored margin equal to the overflow extent visible', async ({ page }) => {
   await page.goto('/?story=desktop--overflow-cascade');
   const scroller = page.getByTestId('cascade-scroller');
