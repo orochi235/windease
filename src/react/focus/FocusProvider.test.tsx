@@ -2598,3 +2598,44 @@ it('invalidates focus and geometry from document-wide CSS inputs', async () => {
     sheet.remove();
   }
 });
+
+it('follows query containers of unregistered panes between slots', async () => {
+  const sized = new Set<Element>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(element: Element) {
+        sized.add(element);
+      }
+      unobserve(element: Element) {
+        sized.delete(element);
+      }
+      disconnect() {
+        sized.clear();
+      }
+    },
+  );
+  const root = document.body.appendChild(document.createElement('div'));
+  const host = root.appendChild(document.createElement('div'));
+  const shadow = host.attachShadow({ mode: 'open' });
+  const first = shadow.appendChild(document.createElement('section'));
+  first.appendChild(document.createElement('slot')).name = 'first';
+  const second = shadow.appendChild(document.createElement('section'));
+  second.appendChild(document.createElement('slot')).name = 'second';
+  const marker = host.appendChild(document.createElement('div'));
+  marker.dataset.node = 'a';
+  marker.slot = 'first';
+  const visibility = watchVisibility(root, createPaneScopes(), vi.fn(), vi.fn(), vi.fn());
+  try {
+    visibility.follow();
+    expect(sized.has(first)).toBe(true);
+    expect(sized.has(second)).toBe(false);
+    marker.slot = 'second';
+    await waitFor(() => expect(sized.has(second)).toBe(true));
+    expect(sized.has(first)).toBe(false);
+  } finally {
+    visibility.stop();
+    root.remove();
+    vi.unstubAllGlobals();
+  }
+});

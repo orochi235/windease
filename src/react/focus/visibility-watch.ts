@@ -1,19 +1,8 @@
-import { composedParent } from '../../view-dom.js';
 import { type AncestryWatch, watchAncestry } from './ancestry-watch.js';
 import { watchFocusStyles } from './focus-style-watch.js';
 import type { PaneScopes } from './pane-scopes.js';
-
-/** Every element whose size a container query between the page and a pane can read. */
-function sizedAncestors(root: Element, panes: PaneScopes): Set<Element> {
-  const sized = new Set<Element>();
-  for (let item: Element | null = root; item; item = composedParent(item)) sized.add(item);
-  for (const pane of panes.elements()) {
-    for (let item = composedParent(pane); item && !sized.has(item); item = composedParent(item)) {
-      sized.add(item);
-    }
-  }
-  return sized;
-}
+import { walkPaneTree } from './pane-tree.js';
+import { addResizePath } from './resize-path.js';
 
 export function watchVisibility(
   root: HTMLElement,
@@ -65,12 +54,16 @@ export function watchVisibility(
       view?.addEventListener('resize', responsive);
     }
     const shadows = new Set(panes.trees());
-    for (let item: Element | null = root; item; item = composedParent(item)) {
-      const tree = item.getRootNode();
-      if ('host' in tree) shadows.add(tree as ShadowRoot);
-    }
+    const next = new Set<Element>();
+    addResizePath(next, root, undefined, shadows);
+    walkPaneTree(root, (element) => {
+      if (element.hasAttribute('data-node') || element.hasAttribute('data-placement-box'))
+        addResizePath(next, element, undefined, shadows);
+      return false;
+    });
     const left = new Set(outside.keys());
     for (const pane of panes.elements()) {
+      addResizePath(next, pane, undefined, shadows);
       if (root.contains(pane)) continue;
       left.delete(pane);
       const watch = outside.get(pane);
@@ -83,7 +76,6 @@ export function watchVisibility(
     }
     if (resizes) {
       // Observing an element again reports its size again, so only changes are touched.
-      const next = sizedAncestors(root, panes);
       for (const element of sized) if (!next.has(element)) resizes.unobserve(element);
       for (const element of next) if (!sized.has(element)) resizes.observe(element);
       sized.clear();

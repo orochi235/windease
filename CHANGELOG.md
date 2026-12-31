@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh coordinates and focus eligibility after positioning and query containers resize or panes move between slots.
+
 - Keep fixed and absolute pane coordinates aligned with their CSS containing block and scroll ancestry.
 
 - Refresh pane geometry and tab stops after stylesheet edits, sibling DOM changes, and CSS transition and animation events.

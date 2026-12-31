@@ -49,6 +49,7 @@ import {
   type StickyDirection,
   stickyCorrection,
 } from './placement-scroll.js';
+import { addResizePath } from './resize-path.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -125,6 +126,7 @@ function scrolledSlots(
   placements: ReadonlyMap<NodeId, PlacedRect>,
   layoutScroller: Element | null | undefined,
   boundaries: Set<Node>,
+  boxes: Set<Element>,
 ): ReadonlyMap<string, SlotGeometry> {
   const offsets = new Map<string, SlotGeometry>();
   if (placements.size === 0) return offsets;
@@ -135,6 +137,7 @@ function scrolledSlots(
       const placement = id !== null ? placements.get(id as NodeId) : undefined;
       if (id === null || !placement) return false;
       if (!isRenderedFor(store, el)) return true;
+      addResizePath(boxes, el, shell);
       const previous = offsets.get(id);
       if (previous && !('hidden' in previous) && !('boxless' in previous)) return true;
       const drawing = paneDrawing(el, store, id, boundaries);
@@ -143,6 +146,7 @@ function scrolledSlots(
           offsets.set(id, drawing === 'boxless' ? { boxless: true } : { hidden: true });
         return true;
       }
+      addResizePath(boxes, drawing, shell);
       const { x, y, basis, outside, layoutScrollEscaped, sticky, transform } = placementScroll(
         el,
         shell,
@@ -239,7 +243,8 @@ export function usePublishGeometry(
     if (sharesOwner && inheritedOwner) return inheritedOwner;
     return createGeometryOwner(nodeId, registry, inheritedOwner);
   }, [nodeId, registry, inheritedOwner, sharesOwner]);
-  const observeShadowRoots = useRef<(shadows: ReadonlySet<Node>) => void>(NO_PUBLICATION);
+  const observeShadowRoots =
+    useRef<(shadows: ReadonlySet<Node>, boxes: ReadonlySet<Element>) => void>(NO_PUBLICATION);
   const observeGeometry = useMemo(() => {
     if (!publishes || !registry) return null;
     return (el: Element) => {
@@ -317,12 +322,13 @@ export function usePublishGeometry(
       const ownBox = isVisibleFocusTarget(el);
       const scroller = bindingElement(scrollRef);
       const shadowRoots = new Set<Node>();
+      const boxes = new Set<Element>();
       const rendered =
         !!el?.isConnected && (ownBox || drawsPaneDescendant(el, store, nodeId, shadowRoots));
       const marked = rendered ? layout.readDrawn?.() : undefined;
       const slots =
         rendered && el
-          ? scrolledSlots(store, el, placedChildren, scroller, shadowRoots)
+          ? scrolledSlots(store, el, placedChildren, scroller, shadowRoots, boxes)
           : undefined;
       const shown = new Map<string, { placed: PlacedRect; slot: VisibleSlot | undefined }>();
       let hidden: NodeId[] | undefined;
@@ -502,7 +508,7 @@ export function usePublishGeometry(
           }
         }
       }
-      observeShadowRoots.current(shadowRoots);
+      observeShadowRoots.current(shadowRoots, boxes);
       let removed = false;
       for (const [key, old] of childrenWritten.current) {
         if (!owned.has(key) && registry.rects.get(key) === old) {

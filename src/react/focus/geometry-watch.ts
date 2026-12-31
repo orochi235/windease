@@ -1,6 +1,7 @@
 import { composedContains, composedParent } from '../../view-dom.js';
 import { watchAncestry } from './ancestry-watch.js';
 import { watchFocusStyles } from './focus-style-watch.js';
+import { addResizePath } from './resize-path.js';
 
 const EMPTY = new Set<never>();
 
@@ -108,8 +109,11 @@ export function watchGeometryShell(
     }
     if (resizes) {
       const nextBoxes = new Set(measuredBoxes);
-      nextBoxes.add(shell);
-      if (resizeAncestors) for (const ancestor of ancestors) nextBoxes.add(ancestor);
+      addResizePath(
+        nextBoxes,
+        shell,
+        resizeAncestors ? undefined : (composedParent(shell) ?? undefined),
+      );
       for (const box of boxes) if (!nextBoxes.has(box)) resizes.unobserve(box);
       // Re-observing an unchanged target schedules a measurement forever.
       for (const box of nextBoxes) if (!boxes.has(box)) resizes.observe(box);

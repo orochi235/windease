@@ -19,6 +19,7 @@ import { drawnFrame } from './drawn-frame.js';
 import { watchGeometryShell } from './geometry-watch.js';
 import { paneDrawing, walkPaneTree } from './pane-tree.js';
 import { placementSlotBox } from './placement-scroll.js';
+import { addResizePath } from './resize-path.js';
 import {
   GeometryConcealed,
   type GeometryOwner,
@@ -45,7 +46,7 @@ function flowPaneElements(
     (element) => {
       const id = element.getAttribute('data-node') as NodeId | null;
       if (id === null) return element.hasAttribute('data-node-container-root');
-      candidates.add(element);
+      addResizePath(candidates, element, container);
       if (
         store.published.getNode(id)?.membership?.parentId === nodeId &&
         isRenderedFor(store, element)
@@ -151,7 +152,7 @@ export function useFlowGeometry(
         continue;
       }
       // An empty box is unmeasured, not left out: only CSS hiding excludes a pane.
-      candidates.add(drawing);
+      addResizePath(candidates, drawing, el);
       const box = screenBox(drawing);
       if (box.w > 0 && box.h > 0) {
         panes.push({ id, box });
@@ -236,6 +237,7 @@ export function useFlowGeometry(
     return (el: Element) => {
       const watch = watchGeometryShell(el, () => ({ schedule: measure, release: NO_OBSERVATION }), {
         scrollAncestors: true,
+        resizeAncestors: !parentPlacesShell,
         deferStyles: true,
       });
       observeMeasurement.current = watch.update;
@@ -253,7 +255,7 @@ export function useFlowGeometry(
         clear(true, registry.owners.get(nodeId)?.publishExclusions());
       };
     };
-  }, [publishes, registry, nodeId, measure, shared, clear]);
+  }, [publishes, registry, nodeId, measure, shared, clear, parentPlacesShell]);
   useElementBinding(elementRef, observeFlow);
 
   // Our own rect is written by whoever places us, whose effects run after
