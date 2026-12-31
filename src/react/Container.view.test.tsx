@@ -9,6 +9,7 @@ import {
   type GeometrySource,
   Store,
   stripStrategy,
+  stuckRect,
   type View,
 } from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
@@ -529,7 +530,7 @@ describe('container element bindings', () => {
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 40, top: 0, behavior: 'instant' });
   });
 
-  it('clears a fixed viewport and rebinds scrolling when the committed element changes', () => {
+  it.each([1, 2])('rebinds scrolling and reports the sticky origin at scale %s', (scale) => {
     const store = new Store();
     store.registerNode(
       createNode({
@@ -542,15 +543,20 @@ describe('container element bindings', () => {
     function Probe({ fixed, scroller }: { fixed?: boolean; scroller?: number }) {
       const scrollRef = useRef<HTMLDivElement>(null);
       const layout = useContainerLayout(ZONE, null, fixed ? { w: 120, h: 60 } : undefined);
-      const margin = { marginLeft: 60 };
+      useLayoutEffect(() => layout.setView({ x: 0, y: 0, scale }), [layout.setView]);
+      const margin = { marginLeft: 60 * scale };
       useOverflowOrigin(scrollRef, margin);
       useScrollOffset(scrollRef, layout.observeScroll, layout.setScrollOrigin, margin);
+      const sticky = stuckRect({ x: -60, y: 0, w: 10, h: 10, z: 0 }, { x: 0 }, layout.visible);
       return (
         <>
           {scroller === undefined ? null : (
             <div data-testid="scroller" key={scroller} ref={scrollRef} />
           )}
-          <output data-testid="layout">{`${layout.viewport?.w ?? 'none'}:${layout.visible.x}`}</output>
+          <output
+            data-testid="layout"
+            data-sticky-x={sticky.x}
+          >{`${layout.viewport?.w ?? 'none'}:${layout.visible.x}`}</output>
         </>
       );
     }
@@ -566,12 +572,14 @@ describe('container element bindings', () => {
     rerender(<UI scroller={1} />);
     const first = getByTestId('scroller');
     expect(getByTestId('layout').textContent).toBe('none:0');
-    first.scrollLeft = 100;
+    first.scrollLeft = 100 * scale;
     fireEvent.scroll(first);
     expect(getByTestId('layout').textContent).toBe('none:40');
-    first.scrollLeft = 20;
+    expect(getByTestId('layout').dataset.stickyX).toBe('40');
+    first.scrollLeft = 20 * scale;
     fireEvent.scroll(first);
     expect(getByTestId('layout').textContent).toBe('none:-40');
+    expect(getByTestId('layout').dataset.stickyX).toBe('-40');
     rerender(<UI scroller={2} />);
     expect(getByTestId('layout').textContent).toBe('none:0');
     first.scrollLeft = 120;

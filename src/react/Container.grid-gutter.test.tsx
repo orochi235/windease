@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
   createNode,
+  desktopStrategy,
+  floatingStrategy,
   gridStrategy,
   pageStrategy,
   Store,
@@ -191,16 +193,22 @@ describe('grid gutters in the React layer', () => {
       expect(samePressStrategy(binding(new First()), binding(new First()))).toBe(true);
     });
 
-    it('includes nested warp pass signatures in the held strategy definition', () => {
+    it.each([
+      ['page', (inner: ReturnType<typeof warp>) => pageStrategy(inner)],
+      ['desktop', (inner: ReturnType<typeof warp>) => desktopStrategy(inner)],
+      ['floating', (inner: ReturnType<typeof warp>) => floatingStrategy(inner)],
+      ['warp', (inner: ReturnType<typeof warp>) => inner],
+    ] as const)('includes warp pass signatures through %s', (_, wrap) => {
       const store = makeStore();
-      const binding = (angle: number) =>
-        resolvedStrategy(
-          store,
-          Z,
-          new Map([['grid', pageStrategy({ ...warp(gridStrategy, [tilt({ tilt: angle })]) })]]),
-        );
+      const binding = (angle: number, signed = true) => {
+        const pass = tilt({ tilt: angle });
+        if (!signed) delete pass.pressSignature;
+        const inner = { ...warp(gridStrategy, [pass]) };
+        return resolvedStrategy(store, Z, new Map([['grid', wrap(inner as never) as never]]));
+      };
       expect(samePressStrategy(binding(0.1), binding(0.2))).toBe(false);
       expect(samePressStrategy(binding(0.1), binding(0.1))).toBe(true);
+      expect(samePressStrategy(binding(0.1), binding(0.2, false))).toBe(true);
     });
 
     it('keeps the press for a host that builds its strategy on every render', () => {
