@@ -99,6 +99,18 @@ describe('moves whose hooks change the tree', () => {
     expect(parentOf(store, 'a')).toBe('dst');
     expect(land).toHaveBeenCalledTimes(1);
   });
+  it.each(moves)('keeps a group when %s returns its only child', (_name, move) => {
+    const store = new Store();
+    box(store, 'root');
+    box(store, 'src', 'root', { autoUnsplit: true });
+    box(store, 'dst');
+    pane(store, 'a', 'src');
+    onDepart(store, 'src', 'a', () => store.moveNode(id('a'), id('src')));
+
+    move(store, 'a', 'dst');
+
+    expect(parentOf(store, 'a')).toBe('src');
+  });
 });
 
 describe('a removal whose departure hook changes the tree', () => {

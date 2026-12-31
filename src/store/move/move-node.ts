@@ -142,7 +142,7 @@ function moveOne(
 
   fallback(c, source, departed, sourceOrder, 'moved');
   settle(c, {
-    removedFrom: [source],
+    removedFrom: isLiveResident(c, node, source) ? [] : [source],
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });

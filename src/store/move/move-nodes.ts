@@ -8,6 +8,7 @@ import {
   clampIndex,
   focusedChildOf,
   isDescendantOf,
+  isLiveResident,
   recordArrival,
   replaceMembership,
   requireNode,
@@ -216,7 +217,10 @@ export function moveNodes(
       fallback(c, sourceRecords.get(p)!, departure, sourceOrders.get(p) ?? [], 'moved');
     }
     settle(c, {
-      removedFrom: from.map((p) => sourceRecords.get(p)!),
+      removedFrom: from.flatMap((p) => {
+        const source = sourceRecords.get(p)!;
+        return leavingFrom.get(p)!.some((node) => !isLiveResident(c, node, source)) ? [source] : [];
+      }),
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
