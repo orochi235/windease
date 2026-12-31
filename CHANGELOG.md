@@ -8,6 +8,18 @@ section below.
 
 ## Unreleased
 
+- Keep mounted React panes connected through snapshot restores that temporarily omit them, and bound restore ownership checks.
+
+- Preserve how legacy stacks distribute remaining height beside explicitly sized panes.
+
+- Migrate saved binarySplit and recursiveSplit layouts to supported strip layouts.
+
+- Keep a lone visible pane filling a migrated strict split when its sibling is hidden.
+
+- Reject mismatched parent and child links before converting legacy split layouts.
+
+- Reject missing root and child records in current snapshots.
+
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.
 
 - Preserve panes moved into a dissolving split group by departure hooks.
