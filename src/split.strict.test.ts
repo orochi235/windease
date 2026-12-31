@@ -3064,7 +3064,7 @@ it.each([
 
 it('protects the floors of siblings when the row size comes from the renderer', () => {
   const s = seeded({ axis: 'x', crossAlign: 'center', fill: true });
-  s.setHints(id('a'), { aspect: 2, minSize: { h: 80 } });
+  s.setHints(id('a'), { aspect: 2, minSize: { w: 0, h: 80 } });
   const host = new ContainerHost(s, id('z'), new Map([['strip', stripStrategy as never]]));
   host.setViewport({ w: 400, h: 100 });
   expect(
