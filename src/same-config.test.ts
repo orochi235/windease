@@ -21,3 +21,17 @@ it.each(['map', 'set'])('preserves descendants reached through a %s identity', (
     sameConfig({ key, settings, collection }, { key, settings: { ...settings }, collection }),
   ).toBe(false);
 });
+
+it('compares sharing in both directions, including an identical object on one path', () => {
+  const descriptor = { density: 1 };
+  const shared = { a: descriptor, b: descriptor };
+  const separate = { a: descriptor, b: { ...descriptor } };
+  expect(sameConfig(shared, separate)).toBe(false);
+  expect(sameConfig(separate, shared)).toBe(false);
+  expect(sameConfig(separate, { a: { ...descriptor }, b: { ...descriptor } })).toBe(true);
+  const a = new Map<string, unknown>();
+  const b = new Map<string, unknown>();
+  a.set('self', a);
+  b.set('self', b);
+  expect(sameConfig({ a, b: a }, { a, b })).toBe(false);
+});

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Detect changes to shared option references when applying strategy configuration.
+
 - Clear shared options consistently when moving a declaration between flat and nested forms.
 
 - Preserve live raise and drop settings when flattening nested layout options.
