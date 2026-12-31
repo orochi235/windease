@@ -26,6 +26,7 @@ import {
   isOwnAffordance,
 } from './config.js';
 import { mirrorFrame } from './mirror.js';
+import { DESKTOP_SHADES, type DesktopShades } from './shades.js';
 import { isIcon, layers, placeWindows } from './place.js';
 import { type Edge, resizeAffordances, resizeEdges } from './resize.js';
 
@@ -152,21 +153,6 @@ export function desktopGeometry<TInner>(
   return { icons, result, projected, shaded, placed, windowPreview, refused };
 }
 
-/** The desktops whose shaded windows a layout query is collecting. */
-let asked: Map<object, Set<string>> | undefined;
-
-export function shadesDrawn(desktops: readonly object[], layOut: () => unknown) {
-  const outer = asked;
-  const shades = new Map(desktops.map((desktop) => [desktop, new Set<string>()]));
-  asked = shades;
-  try {
-    layOut();
-  } finally {
-    asked = outer;
-  }
-  return shades;
-}
-
 /** `desktopStrategy`'s layout: the icon layer from `inner`, mirrored into its
  *  corner, with the windows placed over it. */
 export function composeDesktop<TInner>(
@@ -181,8 +167,6 @@ export function composeDesktop<TInner>(
     inner,
     input,
   );
-  const collected = asked?.get(desktop);
-  if (collected) for (const id of shaded) collected.add(id);
   const placements = new Map(result.placements);
   const restorations = new Map<string, LayoutResult<string>['affordances'][number]>();
   for (const icon of icons) {
@@ -278,7 +262,12 @@ export function composeDesktop<TInner>(
     'layout',
     `desktop: ${rank} windows over ${icons.length} icons in ${inner?.name ?? 'nothing'}`,
   );
-  const out: LayoutResult<string> = { ...result, placements, affordances };
+  const out: LayoutResult<string> & DesktopShades = { ...result, placements, affordances };
+  if (shaded.size > 0) {
+    const shades = new Map(out[DESKTOP_SHADES]);
+    shades.set(desktop, shaded);
+    out[DESKTOP_SHADES] = shades;
+  }
   if (windowPreview) out.isPreview = true;
   delete out.unplaced;
   delete out.overflow;

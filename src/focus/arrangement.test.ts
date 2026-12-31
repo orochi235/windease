@@ -466,3 +466,30 @@ it.each(['bottom-left', 'top-right', 'bottom-right'] as const)(
     host.destroy();
   },
 );
+
+it('keeps the shown page’s icon out of desktop stacking after pagination probes', () => {
+  const minimized = { minimized: true, size: { w: 100, h: 100 } };
+  const { store, host } = hosted(
+    pageStrategy(desktopStrategy(gridStrategy)),
+    {
+      mode: 'flowed',
+      inner: { minimize: 'icon', raise: 'click', inner: { maxItems: 1, cols: 1 } },
+    },
+    {
+      a: minimized,
+      b: minimized,
+      oversized: {},
+      c: minimized,
+      d: minimized,
+    },
+  );
+  store.showNode(ROOT);
+  const page = host.layout().channels?.get(id('c'))?.page;
+  expect(page).toBeGreaterThan(0);
+  host.command({ type: 'page', to: page } as never);
+  expect(host.layout().placements.has(id('c'))).toBe(true);
+  expect(host.layout().placements.has(id('d'))).toBe(true);
+  store.raise(id('c'));
+  expect(store.truth.getNode(id('c'))?.membership?.placement.rank).toBeUndefined();
+  host.destroy();
+});

@@ -1,6 +1,6 @@
 import { readRaiseConfig } from '../container-config.js';
 import { isIcon } from '../layout/desktop/place.js';
-import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
+import { desktopMark, desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { carryPoint, inward } from '../layout/frame-fields.js';
 import { pageFrame } from '../layout/page/config.js';
 import {
@@ -164,15 +164,14 @@ export function desktopStacking(
       const row = layoutRow(view, parent.id, inputs, { departing });
       const state = strategyStateFor({ state: drawn }, strategy, row.items, options);
       shades = desktopShades(
-        desktops.map(({ strategy }) => strategy),
-        () => strategy.layout(layoutInput(row, inputs, { state, options, container: viewport })),
+        strategy.layout(layoutInput(row, inputs, { state, options, container: viewport })),
       );
     } catch (error) {
       trace('store', `raise: ${strategy.name}.layout threw in ${parent.id}: ${error}`);
     }
   }
   const shaded = (desktop: DesktopLayer, node: Node) =>
-    shades?.get(desktop.strategy)?.has(node.id) === true;
+    shades?.get(desktopMark(desktop.strategy))?.has(node.id) === true;
   const owner = (node: Node) => {
     const placement = node.membership?.placement;
     if (placement?.icon === true) return undefined;

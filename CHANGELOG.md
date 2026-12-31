@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep desktop icons out of window stacking when a discarded pagination trial shaded them.
+
 - Select flowed tabs using the pointer coordinates their layout wrapper draws.
 
 - Preserve spatial focus cycling around stale branches and project stale positions in the host that initiated navigation.
