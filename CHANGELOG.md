@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Visit nested slot fallback once and measure assigned text without treating fallback as rendered.
+
 - Enable pane wrapper keyboard commands in every visible copy of a pane.
 
 - Keep blocked panes out of the tab ring after an editor blurs inside an open shadow modal.
