@@ -1,4 +1,4 @@
-import { focusLayoutInputs } from '../focus/strategy-visibility.js';
+import { focusLayoutInputs, focusLayoutRegistry } from '../focus/strategy-visibility.js';
 import { readCount } from '../layout/capacity.js';
 import { hasHeldTrack } from '../layout/grid/axis.js';
 import type { GridConfig } from '../layout/grid/config.js';
@@ -12,7 +12,7 @@ import { stripStrategy } from '../layout/strip/index.js';
 import { sizedByHints } from '../layout/strip/row.js';
 import { zoomedOf } from '../layout/zoom.js';
 import { layoutItem } from '../layout-node-adapter.js';
-import type { LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import type { LayoutItem, LayoutStrategy, Size, StrategyRegistry } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import {
   columnsShortfall,
@@ -101,12 +101,13 @@ function resolveSplitLayout(
   node: Node,
   builtIn: LayoutStrategy<void, string>,
   view?: StrictView,
+  retainedRegistry?: StrategyRegistry,
 ) {
   const { host, registry } = strictContext(store, node.membership?.parentId, view);
   const inputs = focusLayoutInputs(
     store,
     node,
-    registry,
+    retainedRegistry ?? registry,
     viewHost(view, node.id),
     undefined,
     true,
@@ -182,6 +183,7 @@ function columnsPlacementShortfall(
   strict: SplitStrict,
   limits: StrictLimits,
   view?: StrictView,
+  registry?: StrategyRegistry,
 ): SplitShortfall | null {
   const { size } = strict;
   const outer = optionsOf(store, outerId);
@@ -197,7 +199,13 @@ function columnsPlacementShortfall(
   const byId = new Map([...retained, ...groups].map((item) => [item.id, item]));
   const outerItems = shown.map((child): LayoutItem => byId.get(child.id)!);
   const outerAxis = actualAxis(outer);
-  const resolved = resolveSplitLayout(store, store.truth.getNode(outerId)!, stripStrategy, view);
+  const resolved = resolveSplitLayout(
+    store,
+    store.truth.getNode(outerId)!,
+    stripStrategy,
+    view,
+    registry,
+  );
   if (resolved.kind === 'none') return undrawn(outerAxis, outerItems.length);
   const custom = resolved.kind === 'registered' ? resolved.layout(size, strict, limits) : undefined;
   if (!custom) assertStripCapacity(id, 'split', outer, outerItems.length, outerAxis);
@@ -218,7 +226,13 @@ function columnsPlacementShortfall(
     const columnId = columnIds[i]!;
     const inner = optionsOf(store, columnId);
     const axis = actualAxis(inner);
-    const resolved = resolveSplitLayout(store, store.truth.getNode(columnId)!, stripStrategy, view);
+    const resolved = resolveSplitLayout(
+      store,
+      store.truth.getNode(columnId)!,
+      stripStrategy,
+      view,
+      registry,
+    );
     if (resolved.kind === 'none') return undrawn(axis, panes.length);
     const column =
       resolved.kind === 'registered' ? resolved.layout(slot, strict, limits) : undefined;
@@ -353,6 +367,7 @@ function assertSplitPanes(
 export interface StrictBefore {
   limits: StrictLimits;
   targetDrawn: boolean | undefined;
+  registry: StrategyRegistry | undefined;
   view: StrictView | undefined;
   /** The row a flatten joins, at the size the caller gave or the renderer's viewport. */
   row: LaidRow | undefined;
@@ -379,6 +394,8 @@ export function strictBefore(
   const arrangement = row && parent && splitArrangement(store, parent, view);
   return {
     limits,
+    registry:
+      mode === 'reconfigure' ? focusLayoutRegistry(store, store.truth.getNode(id)!) : undefined,
     targetDrawn:
       mode === 'wrap'
         ? holderLayout(store, id, strict, view)?.layout.placements.has(id)
@@ -427,7 +444,16 @@ export function assertSplitFits(
       assertSplitPanes(store, id, 'split', columnId, panes.slice(i * rows, (i + 1) * rows), 'y');
     }
     assertCapsAllow(store, id, 'split', capAxis.both, strict, limits, view);
-    short = columnsPlacementShortfall(store, id, outerId, columnIds, strict, limits, view);
+    short = columnsPlacementShortfall(
+      store,
+      id,
+      outerId,
+      columnIds,
+      strict,
+      limits,
+      view,
+      before.registry,
+    );
   } else if (mode === 'flatten') {
     assertCapsAllow(store, id, 'split', capAxis[input.direction], strict, limits, view);
     short = flattenShortfall(store, id, input.direction as 'x' | 'y', input.newIds, strict, before);
@@ -446,6 +472,7 @@ export function assertSplitFits(
       store.truth.getNode(parentId)!,
       grid ? gridStrategy : stripStrategy,
       view,
+      before.registry,
     );
     const layoutAxis = grid ? 'y' : actualAxis(options);
     if (resolved.kind === 'none') {

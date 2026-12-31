@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the headless renderer’s registry when checking a strict root reconfiguration.
+
 - Protect previously fitting sibling floors when strict split geometry uses a measured viewport.
 
 - Apply strip slot budgets through wrappers and copied registrations, and use custom row placement rules for other rows.
