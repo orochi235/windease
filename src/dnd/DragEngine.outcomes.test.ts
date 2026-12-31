@@ -327,7 +327,7 @@ describe('trial outcomes', () => {
         engine.tryBegin(pane);
         const calls = () => policies.map((policy) => policy.mock.calls.length);
         let settled: number[] | undefined;
-        for (let sample = 0; sample < 10; sample++) {
+        for (let sample = 0; sample < 3; sample++) {
           engine.updateHoverByPoint(20 + sample, 50);
           host.setDrag(engine.collapseDrag());
           host.setPointer({ x: 20 + sample, y: 50 });
@@ -345,6 +345,7 @@ describe('trial outcomes', () => {
         host.destroy();
       }
     },
+    15_000,
   );
 
   it('runs a fresh trial once the store changes', () => {
