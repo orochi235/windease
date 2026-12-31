@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep fixed and absolute pane coordinates aligned with their CSS containing block and scroll ancestry.
+
 - Refresh pane geometry and tab stops after stylesheet edits, sibling DOM changes, and CSS transition and animation events.
 
 - Keep focus eligible in the topmost modal when its controls lose focus.

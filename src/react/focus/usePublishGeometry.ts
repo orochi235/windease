@@ -111,6 +111,8 @@ type VisibleSlot = {
   x: number;
   y: number;
   basis?: NonNullable<ReturnType<typeof placementScroll>['basis']>;
+  outside?: ReturnType<typeof placementScroll>['outside'];
+  layoutScrollEscaped?: boolean;
   transform?: NonNullable<ReturnType<typeof placementScroll>['transform']>;
   sticky?: { direction: StickyDirection; box: ScreenRect };
 };
@@ -141,7 +143,7 @@ function scrolledSlots(
           offsets.set(id, drawing === 'boxless' ? { boxless: true } : { hidden: true });
         return true;
       }
-      const { x, y, basis, sticky, transform } = placementScroll(
+      const { x, y, basis, outside, layoutScrollEscaped, sticky, transform } = placementScroll(
         el,
         shell,
         layoutScroller,
@@ -152,6 +154,8 @@ function scrolledSlots(
         x,
         y,
         ...(basis ? { basis } : {}),
+        ...(outside ? { outside } : {}),
+        ...(layoutScrollEscaped ? { layoutScrollEscaped } : {}),
         ...(transform ? { transform } : {}),
         ...(sticky && box && (box.w > 0 || box.h > 0)
           ? { sticky: { direction: sticky, box } }
@@ -296,7 +300,9 @@ export function usePublishGeometry(
         placedChildren.set(id, placement);
   }
   const drawn =
-    publishes && registry ? drawnFrame(store.published, nodeId, layout.unplaced, strategies ?? undefined) : undefined;
+    publishes && registry
+      ? drawnFrame(store.published, nodeId, layout.unplaced, strategies ?? undefined)
+      : undefined;
   useLayoutEffect(() => {
     if (!publishes || !registry) return;
     publish.current = () => {
@@ -432,23 +438,40 @@ export function usePublishGeometry(
         for (const [key, { placed, slot }] of shown) {
           if (!owns && !owner.supplies(key)) continue;
           const r = stuckRect(placed, layout.sticky?.get(key as NodeId), visible);
-          const at = { ...r, x: r.x + shiftX, y: r.y + shiftY };
+          const escaped = slot?.layoutScrollEscaped;
+          const at = {
+            ...r,
+            x: r.x + (escaped ? scrolled.x : shiftX),
+            y: r.y + (escaped ? scrolled.y : shiftY),
+          };
           const basis = slot?.basis;
+          const slotPage = slot?.outside
+            ? { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 }
+            : page;
           const projected = basis
             ? basis.frame.toScreen(
-                {
-                  ...r,
-                  x: basis.layoutScrollMeasured ? r.x : at.x - scrolled.x,
-                  y: basis.layoutScrollMeasured ? r.y : at.y - scrolled.y,
-                },
+                slot?.outside || basis.layoutScrollMeasured
+                  ? r
+                  : { ...r, x: at.x - scrolled.x, y: at.y - scrolled.y },
                 slot?.transform,
               )
-            : frame
-              ? frame.toScreen(at, slot?.transform)
-              : onScreen({
-                  ...transformedPlacementBounds(UNMEASURED.matrix, at, slot?.transform),
-                  z: at.z,
-                });
+            : slot?.outside
+              ? onScreen({
+                  ...transformedPlacementBounds(
+                    UNMEASURED.matrix,
+                    slot.outside === 'page'
+                      ? { ...r, x: r.x - slotPage.scrollX, y: r.y - slotPage.scrollY }
+                      : r,
+                    slot.transform,
+                  ),
+                  z: r.z,
+                })
+              : frame
+                ? frame.toScreen(at, slot?.transform)
+                : onScreen({
+                    ...transformedPlacementBounds(UNMEASURED.matrix, at, slot?.transform),
+                    z: at.z,
+                  });
           let x = projected.x - (slot?.x ?? 0);
           let y = projected.y - (slot?.y ?? 0);
           if (slot?.sticky) {
@@ -463,7 +486,7 @@ export function usePublishGeometry(
             y += correction.y;
           }
           const next: PagePane = {
-            ...toPage(onScreen({ ...projected, x, y }), page),
+            ...toPage(onScreen({ ...projected, x, y }), slotPage),
             ...(placed.collapsed ? { collapsed: true } : {}),
           };
           const previous = childrenWritten.current.get(key);

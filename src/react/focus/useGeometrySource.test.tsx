@@ -460,3 +460,35 @@ describe('useGeometrySource', () => {
     expect(geometry.isCollapsed?.(pane)).toBe(false);
   });
 });
+
+it.each([false, true])('projects positioning outside the inner scroller (fixed: %s)', (fixed) => {
+  const fixture = flowRegistry(makeStore());
+  const pane = asNodeId('a');
+  function Placed() {
+    const shell = useRef<HTMLDivElement>(null);
+    const scroller = useRef<HTMLDivElement>(null);
+    usePublishGeometry(
+      asNodeId('z'),
+      shell,
+      {
+        placements: new Map([[pane, { x: 20, y: 10, z: 0, w: 80, h: 40 }]]),
+        visible: { x: 0, y: 40, w: 100, h: 100 },
+      },
+      scroller,
+    );
+    return (
+      <div ref={shell} data-testid="position-shell" style={{ position: 'relative' }}>
+        <div ref={scroller} data-testid="position-scroller" style={{ overflow: 'auto' }}>
+          <div data-node={pane} style={{ position: fixed ? 'fixed' : 'absolute' }} />
+        </div>
+      </div>
+    );
+  }
+  const view = render(fixture.tree(<Placed />));
+  view.getByTestId('position-shell').getBoundingClientRect = () => new DOMRect(100, 50, 100, 100);
+  view.getByTestId('position-scroller').scrollTop = 40;
+  fixture.registry.refreshFlowGeometry();
+  expect(fixture.registry.rects.get(pane)).toMatchObject(
+    fixed ? { x: 20, y: 10 } : { x: 120, y: 60 },
+  );
+});
