@@ -30,7 +30,7 @@ section below.
 
 - Measure the assigned contents of a boxless shadow slot used as a drop target.
 
-- Resolve percentage-dependent CSS math in resized transforms and transform origins.
+- Resolve percentage-dependent CSS math in resized transforms and transform origins, including stepped inline transforms when Typed OM cannot represent them.
 
 - Honor the pane’s own visibility and clip path in pointer hits, and allow top-layer panes to escape ancestor clips.
 

@@ -791,13 +791,20 @@ function resizedStyle(
   h: number,
 ): { transform: string; origin: string } {
   const html = el as HTMLElement;
-  const map = styleMapOf(el);
   const current = { transform: css.transform, origin: css.transformOrigin };
-  if (map) {
-    return {
-      transform: map.get('transform')?.toString() || current.transform,
-      origin: map.get('transform-origin')?.toString() || current.origin,
-    };
+  // Some Typed OM implementations cannot represent stepped math in a transform.
+  const stepped = /\b(?:round|mod|rem)\(/i;
+  if (
+    !stepped.test(html.style?.transform ?? '') &&
+    !stepped.test(html.style?.transformOrigin ?? '')
+  ) {
+    const map = styleMapOf(el);
+    const transform = map?.get('transform')?.toString();
+    if (map && (transform || current.transform === 'none' || !current.transform))
+      return {
+        transform: transform || current.transform,
+        origin: map.get('transform-origin')?.toString() || current.origin,
+      };
   }
   const view = el.ownerDocument.defaultView;
   if (
