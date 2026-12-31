@@ -9,6 +9,7 @@ import {
   stripStrategy,
   type View,
 } from '../index.js';
+import { drawnMargin } from '../test-utils/drawn-margin.js';
 import { Container } from './Container.js';
 import { ScrollExtent } from './measure.js';
 import { Provider } from './Provider.js';
@@ -78,7 +79,7 @@ it.each(['a window resize', 'a stylesheet edit'])(
     };
     try {
       const { result } = renderHook(
-        () => useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }).css,
+        () => useOverflowExtent(layout, ref, undefined, { marginInlineStart: 12 }).origin,
       );
       expect(result.current?.marginLeft).toBeUndefined();
       direction = 'rtl';
@@ -482,8 +483,8 @@ describe('scroll extent past the left and top edges', () => {
   it('puts a margin before the box for content at negative coordinates', () => {
     const { getByTestId } = mount(desktopAt(-100, -30));
     const el = box(getByTestId('scroller'));
-    expect(el.style.marginLeft).toBe('100px');
-    expect(el.style.marginTop).toBe('30px');
+    expect(drawnMargin(el, 'left')).toBe('100px');
+    expect(drawnMargin(el, 'top')).toBe('30px');
   });
 
   describe('with no scroller attached', () => {
@@ -546,7 +547,7 @@ describe('scroll extent past the left and top edges', () => {
   it('reads an undefined style entry as one left out', () => {
     const { getByTestId } = mount(desktopAt(-100, 0), undefined, { marginLeft: undefined });
     const scroller = getByTestId('scroller');
-    expect([box(scroller).style.marginLeft, scroller.scrollLeft]).toEqual(['100px', 100]);
+    expect([drawnMargin(box(scroller), 'left'), scroller.scrollLeft]).toEqual(['100px', 100]);
   });
 
   it('leaves a margin its class declares in place, and takes the side back when the class goes', async () => {
@@ -557,14 +558,14 @@ describe('scroll extent past the left and top edges', () => {
       const { getByTestId } = mount(store);
       const scroller = getByTestId('scroller');
       const el = box(scroller);
-      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['100px', 100]);
+      expect([drawnMargin(el, 'left'), scroller.scrollLeft]).toEqual(['100px', 100]);
       await act(async () => el.classList.add('inset'));
-      expect([el.style.marginLeft, el.style.marginTop]).toEqual(['', '30px']);
+      expect([drawnMargin(el, 'left'), drawnMargin(el, 'top')]).toEqual(['24px', '30px']);
       expect(scroller.scrollLeft).toBe(0);
       act(() => store.patchPlacement(W, { x: -160 }));
-      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['', 0]);
+      expect([drawnMargin(el, 'left'), scroller.scrollLeft]).toEqual(['24px', 0]);
       await act(async () => el.classList.remove('inset'));
-      expect([el.style.marginLeft, scroller.scrollLeft]).toEqual(['160px', 160]);
+      expect([drawnMargin(el, 'left'), scroller.scrollLeft]).toEqual(['160px', 160]);
     } finally {
       sheet.remove();
     }
@@ -574,8 +575,8 @@ describe('scroll extent past the left and top edges', () => {
     const { getByTestId } = mount(desktopAt(-100, -30), { x: 0, y: 0, scale: 2 });
     const scroller = getByTestId('scroller');
     const el = box(scroller);
-    expect(el.style.marginLeft).toBe('200px');
-    expect(el.style.marginTop).toBe('60px');
+    expect(drawnMargin(el, 'left')).toBe('200px');
+    expect(drawnMargin(el, 'top')).toBe('60px');
     expect(scroller.scrollLeft).toBe(200);
     expect(scroller.scrollTop).toBe(60);
   });
@@ -642,7 +643,7 @@ describe('overflow origin against a scroller that clamps', () => {
     const extent = () => {
       const b = box();
       if (!b) return CLIENT_W;
-      const w = (Number.parseFloat(b.style.marginLeft) || 0) + Number.parseFloat(b.style.width);
+      const w = (Number.parseFloat(drawnMargin(b, 'left')) || 0) + Number.parseFloat(b.style.width);
       return Math.max(CLIENT_W, w);
     };
     const maxLeft = () => extent() - CLIENT_W;
@@ -708,7 +709,7 @@ describe('overflow origin against a scroller that clamps', () => {
     scroller.scrollLeft = 150;
     scroller.dispatchEvent(new Event('scroll'));
     const origin = () =>
-      (Number.parseFloat(box(scroller).style.marginLeft) || 0) - scroller.scrollLeft;
+      (Number.parseFloat(drawnMargin(box(scroller), 'left')) || 0) - scroller.scrollLeft;
     expect(origin()).toBe(-50);
 
     // The margin goes and the range drops to 50, so the browser has clamped
