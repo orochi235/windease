@@ -119,3 +119,11 @@ it('doubts an exclusion when a nested size floor changes', () => {
   store.setHints(id('inner'), { minSize: { w: 40, h: 40 } });
   expect(describesChild(frame, store.truth, id('late'))).toBe(false);
 });
+
+it('doubts drawn coordinates when a surviving sibling crosses the pane', () => {
+  const { store, frame, describes } = tree();
+  store.setChildOrder(ROOT, [id('b'), id('a'), id('late')]);
+  expect(['a', 'b', 'late'].map(describes)).toEqual([false, false, false]);
+  const next = drawnFrame(store.truth, ROOT, [id('late')])!;
+  expect(sameChildFrame(frame, next, id('b'))).toBe(false);
+});

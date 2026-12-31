@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh directional navigation when surviving siblings trade places.
+
 - Reconsider excluded panes when a nested pane’s size limits change.
 
 - Recover focus and pane geometry when a boxless layout with shadow content is attached in a new shadow tree.

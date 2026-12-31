@@ -1,4 +1,5 @@
 import { isEmptyContainer } from '../../collapse.js';
+import { raiseModeFor } from '../../focus/arrangement.js';
 import type { Node, NodeId, Size, StrategyRegistry } from '../../index.js';
 import { limitHints } from '../../layout-node-adapter.js';
 import type { StoreView } from '../../store/view.js';
@@ -106,10 +107,45 @@ export function drawnFrame(
   };
 }
 
+const orderChanges = new WeakMap<
+  readonly NodeId[],
+  WeakMap<readonly NodeId[], ReadonlySet<NodeId>>
+>();
+
+/** Find inversions among surviving siblings once for each pair of orders. */
+function sameRelativeOrder(before: readonly NodeId[], after: readonly NodeId[], id: NodeId) {
+  if (before === after) return true;
+  let comparisons = orderChanges.get(before);
+  if (!comparisons) orderChanges.set(before, (comparisons = new WeakMap()));
+  let changed = comparisons.get(after);
+  if (!changed) {
+    const moved = new Set<NodeId>();
+    const positions = new Map(before.map((child, index) => [child, index]));
+    let highest = -1;
+    for (const child of after) {
+      const position = positions.get(child);
+      if (position === undefined) continue;
+      if (position < highest) moved.add(child);
+      else highest = position;
+    }
+    let lowest = before.length;
+    for (let i = after.length - 1; i >= 0; i--) {
+      const child = after[i]!;
+      const position = positions.get(child);
+      if (position === undefined) continue;
+      if (position > lowest) moved.add(child);
+      else lowest = position;
+    }
+    comparisons.set(after, (changed = moved));
+  }
+  return !changed.has(id);
+}
+
 /**
  * Whether what `frame` drew of this child still answers for `view`. A sibling
  * coming, going, or changing leaves the boxes of drawn panes usable, but can
  * make room for one the frame left out, or one `excluded` from its rects.
+ * A surviving sibling crossing a pane can change its slot in layout order.
  */
 export function describesChild(
   frame: DrawnFrame,
@@ -130,7 +166,9 @@ export function describesChild(
     parent.hints?.render === frame.render &&
     (excluded || frame.unplaced.has(id)
       ? childOrder === frame.order && childOrder.every(same)
-      : same(id))
+      : same(id) &&
+        (sameRelativeOrder(frame.order, childOrder, id) ||
+          raiseModeFor(view, parent, frame.strategies, view.getNode(id)) !== undefined))
   );
 }
 
@@ -153,6 +191,8 @@ export function sameChildFrame(
     a.render === b.render &&
     unplaced === b.unplaced.has(id) &&
     same(id) &&
-    ((!excluded && !unplaced) || (a.order === b.order && a.order.every(same)))
+    (excluded || unplaced
+      ? a.order === b.order && a.order.every(same)
+      : sameRelativeOrder(a.order, b.order, id))
   );
 }
