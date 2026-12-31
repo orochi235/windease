@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Scroll a pane into view when F6 successfully leaves an editor after probing focus.
+
 - Refresh pane coordinates after order changes even when raising is configured.
 
 - Visit nested slot fallback once and measure assigned text without treating fallback as rendered.

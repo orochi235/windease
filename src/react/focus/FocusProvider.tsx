@@ -738,6 +738,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       }
       const active = activeElementFor(el);
       if (active !== targetWrapper && !delegatesFocusTo(targetWrapper, active)) return;
+      targetWrapper.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
     e.preventDefault();
     // Selecting the selected pane notifies nobody, so the caret moves here.
