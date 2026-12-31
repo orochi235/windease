@@ -200,11 +200,21 @@ function isRootSize(value: unknown): value is NonNullable<NodeHints['size']> {
  * @group Layout
  */
 export function captureSeam(store: Store, affordance: Affordance): SeamCapture {
+  const first = affordance.affects?.[0] ?? affordance.childId;
+  const parentId = first ? store.truth.getNode(first as NodeId)?.membership?.parentId : undefined;
+  return captureSeamInParent(store, affordance, parentId);
+}
+
+/** @internal Capture a gesture's row even when the first affected pane has left it. */
+export function captureSeamInParent(
+  store: Store,
+  affordance: Affordance,
+  parentId: NodeId | undefined,
+): SeamCapture {
   const out = new Map<NodeId, Partial<Record<(typeof SIZE_KEYS)[number], unknown>>>();
   const nodes = new Map<NodeId, Node>();
   capturedNodes.set(out, nodes);
   const first = affordance.affects?.[0] ?? affordance.childId;
-  const parentId = first ? store.truth.getNode(first as NodeId)?.membership?.parentId : undefined;
   if (!parentId) {
     const siblings = (affordance as { [SEAM_SIBLINGS]?: ReadonlySet<NodeId> })[SEAM_SIBLINGS];
     const affected = affordance.affects?.length ? affordance.affects : first ? [first] : [];

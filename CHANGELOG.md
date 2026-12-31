@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Report surviving pane sizes when the first pane of a resize is removed.
+
 - Keep hit-testing the original overlay panes while a drop preview moves them out of view.
 
 - Keep declared panes in the enclosing preset’s layout and drop boundary when a Container wraps the same node.

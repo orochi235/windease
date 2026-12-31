@@ -28,6 +28,7 @@ import {
   type Affordance,
   accessibleName,
   captureSeam,
+  captureSeamInParent,
   commitBury,
   destroyBlockedBy,
   type LayoutEvent,
@@ -146,7 +147,7 @@ function emitResize(
   only?: NodeId,
 ): void {
   const resized = log[dragResized];
-  const current = captureSeam(store, affordance);
+  const current = captureSeamInParent(store, affordance, parentId);
   // A pane registered again under the same id is not the one the gesture wrote.
   const here = (id: NodeId) => {
     const node = store.truth.getNode(id);
@@ -356,7 +357,10 @@ export function AffordanceHandle({
       releaseDragHandoffs(report.store, report.log);
       return;
     }
-    const later = { ...report, baseline: captureSeam(report.store, report.affordance) };
+    const later = {
+      ...report,
+      baseline: captureSeamInParent(report.store, report.affordance, report.parentId),
+    };
     if (
       watchDragAnswers(report.store, report.log, (id, answered, done) => {
         // An owner can answer synchronously inside a completion listener.
