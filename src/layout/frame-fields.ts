@@ -16,8 +16,8 @@ import {
   type DesktopResizeAffordance,
   type ResizeAxis,
 } from './desktop/resize.js';
-import { DESKTOP_SHADES, type DesktopShades } from './desktop/shades.js';
 import { desktopResizeEdge } from './desktop/resize-edge.js';
+import { DESKTOP_SHADES, type DesktopShades } from './desktop/shades.js';
 import { GRID_SEAM_BANDS, GRID_SEAM_NEIGHBORS, type GridSeam } from './grid/seams.js';
 import { copyStickyTracks } from './sticky-track.js';
 import { REVEAL_ANCHOR, type RevealAffordance } from './strip/handles.js';

@@ -26,9 +26,9 @@ import {
   isOwnAffordance,
 } from './config.js';
 import { mirrorFrame } from './mirror.js';
-import { DESKTOP_SHADES, type DesktopShades } from './shades.js';
 import { isIcon, layers, placeWindows } from './place.js';
 import { type Edge, resizeAffordances, resizeEdges } from './resize.js';
+import { DESKTOP_SHADES, type DesktopShades } from './shades.js';
 
 const DRAG_KIND = { xy: 'drag-xy', x: 'drag-x', y: 'drag-y' } as const;
 

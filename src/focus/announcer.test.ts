@@ -2460,3 +2460,68 @@ it.each(['unmeasured filter', 'initial state'] as const)(
     host.destroy();
   },
 );
+
+it.each(['flow', 'placed'] as const)(
+  'compares a focused round trip across a transaction that switches to %s',
+  async (render) => {
+    const store = row('source', ['editor', 'notes', 'preview']);
+    row('target', [], store);
+    const source = id('source');
+    const editor = id('editor');
+    store.updateContainerConfig(source, { fill: true, maxItems: 2 });
+    store.setHints(source, { render: render === 'flow' ? 'placed' : 'flow' });
+    store.setMeta(editor, { title: 'Editor' });
+    store.setMeta(source, { title: 'Source' });
+    runStrategyForContainer(store, source, { w: 400, h: 100 }, stripStrategy, undefined);
+    store.focusNode(editor);
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, { rectOf: () => BOX });
+    store.transact(() => {
+      store.reorderInParent(id('preview'), 1);
+      store.moveNode(editor, id('target'));
+      store.moveNode(editor, source, 0);
+      store.setHints(source, { render });
+    });
+    await Promise.resolve();
+    expect(adapter.spoken).toEqual([
+      `Editor moved to Source, position 1 of ${render === 'flow' ? 3 : 2}`,
+    ]);
+  },
+);
+
+it('ignores a renderer frame captured by a rolled-back arrangement change', () => {
+  const store = row('source', ['editor', 'notes', 'preview']);
+  const source = id('source');
+  const editor = id('editor');
+  const draw = (filter?: (node: { id: NodeId }) => boolean) =>
+    runStrategyForContainer(
+      store,
+      source,
+      { w: 400, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      filter,
+    );
+  store.updateContainerConfig(source, { fill: true });
+  store.setMeta(editor, { title: 'Editor' });
+  draw();
+  store.focusNode(editor);
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, { rectOf: () => BOX });
+  store.transact(() => {
+    expect(() =>
+      store.transact(() => {
+        store.setHints(source, { render: 'flow' });
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    draw((node) => node.id !== id('notes'));
+    store.updateContainerConfig(source, { gap: 5 });
+    store.reorderInParent(editor, 1);
+  });
+  expect(adapter.spoken).toEqual([]);
+});

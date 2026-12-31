@@ -1,6 +1,6 @@
 import { resolveCollapse } from '../collapse.js';
 import type { Node, NodeId } from '../node.js';
-import { childrenShowing, measuredCollapsed, geometryRefusal, rootShowing } from '../showing.js';
+import { childrenShowing, geometryRefusal, measuredCollapsed, rootShowing } from '../showing.js';
 import type { Store } from '../store/index.js';
 import { ProjectedView } from '../store/view.js';
 import {

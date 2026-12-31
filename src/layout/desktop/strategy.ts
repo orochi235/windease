@@ -10,8 +10,8 @@ import {
   withControlConflicts,
 } from '../desktop-controls.js';
 import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../floating.js';
-import { carryPoint, inward } from '../frame-fields.js';
 import { forwardInner, innerHidden } from '../forward.js';
+import { carryPoint, inward } from '../frame-fields.js';
 import {
   compositeSpec,
   innerConfig,

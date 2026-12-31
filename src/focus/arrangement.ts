@@ -2,7 +2,6 @@ import { readRaiseConfig } from '../container-config.js';
 import { isIcon } from '../layout/desktop/place.js';
 import { desktopMark, desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
 import { carryPoint, inward } from '../layout/frame-fields.js';
-import { pageFrame } from '../layout/page/config.js';
 import {
   type CrossSizeAxis,
   combineCrossSizeAxes,
@@ -10,6 +9,7 @@ import {
   innerConfigPatch,
   wrappedStrategy,
 } from '../layout/inner-config.js';
+import { pageFrame } from '../layout/page/config.js';
 import { paginate } from '../layout/page/paginate.js';
 import { initialPageState } from '../layout/page/state.js';
 import {
