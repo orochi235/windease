@@ -644,3 +644,33 @@ it('rolls back a float when a departure hook disables the destination strategy',
   expect(parentOf(store, 'a')).toBe('src');
   expect(store.truth.getNode(id('dst'))?.hints?.render).toBeUndefined();
 });
+
+it('does not pass departure geometry from a replaced strategy to its successor', () => {
+  const store = new Store();
+  box(store, 'src');
+  box(store, 'dst');
+  pane(store, 'a', 'src');
+  pane(store, 'b', 'src');
+  store.setContainerState(id('src'), {});
+  const depart = vi.fn((_id, state: unknown) => state);
+  const first: AnyStrategy = {
+    ...(stripStrategy as AnyStrategy),
+    depart(_id, state) {
+      store.setStrategy(id('src'), 'next');
+      store.setContainerState(id('src'), {});
+      return state;
+    },
+  };
+  new ContainerHost(
+    store,
+    id('src'),
+    new Map([
+      ['strip', first],
+      ['next', { ...(stripStrategy as AnyStrategy), depart }],
+    ]),
+  ).setViewport({ w: 400, h: 300 });
+
+  store.moveNodes([id('a'), id('b')], id('dst'));
+
+  expect(depart).toHaveBeenCalledWith('b', {}, undefined);
+});

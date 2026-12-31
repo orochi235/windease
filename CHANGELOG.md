@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Scope departure geometry to the strategy installation that captured it.
+
 - Keep replacement strategy state intact when an earlier seam drag is canceled.
 
 - Roll back pending floats when their destination changes to flow rendering.

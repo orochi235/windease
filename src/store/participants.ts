@@ -2,6 +2,7 @@ import type { DepartureLayout, LayoutStrategy } from '../layout-types.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { isSameRecord, type RecordRef, type StoreCore } from './core.js';
+import { captureContainerStrategy } from './installation.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
 import { recordTrialInput } from './trial.js';
@@ -109,7 +110,12 @@ export function departStrategies(store: Store, parentId: NodeId): AnyStrategy[] 
   return hosts ? Array.from(answering(hosts, 'depart'), ({ strategy }) => strategy) : [];
 }
 
-function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participant) => void): void {
+function ask(
+  c: StoreCore,
+  parentId: NodeId,
+  hook: Hook,
+  call: (host: Participant, strategy: AnyStrategy) => void,
+): void {
   const hosts = hostsOf(c, parentId);
   const revision = hosts && revisions.get(hosts);
   recordTrialInput(c.store, () => {
@@ -117,9 +123,9 @@ function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participan
     return (current && revisions.get(current)) === revision;
   });
   if (!hosts) return;
-  for (const { host } of answering(hosts, hook)) {
+  for (const { host, strategy } of answering(hosts, hook)) {
     try {
-      mutate(c, () => call(host));
+      mutate(c, () => call(host, strategy));
       return;
     } catch (error) {
       report(error);
@@ -128,21 +134,26 @@ function ask(c: StoreCore, parentId: NodeId, hook: Hook, call: (host: Participan
 }
 
 /** What each host of a container was laid out with, read before a child leaves it. */
-type DepartureLayouts = ReadonlyMap<Participant, DepartureLayout>;
+interface DepartureLayouts {
+  readonly isCurrent: () => boolean;
+  readonly contexts: ReadonlyMap<Participant, { strategy: AnyStrategy; layout: DepartureLayout }>;
+}
 
 export function captureDeparture(c: StoreCore, parentId: NodeId): DepartureLayouts | undefined {
   const hosts = hostsOf(c, parentId);
   if (!hosts) return;
-  const before = new Map<Participant, DepartureLayout>();
+  const isCurrent = captureContainerStrategy(c.store, parentId);
+  const contexts = new Map<Participant, { strategy: AnyStrategy; layout: DepartureLayout }>();
   for (const host of hosts) {
     try {
-      const context = host.answers('depart') && host.captureDeparture?.();
-      if (context) before.set(host, context);
+      const strategy = host.answers('depart');
+      const layout = strategy && host.captureDeparture?.();
+      if (strategy && layout) contexts.set(host, { strategy, layout });
     } catch (error) {
       report(error);
     }
   }
-  return before;
+  return { isCurrent, contexts };
 }
 
 export function departFrom(
@@ -151,8 +162,11 @@ export function departFrom(
   id: NodeId,
   before?: DepartureLayouts,
 ): void {
-  if (parentId !== undefined)
-    ask(c, parentId, 'depart', (host) => host.depart(id, before?.get(host)));
+  if (parentId === undefined) return;
+  ask(c, parentId, 'depart', (host, strategy) => {
+    const context = before?.isCurrent() ? before.contexts.get(host) : undefined;
+    host.depart(id, context?.strategy === strategy ? context.layout : undefined);
+  });
 }
 
 /** Children a batch has taken from a container whose host has yet to hear of each. A batch
