@@ -1,10 +1,18 @@
-import { splitDropWrap } from '../../dnd/structuralDrop.js';
+import type { WrapConfig } from '../../container-config.js';
+import { WRAPPED_INSERT_EDGE } from '../../dnd/dropIntent.js';
+import { insertDropWrap, splitDropWrap } from '../../dnd/structuralDrop.js';
 import type { LayoutCell, LayoutStrategy } from '../../layout-types.js';
 import { asNodeId, type NodeId } from '../../node.js';
 import type { Store } from '../../store/index.js';
 import type { DragFloatInput } from '../../tear/types.js';
 import { trace } from '../../trace.js';
-import { dockingFromFor, orderIndexFor, tearStrategyFor, wraps } from '../tree.js';
+import {
+  dockingFromFor,
+  orderIndexFor,
+  splitDockingFrom,
+  tearStrategyFor,
+  wraps,
+} from '../tree.js';
 import type { DropCandidate, DropWorld } from '../types.js';
 import { tearInputAt } from './tear.js';
 
@@ -45,6 +53,8 @@ export type DropPlan =
       readonly clearCell: boolean;
       /** Dock into a tear-enabled stack, releasing the source's float record. */
       readonly dock?: Strategy;
+      /** A main-axis edge can create a container for the incoming pane. */
+      readonly wrap?: { id: NodeId; config: WrapConfig };
       /** Select the pane in the stack it lands in, whatever the stack's `show` says. */
       readonly select?: boolean | undefined;
     }
@@ -169,6 +179,25 @@ export function planDrop(
   const controlled = Boolean(
     world.orderControls.get(targetId) || (source !== undefined && world.orderControls.get(source)),
   );
+  if (intent?.kind === 'insert' && intent[WRAPPED_INSERT_EDGE] && source !== targetId) {
+    const config = insertDropWrap(
+      store.truth.getNode(targetId)?.container?.config,
+      store.truth.getNode(draggingId)?.container?.strategyId,
+    );
+    if (config) {
+      if (controlled) return undefined;
+      const dock = splitDockingFrom(world, draggingId, targetId);
+      return {
+        kind: 'insert',
+        draggingId,
+        targetId,
+        index,
+        clearCell: true,
+        wrap: { id: nameFor('stack'), config },
+        ...(dock ? { dock } : {}),
+      };
+    }
+  }
   return insertPlan(world, draggingId, targetId, index, controlled, { clearCell: true });
 }
 

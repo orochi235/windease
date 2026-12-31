@@ -1193,6 +1193,28 @@ it.each([
     ...sample,
   })),
   {
+    name: 'start- and end-aligned cards on the same flex line',
+    css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
+    boxes: [
+      [0, 0, 150, 20],
+      [150, 80, 150, 20],
+      [0, 100, 150, 100],
+    ],
+    point: [290, 10],
+    index: 2,
+  },
+  {
+    name: 'start- and end-aligned cards on a reverse flex line',
+    css: { display: 'flex', flexWrap: 'wrap-reverse', flexDirection: 'row' },
+    boxes: [
+      [0, 180, 150, 20],
+      [150, 100, 150, 20],
+      [0, 0, 150, 100],
+    ],
+    point: [290, 190],
+    index: 2,
+  },
+  {
     name: 'the second flex line after its translate overlaps the first',
     css: { display: 'flex', flexWrap: 'wrap' },
     boxes: [
@@ -2230,6 +2252,74 @@ it.each([30, 100, 150])('finds both ends of a placed strip turned %s degrees', a
     expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
   }
 });
+
+it.each([30, 100, 150].flatMap((angle) => ['flex', 'grid'].map((layout) => ({ angle, layout }))))(
+  'uses the local midpoint of a $layout pane turned $angle degrees',
+  async ({ angle, layout }) => {
+    const store = storeWithNodes();
+    const placed = layout === 'grid';
+    if (placed) store.setStrategy(Z, 'grid');
+    const size = { w: 100, h: 200 };
+    const base: ContainerLayout = {
+      placements: new Map([
+        [HEADER, { x: 0, y: 0, z: 0, w: 100, h: 100 }],
+        [BODY, { x: 0, y: 100, z: 0, w: 100, h: 100 }],
+      ]),
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: size,
+      visible: { ...size, x: 0, y: 0 },
+      view: IDENTITY_VIEW,
+    };
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            {...(placed
+              ? { strategyId: 'grid', readBaseLayout: () => base, stickyAxis: false as const }
+              : { flow: 'inferred' as const })}
+            useBuiltin
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      rotate: `${angle}deg`,
+      display: 'flex',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    });
+    const radians = (angle * Math.PI) / 180;
+    const extent = 100 * (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
+    bounds(target, 0, extent, 2 * extent);
+    bounds(getByTestId('inner'), 0, extent, 2 * extent);
+    Object.defineProperties(target, { offsetWidth: { value: 100 }, offsetHeight: { value: 200 } });
+    const frame = elementFrame(target);
+    for (const [name, y] of [
+      ['header', 0],
+      ['body', 100],
+    ] as const) {
+      const pane = getByTestId(name);
+      Object.assign(pane.style, { width: '100px', height: '100px' });
+      const box = frame.toScreen({ x: 0, y, z: 0, w: 100, h: 100 });
+      pane.getBoundingClientRect = () => new DOMRect(box.x, box.y, box.w, box.h);
+    }
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    const at = frame.toScreen({ x: 55, y: 90, z: 0, w: 0, h: 0 });
+    await sample(controller, at.x, at.y);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);
 
 it.each(['strip', 'desktop'])(
   'reports the screen direction of a quarter-turned %s',
@@ -3521,3 +3611,143 @@ it('uses placed paint order only while overlapping panes match their base rects'
     else Reflect.deleteProperty(document, 'elementsFromPoint');
   }
 });
+
+it.each([
+  { config: { cols: 1 }, point: [290, 101], index: 1 },
+  { config: { cols: 1 }, point: [10, 190], index: 2 },
+  { config: { maxCols: 1 }, point: [290, 101], index: 1 },
+  { config: { flow: 'column', rows: 2, gap: 8, justify: 'between' }, point: [110, 115], index: 1 },
+  { config: { flow: 'column', rows: 2, gap: 0, justify: 'between' }, point: [110, 110], index: 1 },
+])(
+  'uses the resolved placed grid flow with $config at $point',
+  async ({ config, point, index }) => {
+    const store = storeWithNodes();
+    store.setStrategy(Z, 'grid');
+    store.updateContainerConfig(Z, config);
+    store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+    store.showNode(THIRD);
+    const size = { w: 300, h: 300 };
+    const columnFlow = config.flow === 'column';
+    const result = gridStrategy.layout({
+      items: [HEADER, BODY, THIRD].map((id) => ({ id })),
+      options: columnFlow ? { ...config, cell: { w: 100, h: 100 } } : config,
+      state: undefined,
+      container: size,
+    });
+    const base: ContainerLayout = {
+      placements: result.placements as ContainerLayout['placements'],
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: size,
+      visible: { ...size, x: 0, y: 0 },
+      view: IDENTITY_VIEW,
+    };
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            strategyId="grid"
+            readBaseLayout={() => base}
+            stickyAxis={false}
+            useBuiltin
+            measureThird
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    for (const id of ['target', 'inner']) bounds(getByTestId(id), 0, size.w, size.h);
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, point[0]!, point[1]!);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+  },
+);
+
+it.each(['CSS', 'placed'])(
+  'keeps a spanning %s pane on its starting row in a gutter',
+  async (layout) => {
+    const store = storeWithNodes();
+    const placed = layout === 'placed';
+    const config = { cols: 3, rows: 3, gap: 20, cell: { w: 100, h: 100 } };
+    if (placed) {
+      store.setStrategy(Z, 'grid');
+      store.updateContainerConfig(Z, config);
+    }
+    for (const id of [THIRD, FOURTH]) {
+      store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+      store.showNode(id);
+    }
+    const size = { w: 340, h: 340 };
+    const cells = [
+      [HEADER, 0, 0, 1],
+      [BODY, 1, 1, 2],
+      [THIRD, 2, 1, 1],
+      [FOURTH, 0, 2, 1],
+    ] as const;
+    const result = gridStrategy.layout({
+      items: cells.map(([id, col, row, rows]) => ({
+        id,
+        placement: { cell: { col, row }, span: { cols: 1, rows } },
+      })),
+      options: config,
+      state: undefined,
+      container: size,
+    });
+    const base: ContainerLayout = {
+      placements: result.placements as ContainerLayout['placements'],
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: size,
+      visible: { ...size, x: 0, y: 0 },
+      view: IDENTITY_VIEW,
+    };
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            {...(placed
+              ? { strategyId: 'grid', readBaseLayout: () => base }
+              : { flow: 'inferred' as const })}
+            stickyAxis={false}
+            useBuiltin
+            measureThird
+            measureFourth
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    Object.assign(target.style, {
+      display: 'grid',
+      gridTemplateColumns: '100px 100px 100px',
+      gridTemplateRows: '100px 100px 100px',
+      rowGap: '20px',
+      columnGap: '20px',
+    });
+    for (const testId of ['target', 'inner']) bounds(getByTestId(testId), 0, size.w, size.h);
+    for (const [i, testId] of ['header', 'body', 'third', 'fourth'].entries()) {
+      const rect = result.placements.get(cells[i]![0])!;
+      getByTestId(testId).getBoundingClientRect = () => new DOMRect(rect.x, rect.y, rect.w, rect.h);
+    }
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 50, 110);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);

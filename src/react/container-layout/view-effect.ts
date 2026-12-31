@@ -6,8 +6,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { listItems } from '../../css-length.js';
 import { isIdentityView, type View, viewTransform } from '../../view.js';
-import { listItems } from '../css-length.js';
 import { milliseconds } from '../css-transitions.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';

@@ -41,10 +41,32 @@ A decision here changes only by a new ruling; add its date.
   content, and an inline pane that wraps has the box around its lines, holes included. A `visibility: hidden` pane
   takes no drop, even with a visible child. Seams come from those boxes, so blank space can go to another line's
   panes than CSS would say. Following each fragment took hundreds of lines for layouts no app has asked for; a
-  scour defect about one is a dismissal. The browser's paint stack says which of several overlapping panes is on top.
+  scour defect about one is a dismissal, as is one asking back the reverted fixes for `react.dnd_2` D235, D240, D242, and D246.
+  The browser's paint stack says which of several overlapping panes is on top.
 - **A split's wrapper is not held to a turned pane's cross extent** (2026-12-30). A turned pane stops at
   its footprint, and the wrapper that replaces it carries only an aspect, so it grows with its slot. It
   now holds several panes, and a cap would take a new hint (scour `core.part2_2` D259).
+
+- **Choices made while building transactions** (2026-12-15).
+  - A loop stopped by `event-loop` still delivers the owed `transaction.end`, or a history listener would never record again.
+  - A turn's frame is written without a transaction, since it cannot fail; a finished turn gets one.
+  - A drop refused at commit emits no begin/end pair (it used to emit an empty one).
+  - `flushNow` from a policy is refused too, since it runs subscribers.
+  - A placement owner that a listener locks, moves or replaces mid-drag is still skipped.
+  - `container-host/placement.ts` keeps its rechecks: owners run inside the transaction and may write.
+
+- **Beside a fill pane, an unsized pane splits the rest with it** rather than claiming a mean share (2026-12-24). In a
+  squeezed row, only a seam touching the fill pane still pins the other panes; nothing else can keep the row still.
+
+- **A nested container is hit where it belongs, not where a preview pushed it** (2026-12-24): `hitTargetAt` applies each
+  container's `childPoints` map down the tree. A tear still aims at the raw pointer. A CSS transform on a pane is not
+  displacement, so such a pane is hit where it is drawn. Flow containers have no layout to compare with and map nothing.
+
+- **What a canceled drag puts back** (2026-12-24, `src/drag-log.ts`). It covers everything the built-in handle drags: seams, grid
+  tracks and spans, desktop windows (moves too), and workspace roots. A value the app changed mid-drag is kept,
+  key by key inside a config or a size. For a pane its owner commits, the drag's values are those it handed over and the owner's first
+  change after a handoff, which can be a clamped one. A drag cut short by a changed tree or a vanished seam keeps its sizes
+  and sends `seam.resized`. Arrow keys are not undone by Escape. An app's own seam calls `restoreSeam`.
 
 ## Exotic presets
 
@@ -71,6 +93,10 @@ A decision here changes only by a new ruling; add its date.
   from a call that never resolves (starvation; a bigger budget only makes it slow), and a geometry read
   mid-layout, the one that looks like a real regression. The rule against that last one is on `boxOf` in
   `e2e/fixtures.ts` and enforced by `e2e/raw-geometry.grit`.
+- On a Mac, WebKit fails five tests that GitHub's Linux passes: `grid-sticky:26`, `pages:226`, `strip-oversize:11`,
+  `strip-seam-reach:99`, `strip-sticky:33` (2026-12-29). Linux WebKit runs on a Mac in the
+  `mcr.microsoft.com/playwright` image (arm64), against Ladle on the host. Copy `e2e/` in rather than mounting it, since a
+  mount served a cut-off file. A Ladle left running can serve old code: start a new one after an edit.
 
 ## Shared workspace ceiling suppliers
 

@@ -354,12 +354,20 @@ export function projectContainerDeparture(
   const before = new ProjectedView(view, (id) => (id === node.id ? node : read(id)));
   const leaving = container.childOrder.filter(leaves).flatMap((id) => read(id) ?? []);
   const departed = captureStandings(before, node, leaving);
-  const selected = departureSelection(before, node, departed, container.childOrder, departing);
+  let { state, recentIds } = container;
+  for (const child of leaving) state = projectedDepartureState(before, node, state, child.id);
+  const settled = { ...node, container: { ...container, state, childOrder } };
+  const afterDeparture = new ProjectedView(before, (id) => (id === node.id ? settled : read(id)));
+  const selected = departureSelection(
+    afterDeparture,
+    settled,
+    departed,
+    container.childOrder,
+    departing,
+  );
   const config = selected
     ? mergeConfigRecord(strategyOptions(container.config), selected.patch)
     : container.config;
-  let { state, recentIds } = container;
-  for (const child of leaving) state = projectedDepartureState(before, node, state, child.id);
   if (recentIds?.some(leaves)) recentIds = recentIds.filter((id) => !leaves(id));
   const next = { ...container, childOrder, config, state, ...(recentIds ? { recentIds } : {}) };
   if (recentIds?.length) {

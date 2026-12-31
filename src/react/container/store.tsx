@@ -19,6 +19,7 @@ import { declaresNoStrategy } from '../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
 import { AffordanceLayer } from '../affordances.js';
 import { registerContainerControls } from '../container-controls.js';
+import { useEffectiveFit } from '../container-layout/binding.js';
 import { useScopedStyles } from '../container-layout/scoped-styles.js';
 import { useViewEffect } from '../container-layout/view-effect.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
@@ -176,7 +177,7 @@ export function StoreContainer({
     !hidden,
     ref,
   );
-  const effectiveFit = viewport ? fit : undefined;
+  const effectiveFit = useEffectiveFit(fit, viewport);
   useViewBinding(layout.setView, view, effectiveFit, frameRef, viewport);
   const zoomedScroll =
     scroller !== null &&

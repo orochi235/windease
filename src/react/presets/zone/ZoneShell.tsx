@@ -2,6 +2,7 @@ import { type CSSProperties, type RefObject, useMemo, useRef, useState } from 'r
 import type { NodeId } from '../../../index.js';
 import { IDENTITY_VIEW } from '../../../index.js';
 import { AffordanceLayer } from '../../affordances.js';
+import { useEffectiveFit } from '../../container-layout/binding.js';
 import { useScopedStyles } from '../../container-layout/scoped-styles.js';
 import { useViewEffect } from '../../container-layout/view-effect.js';
 import { useDropPreview } from '../../dnd/useDropPreview.js';
@@ -88,17 +89,18 @@ export function ZoneShell(props: ZoneShellProps) {
     ref,
   );
   const [flowView, setFlowView] = useState(IDENTITY_VIEW);
+  const effectiveFit = useEffectiveFit(props.fit, props.viewport);
   useViewBinding(
     placesChildren ? layout.setView : setFlowView,
     props.view,
-    props.fit,
+    effectiveFit,
     frameRef,
     props.viewport,
   );
   const view = placesChildren ? layout.view : flowView;
   const placed = placesChildren && layout.mode === 'placed';
   const zoomedScroll =
-    scroller !== null && !props.fit && (!placed || layout.viewport !== null) && view.scale < 1;
+    scroller !== null && !effectiveFit && (!placed || layout.viewport !== null) && view.scale < 1;
   // Before anything below measures where the box is drawn.
   useViewEffect(ref, view, style);
   useZoomedFootprint(ref, view, zoomedScroll);
@@ -135,24 +137,24 @@ export function ZoneShell(props: ZoneShellProps) {
   const { style: scopedStyle, composedStyle } = useScopedStyles(
     ref,
     style,
-    props.fit !== undefined,
+    effectiveFit !== undefined,
     view,
   );
   const { css: overflowExtent, origin: overflowOrigin } = useOverflowExtent(
     layout,
     ref,
-    props.fit,
+    effectiveFit,
     scopedStyle,
     placesChildren,
     scroller,
   );
   const extent = placesChildren ? overflowExtent : undefined;
-  const fitted = useFittedStyle(ref, props.fit !== undefined, scopedStyle);
+  const fitted = useFittedStyle(ref, effectiveFit !== undefined, scopedStyle);
   const zoneStyle: CSSProperties = {
     ...(placesChildren ? { position: 'relative' } : null),
-    ...(props.fit ? FITTED_BOX : null),
+    ...(effectiveFit ? FITTED_BOX : null),
     ...(props.viewport ? { width: props.viewport.w, height: props.viewport.h } : null),
-    ...(props.fit && props.unclipped ? { overflow: 'visible' } : null),
+    ...(effectiveFit && props.unclipped ? { overflow: 'visible' } : null),
     ...extent,
     // An authored size can hold the box short of the extent it reports, so the
     // wrapper clips and the box never does. Content CSS flows clips as authored.
@@ -242,9 +244,9 @@ export function ZoneShell(props: ZoneShellProps) {
           ref: frameRef,
           style: fitted?.hidden
             ? { display: 'none' }
-            : props.fit
+            : effectiveFit
               ? {
-                  ...fitFrameStyle(props.fit, props.viewport, view, props.unclipped),
+                  ...fitFrameStyle(effectiveFit, props.viewport, view, props.unclipped),
                   direction: style?.direction,
                   writingMode: style?.writingMode,
                   ...fitted?.frameItems,

@@ -1,15 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import {
   createDragLog,
   dragPanes,
   handOff,
+  logConfig,
   logDragContainer,
   logPlacement,
   logState,
   releaseDragHandoffs,
   undoDrag,
   watchDragAnswers,
+  watchResizeAnswers,
 } from './drag-log.js';
 import { asNodeId } from './node.js';
 import { Store } from './store/index.js';
@@ -153,3 +155,122 @@ it('keeps the state owned by a replacement strategy when canceling a drag', () =
 
   expect(store.truth.getContainerState(parent)).toBe(2);
 });
+
+it('cancels a position-only drag after the pane becomes resize locked', () => {
+  const { store, parent, a, log, placement } = resizeHistory();
+  const patch = { x: 25, y: 40 };
+  logPlacement(log, a, store.truth.getNode(a)!.lifecycle, placement(a), patch, { hold: false });
+  store.patchPlacement(a, patch);
+  store.setLock(a, { resize: true });
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(placement(a)).not.toHaveProperty('x');
+  expect(placement(a)).not.toHaveProperty('y');
+});
+
+it('undoes a drag that writes an own prototype-named placement field', () => {
+  const { store, parent, a, log, placement } = resizeHistory();
+  const patch = { ['__proto__']: { metadata: true } };
+  logPlacement(log, a, store.truth.getNode(a)!.lifecycle, placement(a), patch, { hold: false });
+  store.patchPlacement(a, patch);
+  expect(Object.hasOwn(placement(a), '__proto__')).toBe(true);
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(Object.hasOwn(placement(a), '__proto__')).toBe(false);
+});
+
+it('restores the entire opaque config when canceling a track resize', () => {
+  class Tracks {
+    constructor(
+      readonly width: number,
+      readonly height = 80,
+    ) {}
+  }
+  const { store, parent, log } = resizeHistory();
+  const from = new Tracks(100);
+  const to = new Tracks(120);
+  store.updateContainerConfig(parent, from);
+  logConfig(log, from, to);
+  store.updateContainerConfig(parent, to);
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(store.truth.getNode(parent)?.container?.config).toBe(from);
+});
+
+it('restores track widths while keeping an app edit in a cyclic config', () => {
+  const { store, parent, log } = resizeHistory();
+  function options(label: string, width: number) {
+    const inner: Record<string, unknown> = {};
+    inner.self = inner;
+    inner.label = label;
+    return { inner, widths: [width] };
+  }
+  store.updateContainerConfig(parent, options('before', 100));
+  const from = store.truth.getNode(parent)?.container?.config;
+  store.updateContainerConfig(parent, options('before', 120));
+  logConfig(log, from, store.truth.getNode(parent)?.container?.config);
+  store.updateContainerConfig(parent, options('app', 120));
+  expect(undoDrag(store, parent, log)).toBe(true);
+  const config = store.truth.getNode(parent)?.container?.config;
+  expect(config).toMatchObject({ widths: [100], inner: { label: 'app' } });
+  const { inner } = config as ReturnType<typeof options>;
+  expect(inner.self).toBe(inner);
+});
+
+it.each([false, true])(
+  'rolls back pending placement offers at a savepoint (previous: %s)',
+  (previous) => {
+    const { store, a, placement, log, step } = resizeHistory();
+    if (previous) step(a, { w: 120, h: 80 }, true);
+    const failed = createDragLog();
+    const report = vi.fn();
+    if (previous) expect(watchDragAnswers(store, log, report)).toBe(true);
+    store.transact(() => {
+      expect(() =>
+        store.transact(() => {
+          handOff(store, store.truth.getNode(a)!, { size: { w: 140, h: 80 } }, failed);
+          throw new Error('placement owner failed');
+        }),
+      ).toThrow('placement owner failed');
+      expect(watchDragAnswers(store, failed, vi.fn())).toBe(false);
+    });
+    expect(report).not.toHaveBeenCalled();
+    if (previous) {
+      store.patchPlacement(a, { size: { w: 120, h: 80 } });
+      expect(report).toHaveBeenCalledWith(a, true, true);
+      expect(placement(a).size).toEqual({ w: 120, h: 80 });
+    }
+  },
+);
+
+it('restores an earlier offered width while keeping a separate height edit', () => {
+  const { store, parent, a, log, placement, step } = resizeHistory();
+  step(a, { w: 120, h: 80 }, true);
+  step(a, { w: 140, h: 80 }, true);
+  store.patchPlacement(a, { size: { w: 120, h: 80 } });
+  store.patchPlacement(a, { size: { w: 120, h: 90 } });
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(placement(a).size).toEqual({ w: 100, h: 90 });
+});
+
+it.each([false, true])(
+  'keeps watching the latest width (earlier answer after release: %s)',
+  async (late) => {
+    const { store, a, log, step } = resizeHistory();
+    step(a, { w: 120, h: 80 }, true);
+    step(a, { w: 140, h: 80 }, true);
+    const report = vi.fn();
+    const finish = () => {
+      watchResizeAnswers(store, log, () => report);
+      releaseDragHandoffs(store, log);
+    };
+    if (late) finish();
+    store.patchPlacement(a, { size: { w: 100, h: 90 } });
+    await Promise.resolve();
+    expect(report).not.toHaveBeenCalled();
+    store.patchPlacement(a, { size: { w: 120, h: 90 } });
+    await Promise.resolve();
+    expect(report).toHaveBeenCalledTimes(late ? 1 : 0);
+    if (!late) finish();
+    store.patchPlacement(a, { size: { w: 140, h: 90 } });
+    await Promise.resolve();
+    expect(report).toHaveBeenCalledTimes(late ? 2 : 1);
+  },
+);

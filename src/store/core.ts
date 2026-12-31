@@ -41,6 +41,8 @@ export interface StoreCore {
   /** How to undo every write since the last commit. */
   readonly journal: Journal;
   readonly rootIds: readonly NodeId[];
+  /** Root removals collected by an in-place replacement until an order read. */
+  rootRemovalBatch: { pending: Set<NodeId> } | undefined;
   readonly focusedId: NodeId | null;
   /** The outermost mutation still running, whose events are held. */
   transaction: Transaction | null;

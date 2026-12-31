@@ -4,10 +4,12 @@ import {
   REFRESH_PLACEMENT_PATCH,
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
-import { isPlainRecord, isRecord, sameConfig, samePlacementValue } from './same-config.js';
+import { isPlainRecord, sameConfig, samePlacementValue } from './same-config.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
 import { captureContainerInstallation } from './store/installation.js';
+import { type ConfigWriteOptions, REPLACE_CONFIG } from './store/options.js';
+import { isResizePatch } from './store/patches.js';
 import { trace } from './trace.js';
 
 /** A placement one owner was asked for, and what it put in the store in answer. */
@@ -88,11 +90,14 @@ interface HandoffScope {
   onResizeStored?: (stored: boolean) => void;
   releaseAfterResize?: true;
   original?: Readonly<Record<string, unknown>> | undefined;
+  observed?: Readonly<Record<string, unknown>> | undefined;
+  releasedHistory?: PaneLog['placement'];
 }
 
 type Awaiting = {
   panes: Map<NodeId, HandoffScope>;
   settle(id: NodeId): void;
+  discard(id: NodeId): void;
 };
 export const TRACK_PLACEMENT_OFFER = Symbol('track placement offer');
 
@@ -103,6 +108,8 @@ function settleStored(scope: HandoffScope, stored: boolean): void {
   const { onStored, onResizeStored } = scope;
   delete scope.unstored;
   delete scope.original;
+  delete scope.observed;
+  delete scope.releasedHistory;
   delete scope.onStored;
   delete scope.onResizeStored;
   delete scope.releaseAfterResize;
@@ -110,28 +117,95 @@ function settleStored(scope: HandoffScope, stored: boolean): void {
   onStored?.(stored);
 }
 
-function offeredPartChanged(
-  key: string,
+type PlacementValue = Readonly<Record<string, unknown>>;
+
+type OfferValues = readonly unknown[];
+const NO_OFFERS: OfferValues = [];
+
+function offerValues(offers: readonly Offer[], key: string): OfferValues {
+  return offers.flatMap(({ handoff }) => {
+    const patch = own(handoff.patch, key);
+    const answer = answerFor(handoff, key);
+    return answer ? [patch, answer.value] : [patch];
+  });
+}
+
+function matchesOffer(offers: OfferValues, current: unknown): boolean {
+  return offers.some((offered) => samePlacementValue(offered, current));
+}
+
+function offerParts(offers: OfferValues, key: string): OfferValues {
+  return offers.length
+    ? offers.map((value) => own(isPlainRecord(value) ? value : undefined, key))
+    : offers;
+}
+
+/** The changed owned leaves either match earlier offers only, or answer the latest one. */
+function placementAnswer(
   from: unknown,
   offered: unknown,
   baseline: unknown,
   current: unknown,
-): boolean {
-  if (samePlacementValue(baseline, current)) return false;
-  if (key !== 'size' && key !== 'span') return !samePlacementValue(from, offered);
-  if (!isPlainRecord(from) && !isPlainRecord(offered)) return !samePlacementValue(from, offered);
-  const prior = isPlainRecord(from) ? from : undefined;
-  const next = isPlainRecord(offered) ? offered : undefined;
-  const was = isPlainRecord(baseline) ? baseline : undefined;
-  const now = isPlainRecord(current) ? current : undefined;
-  const first = key === 'size' ? 'w' : 'cols';
-  const second = key === 'size' ? 'h' : 'rows';
-  return (
-    (!samePlacementValue(prior?.[first], next?.[first]) &&
-      !samePlacementValue(was?.[first], now?.[first])) ||
-    (!samePlacementValue(prior?.[second], next?.[second]) &&
-      !samePlacementValue(was?.[second], now?.[second]))
-  );
+  earlier = NO_OFFERS,
+  latest = NO_OFFERS,
+): 0 | 1 | 2 {
+  if (samePlacementValue(baseline, current) || samePlacementValue(from, offered)) return 0;
+  if (
+    isPlainRecord(offered) &&
+    (from === undefined || isPlainRecord(from)) &&
+    (current === undefined || isPlainRecord(current)) &&
+    (baseline === undefined || isPlainRecord(baseline))
+  ) {
+    let answer: 0 | 1 = 0;
+    for (const key of new Set([...Object.keys(offered), ...Object.keys(from ?? {})])) {
+      const part = placementAnswer(
+        own(from, key),
+        own(offered, key),
+        own(baseline, key),
+        own(current, key),
+        offerParts(earlier, key),
+        offerParts(latest, key),
+      );
+      if (part === 2) return 2;
+      if (part === 1) answer = 1;
+    }
+    return answer;
+  }
+  return matchesOffer(earlier, current) &&
+    !samePlacementValue(offered, current) &&
+    !matchesOffer(latest, current)
+    ? 1
+    : 2;
+}
+
+function answerToScope(scope: HandoffScope, id: NodeId, placement: PlacementValue): 0 | 1 | 2 {
+  const { unstored, original } = scope;
+  if (!unstored || !original) return 0;
+  const baseline = scope.observed ?? original;
+  scope.observed = placement;
+  let history = scope.releasedHistory;
+  if (isResizePatch(unstored) && !history) {
+    let owner = scope.owner;
+    while (owner?.[dragHandoffParent]) owner = owner[dragHandoffParent];
+    history = owner?.[dragPanes].get(id)?.placement;
+  }
+  let answer: 0 | 1 = 0;
+  for (const [key, offered] of Object.entries(unstored)) {
+    const written = history?.get(key);
+    const latest = written?.latest;
+    const earlier = written?.handoffs?.filter((offer) => offer !== latest);
+    const part = placementAnswer(
+      own(original, key),
+      offered,
+      own(baseline, key),
+      own(placement, key),
+      earlier?.length ? offerValues(earlier, key) : NO_OFFERS,
+      latest ? offerValues([latest], key) : NO_OFFERS,
+    );
+    if (part === 2) return 2;
+    if (part === 1) answer = 1;
+  }
+  return answer;
 }
 
 /** An owner may snap a proposal. Only a change to a part it offered is an answer. */
@@ -141,7 +215,8 @@ export function answersPlacementOffer(
   after: Readonly<Record<string, unknown>>,
 ): boolean {
   for (const key in patch) {
-    if (offeredPartChanged(key, before[key], patch[key], before[key], after[key])) return true;
+    if (placementAnswer(own(before, key), patch[key], own(before, key), own(after, key)))
+      return true;
   }
   return false;
 }
@@ -159,7 +234,7 @@ export function resizePartsChanged(
   const parts = Array.from(placement, ([key, { from, to }]) => ({ key, from, to }));
   return (before, after) => {
     for (const { key, from, to } of parts) {
-      if (offeredPartChanged(key, from, to, before?.[key], after?.[key])) return true;
+      if (placementAnswer(from, to, own(before, key), own(after, key))) return true;
     }
     return false;
   };
@@ -171,15 +246,18 @@ export function resizePartsChanged(
  */
 function watchAnswers(store: Store): Awaiting {
   const panes: Awaiting['panes'] = new Map();
-  const settle = (id: NodeId, stored = false) => {
-    const scope = panes.get(id);
-    if (!scope) return;
-    scope.live.active = false;
+  const discard = (id: NodeId) => {
     panes.delete(id);
     if (panes.size === 0) {
       awaiting.delete(store);
       for (const off of offs) off();
     }
+  };
+  const settle = (id: NodeId, stored = false) => {
+    const scope = panes.get(id);
+    if (!scope) return;
+    scope.live.active = false;
+    discard(id);
     settleStored(scope, stored);
   };
   const offs = [
@@ -189,14 +267,18 @@ function watchAnswers(store: Store): Awaiting {
       if (!scope?.unstored || !scope.original) return;
       if (node?.lifecycle !== scope.lifecycle || !node.membership) {
         settle(id);
-      } else if (answersPlacementOffer(scope.unstored, scope.original, node.membership.placement)) {
+        return;
+      }
+      const answer = answerToScope(scope, id, node.membership.placement);
+      if (answer === 1) scope.onResizeStored?.(true);
+      else if (answer === 2) {
         if (scope.releaseAfterResize) settle(id, true);
         else settleStored(scope, true);
       }
     }),
     store.events.on('node.unregistered', ({ id }) => settle(id)),
   ];
-  const watching = { panes, settle };
+  const watching = { panes, settle, discard };
   awaiting.set(store, watching);
   return watching;
 }
@@ -216,6 +298,8 @@ export function releaseDragHandoffs(store: Store, log: DragLog): void {
     if (handoff.onResizeStored) {
       handoff.releaseAfterResize = true;
       handoff.owner = undefined;
+      const history = log[dragPanes].get(id)?.placement;
+      if (history) handoff.releasedHistory = history;
     } else waiting.settle(id);
   }
 }
@@ -265,19 +349,42 @@ export function handOff(
   owner: DragLog,
   control?: object,
 ): Handoff {
-  const { panes } = awaiting.get(store) ?? watchAnswers(store);
-  const previous = panes.get(id);
-  let scope = previous;
-  if (!scope || scope.lifecycle !== lifecycle || scope.control !== control) {
-    if (scope) scope.live.active = false;
-    scope = { lifecycle, control, owner, live: { active: true } };
-    panes.set(id, scope);
+  let watching = awaiting.get(store);
+  const previous = watching?.panes.get(id);
+  const live =
+    previous?.lifecycle === lifecycle && previous.control === control
+      ? previous.live
+      : { active: true };
+  let rolledBack = false;
+  const handoff = proposalHandoff(patch, {
+    get active() {
+      return live.active && !rolledBack;
+    },
+  });
+  const { journal } = coreOf(store);
+  if (journal.keeping) {
+    journal.note(awaiting, handoff, () => {
+      rolledBack = true;
+      if (previous) watching?.panes.set(id, previous);
+      else watching?.discard(id);
+    });
   }
-  if (previous) settleStored(previous, false);
-  scope.owner = owner;
-  scope.unstored = patch;
-  scope.original = membership?.placement;
-  return proposalHandoff(patch, scope.live);
+  watching ??= watchAnswers(store);
+  watching.panes.set(id, {
+    lifecycle,
+    control,
+    owner,
+    live,
+    unstored: patch,
+    original: membership?.placement,
+  });
+  if (previous) {
+    journal.finalize(() => {
+      if (previous.live !== live) previous.live.active = false;
+      settleStored(previous, false);
+    });
+  }
+  return handoff;
 }
 
 function proposalHandoff(patch: Handoff['patch'], scope: HandoffScope['live']): Handoff {
@@ -301,6 +408,10 @@ function answerFor(handoff: Handoff, key: string): { value: unknown } | undefine
   );
 }
 
+function own(record: Readonly<Record<string, unknown>> | undefined, key: string): unknown {
+  return record && Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 /**
  * `ours` with whatever changed between `base` and `theirs` carried over, key by key through plain
  * records. An array, or anything else, is one value.
@@ -313,14 +424,59 @@ function rebase(base: unknown, ours: unknown, theirs: unknown): unknown {
     !(ours === undefined || isPlainRecord(ours))
   )
     return theirs;
-  const own = (record: Record<string, unknown> | undefined, key: string) =>
-    record && Object.hasOwn(record, key) ? record[key] : undefined;
   const keys = new Set([...Object.keys(theirs), ...Object.keys(ours ?? {})]);
   const merged = [...keys].flatMap((key) => {
     const value = rebase(own(base, key), own(ours, key), own(theirs, key));
     return value === undefined ? [] : [[key, value] as const];
   });
   return ours === undefined && merged.length === 0 ? undefined : Object.fromEntries(merged);
+}
+
+/** Rebase strategy options as a graph, preserving cycles in merged records. */
+function restoreConfig({ from, to }: Written, current: unknown): unknown {
+  type Bag = Record<string, unknown>;
+  type Copies = Map<unknown, Map<Bag, Map<Bag, Bag>>>;
+  let copies: Copies | undefined;
+  const merge = (base: unknown, ours: unknown, theirs: unknown): unknown => {
+    if (sameConfig(base, theirs)) return ours;
+    if (
+      !isPlainRecord(base) ||
+      !isPlainRecord(theirs) ||
+      (ours !== undefined && !isPlainRecord(ours))
+    )
+      return theirs;
+    copies ??= new Map();
+    let byBase = copies.get(ours);
+    if (!byBase) {
+      byBase = new Map();
+      copies.set(ours, byBase);
+    }
+    let byCurrent = byBase.get(base);
+    if (!byCurrent) {
+      byCurrent = new Map();
+      byBase.set(base, byCurrent);
+    }
+    const existing = byCurrent.get(theirs);
+    if (existing) return existing;
+    const merged: Bag = {};
+    byCurrent.set(theirs, merged);
+    for (const key of new Set([...Object.keys(theirs), ...Object.keys(ours ?? {})])) {
+      const value = merge(own(base, key), own(ours, key), own(theirs, key));
+      if (value === undefined) continue;
+      Object.defineProperty(merged, key, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
+    if (ours === undefined && !Object.keys(merged).length) {
+      byCurrent.delete(theirs);
+      return undefined;
+    }
+    return merged;
+  };
+  return merge(to, from, current);
 }
 
 /** Which of the values handed to an owner `current` is, or -1. */
@@ -382,12 +538,22 @@ export function dragMoveStands(
  * `current` as for a cancel. The drag's own values are the last it wrote or, where an owner
  * writes them, any it handed over and the owner's answer, or nothing yet.
  */
+function restoreOfferedParts(from: unknown, current: unknown, offers: OfferValues): unknown {
+  if (samePlacementValue(from, current) || matchesOffer(offers, current)) return from;
+  if (!isPlainRecord(current) || (from !== undefined && !isPlainRecord(from))) return current;
+  const keys = new Set([...Object.keys(current), ...Object.keys(from ?? {})]);
+  const entries = [...keys].flatMap((key) => {
+    const value = restoreOfferedParts(own(from, key), own(current, key), offerParts(offers, key));
+    return value === undefined ? [] : [[key, value] as const];
+  });
+  return from === undefined && !entries.length ? undefined : Object.fromEntries(entries);
+}
+
 function putBack(written: Written, key: string, current: unknown): unknown {
   const { from, to, handoffs } = written;
   if (!handoffs) return rebase(to, from, current);
   if (samePlacementValue(current, from) || handedAt(handoffs, key, current) >= 0) return from;
-  const answer = written.latest && answerFor(written.latest.handoff, key);
-  return rebase(answer ? answer.value : to, from, current);
+  return restoreOfferedParts(from, current, offerValues(handoffs, key));
 }
 
 /** Add a write to those before it. One that started from an app's value is put back to that. */
@@ -472,7 +638,7 @@ export function logPlacement(
   const latest = how.handoff && { handoff: how.handoff, first: 0, last: 0 };
   const handoffs = latest && [latest];
   for (const [key, to] of Object.entries(patch))
-    note(pane.placement, key, { from: before[key], to, handoffs, latest });
+    note(pane.placement, key, { from: own(before, key), to, handoffs, latest });
 }
 
 export function logHint(
@@ -511,7 +677,7 @@ export function dragStrategyChanged(
   const configWrite = log[dragConfig];
   const stateWrite = log[dragState];
   return (
-    (configWrite !== undefined && !sameConfig(config, putBack(configWrite, 'config', config))) ||
+    (configWrite !== undefined && !sameConfig(config, restoreConfig(configWrite, config))) ||
     (stateWrite !== undefined &&
       Object.is(state, stateWrite.to) &&
       !sameConfig(state, stateWrite.from))
@@ -520,7 +686,8 @@ export function dragStrategyChanged(
 
 export function logConfig(log: DragLog, from: unknown, to: unknown): void {
   log[dragWrites]++;
-  log[dragConfig] = chain(log[dragConfig], 'config', { from, to });
+  const previous = log[dragConfig];
+  log[dragConfig] = { from: previous ? restoreConfig(previous, from) : from, to };
 }
 
 export function logState(log: DragLog, from: unknown, to: unknown): void {
@@ -666,10 +833,18 @@ function restorePane(node: Node, pane: PaneLog, placement = node.membership?.pla
   const patch: Record<string, unknown> = {};
   if (placement) {
     for (const [key, written] of pane.placement) {
-      const back = putBack(written, key, placement[key]);
+      const current = own(placement, key);
+      const back = putBack(written, key, current);
       // An owner that has yet to answer can still commit what it was handed.
       const pending = written.handoffs && samePlacementValue(back, written.from);
-      if (pending || !samePlacementValue(back, placement[key])) patch[key] = back;
+      if (pending || !samePlacementValue(back, current)) {
+        Object.defineProperty(patch, key, {
+          value: back,
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
     }
   }
   return { size, restoreSize: !samePlacementValue(size, now), patch };
@@ -707,7 +882,7 @@ function restoreDrag(
     const node = live(id, pane);
     if (!node) continue;
     const { restoreSize, patch } = restorePane(node, pane);
-    if (restoreSize || Object.keys(patch).length > 0) return false;
+    if (restoreSize || isResizePatch(patch)) return false;
   }
 
   const owners: (() => void)[] = [];
@@ -730,17 +905,11 @@ function restoreDrag(
     if (parentId === undefined || !container || !sameContainer()) return;
     if (log[dragConfig]) {
       const now = container.config;
-      const back = putBack(log[dragConfig], 'config', now);
-      const patch =
-        isRecord(now) && isRecord(back)
-          ? Object.fromEntries(
-              [...new Set([...Object.keys(now), ...Object.keys(back)])]
-                .filter((key) => !samePlacementValue(now[key], back[key]))
-                .map((key) => [key, back[key]]),
-            )
-          : back;
-      if (!samePlacementValue(now, back))
-        store.updateContainerConfig(parentId, patch, { force: true });
+      const back = restoreConfig(log[dragConfig], now);
+      if (!sameConfig(now, back)) {
+        const options: ConfigWriteOptions = { force: true, [REPLACE_CONFIG]: true };
+        store.updateContainerConfig(parentId, back, options);
+      }
     }
     if (log[dragState] && Object.is(container.state, log[dragState].to))
       store.setContainerState(parentId, log[dragState].from, { force: true });

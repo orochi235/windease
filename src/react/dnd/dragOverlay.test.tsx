@@ -380,6 +380,45 @@ describe('DragProvider overlay', () => {
     },
   );
 
+  it('reopens the active drag popover after external dismissal', () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    const show = vi.fn(mockOpenPopover);
+    const previousShow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      configurable: true,
+      value: show,
+    });
+    try {
+      const { getByTestId } = render(
+        <Provider store={store}>
+          <DragProvider>
+            <ControllerHandle
+              onReady={(value) => {
+                controller = value;
+              }}
+            />
+          </DragProvider>
+        </Provider>,
+      );
+      act(() => {
+        expect(controller.tryBegin(source)).toBe(true);
+      });
+      const host = getByTestId('windease-drag-overlay').parentElement!;
+      Reflect.deleteProperty(host, 'matches');
+      const dismiss = () =>
+        host.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
+      dismiss();
+      expect(show).toHaveBeenCalledTimes(2);
+      dismiss();
+      expect(show).toHaveBeenCalledTimes(2);
+      act(() => controller.cancel());
+    } finally {
+      if (previousShow) Object.defineProperty(HTMLElement.prototype, 'showPopover', previousShow);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+    }
+  });
+
   it.each(['document', 'closed shadow'] as const)(
     'raises the manual drag popover after a dialog opens in the %s',
     async (surface) => {

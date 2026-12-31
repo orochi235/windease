@@ -2,12 +2,11 @@
  "area": "core.part1_2",
  "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "files": [
+  "src/drag-log.ts",
+  "src/drop-departure.ts",
   "src/element-frame.ts",
   "src/errors.ts",
-  "src/events.ts",
-  "src/fsm.ts",
-  "src/gesture-dom.ts",
-  "src/gesture.ts"
+  "src/events.ts"
  ],
  "occasions": [
   {
@@ -129,6 +128,66 @@
    "at": "2026-12-29T17:39:46.286Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 11,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/11-codex.md",
+   "costUsd": 0.5171857,
+   "minutes": 3.124033333333333,
+   "at": "2026-12-31T05:06:21.460Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 12,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/12-codex.md",
+   "costUsd": 0.5380025,
+   "minutes": 2.852716666666667,
+   "at": "2026-12-31T05:09:28.135Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.44590810000000003,
+   "minutes": 2.41175,
+   "at": "2026-12-31T05:12:09.103Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.6317730000000001,
+   "minutes": 3.934066666666667,
+   "at": "2026-12-31T05:16:18.499Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5154852999999999,
+   "minutes": 2.9827833333333333,
+   "at": "2026-12-31T05:19:30.686Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -5216,6 +5275,347 @@
      ]
     }
    }
+  },
+  {
+   "id": "D165",
+   "claim": "A declined controlled resize accumulates every distinct pointer proposal",
+   "where": "src/drag-log.ts:330 (chain)",
+   "severity": "medium",
+   "scenario": "A controlled panel keeps its current width while its owner delays updating placement during a long seam drag. As the pointer supplies distinct fractional widths, none is pruned because the stored value stays at the original width. Each move scans and copies the growing offer list, so memory and move time grow with the number of pointer samples during the gesture. A delayed owner should have bounded tracking.",
+   "size": "design",
+   "cause": "history is deduplicated by value with no bound on distinct unresolved offers",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "A resize lock prevents Escape from undoing a desktop window move",
+   "where": "src/drag-log.ts:597 (restoreDrag)",
+   "severity": "medium",
+   "scenario": "Move a desktop window by its title band, take `lock.resize` on the window while the move is in progress, then cancel. The move wrote only placement x and y, but the log marks that write as non-hold and refuses to restore any nonempty patch under the resize lock. The window keeps the moved position even though the resize lock permits position-only writes.",
+   "size": "line",
+   "cause": "cancellation checks for any changed placement key instead of resize keys",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "Promoting a survivor projects a fixed width that the committed unsplit removes",
+   "where": "src/drop-departure.ts:148 (projectPromotion)",
+   "severity": "medium",
+   "scenario": "Split a turned pane in a mixed horizontal strip where the wrapper needs a temporary pixel width to keep the pane's rotated footprint. Then remove the new sibling so the wrapper auto-unsplits. The departure projection copies the temporary width onto the survivor, so focus succession can evaluate a wider fixed slot than the one actually committed. The live unsplit strips that recorded width in `captureSlot` and lets the turned survivor request its own extent.",
+   "fix": [
+    "src/drop-departure.ts",
+    "src/store/replace-slot.ts"
+   ],
+   "size": "function",
+   "cause": "projected slot inheritance omits the temporary split-size cleanup",
+   "confidence": "sure",
+   "recurs": "D153",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "sources": {
+    "codex": [
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A failed controlled resize leaves its placement handoff registered",
+   "where": "src/drag-log.ts:170 (handOff)",
+   "severity": "medium",
+   "scenario": "A mounted controlled panel's placement callback throws during a pointer resize, for example because the host rejects the proposed size. The handoff has already installed store listeners and recorded the step as its owner. The failed dispatch never merges that step into the gesture log, so gesture teardown cannot release the handoff. The listeners and failed offer remain live until the control is removed or a subsequent handoff replaces and releases them.",
+   "fix": [
+    "src/drag-log.ts",
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "handoff registration survives a throwing placement callback",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11
+   ],
+   "sources": {
+    "codex": [
+     11
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "A boxless drop target can be hit outside its clipping ancestor",
+   "where": "src/element-frame.ts:294 (holdingAncestors)",
+   "severity": "medium",
+   "scenario": "A drop target has `display: contents; position: absolute` inside a static `overflow: hidden` wrapper. Its ordinary flow children extend beyond the wrapper. The browser ignores the target's position because it has no box. The drag controller measures its contents, but the ancestor walk uses the boxless target's absolute position to skip the wrapper's overflow clip, so it can offer a drop over the clipped portion.",
+   "size": "line",
+   "cause": "containing-block traversal starts from a position on an element without a box",
+   "confidence": "sure",
+   "firstOccasion": 11,
+   "sightings": [
+    11,
+    14
+   ],
+   "sources": {
+    "codex": [
+     11,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "A rolled-back controlled resize can discard the previous step's pending answer",
+   "where": "src/drag-log.ts:177 (handOff)",
+   "severity": "medium",
+   "scenario": "During a controlled seam drag, let a pane defer its first proposal. On the next step, let that pane's callback run and a second pane's callback throw. The store rolls back the step and the new step log never merges, but handOff already replaced the awaiting scope's owner and pending patch. The earlier successful step can no longer watch its deferred answer, and the failed step can leave a watcher attached to the store.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "handoff bookkeeping survives transaction rollback",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "codex": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "Canceling a drag can replace an opaque strategy config with a plain patch",
+   "where": "src/drag-log.ts:625 (restoreDrag)",
+   "severity": "medium",
+   "scenario": "A custom strategy uses a config class with an enumerable track width and replaces it with another instance from its resize handler. Canceling computes the original instance as the value to restore, then builds a plain object containing the changed keys. The store treats the current class instance as opaque and replaces it with that partial object, dropping the prototype and any unchanged fields.",
+   "size": "line",
+   "cause": "cancellation uses a broader merge-patch guard than the store",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   },
+   "fix": [
+    "src/drag-log.ts"
+   ]
+  },
+  {
+   "id": "D172",
+   "claim": "An independent height update consumes a pending controlled width report",
+   "where": "src/drag-log.ts:125 (watchAnswers)",
+   "severity": "medium",
+   "scenario": "Release a horizontal seam while a controlled pane is deferring its proposed width. Before the owner applies it, let the app set only placement.size.h while preserving w. The watcher sees a change to the top-level size key and settles the offer as stored. The resize report can credit the unrelated height change to the seam, then miss the later width update because the pending watch has already been cleared.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/drag-log.ts"
+   ],
+   "size": "function",
+   "cause": "answer detection matches the placement key without checking the affected axis",
+   "confidence": "sure",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    15
+   ],
+   "sources": {
+    "codex": [
+     12,
+     15
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "Canceling a drag leaves an earlier controlled width in place after a cross-axis edit",
+   "where": "src/drag-log.ts:299 (putBack)",
+   "severity": "medium",
+   "scenario": "A horizontal seam proposes widths 120 and 140 for a controlled pane initially at `{w:100,h:80}`. The owner asynchronously stores the earlier `{w:120,h:80}` after both proposals. The app then changes only height to 90. Cancel checks exact offer matches, finds none, and rebases against width 140. It keeps width 120 as if the app set it. It should restore width 100 while keeping height 90.",
+   "size": "function",
+   "cause": "partial ownership is checked against only the latest offer",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "An answer to an earlier controlled resize step can suppress the final resize report",
+   "where": "src/drag-log.ts:125 (watchAnswers)",
+   "severity": "medium",
+   "scenario": "A controlled pane is offered widths 120 and 140. The queued write for 120 reaches the store after the offer for 140, but before pointerup. The placement event clears the outstanding 140 offer merely because it changes `size`. At pointerup `watchDragAnswers` sees nothing pending, so the owner's later write of 140 produces no `seam.resized` report for that change.",
+   "size": "function",
+   "cause": "a change to the same key settles any outstanding proposal",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "A shadow slot used as a drop target has no bounds for its assigned contents",
+   "where": "src/element-frame.ts:96 (dropRect)",
+   "severity": "low",
+   "scenario": "Register a connected shadow-root `<slot>` as a target through `DragController.registerDropTarget`, with a visible light-DOM pane assigned to it and no fallback children. The slot has `display: contents`. The range over its DOM children is empty because the assigned pane is a child of the host. Hover therefore rejects the target even inside the visible pane.",
+   "size": "function",
+   "cause": "range measurement follows DOM children instead of assigned slot content",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "Element frames lose the origin of edge-only host rectangles",
+   "where": "src/element-frame.ts:138 (elementFrame)",
+   "severity": "low",
+   "scenario": "Pass the edge-only element shape used by src/dnd/public-entry.test.ts to the exported elementFrame helper, with edges {left: 20, top: 30, right: 120, bottom: 130}. The frame's box is correct, but its transform reads absent x and y. The returned origin has undefined coordinates and toScreen maps a placement at the origin to NaN instead of (20, 30).",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "transform uses the unnormalized rectangle",
+   "confidence": "sure",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "codex": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "Canceling an affordance leaves its own `__proto__` placement key in the store",
+   "where": "src/drag-log.ts:556 (restorePane)",
+   "severity": "low",
+   "scenario": "A custom affordance writes an own placement field named `__proto__`, the same metadata key exercised by the placement-control test. Escape builds the undo patch with an assignment into `{}`. That assignment invokes the inherited prototype setter, so the patch has no own key to restore or delete and the gesture's value stays in the store. The log also reads the inherited value as the prior value when the field was originally absent.",
+   "fix": [
+    "src/drag-log.ts"
+   ],
+   "size": "function",
+   "cause": "inherited property reads and writes in the placement log",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "Canceling a grid resize can overflow the stack after cyclic options are redeclared",
+   "where": "src/drag-log.ts:219 (rebase)",
+   "severity": "low",
+   "scenario": "A grid seam writes track sizes, then the host redeclares a cyclic option graph with a changed value during the drag. The cyclic inner options accepted by the reconcile tests can reproduce this with the self-link enumerated before the changed value. On Escape, comparing the current nested option with the one the gesture last saw repeatedly visits the same pair until it throws. The resize remains instead of being undone while preserving the host's newer config.",
+   "fix": [
+    "src/drag-log.ts",
+    "src/same-config.ts"
+   ],
+   "size": "function",
+   "cause": "config cancel uses a tree comparison and merge on option graphs",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "A zero-width scrollport falls back to a positive layout viewport",
+   "where": "src/element-frame.ts:67 (scrollClip)",
+   "severity": "low",
+   "scenario": "A host observes a scroll frame with a fixed positive layout viewport. Collapse the CSS frame's inline size to zero while it retains height and laid-out overflowing contents. The DOM still reports a scrollport, but the helper returns null, causing `visibleRect` to substitute the positive layout viewport. Layout visibility and pane geometry still report visible width when the scrollport exposes none.",
+   "fix": [
+    "src/element-frame.ts"
+   ],
+   "size": "function",
+   "cause": "zero extent is treated as missing measurement",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5867,7 +6267,7 @@
   "lines": 1359
  },
  "lines": 1343,
- "reviewAt": "f6dae31718801ce37c53d273feea59bcbbfca240",
+ "reviewAt": "91ffa5877577972e133c32810493ea5e85a59ab7",
  "fixMoves": [
   {
    "run": 475,
@@ -5888,6 +6288,13 @@
    "after": 10,
    "from": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
    "to": "f6dae31718801ce37c53d273feea59bcbbfca240",
+   "changed": true
+  },
+  {
+   "run": 632,
+   "after": 10,
+   "from": "f6dae31718801ce37c53d273feea59bcbbfca240",
+   "to": "91ffa5877577972e133c32810493ea5e85a59ab7",
    "changed": true
   }
  ],

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { components } from '../css-length.js';
+import { components } from '../../css-length.js';
 
 /** The computed CSS that decides which physical side a logical one is. */
 export interface WritingAxes {

@@ -636,3 +636,56 @@ export const ScrollbarMeasurement: Story = () => {
     </>
   );
 };
+
+export const InlineTextMeasurement: Story = () => {
+  const text = useRef<HTMLSpanElement>(null);
+  const [sample, setSample] = useState({ w: 0, h: 0 });
+  const [narrow, setNarrow] = useState(false);
+  const [long, setLong] = useState(false);
+  const [block, setBlock] = useState(false);
+  const intrinsic = new URLSearchParams(window.location.search).has('intrinsic');
+  useEffect(() => {
+    const host = new ContainerHost(new Store(), asNodeId('zone'), new Map());
+    const id = asNodeId('text');
+    host.layout();
+    host.subscribe(() => {
+      host.layout();
+      const size = host.naturalSize(id);
+      if (size) setSample(size);
+    });
+    host.observeNatural(
+      id,
+      text.current!,
+      undefined,
+      intrinsic ? { width: 'max-content' } : undefined,
+    );
+    return () => host.destroy();
+  }, [intrinsic]);
+  return (
+    <section>
+      <div
+        style={{
+          width: narrow ? 80 : 240,
+          font: '16px/20px monospace',
+          transform: 'scale(0.5)',
+          transformOrigin: 'top left',
+        }}
+      >
+        <span ref={text} style={{ display: block ? 'block' : 'inline' }}>
+          {long ? 'One two three four five six seven eight' : 'One two three four'}
+        </span>
+      </div>
+      <output data-testid="inline-width">{sample.w}</output>
+      <output data-testid="inline-height">{sample.h}</output>
+      <button type="button" onClick={() => setNarrow(!narrow)}>
+        Toggle available width
+      </button>
+      <button type="button" onClick={() => setLong(!long)}>
+        Toggle text length
+      </button>
+      <button type="button" onClick={() => setBlock(!block)}>
+        Toggle display
+      </button>
+    </section>
+  );
+};

@@ -196,17 +196,20 @@ function lateResize({ store, parentId, affordanceId, log, wrote }: ResizeReport,
       return undefined;
     return node.membership?.placement ?? { size: node.hints?.size };
   };
-  const before = read();
+  let before = read();
   if (!before) return undefined;
   const changed = resizePartsChanged(log, id);
   return () => {
+    const prior = before;
     const after = read();
     if (
+      !prior ||
       !after ||
-      !RESIZE_PLACEMENT_KEYS.some((key) => !samePlacementValue(before[key], after[key]))
+      !RESIZE_PLACEMENT_KEYS.some((key) => !samePlacementValue(prior[key], after[key]))
     )
       return;
-    if (!changed(before, after)) return;
+    if (!changed(prior, after)) return;
+    before = after;
     emitResizeEvent(store, parentId, affordanceId, resized ? [id] : [], resized ? [] : [id]);
   };
 }

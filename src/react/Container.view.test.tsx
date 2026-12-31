@@ -1266,6 +1266,19 @@ it.each([
 });
 
 describe('<Zone view>', () => {
+  it('keeps the view when fit lacks a designed viewport', () => {
+    const { container } = render(
+      <Provider store={new Store()}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Zone id={ZONE} strategyId="strip" fit="contain" view={{ x: 20, y: 6, scale: 2 }} />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    expect(container.querySelector('.windease-view-frame')).toBeNull();
+    const box = container.querySelector<HTMLElement>('[data-node-container="z"]');
+    expect(box?.style.transform).toBe('translate(20px, 6px) scale(2)');
+  });
+
   it('applies the same transform to the zone box', () => {
     const store = new Store();
     const out = render(

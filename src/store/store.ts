@@ -47,7 +47,7 @@ import {
 import * as turn from './turn.js';
 import { LastPublished, LiveTruth, type PublishedView, type TruthView } from './view.js';
 import { type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
-import { Journal, NodeRanks, noteMachine, TruthNodeMap } from './write.js';
+import { flushRemovedRoots, Journal, NodeRanks, noteMachine, TruthNodeMap } from './write.js';
 
 function isRegistry(
   strategies: NonNullable<StoreOptions['strategies']>,
@@ -113,6 +113,7 @@ export class Store {
     const subscribers = new Set<() => void>();
     const clock = options.clock ?? systemClock;
     const deferNotification = (run: () => void) => clock.setTimeout(run, 0);
+    let rootOrder: readonly NodeId[] = [];
     const c: StoreCore = {
       store: this,
       nodes,
@@ -121,7 +122,13 @@ export class Store {
         ranks.settle(nodes);
         turnRanks.settle(turning);
       }),
-      rootIds: [],
+      get rootIds() {
+        return c.rootRemovalBatch?.pending.size ? flushRemovedRoots(c, rootOrder) : rootOrder;
+      },
+      set rootIds(ids: readonly NodeId[]) {
+        rootOrder = ids;
+      },
+      rootRemovalBatch: undefined,
       focusedId: null,
       transaction: null,
       delivery: null,

@@ -146,6 +146,7 @@ export function fromDockview(
         fill: true,
         drop: {
           split: true,
+          wrapInsert: true,
           wrap: {
             strategyId: 'stack',
             config: stack,

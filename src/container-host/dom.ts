@@ -4,7 +4,7 @@ import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
-import { pointOnDescendant } from '../view-dom.js';
+import { composedParent, isOrdinaryInline, pointOnDescendant } from '../view-dom.js';
 import { createAncestryWatch, surfaceScrollListeners } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
@@ -31,6 +31,8 @@ interface NaturalTarget {
   disconnectChrome?: () => void;
   refreshContent?: () => void;
   disconnectContent?: () => void;
+  sampleInline?: () => boolean;
+  inline?: boolean;
 }
 
 // Ancestor and subtree observations can cross host boundaries.
@@ -93,6 +95,8 @@ function intrinsicExtent(
   }
   try {
     if (transitions) box.style.setProperty('transition-property', 'none', 'important');
+    if (isOrdinaryInline(el, original))
+      box.style.setProperty('display', 'inline-block', 'important');
     for (const property of [axis, logical]) {
       box.style.setProperty(property, value, 'important');
       box.style.setProperty(`max-${property}`, 'none', 'important');
@@ -233,6 +237,11 @@ export function observeNatural(
     }));
     for (const { entry, owner } of observed) {
       if (owner === undefined || dom.naturalTargets.get(entry.target) !== owner) continue;
+      if (
+        (owner.inline || (!entry.contentRect.width && !entry.contentRect.height)) &&
+        owner.sampleInline?.()
+      )
+        continue;
       owner.refreshContent?.();
       const w = owner.measureWidth?.() ?? entry.contentRect.width;
       owner.content = { w, h: owner.measureHeight?.() ?? entry.contentRect.height };
@@ -249,9 +258,12 @@ export function observeNatural(
   previousRelease?.();
   const owner: NaturalTarget = { key, chrome };
   let observed = false;
+  let inlineResize: ResizeObserver | undefined;
+  let wrappingBox: Element | undefined;
   const release = () => {
     owner.disconnectChrome?.();
     owner.disconnectContent?.();
+    inlineResize?.disconnect();
     if (dom.naturalTargets.get(el) === owner) {
       dom.naturalTargets.delete(el);
       if (observed) dom.naturalObserver?.unobserve(el);
@@ -311,32 +323,100 @@ export function observeNatural(
   if (options?.width === 'max-content')
     owner.measureWidth = () => intrinsicExtent(el, 'width', 'max-content');
   if (options?.height === 'auto') owner.measureHeight = () => intrinsicExtent(el, 'height', 'auto');
-  if (owner.measureWidth || owner.measureHeight) {
-    const remeasure = () => {
-      if (!owns() || !owner.content) return;
-      owner.content = {
-        w: owner.measureWidth?.() ?? owner.content.w,
-        h: owner.measureHeight?.() ?? owner.content.h,
-      };
-      reportNatural(s, owner);
-    };
-    const watch = watchIntrinsicWidth(el, remeasure, () => {
-      if (!observed || !owns()) return;
-      dom.naturalObserver?.unobserve(el);
-      dom.naturalObserver?.observe(el);
-    });
+  const probes = Boolean(owner.measureWidth || owner.measureHeight);
+  const reobserve = () => {
+    if (!observed || !owns()) return;
+    dom.naturalObserver?.unobserve(el);
+    dom.naturalObserver?.observe(el);
+  };
+  const remeasure = () => {
+    if (!owns() || owner.sampleInline?.() || !owner.content) return;
+    const w = owner.measureWidth?.();
+    const h = owner.measureHeight?.();
+    if (w === undefined && h === undefined) return;
+    owner.content = { w: w ?? owner.content.w, h: h ?? owner.content.h };
+    reportNatural(s, owner);
+  };
+  const watchContent = () => {
+    if (owner.disconnectContent) return;
+    const watch = watchIntrinsicWidth(el, remeasure, reobserve, probes);
     owner.refreshContent = watch.refresh;
     owner.disconnectContent = watch.disconnect;
-  }
+  };
+  owner.sampleInline = () => {
+    const view = el.ownerDocument?.defaultView;
+    const style = view?.getComputedStyle(el);
+    const inline = !!style && isOrdinaryInline(el, style);
+    if (!inline) {
+      if (owner.inline) {
+        owner.inline = false;
+        inlineResize?.disconnect();
+        wrappingBox = undefined;
+        reobserve();
+      }
+      return false;
+    }
+    owner.inline = true;
+    watchContent();
+    let box = composedParent(el);
+    for (; box; box = composedParent(box)) {
+      const parentStyle = view!.getComputedStyle(box);
+      if (parentStyle.display !== 'contents' && !isOrdinaryInline(box, parentStyle)) break;
+    }
+    if (box !== wrappingBox) {
+      inlineResize?.disconnect();
+      wrappingBox = box ?? undefined;
+      if (box) {
+        inlineResize ??= new ResizeObserver(remeasure);
+        inlineResize.observe(box);
+      }
+    }
+    // Inline offsets span the laid-out fragments, before transforms. No height applies to an
+    // inline, so its offset height is already the auto height `measureHeight` would probe for.
+    const { offsetWidth, offsetHeight } = el as HTMLElement;
+    owner.content = {
+      w:
+        owner.measureWidth?.() ??
+        Math.max(
+          0,
+          offsetWidth -
+            extent(
+              style.paddingLeft,
+              style.paddingRight,
+              style.borderLeftWidth,
+              style.borderRightWidth,
+            ),
+        ),
+      h: Math.max(
+        0,
+        offsetHeight -
+          extent(
+            style.paddingTop,
+            style.paddingBottom,
+            style.borderTopWidth,
+            style.borderBottomWidth,
+          ),
+      ),
+    };
+    reportNatural(s, owner);
+    return true;
+  };
+  if (probes) watchContent();
   observed = true;
   dom.naturalObserver?.observe(el);
+  owner.sampleInline();
   return () => {
     if (s.naturalReleases.get(key) === release) forgetNatural(s, key);
   };
 }
 
 /** Watch content and the composed ancestry that can change its intrinsic width. */
-function watchIntrinsicWidth(el: Element, remeasure: () => void, reobserve: () => void) {
+function watchIntrinsicWidth(
+  el: Element,
+  remeasure: () => void,
+  reobserve: () => void,
+  observeQueries: boolean,
+) {
   let watchedDocument = el.ownerDocument;
   let connected = el.isConnected;
   const Observer = watchedDocument.defaultView?.MutationObserver;
@@ -362,23 +442,25 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void, reobserve: () =
   };
   if (content) maxContentObservers.set(content, queueRefresh);
   if (ancestors) maxContentObservers.set(ancestors, queueRefresh);
-  const queryResize = new ResizeObserver((entries) => {
-    if (
-      entries.some(({ target }) => {
-        const type = target.ownerDocument.defaultView?.getComputedStyle(target).containerType;
-        return type && type !== 'normal';
+  const queryResize = observeQueries
+    ? new ResizeObserver((entries) => {
+        if (
+          entries.some(({ target }) => {
+            const type = target.ownerDocument.defaultView?.getComputedStyle(target).containerType;
+            return type && type !== 'normal';
+          })
+        )
+          refresh();
       })
-    )
-      refresh();
-  });
+    : undefined;
   const ancestry = createAncestryWatch(
     el,
     ancestors,
     refresh,
     (nodes) => {
-      queryResize.disconnect();
+      queryResize?.disconnect();
       for (const node of nodes) {
-        if (node.nodeType === 1) queryResize.observe(node as Element);
+        if (node.nodeType === 1) queryResize?.observe(node as Element);
       }
     },
     'all',
@@ -459,7 +541,7 @@ function watchIntrinsicWidth(el: Element, remeasure: () => void, reobserve: () =
       if (ancestors) maxContentObservers.delete(ancestors);
       ancestry.disconnect();
       content?.disconnect();
-      queryResize.disconnect();
+      queryResize?.disconnect();
       watchDocument(watchedDocument, false);
       listen(el, false);
       for (const target of targets) listen(target, false);

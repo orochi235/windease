@@ -15,6 +15,7 @@ import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
 import { floatNode } from './tear.js';
 import { commitDrop } from './test-utils/drop-outcome.js';
+import { FakeClock } from './test-utils/fake-clock.js';
 
 const Z = asNodeId('z');
 const OUT = asNodeId('out');
@@ -535,5 +536,54 @@ it.each(['viewport', 'measurement'] as const)(
     expect(store.truth.getContainerState(OUT)).toEqual(predicted);
     expect(source.layout().placements.get(floater)?.x).toBe(200);
     source.destroy();
+  },
+);
+
+it.each([false, true])(
+  'filters a preview wrapper by the slot it borrows (throttled: %s)',
+  (throttled) => {
+    const group = asNodeId('group');
+    const store = new Store(
+      throttled ? { clock: new FakeClock(), throttle: { notifyMs: 100 } } : {},
+    );
+    store.registerNode(
+      createNode({ id: Z, container: { strategyId: 'strip', config: { axis: 'x' } } }),
+    );
+    store.registerNode(createNode({ id: OUT, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(
+      createNode({
+        id: group,
+        parentId: Z,
+        container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+      }),
+    );
+    store.showNode(group);
+    pane(store, A, group);
+    pane(store, B, group);
+    pane(store, P, OUT);
+    store.flushNow();
+    store.moveNode(B, OUT);
+    expect(store.truth.getParent(A)?.id).toBe(Z);
+    const mounted = throttled ? group : A;
+    expect(store.published.getNode(group) !== undefined).toBe(throttled);
+    const request = {
+      insertId: P,
+      cursor,
+      split: { ontoId: A, edge: 'start', axis: 'y' },
+    } as const;
+    const outcome = tryHandPreview(store, Z, request, REGISTRY, new DropTrials(store));
+    if (!outcome) throw new Error('expected the hand preview to produce an outcome');
+    const host = new ContainerHost(store, Z, REGISTRY, {
+      includeChild: ({ id }) => id === mounted,
+    });
+    host.setViewport(VIEWPORT);
+    try {
+      host.setPreview({ ...request, outcome });
+      const layout = host.layout();
+      expect(layout.isPreview).toBe(true);
+      expect(layout.placements.has(P)).toBe(true);
+    } finally {
+      host.destroy();
+    }
   },
 );

@@ -203,6 +203,17 @@ A preview, an accept check, and a commit must give the same answer in all of the
   every skulkr command on its ledgers (`area halt` included) refuses until `skulkr area migrate`, which refuses
   while any delve holds an area. A paused delve keeps its hold, so `skulkr area halt` the running delves
   *before* the move, then `skulkr area migrate`, `skulkr split run`, and `skulkr ledger carry` after it.
+- **Ladle in a worktree answers 403**, because its `node_modules` is a symlink out of Vite's allow list. Serve it with
+  `ladle serve --viteConfig <file>` and `server.fs.strict: false`; Playwright then reuses it on port 61000.
+- **jsdom has no `setPointerCapture`**; a test that loses capture must stub it on the element first. It also reports
+  `overflowY: visible` under the `overflow` shorthand, so a test that needs a clip sets `overflowY`.
+- **A GritQL filename regex must use `(?:...)`**; a plain group makes the plugin error, which the lint reports only as
+  info. A checkout under `~/src` makes `.*/src/.*` match `e2e/` too, so exclude `e2e`, `dev`, and `scripts`.
+- **`scripts/compare-stores.mjs`** (its header says how to run it) compares the store before and after a change. It
+  registers no floating strategy and sets no `zoom`, so it can't see those.
+- **A story that splits a pane needs a `group` entry in its chrome**, or the group draws nothing.
+- **A doc example that calls library APIs wants a test that runs it**, as `src/collapse-pattern.test.ts` does; one once
+  called an API that doesn't exist.
 - **A story that demonstrates a workaround outlives the defect**, and then
   asserts the bug. Drop the workaround when the defect is fixed.
 

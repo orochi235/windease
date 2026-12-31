@@ -444,6 +444,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   // A moved or replaced node can mount after the store publishes. Keep the
   // request until its wrapper is available or focus has moved somewhere else.
   const pendingFrame = useRef<{ view: Window; id: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: replacing the store cancels a frame requested for the last one.
   useEffect(
     () => () => {
       const frame = pendingFrame.current;

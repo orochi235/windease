@@ -1,4 +1,4 @@
-import { type DropIntent, SPLIT_PREVIEW } from '../dnd/dropIntent.js';
+import { type DropIntent, SPLIT_PREVIEW, WRAPPED_INSERT_EDGE } from '../dnd/dropIntent.js';
 import { edgeScrollDelta } from '../dnd/edgeScroll.js';
 import type { NodeId } from '../node.js';
 import type { ScreenPoint, ScreenRectInput } from '../space.js';
@@ -419,7 +419,7 @@ export function hitTargetAt(
   if (best.target.cedes?.(best.at)) {
     resolution = { intent: readIntent(world, best.id, best.target, best.at) };
   }
-  if (resolution && resolution.intent?.kind !== 'split' && resolution.intent?.kind !== 'reject') {
+  if (resolution && !takesEdge(resolution.intent) && resolution.intent?.kind !== 'reject') {
     // An ancestor can take the handoff even when the host supplied no DOM
     // depths. Visit the actual enclosing containers from nearest to farthest.
     const byId = new Map(hits.map((u) => [u.id, u]));
@@ -428,8 +428,11 @@ export function hitTargetAt(
       const outer = byId.get(parent);
       if (outer?.target.splits) {
         const asked = readIntent(world, outer.id, outer.target, outer.at, true);
-        if (asked?.kind === 'split') {
-          ceded = `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`;
+        if (asked) {
+          ceded =
+            asked.kind === 'split'
+              ? `hover: ${best.id} cedes to ${parent}'s split of ${asked.ontoId}`
+              : `hover: ${best.id} cedes to ${parent}'s insert edge`;
           best = outer;
           resolution = { intent: asked };
           break;
@@ -442,15 +445,21 @@ export function hitTargetAt(
   return { id: best.id, point: best.at, ...(resolution ? { resolution } : {}) };
 }
 
+function takesEdge(intent: DropIntent | undefined): boolean {
+  return (
+    intent?.kind === 'split' || (intent?.kind === 'insert' && intent[WRAPPED_INSERT_EDGE] === true)
+  );
+}
+
 function readIntent(
   world: DropWorld,
   id: NodeId,
   target: DropTarget | undefined,
   point: ScreenPoint,
-  splitOnly = false,
+  edgeOnly = false,
 ) {
   const resolved = target?.getDropIntent?.(point);
-  if (splitOnly && resolved?.kind !== 'split') return undefined;
+  if (edgeOnly && !takesEdge(resolved)) return undefined;
   if (resolved?.kind === 'split' && resolved[SPLIT_PREVIEW] === undefined) {
     const mode = world.splitPreviewOf?.(id);
     if (mode !== undefined) return { ...resolved, [SPLIT_PREVIEW]: mode };
