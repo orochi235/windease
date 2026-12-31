@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { asNodeId } from '../node.js';
 import {
+  beforeStrategyChange,
   departedNameOf,
   moveOriginOf,
   parentBeforeRemoval,
@@ -85,6 +86,7 @@ describe('recordEvents', () => {
       'node.moved',
       'node.unregistered',
       'focus.successor',
+      'container.strategyChanged',
     );
     store.setChildOrder(nid('z'), ['b', 'a', 'c'].map(nid));
     const reordered = rec.of('node.reordered');
@@ -104,6 +106,13 @@ describe('recordEvents', () => {
     store.unregisterNode(nid('b'));
     expect(rec.of('node.unregistered').map(parentBeforeRemoval)).toEqual(['z']);
     expect(rec.of('focus.successor').map(departedNameOf)).toEqual(['Editor']);
+    const previousStrategy = store.truth.getNode(nid('z'))?.container?.strategyId;
+    store.setStrategy(nid('z'), 'strip');
+    expect(
+      rec
+        .of('container.strategyChanged')
+        .map((event) => beforeStrategyChange(event)?.container?.strategyId),
+    ).toEqual([previousStrategy]);
   });
 
   it('collects payloads for one event in emission order', () => {

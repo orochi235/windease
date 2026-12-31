@@ -177,7 +177,15 @@ interface ReorderContext {
   raised?: boolean;
 }
 
-const reorderContext = new WeakMap<Reordered, ReorderContext>();
+const eventContexts: WeakMap<object, unknown>[] = [];
+
+function eventContext<Event extends object, Context>(): WeakMap<Event, Context> {
+  const context = new WeakMap<Event, Context>();
+  eventContexts.push(context);
+  return context;
+}
+
+const reorderContext = eventContext<Reordered, ReorderContext>();
 
 export function emitReordered(
   events: TypedEmitter<StoreEvents>,
@@ -208,7 +216,7 @@ export function reorderWasRaise(event: Reordered): boolean {
 }
 
 type Unregistered = StoreEvents['node.unregistered'];
-const removalParents = new WeakMap<Unregistered, NodeId>();
+const removalParents = eventContext<Unregistered, NodeId>();
 
 export function emitUnregistered(
   events: TypedEmitter<StoreEvents>,
@@ -225,7 +233,7 @@ export function parentBeforeRemoval(payload: Unregistered): NodeId | undefined {
 }
 
 type StrategyChanged = StoreEvents['container.strategyChanged'];
-const strategyOrigins = new WeakMap<StrategyChanged, Node>();
+const strategyOrigins = eventContext<StrategyChanged, Node>();
 
 export function emitStrategyChanged(
   events: TypedEmitter<StoreEvents>,
@@ -241,7 +249,7 @@ export function beforeStrategyChange(event: StrategyChanged): Node | undefined {
 }
 
 type PlacementChanged = StoreEvents['node.placementChanged'];
-const placementsBefore = new WeakMap<PlacementChanged, Readonly<Record<string, unknown>>>();
+const placementsBefore = eventContext<PlacementChanged, Readonly<Record<string, unknown>>>();
 
 /** Report a placement patch with the whole placement it was applied to. */
 export function emitPlacementChanged(
@@ -269,7 +277,7 @@ interface MoveOrigin {
   containedFocus: boolean;
 }
 
-const moveOrigins = new WeakMap<Moved, MoveOrigin>();
+const moveOrigins = eventContext<Moved, MoveOrigin>();
 
 /** Keep the source slot available to consumers after a transactional move. */
 export function emitMoved(
@@ -286,7 +294,7 @@ export function moveOriginOf(event: Moved): MoveOrigin | undefined {
 }
 
 type Succession = StoreEvents['focus.successor'];
-const departures = new WeakMap<Succession, { name: string; lifecycle: Node['lifecycle'] }>();
+const departures = eventContext<Succession, { name: string; lifecycle: Node['lifecycle'] }>();
 
 /** Report a succession with the name the departing pane had before it lost focus. */
 export function emitSuccessor(
@@ -312,14 +320,7 @@ export function carryEventContext(
   to: object,
   copy: (value: unknown) => unknown,
 ): void {
-  const contexts: readonly WeakMap<object, unknown>[] = [
-    reorderContext,
-    removalParents,
-    placementsBefore,
-    moveOrigins,
-    departures,
-  ];
-  for (const context of contexts) {
+  for (const context of eventContexts) {
     if (context.has(from)) context.set(to, copy(context.get(from)));
   }
 }
