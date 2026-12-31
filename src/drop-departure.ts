@@ -5,7 +5,7 @@ import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import { captureRow, keptSlotPosition } from './store/replace-slot.js';
 import { ProjectedView, type StoreView } from './store/view.js';
-import { floatContext, floatSlotIn } from './tear.js';
+import { floatSlotIn } from './tear.js';
 
 export interface DepartureReplacement {
   group: Node;
@@ -150,9 +150,9 @@ function projectPromotion(
     view,
     beforePromotion(view, (id) => view.getNode(id), removed, { group, survivor }),
   );
-  const floats = floatContext(before, group.id, false) !== undefined;
-  const row = floats ? captureRow(before, grandparent, group.id, survivor.id) : undefined;
-  const slot = floatSlotIn(row, group, survivor.id);
+  const row = captureRow(before, grandparent, group.id, survivor.id);
+  const renamed = row?.rename();
+  const slot = floatSlotIn(row, group, survivor.id, renamed);
   rebaseFloatSizeRecord(placement, survivor, slot?.size);
   const size = slot?.record?.record.wrote && slot.size;
   const promoted = {
@@ -165,18 +165,22 @@ function projectPromotion(
     },
   };
   let placed = slot?.placed;
-  const held = slot?.slot?.renamed ? slot.slot.position : placed?.implicitAt;
+  // A renamed placement is the position, so nothing is left to restore after the row settles.
+  const held = renamed?.placement
+    ? undefined
+    : slot?.slot?.renamed
+      ? slot.slot.position
+      : placed?.implicitAt;
   const viewport = row?.float?.viewport;
   const parent = grandparent.container;
   if (held && viewport && row && parent) {
-    const renamed = slot?.slot?.rename ?? {};
-    const config = renamed.options
+    const config = renamed?.options
       ? mergeConfigRecord(strategyOptions(parent.config), renamed.options)
       : parent.config;
     const state = projectedDepartureState(
       before,
       grandparent,
-      'state' in renamed ? renamed.state : parent.state,
+      renamed && 'state' in renamed ? renamed.state : parent.state,
       group.id,
     );
     const settledParent = {
@@ -201,13 +205,8 @@ function projectPromotion(
     if (keptSlotPosition(row, input, survivor.id, held)) placed = undefined;
     else if (slot?.slot?.renamed) placed = slot.slot.place(survivor.id, input.state, true);
   } else if (placed?.implicitAt) placed = undefined;
-  if (row?.float && placed) {
-    const patch = claimStrategySize(row.float.hook.keys, placement, placed.placement);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === undefined) delete placement[key];
-      else placement[key] = value;
-    }
-  }
+  const patch = renamed?.placement ?? placed?.placement;
+  if (patch) applySlotPlacement(row?.float?.hook.keys ?? [], placement, patch);
   return {
     group,
     survivor: promoted,
@@ -215,4 +214,22 @@ function projectPromotion(
       ? { parentState: placed.state, ...(held ? { floatRestored: true } : {}) }
       : {}),
   };
+}
+
+/** Apply a slot patch to a private projection of the incoming child's placement. */
+export function applySlotPlacement(
+  keys: readonly string[],
+  placement: Record<string, unknown>,
+  patch: Record<string, unknown>,
+): void {
+  for (const [key, value] of Object.entries(claimStrategySize(keys, placement, patch))) {
+    if (value === undefined) delete placement[key];
+    else
+      Object.defineProperty(placement, key, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+  }
 }

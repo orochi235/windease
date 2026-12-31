@@ -1,4 +1,5 @@
 import type { AttachedHost } from '../focus/strategy-visibility.js';
+import type { AnyLayoutStrategy } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { DepartureStanding } from './lifecycle.js';
 
@@ -72,8 +73,13 @@ export type GroupReplacementMoveOptions = MoveOptions & {
 /** Transfer the previous slot to the wrapper before its pane moves. */
 export const RELEASE_INHERITED_PIN = Symbol('releaseInheritedPin');
 
+/** Hears which strategy's `depart` handled a pane leaving its parent. */
+export const DEPARTED = Symbol('departed');
+export type DepartureAnswer = (id: NodeId, parentId: NodeId, strategy: AnyLayoutStrategy) => void;
+
 export type WrapperMoveOptions = MoveOptions & {
   [RELEASE_INHERITED_PIN]?: true;
+  [DEPARTED]?: DepartureAnswer | undefined;
   [APPLY_DOCK_METADATA]?: ((id: NodeId) => void) | undefined;
   [FILL_NEW_WRAPPER]?: NodeId;
   [PLACE_ARRIVAL]?: (id: NodeId) => void;

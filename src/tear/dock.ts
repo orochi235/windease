@@ -1,13 +1,23 @@
 import { effectiveStack } from '../focus/arrangement.js';
-import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
-import { strategyOptions } from '../same-config.js';
 import { backingStore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
-import { APPLY_DOCK_METADATA, STACK_ARRIVAL, type WrapperMoveOptions } from '../store/options.js';
+import {
+  APPLY_DOCK_METADATA,
+  DEPARTED,
+  type DepartureAnswer,
+  STACK_ARRIVAL,
+  type WrapperMoveOptions,
+} from '../store/options.js';
 import { trace } from '../trace.js';
 import { departureInto, prepareRelease } from './departure.js';
-import { assertDockUnlocked, dockPlacementFor, dockPreferredSize, holdsFloat } from './metadata.js';
+import {
+  assertDockUnlocked,
+  dockingInto,
+  dockPlacementFor,
+  dockPreferredSize,
+  ownedFloatSource,
+} from './metadata.js';
 import type { AnyStrategy } from './types.js';
 
 /**
@@ -33,28 +43,12 @@ export function dockNode(
       ...opts,
       ...(dock.inPlace ? { [STACK_ARRIVAL]: true } : {}),
       [APPLY_DOCK_METADATA]: dock.applyMetadata,
+      [DEPARTED]: dock.departed,
     };
     store.moveNode(id, stackId, input.at, move);
     dock.release();
   }, 'dockNode');
   trace('store', `dock: ${id} → ${stackId}@${input.at ?? 'append'}`);
-}
-
-/** Whether `from` floats `id` over a stack that it also draws, for the pane to join. */
-function docksInPlace(store: Store, id: NodeId, from: AnyStrategy | undefined): boolean {
-  const pane = store.truth.getNode(id);
-  const parent = store.truth.getParent(id);
-  if (!from?.float || !pane?.membership || !parent?.container) return false;
-  const { config } = parent.container;
-  return (
-    effectiveStack(store.truth, parent, config, from) !== undefined &&
-    holdsFloat(
-      from,
-      pane.membership.placement,
-      () => layoutItem(store.truth, pane, layoutContextOf(store, parent)),
-      strategyOptions(config),
-    )
-  );
 }
 
 /** Validate the dock metadata before moving and release the source after departure. */
@@ -68,13 +62,17 @@ export function prepareDock(
   inPlace: boolean;
   applyMetadata: (moved: NodeId) => void;
   release: () => void;
+  departed?: DepartureAnswer | undefined;
 } {
   const sourceParent = store.truth.getNode(id)?.membership?.parentId;
-  const inPlace = stackId === sourceParent && docksInPlace(store, id, from);
+  from = ownedFloatSource(store, id, from);
+  const parent = stackId === sourceParent && from ? store.truth.getNode(stackId) : undefined;
+  const stack = parent && effectiveStack(store.truth, parent, parent.container?.config, from);
+  const inPlace = !!(stack && dockingInto(store, id, from, stack, stackId));
   if (stackId === sourceParent && !inPlace)
     return { inPlace, applyMetadata: () => {}, release: () => {} };
   if (!inPlace) departureInto(store, id, stackId, 'dockNode');
-  const cleanup = dockPlacementFor(store, id, from);
+  const cleanup = dockPlacementFor(store, id, from, inPlace);
   assertDockUnlocked(store, id, cleanup, opts);
   const { patch, record } = cleanup;
   const release = prepareRelease(store, id, sourceParent, stackId, from, opts, inPlace);
@@ -90,6 +88,7 @@ export function prepareDock(
         store.setHints(id, { preferredSize: preferredSize ?? undefined });
       }
     },
-    release: () => release?.(),
+    departed: release?.departed,
+    release: () => release?.release(),
   };
 }

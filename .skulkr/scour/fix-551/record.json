@@ -1,0 +1,163 @@
+{
+ "run": 551,
+ "areas": [
+  {
+   "area": "tear",
+   "ledgerCommit": "0d35f277ae00132b6f65a0ee8939a2673e0993dd",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/tear/metadata.ts"
+       ]
+      },
+      {
+       "id": "D39",
+       "recurrent": false,
+       "files": [
+        "src/tear/metadata.ts"
+       ]
+      },
+      {
+       "id": "D38",
+       "recurrent": false,
+       "files": [
+        "src/tear/dock.ts"
+       ]
+      },
+      {
+       "id": "D37",
+       "recurrent": false,
+       "files": [
+        "src/tear/metadata.ts"
+       ]
+      },
+      {
+       "id": "D40",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts",
+        "src/store/move/move-node.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": true,
+       "files": [
+        "src/tear/metadata.ts",
+        "src/layout/float-size-record.ts",
+        "src/tear/float.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/tear/float.ts",
+        "src/tear/hosts.ts"
+       ]
+      },
+      {
+       "id": "D41",
+       "recurrent": false,
+       "files": [
+        "src/tear/departure.ts",
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": true,
+       "files": [
+        "src/store/replace-slot.ts",
+        "src/tear/wrap.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Explicit tiled flag changes tab selection (scour) fixed `bf914aa8`",
+       "sha": null
+      },
+      {
+       "id": "D39",
+       "verdict": "fixed",
+       "line": "[D39] Same-parent docking clears a desktop window’s position (scour) fixed `bf914aa8`",
+       "sha": null
+      },
+      {
+       "id": "D38",
+       "verdict": "fixed",
+       "line": "[D38] Docking strips authored icon coordinates (scour) fixed `bf914aa8`",
+       "sha": null
+      },
+      {
+       "id": "D37",
+       "verdict": "fixed",
+       "line": "[D37] In-place docking loses the assigned page (scour) fixed `74fdf68d`",
+       "sha": null
+      },
+      {
+       "id": "D40",
+       "verdict": "not a defect",
+       "line": "[D40] A redirected tear writes float placement (scour) not a defect (no longer applies). Since `0314aad6`, the move checks that the pane still belongs to the destination after the source settles, before applying float placement.",
+       "sha": null
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] Float transfers position panes using temporary source dimensions (scour) fixed `7870b23d`",
+       "sha": null
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Transfers lose measurements when the source survives (scour) fixed `d8a73552`",
+       "sha": null
+      },
+      {
+       "id": "D41",
+       "verdict": "fixed",
+       "line": "[D41] Hosted departures clean up float state twice (scour) fixed `aca53c91`",
+       "sha": null
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Wrapping a floating slot drops the layout pointer (scour) fixed `6cb3dbd8`",
+       "sha": null
+      }
+     ],
+     "commits": 6,
+     "branch": "scour551-tear-b1",
+     "verify": {
+      "ok": true,
+      "files": 19,
+      "testFiles": {
+       "failed": 0,
+       "passed": 255,
+       "total": 255
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.8477203000000001,
+     "minutes": 10.216916666666666
+    }
+   ]
+  }
+ ],
+ "commit": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+ "on": "main",
+ "started": "2026-12-29T18:15:30.321Z",
+ "landing": "left out: scour551-tear-b1 is not in main; main fast-forwarded to 4257f8d208 and pushed to origin",
+ "finished": "2026-12-29T18:42:51.081Z"
+}

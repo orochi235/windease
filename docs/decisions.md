@@ -142,3 +142,10 @@ A stale leaf uses the smallest ancestor with a current rectangle as its cycle
 block. The block participates in the spatial order at that rectangle, and its
 leaves follow the local layout traversal. If the branch has no current ancestor
 rectangle, its root follows the spatial entries in traversal order.
+
+### 2026-12-30 — Placement when a child takes over a slot
+
+A strategy can return a placement patch from its pure `renameChild` hook.
+The patch carries the slot through a split, stack, or unsplit without a
+viewport and takes precedence over repositioning with `float.place`.
+Unsplit projections apply the same patch to the survivor.

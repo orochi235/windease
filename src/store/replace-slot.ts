@@ -174,6 +174,7 @@ export function captureSlot(
   // the parent. A new wrapper is registered by the time the slot is transferred to it.
   let heir = survivor;
   let renamedState = false;
+  let positionRenamed = false;
   let unstored: ReturnType<NonNullable<typeof float>['place']>;
 
   return {
@@ -192,9 +193,18 @@ export function captureSlot(
       }
       if (!row?.isCurrent()) return;
       const renamed = row.rename();
-      const { options } = renamed;
+      const { options, placement: renamedPlacement } = renamed;
       renamedState = 'state' in renamed;
-      const placed = renamedState ? undefined : float?.place();
+      const placed = renamedState || renamedPlacement ? undefined : float?.place();
+      if (renamedPlacement) {
+        writePlaced(renamedPlacement);
+        positionRenamed = true;
+      } else if (!renamedState && float?.withoutGeometry) {
+        trace(
+          'store',
+          `replace slot: carried floating placement without geometry for ${outgoing} → ${incoming}`,
+        );
+      }
       if (placed?.implicitAt) unstored = placed;
       else if (placed && Object.keys(placed.placement).length > 0) {
         writePlaced(placed.placement);
@@ -221,6 +231,7 @@ export function captureSlot(
       if (slot === null) release(c, incoming);
       arrange(c, parentId, { replacement: incoming, predecessors, slot });
       if (slot !== null) pin(c, incoming);
+      if (positionRenamed) return;
       // A child that inherits the implicit position stays implicit, so its neighbors keep theirs.
       const held = renamedState ? float?.position : unstored?.implicitAt;
       const viewport = row?.float?.viewport;
@@ -235,6 +246,12 @@ export function captureSlot(
     },
   };
 }
+
+type RenamedSlot = {
+  state?: unknown;
+  options?: Record<string, unknown>;
+  placement?: Record<string, unknown>;
+};
 
 /** The parent's row and strategy as they stand before the replacement. */
 export interface CapturedRow {
@@ -259,7 +276,7 @@ export interface CapturedRow {
   state(): unknown;
   options(): Record<string, unknown>;
   /** What the strategy keeps, renamed. Each part is absent when renaming left it alone. */
-  rename(): { state?: unknown; options?: Record<string, unknown> };
+  rename(): RenamedSlot;
 }
 
 /**
@@ -288,7 +305,7 @@ function renamedChild(
     state: unknown;
     options: Record<string, unknown>;
   },
-): { state?: unknown; options?: Record<string, unknown> } {
+): RenamedSlot {
   if (!strategy.renameChild) return {};
   const { items, hidden } = withOutgoing(row, input.from, childOrder, outgoing);
   const renamed = strategy.renameChild({
@@ -301,6 +318,7 @@ function renamedChild(
   return {
     ...(renamed && 'state' in renamed && renamed.state !== before ? { state: renamed.state } : {}),
     ...(renamed?.options ? { options: renamed.options } : {}),
+    ...(renamed?.placement ? { placement: renamed.placement } : {}),
   };
 }
 

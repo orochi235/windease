@@ -147,6 +147,78 @@
    "at": "2026-12-28T00:56:01.653Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.5630908,
+   "minutes": 3.9268833333333335,
+   "at": "2026-12-29T04:27:33.544Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 14,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/14-codex.md",
+   "costUsd": 0.4911938,
+   "minutes": 4.4328,
+   "at": "2026-12-29T04:32:31.416Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 15,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/15-codex.md",
+   "costUsd": 0.5210558,
+   "minutes": 4.433166666666667,
+   "at": "2026-12-29T04:37:30.892Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.6994423000000001,
+   "minutes": 5.475866666666667,
+   "at": "2026-12-29T04:43:18.412Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4231702,
+   "minutes": 2.2480333333333333,
+   "at": "2026-12-29T04:45:40.452Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.4858808,
+   "minutes": 2.7643666666666666,
+   "at": "2026-12-30T16:48:31.119Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -897,11 +969,288 @@
      12
     ]
    }
+  },
+  {
+   "id": "D32",
+   "claim": "A float transfer sizes and positions the incoming pane using the source's temporary placement",
+   "where": "src/tear/float.ts:204 (evaluateFloatPlacement)",
+   "severity": "medium",
+   "scenario": "Float a pane into a custom strategy whose hook writes a 300×200 fixed size over the pane's authored 120×90 fixed size. Transfer it with `from` and no new `size` into `warp(desktopStrategy(), [swell(...)])` with a viewport and a nearby pointer. Warp inverts the requested top-left using the 300×200 size in `incoming`. The patch then restores 120×90, so the next layout projects a different top-left from the one requested.",
+   "fix": [
+    "src/tear/metadata.ts",
+    "src/layout/float-size-record.ts",
+    "src/tear/float.ts"
+   ],
+   "size": "function",
+   "cause": "source cleanup is computed after destination placement",
+   "confidence": "sure",
+   "recurs": "D17",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "An explicit tear size discards the fixed size returned by the destination hook",
+   "where": "src/tear/float.ts:257 (evaluateFloatPlacement)",
+   "severity": "medium",
+   "scenario": "A custom float hook declares `keys: ['size']` and returns a fixed size snapped to a 50px grid. Float a pane with `size: { w: 230, h: 180 }`. The hook returns 250×200, but the sized branch deletes its result from placement and omits it from the record. The layout sees the unsnapped preferred size and the record cannot identify the hook's fixed size as described in docs/concepts.md.",
+   "fix": [
+    "src/layout/float-size-record.ts",
+    "src/tear.test.ts"
+   ],
+   "size": "function",
+   "cause": "sized path skips strategy size ownership",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "An explicit tiled flag makes a same-parent dock select an existing tab as a new arrival",
+   "where": "src/tear/dock.ts:51 (docksInPlace)",
+   "severity": "low",
+   "scenario": "In a `floatingStrategy(stackStrategy)` container, explicitly set `floating: false` on an inactive tab and call `dockNode` with that parent and its strategy to reorder it. The layout already treats it as a tab, but `holdsFloat` sees the key and classifies it as floating. Docking removes the flag and requests stack arrival selection, switching away from the active tab. The same reorder of a tab with the flag omitted leaves selection alone.",
+   "fix": [
+    "src/tear/metadata.ts"
+   ],
+   "size": "function",
+   "cause": "key presence overrides explicit layer classification",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Preserving a wrapper's floating slot drops the pointer used to draw it",
+   "where": "src/tear/wrap.ts:122 (placeFloatSlot)",
+   "severity": "medium",
+   "scenario": "Stack an earlier desktop sibling onto a later implicitly positioned sibling in a Warp desktop with pointer-dependent swell. Removing the earlier sibling shifts the later cascade slot, so the wrapper must persist its former drawn position. The slot lookup runs layout with the live pointer, but the hook call omits it. Warp stores the already swelled coordinates as its base position, and the following layout swells them again.",
+   "fix": [
+    "src/store/replace-slot.ts",
+    "src/tear/wrap.ts",
+    "src/drop-departure.ts"
+   ],
+   "size": "function",
+   "cause": "float hook call omits the layout pointer",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "Transfers lose a captured measurement when the source stays mounted",
+   "where": "src/tear/hosts.ts:134 (holdMeasured)",
+   "severity": "medium",
+   "scenario": "A source group has several panes and the caller's natural-size reader returns a measured size only while the child belongs to the requested group. Float one content-sized pane out, leaving the group in place. The reader returns a size when it is captured, but the arrival hook runs after the membership changes. Since the old parent still exists, the saved size is skipped and the second read returns undefined. The destination hook gets an incoming item without the measurement it needs.",
+   "fix": [
+    "src/tear/float.ts",
+    "src/tear/hosts.ts"
+   ],
+   "size": "function",
+   "cause": "held measurement is gated by parent removal instead of child departure",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13,
+    14,
+    17
+   ],
+   "sources": {
+    "codex": [
+     13,
+     14,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Docking within a paged stack moves the tab to page zero",
+   "where": "src/tear/dock.ts:81 (prepareDock)",
+   "severity": "medium",
+   "scenario": "On page 2 of an assigned page(floating(stack)) container, float one of that container's tabs and then dock it back into the same container with its strategy as from. The page wrapper lists page among its float keys, so the cleanup deletes the page assignment. The same-parent move does not run the cross-parent land hook that would give it a page. The tab falls onto page 0 and disappears from the shown page even though it was docked in place.",
+   "fix": [
+    "src/tear/metadata.ts"
+   ],
+   "size": "function",
+   "cause": "cross-parent cleanup reused for same-parent docking",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    17
+   ],
+   "sources": {
+    "codex": [
+     15,
+     17
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Imperative docking strips authored icon coordinates that drag docking preserves",
+   "where": "src/tear/metadata.ts:71 (dockPlacementFor)",
+   "severity": "medium",
+   "scenario": "Make an icon with placement { icon: true, x: 80, y: 60 } under desktopStrategy(gridStrategy), as in tear.wrapped-desktop.test.ts. Call dockNode into another stack with the desktop as from, as the public API example supplies the source strategy. It deletes x and y even though this is an authored icon the hook did not float. Drag docking and structural wrapping check holdsFloat and preserve those coordinates, which the icon needs when moved back.",
+   "fix": [
+    "src/tear/dock.ts"
+   ],
+   "size": "function",
+   "cause": "float key ownership inferred solely from the source strategy",
+   "confidence": "sure",
+   "firstOccasion": 15,
+   "sightings": [
+    15
+   ],
+   "sources": {
+    "codex": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Imperative docking can leave a window floating over the stack",
+   "where": "src/tear/dock.ts:51 (docksInPlace)",
+   "severity": "medium",
+   "scenario": "Float an ordinary window in a desktopStrategy(stackStrategy) container and call dockNode with that same container and its desktop strategy as from. The desktop draws icons as tabs and ordinary windows in its floating layer. docksInPlace sees an effective stack and a floated pane, so the command succeeds and clears x/y. The remaining placement still describes an ordinary window, which the desktop cascades as a window. The drag path checks takesTab after projected cleanup and declines this dock.",
+   "fix": [
+    "src/tear/metadata.ts"
+   ],
+   "size": "function",
+   "cause": "in-place dock checks the original layer but never verifies the resulting layer",
+   "confidence": "sure",
+   "recurs": "D23",
+   "firstOccasion": 15,
+   "sightings": [
+    15,
+    18
+   ],
+   "sources": {
+    "codex": [
+     15,
+     18
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A promotion hook can redirect a tear before float placement, so the placement is written to the wrong parent",
+   "where": "src/tear/float.ts:111 (floatNode)",
+   "severity": "medium",
+   "scenario": "Tear one tab from a two-tab auto-unsplitting group into its mounted floating grandparent. The grandparent's `land` hook receives the promoted sibling and routes the torn tab to another container using the hook's store. The original installation and the tab's lifecycle both still match, so the tear patches the redirected tab as floating and saves its position in the grandparent where it is no longer a child.",
+   "fix": [
+    "src/tear/float.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "function",
+   "cause": "arrival placement checks the strategy installation and node identity but omits current membership",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A hosted departure can apply the same float cleanup twice",
+   "where": "src/tear/departure.ts:32 (prepareRelease)",
+   "severity": "low",
+   "scenario": "Extend a floating strategy with a pure departure updater that deletes the child's saved position and increments a departure count, and use that updater in both `depart` for ordinary moves and `float.release` for headless docking. Dock a pane out of a mounted source with stored state. Its participant already stores the updater's result, and the changed state makes `prepareRelease` apply the updater again. The count increases by two for one departure, compared with one in the headless path.",
+   "fix": [
+    "src/tear/departure.ts",
+    "src/store/participants.ts"
+   ],
+   "size": "design",
+   "cause": "source participant departure and float release have overlapping ownership",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Headless wrapping can copy a float placement that only works for the old child ID",
+   "where": "src/tear/wrap.ts:100 (placeFloatSlot)",
+   "severity": "medium",
+   "scenario": "Use the token-based strategy from src/tear.layout-inputs.test.ts that writes the child ID into placement.token and only draws items whose token matches their ID. Float a pane without the optional container extent, then stack another pane onto it before any layout runs. The wrapper copies the old token because slot placement exits before calling the hook. On the first layout the wrapper is missing. The operation should preserve a usable slot for the replacement or refuse if the required geometry is unavailable.",
+   "size": "design",
+   "cause": "missing geometry silently bypasses rebinding ID-dependent placement",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
   }
  ],
  "target": 1600,
  "lines": 928,
- "reviewAt": "f048af86d33c2e2e6ca3308fd29dae9bdcea9b92",
+ "reviewAt": "b24a30ada279588031d071b07593adbf1dc3e467",
  "fixMoves": [
   {
    "run": 368,
@@ -916,6 +1265,13 @@
    "from": "bb14439dd117f738eaae1d55bf4c5651bb70ce6e",
    "to": "881b756aa37e9993034df2d8649cb990d39a670c",
    "changed": true
+  },
+  {
+   "run": 472,
+   "after": 12,
+   "from": "f048af86d33c2e2e6ca3308fd29dae9bdcea9b92",
+   "to": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -926,6 +1282,33 @@
    "after": 6,
    "from": "bb14439dd117f738eaae1d55bf4c5651bb70ce6e",
    "to": "bb14439dd117f738eaae1d55bf4c5651bb70ce6e",
+   "changed": false
+  },
+  {
+   "id": "D17",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+   "to": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+   "changed": false
+  },
+  {
+   "id": "D18",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+   "to": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+   "changed": false
+  },
+  {
+   "id": "D20",
+   "run": null,
+   "verdict": "fixed",
+   "after": 12,
+   "from": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+   "to": "a3dda3e7c0220edddabd27ff12ff082910b61340",
    "changed": false
   }
  ],
@@ -941,6 +1324,21 @@
    "from": "c84a1809785c6e03ea641729b0fbddf6dad70028",
    "to": "f048af86d33c2e2e6ca3308fd29dae9bdcea9b92",
    "kept": 1
+  },
+  {
+   "after": 12,
+   "from": "a3dda3e7c0220edddabd27ff12ff082910b61340",
+   "to": "2da1313144e0d14418e9514f01c37a12f671ad53",
+   "kept": 0.938
+  },
+  {
+   "after": 17,
+   "from": "2da1313144e0d14418e9514f01c37a12f671ad53",
+   "to": "b24a30ada279588031d071b07593adbf1dc3e467",
+   "kept": 0.992
   }
+ ],
+ "spotTried": [
+  "D35"
  ]
 }
