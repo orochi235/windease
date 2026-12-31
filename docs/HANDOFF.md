@@ -15,20 +15,16 @@ and "actually do all of those things" (split the engines workflow, run the three
 The number to move is failures in the three-engine suite, which `release.yml` waits on: 82 at defdc82fa (2026-12-31 nightly). Read it
 with `gh run list --workflow e2e-engines.yml`, then `gh run view <id>`.
 
-- **Two branches wait to land on `main`.** Neither is landed. Each has a worktree of its name under `.worktrees/`.
-  - `e2e-engines-split` (pushed) gives each engine its own runner. Its trial run is 53030215036, on `main` as it stood that afternoon
-    without the fixes below, so its WebKit and Firefox `view-dom` failures are expected. Land it if the three jobs ran in parallel.
-  - `overflow-probe-scroll` (local) holds two WebKit fixes and a test fix. Asking which margin wins set the generated margin to 0,
-    and WebKit clamped the scroll, so hovering a desktop shifted its windows; and fitted font-relative spacing jumped to its end
-    value during a font transition. `view-dom.spec.ts` measured over too short a span for Firefox's 1/60 px rounding.
-- **What was checked for `overflow-probe-scroll`.** Unit tests pass. The margin fix passed all 14 of the nightly's WebKit failures in a
-  local run. The font fix had not run in a browser when this was written. Logs: `.playwright-mcp/overflow-webkit.log` and
-  `overflow-firefox.log` end in `exit N`; the merge gate (`onto test`) went to `/private/tmp/claude-501/s/509594515903/scratchpad/gate.txt`.
-  Rerun whatever has no result.
-- **`zoom-frame` in Firefox** (66 of the 82) was `ZoneShell` throwing and unmounting the page. The Container case renders on `main` on
-  a Mac; the Linux run above is what confirms it. If it still throws there, `.playwright-mcp/engines-repro.mjs` prints the error.
-- **After both land,** run the suite on the merged commit. Pushing `main` needs the maintainer's word: the earlier push was for
-  that moment. A tag names one commit, so the drain can keep running; the commit needs its own green CI run.
+- **On local `main`, unpushed:** the engines workflow with a runner per engine, two WebKit fixes (hovering a desktop shifted its
+  windows; fitted font-relative spacing jumped to its end value during a font transition), and a longer measuring span in
+  `view-dom.spec.ts`. The merge gate passed, and on Mac fleet nodes so did the WebKit specs for desktop, desktop-fit, and
+  capabilities and the Firefox specs for zoom-frame, view-dom, and desktop-fit.
+- **Next: a three-engine run on the commit to be released.** That needs `main` pushed, and pushing needs the maintainer's word: the
+  earlier push was for that moment. A tag names one commit, so the drain can keep running; the commit needs its own green CI run.
+- **Run 53030215036 is the split's trial**, on `main` without the WebKit fixes, so WebKit failures in desktop, desktop-fit, and
+  capabilities, and Firefox failures in `view-dom`, are expected there. What it settles is `zoom-frame` in Firefox on Linux: 66 of the 82 were `ZoneShell` throwing
+  and unmounting the page, which no longer happens on a Mac. If it still throws there, `.playwright-mcp/engines-repro.mjs`
+  prints the error.
 - **Before tagging,** remove any plain fix lines that fix runs already under way added to the changelog's `Unreleased`.
 - **`npx playwright test --project webkit <files>` reads the files as projects.** Write `--project=webkit`. Browser runs go through
   `onto do --gui`, never on this machine, scripts included.
