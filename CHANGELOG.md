@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep a pending drag eligible when a boxless handle replaces its pressed icon.
+
 - Include in-flow children of boxless panes with a positioning declaration in drop seams.
 
 - Preserve the explicit Zone view when fit has no designed viewport.

@@ -53,6 +53,27 @@ it('refuses a pending press once the contents of its boxless grip disappear', ()
   }
 });
 
+it('starts a pending press after a boxless grip replaces its icon', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  const icon = grip.appendChild(document.createElement('span'));
+  const drag = controller();
+  const path = [icon];
+  try {
+    trackPress(drag, A, { ...start, currentTarget: grip, target: icon, path }, 4, {
+      canBegin: () => {
+        const current = currentGripPath(path, grip);
+        return current !== null && gripShows(current, grip);
+      },
+    });
+    icon.replaceWith(document.createElement('span'));
+    move(1);
+    expect(drag.state()?.draggingId).toBe(A);
+  } finally {
+    grip.remove();
+  }
+});
+
 it.each(['pointerup', 'mouseup'] as const)(
   'consumes a delayed release click after Escape via %s',
   (release) => {

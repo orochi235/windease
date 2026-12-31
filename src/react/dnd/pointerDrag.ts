@@ -116,7 +116,7 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
 
 /**
  * A grip can supply its own box after replacing the pressed icon. A boxless grip instead
- * needs a visible box on the original press path.
+ * can also use visible content currently rendered under it.
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
   if (
@@ -124,14 +124,17 @@ export function gripShows(path: readonly Element[], grip: Element): boolean {
     path.some((element) => element.isConnected && isVisibleFocusTarget(element))
   )
     return true;
-  return renderedGripText(grip);
+  return renderedGripContent(grip);
 }
 
-function renderedGripText(holder: Element): boolean {
+function renderedGripContent(holder: Element): boolean {
   const view = holder.ownerDocument.defaultView;
   if (view?.getComputedStyle(holder).display !== 'contents') return false;
   for (const node of renderedChildren(holder)) {
-    if (node.nodeType === 1 && renderedGripText(node as Element)) return true;
+    if (node.nodeType === 1) {
+      const child = node as Element;
+      if (isVisibleFocusTarget(child) || renderedGripContent(child)) return true;
+    }
     if (node.nodeType !== 3 || !node.textContent?.trim() || !isVisibleFocusTarget(holder, true))
       continue;
     const range = holder.ownerDocument.createRange();
