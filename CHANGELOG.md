@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Clear shared options consistently when moving a declaration between flat and nested forms.
+
 - Preserve live raise and drop settings when flattening nested layout options.
 
 - Preserve turned pane slot widths and heights beside fixed or proportional siblings.

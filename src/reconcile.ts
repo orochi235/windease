@@ -387,7 +387,7 @@ function scopedConfigPatch(
   if (next.nested && !prev.nested)
     baseline = omitOptions(
       baseline,
-      (key) => isShared(key) && !Object.hasOwn(next.inner, key) && Object.hasOwn(next.outer, key),
+      (key) => isShared(key) && !Object.hasOwn(next.inner, key) && Object.hasOwn(next.outer, key) && next.outer[key] !== undefined,
     );
   const inner = reconcileInnerBag(next.inner, baseline, live.inner, scope.inner, compare);
 
@@ -401,9 +401,9 @@ function scopedConfigPatch(
   // Shared values that belong to the outer scope take precedence when flattening.
   const outerOwns = (key: string) =>
     isShared(key) &&
-    (Object.hasOwn(next.outer, key) ||
-      Object.hasOwn(live.outer, key) ||
-      Object.hasOwn(prev.outer, key));
+    (Object.hasOwn(next.outer, key)
+      ? next.outer[key] !== undefined
+      : Object.hasOwn(live.outer, key) || Object.hasOwn(prev.outer, key));
   // Keep separate bags if one flat key cannot represent both live values, or
   // if flattening would move a deeper inner bag to the wrong wrapper.
   const keepsNested =
