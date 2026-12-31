@@ -4,6 +4,8 @@ import {
   createDragLog,
   dragPanes,
   handOff,
+  logConfig,
+
   logDragContainer,
   logPlacement,
   logState,
@@ -173,4 +175,18 @@ it('undoes a drag that writes an own prototype-named placement field', () => {
   expect(Object.hasOwn(placement(a), '__proto__')).toBe(true);
   expect(undoDrag(store, parent, log)).toBe(true);
   expect(Object.hasOwn(placement(a), '__proto__')).toBe(false);
+});
+
+it('restores the entire opaque config when canceling a track resize', () => {
+  class Tracks {
+    constructor(readonly width: number, readonly height = 80) {}
+  }
+  const { store, parent, log } = resizeHistory();
+  const from = new Tracks(100);
+  const to = new Tracks(120);
+  store.updateContainerConfig(parent, from);
+  logConfig(log, from, to);
+  store.updateContainerConfig(parent, to);
+  expect(undoDrag(store, parent, log)).toBe(true);
+  expect(store.truth.getNode(parent)?.container?.config).toBe(from);
 });

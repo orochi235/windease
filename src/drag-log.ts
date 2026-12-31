@@ -4,7 +4,7 @@ import {
   REFRESH_PLACEMENT_PATCH,
 } from './layout/placement-proposal.js';
 import type { Node, NodeHints, NodeId } from './node.js';
-import { isPlainRecord, isRecord, sameConfig, samePlacementValue } from './same-config.js';
+import { isPlainRecord, sameConfig, samePlacementValue } from './same-config.js';
 import { isResizePatch } from './store/patches.js';
 import { coreOf } from './store/core.js';
 import type { MutateOptions, Store } from './store/index.js';
@@ -743,7 +743,7 @@ function restoreDrag(
       const now = container.config;
       const back = putBack(log[dragConfig], 'config', now);
       const patch =
-        isRecord(now) && isRecord(back)
+        isPlainRecord(now) && isPlainRecord(back)
           ? Object.fromEntries(
               [...new Set([...Object.keys(now), ...Object.keys(back)])]
                 .filter((key) => !samePlacementValue(now[key], back[key]))

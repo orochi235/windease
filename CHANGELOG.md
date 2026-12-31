@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore opaque strategy config objects intact when canceling a drag.
+
 - Restore prototype-named placement metadata when canceling an affordance.
 
 - Allow cancellation of position-only drags when the pane becomes resize locked.
