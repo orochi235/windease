@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.presets-hooks` (7 files, 1571 lines) a
 `9ba10e819b`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D161 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.29. `skulkr ledger report react.presets-hooks` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.43, or 40 occasions have run.
+Stopped: D168 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.35. `skulkr ledger report react.presets-hooks` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -83,6 +83,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  66 | codex  |        6 |   1 |      164 |  78 |  39 |      240.8 |   76.8 |    23.9% | $0.35 |    $0.17 |     1.9 |
 |  67 | codex  |        6 |   1 |      165 |  79 |  38 |      245.9 |   80.9 |    23.8% | $0.46 |    $0.17 |     2.1 |
 |  68 | codex  |        6 |   1 |      166 |  80 |  38 |      249.0 |   83.0 |    23.7% | $0.38 |    $0.17 |     1.8 |
+|  69 | codex  |        6 |   6 |      172 |  86 |  38 |      267.9 |   95.9 |    25.0% | $0.49 |    $0.17 |     2.6 |
+|  70 | codex  |        3 |   1 |      173 |  85 |  40 |      262.0 |   89.0 |    24.5% | $0.52 |    $0.17 |     2.9 |
+|  71 | codex  |        4 |   2 |      175 |  87 |  38 |      273.2 |   98.2 |    24.8% | $0.49 |    $0.17 |     3.3 |
+|  72 | codex  |        6 |   1 |      176 |  85 |  41 |      262.9 |   86.9 |    23.8% | $0.50 |    $0.17 |     3.2 |
+|  73 | codex  |        5 |   1 |      177 |  85 |  41 |      263.9 |   86.9 |    23.5% | $0.69 |    $0.18 |     4.1 |
 
 ## Estimates
 
@@ -91,7 +96,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| all sources | Chao2     |        68 |      166 |       68.0 |   83.0 |    23.7% |       – |
+| codex       | Chao2     |         5 |       11 |       14.3 |    3.3 |    16.0% |       – |
+| all sources | Chao2     |        73 |      177 |       73.0 |   86.9 |    23.5% |       – |
 
 ## Defects
 
@@ -266,3 +272,14 @@ Each source's column counts the occasions that found the defect.
 | D165 | An unplaced measured pane can still paint its fixed-position descendants                                                                                                                                             | src/react/measure.tsx:125 (unplacedMeasureStyle)                                                                          |    66 |     1 | low      |
 | D166 | Measuring a turned preset pane feeds its border back into its width                                                                                                                                                  | src/react/measure.tsx:65 (MeasuredContent)                                                                                |    67 |     1 | medium   |
 | D167 | Measuring only a placed pane's width changes how its children size vertically                                                                                                                                        | src/react/measure.tsx:79 (MeasuredContent)                                                                                |    68 |     1 | medium   |
+| D168 | A diagonal line enlarges the reported bounds of a filled SVG path                                                                                                                                                    | src/react/path-bounds.ts:115 (pathBounds)                                                                                 |    69 |     5 | medium   |
+| D169 | SVG clip bounds include distant contours canceled by the fill rule                                                                                                                                                   | src/react/path-bounds.ts:115 (pathBounds)                                                                                 |    69 |     2 | low      |
+| D170 | Quarter-turn channels make content probes wider than the pane actually drawn                                                                                                                                         | src/react/measure.tsx:67 (MeasuredContent)                                                                                |    69 |     1 | medium   |
+| D171 | Replacing a class-based strategy can leave a press bound to the replacement                                                                                                                                          | src/react/press-binding.ts:62 (strategyDefinition)                                                                        |    69 |     5 | medium   |
+| D172 | An unsigned strategy update can carry a custom press across a signature change                                                                                                                                       | src/react/press-binding.ts:32 (samePressStrategy)                                                                         |    69 |     1 | medium   |
+| D173 | A custom seam can release an armed press after its action switches from hide to destroy                                                                                                                              | src/react/press-binding.ts:200 (bindPress)                                                                                |    69 |     1 | medium   |
+| D174 | Changing a click control's accessible name cancels an otherwise valid press                                                                                                                                          | src/react/press-binding.ts:197 (clickAction)                                                                              |    70 |     1 | low      |
+| D175 | A custom affordance keeps its mounted press state when the strategy signature changes                                                                                                                                | src/react/press-binding.ts:251 (bindingKey)                                                                               |    71 |     3 | medium   |
+| D176 | A quarter-turned pane sized by content on both axes measures its height at the swapped width                                                                                                                         | src/react/measure.tsx:73 (MeasuredContent)                                                                                |    71 |     2 | medium   |
+| D177 | A composed strategy can hide a replacement inner strategy, so a held press survives into the replacement                                                                                                             | src/react/press-binding.ts:55 (strategyDefinition)                                                                        |    72 |     2 | medium   |
+| D178 | A placed width-only pane can feed its allocated height back to a packer as its natural height                                                                                                                        | src/react/measure.tsx:74 (MeasuredContent)                                                                                |    73 |     1 | medium   |

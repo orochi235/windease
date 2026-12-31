@@ -762,6 +762,66 @@
    "at": "2026-12-26T07:18:08.107Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 69,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/69-codex.md",
+   "costUsd": 0.4879716,
+   "minutes": 2.5609166666666665,
+   "at": "2026-12-31T03:54:19.322Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 70,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/70-codex.md",
+   "costUsd": 0.5173728,
+   "minutes": 2.9460333333333333,
+   "at": "2026-12-31T03:57:25.991Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 71,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/71-codex.md",
+   "costUsd": 0.48878160000000004,
+   "minutes": 3.3052,
+   "at": "2026-12-31T04:01:06.961Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 72,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/72-codex.md",
+   "costUsd": 0.4984108,
+   "minutes": 3.204466666666667,
+   "at": "2026-12-31T04:04:32.983Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 73,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/73-codex.md",
+   "costUsd": 0.6860062,
+   "minutes": 4.119149999999999,
+   "at": "2026-12-31T04:08:56.068Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -4800,12 +4860,278 @@
      68
     ]
    }
+  },
+  {
+   "id": "D168",
+   "claim": "A diagonal line enlarges the reported bounds of a filled SVG path",
+   "where": "src/react/path-bounds.ts:115 (pathBounds)",
+   "severity": "medium",
+   "scenario": "A path clip uses `M0 0H20V20H0Z M20 20L200 200`. SVG fills only the 20-by-20 square. The open diagonal closes back along itself, but both coordinate ranges are nonzero, so the reported clip bounds extend to (200, 200). An axis-aligned open line can also start contributing to the bounds when the clip is transformed by a rotation.",
+   "size": "function",
+   "cause": "transformed bounding-box area is treated as filled area",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69,
+    70,
+    71,
+    72,
+    73
+   ],
+   "sources": {
+    "codex": [
+     69,
+     70,
+     71,
+     72,
+     73
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "SVG clip bounds include distant contours canceled by the fill rule",
+   "where": "src/react/path-bounds.ts:115 (pathBounds)",
+   "severity": "low",
+   "scenario": "A path clip draws a small square at the origin and a distant square twice in opposite directions, as in `M0 0H20V20H0Z M100 100H200V200H100Z M100 100V200H200V100Z`. The distant contours cancel under the default nonzero fill rule, so only the small square clips anything in. The bounds still include the distant square and make the clip appear to extend to (200, 200).",
+   "fix": [
+    "src/clip-path.ts"
+   ],
+   "size": "design",
+   "cause": "per-contour bounds are unioned without applying the fill rule",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69,
+    72
+   ],
+   "sources": {
+    "codex": [
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "Quarter-turn channels make content probes wider than the pane actually drawn",
+   "where": "src/react/measure.tsx:67 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Use a rotating packer with a height-measured pane and ordinary text chrome, leaving the chrome upright as the Pack story does. When a 200-by-80 item fits only as an 80-by-200 placement, the positioned wrapper draws it 80 px wide. The measurement div is explicitly set to 200 px from the rotation channel. Its text overflows the visible pane and the observer reports the shorter height of wide text, even though no wrapper rotates the div.",
+   "fix": [
+    "src/react/container/store.tsx",
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "design",
+   "cause": "placement channel is treated as proof that the DOM was rotated",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "Replacing a class-based strategy can leave a press bound to the replacement",
+   "where": "src/react/press-binding.ts:62 (strategyDefinition)",
+   "severity": "medium",
+   "scenario": "Register two custom strategy classes under the same strategy ID and name. Their prototype layout methods draw the same resize seam, and their prototype reduce methods use different resize increments. Swap instances through StrategyRegistryProvider while that seam is held. Object.entries sees the name but neither prototype method, so the new implementation gets the same definition and the next move runs under the replacement's reducer.",
+   "size": "function",
+   "cause": "definition fingerprints omit prototype methods",
+   "confidence": "sure",
+   "recurs": "D161",
+   "firstOccasion": 69,
+   "sightings": [
+    69,
+    70,
+    71,
+    72,
+    73
+   ],
+   "sources": {
+    "codex": [
+     69,
+     70,
+     71,
+     72,
+     73
+    ]
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "An unsigned strategy update can carry a custom press across a signature change",
+   "where": "src/react/press-binding.ts:32 (samePressStrategy)",
+   "severity": "medium",
+   "scenario": "Hold a custom-rendered grid seam under signature `fine`. In separate renders, install the same hook functions without a signature, then install them with signature `coarse`. The custom renderer compares adjacent renders and treats each pair as equivalent. Its React key also survives both updates. A dispatch callback saved at pointer-down still dispatches under `coarse`, even though the press began under `fine`. The built-in resize handle compares with the definition captured at pointer-down and rejects that sample.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "a wildcard signature comparison is used as a transitive binding identity",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "A custom seam can release an armed press after its action switches from hide to destroy",
+   "where": "src/react/press-binding.ts:200 (bindPress)",
+   "severity": "medium",
+   "scenario": "Arm a custom-rendered strip seam while `overshoot` is `'hide'`, then set it to `'destroy'` before pointer-up. Keep the same panes and seam at the same floor. A custom renderer following the Custom seam story can read the live seam on release and destroy the pane that was armed to hide. The custom binding stays the same across the config change, while the built-in handle compares bury actions and invalidates the press.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "custom press identity omits the bury action",
+   "confidence": "sure",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "Changing a click control's accessible name cancels an otherwise valid press",
+   "where": "src/react/press-binding.ts:197 (clickAction)",
+   "severity": "low",
+   "scenario": "A custom strategy renders a click affordance with the stable id `refresh` and a whole accessible `name` such as “Refresh 2 results”. A third result arrives while the pointer is held on the button and the strategy changes only the name to “Refresh 3 results”. The reducer still handles the same refresh command, but the binding reports a new action and the default button discards the pending click.",
+   "size": "design",
+   "cause": "accessible name doubles as click action identity",
+   "confidence": "sure",
+   "firstOccasion": 70,
+   "sightings": [
+    70
+   ],
+   "sources": {
+    "codex": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "A custom affordance keeps its mounted press state when the strategy signature changes",
+   "where": "src/react/press-binding.ts:251 (bindingKey)",
+   "severity": "medium",
+   "scenario": "Render a custom resize handle under `warp(stripStrategy, [tilt(camera)])`, press it, then change the tilt angle while leaving the seam and its panes intact. Both strategies have the same definition ID but different press signatures. The wrapper retires the old dispatch callback, yet the React key stays the same. A rendered component that keeps the pointer origin in a ref and dispatches moves through its current prop retains that origin and can continue the old press under the new strategy.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "React key omits the behavior signature used by binding comparison",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71,
+    72,
+    73
+   ],
+   "sources": {
+    "codex": [
+     71,
+     72,
+     73
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "A quarter-turned pane sized by content on both axes measures its height at the swapped width",
+   "where": "src/react/measure.tsx:73 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "In a shelf with rotation enabled, give a text card a 120 × 30 preferred size and `sizing: { w: 'content', h: 'content' }`. In a 100px-wide viewport the shelf can turn it into a 30 × 120 slot. The width probe temporarily reads max-content, but the measurement box otherwise wraps at the slot's 30px width and reports the resulting many-line height to the packer. The text should wrap at the 120px upright width, as it already does when only height is content-sized.",
+   "size": "function",
+   "cause": "max-content width probing disables the persistent upright width",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71,
+    72
+   ],
+   "sources": {
+    "codex": [
+     71,
+     72
+    ]
+   },
+   "fix": [
+    "src/container-host/dom.ts"
+   ]
+  },
+  {
+   "id": "D177",
+   "claim": "A composed strategy can hide a replacement inner strategy, so a held press survives into the replacement",
+   "where": "src/react/press-binding.ts:55 (strategyDefinition)",
+   "severity": "medium",
+   "scenario": "A grid seam is held inside `pageStrategy(warp(gridStrategy, [tilt(...) ]))` and the registry swaps to the same wrapper with a different tilt → the top-level page strategy has the same name and hook source, and no signature describing its inner strategy. The held seam continues into the new projection, although replacing the same Warp directly would end the press.",
+   "fix": [
+    "src/layout/page/strategy.ts",
+    "src/layout/floating.ts",
+    "src/layout/desktop/strategy.ts",
+    "src/layout/inner-config.ts"
+   ],
+   "size": "design",
+   "cause": "outer strategy wrappers discard the press identity of their inner strategy",
+   "confidence": "sure",
+   "recurs": "D161",
+   "firstOccasion": 72,
+   "sightings": [
+    72,
+    73
+   ],
+   "sources": {
+    "codex": [
+     72,
+     73
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "A placed width-only pane can feed its allocated height back to a packer as its natural height",
+   "where": "src/react/measure.tsx:74 (MeasuredContent)",
+   "severity": "medium",
+   "scenario": "Give a shelf card `sizing: { w: 'content' }` and a preferred fallback of 120 by 60 pixels, with content whose natural height is 100 pixels. The preferred size lets the shelf place it before the first observation. The measuring box now fills the 60-pixel slot, so the observer reports the slot height and the shelf's natural-size input never sees the actual 100-pixel height. This can leave the card clipped or make subsequent shelves overlap its content. The card can fill its allocated box while the packer receives an independent natural height.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "design",
+   "cause": "observed height is the layout output on a strategy that consumes both measured axes",
+   "confidence": "sure",
+   "recurs": "D115",
+   "firstOccasion": 73,
+   "sightings": [
+    73
+   ],
+   "sources": {
+    "codex": [
+     73
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "04dea67da97dc08b62b0440ade3601de84280cc9",
+ "reviewAt": "3fca58f06ee7e748d8b67a1f24ef1826474d505c",
  "fixMoves": [
   {
    "run": 4,
@@ -4925,6 +5251,13 @@
    "from": "3aa07037232983d5c67deee8004166a54e379c73",
    "to": "04dea67da97dc08b62b0440ade3601de84280cc9",
    "changed": true
+  },
+  {
+   "run": 633,
+   "after": 68,
+   "from": "04dea67da97dc08b62b0440ade3601de84280cc9",
+   "to": "3f5c7852b721b4e4594ec55881011d10137b1d83",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -5008,6 +5341,24 @@
    "from": "04dea67da97dc08b62b0440ade3601de84280cc9",
    "to": "04dea67da97dc08b62b0440ade3601de84280cc9",
    "changed": false
+  },
+  {
+   "id": "D161",
+   "run": null,
+   "verdict": "fixed",
+   "after": 68,
+   "from": "3f5c7852b721b4e4594ec55881011d10137b1d83",
+   "to": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "changed": false
+  },
+  {
+   "id": "D162",
+   "run": null,
+   "verdict": "fixed",
+   "after": 68,
+   "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "to": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5042,6 +5393,12 @@
    "to": "3aa07037232983d5c67deee8004166a54e379c73",
    "kept": 0.658,
    "gained": 2
+  },
+  {
+   "after": 68,
+   "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "to": "3fca58f06ee7e748d8b67a1f24ef1826474d505c",
+   "kept": 1
   }
  ]
 }
