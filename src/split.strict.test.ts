@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { projectDeparture } from './drop-departure.js';
 import { NoSpaceError, WindeaseError } from './errors.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
@@ -3026,3 +3027,23 @@ it('keeps the cross extent of an undrawn turned container with a derived floor',
   );
   expect(layout.placements.get(id('g'))).toMatchObject({ w: 180, h: 100 });
 });
+
+it.each([false, true])(
+  'projects the survivor’s actual split slot (extent edited: %s)',
+  (edited) => {
+    const s = seeded({ axis: 'x', fill: false, gap: 0 });
+    s.patchPlacement(id('a'), { size: { w: 100 } });
+    s.setHints(id('b'), { preferredSize: { w: 160, h: 80 }, turn: 90 });
+    s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
+    expect(s.getPlacement(id('g')).size).toEqual({ w: 80 });
+    if (edited) s.patchPlacement(id('g'), { size: { w: 120 } });
+    s.showNode(id('n'));
+    s.setAutoUnsplit(id('g'), true);
+
+    const projected = projectDeparture(s.truth, id('n')).replacement?.survivor;
+    s.unregisterNode(id('n'));
+    const live = s.getPlacement(id('b'));
+    expect(live.size).toEqual(edited ? { w: 120 } : undefined);
+    expect(projected?.membership?.placement).toEqual(live);
+  },
+);

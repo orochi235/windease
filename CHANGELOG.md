@@ -8,6 +8,46 @@ section below.
 
 ## Unreleased
 
+- Dockview and Golden Layout put incoming tabs into their own groups on main-axis edges. Other containers can opt in with drop.wrapInsert.
+
+- Batch root-order removals when replacing the contents of an existing store from a snapshot.
+
+- Resolve SVG view-box clips against the enclosing viewport and map nested SVG graphic bounds into the hit frame.
+
+- Measure ordinary inline text through observeNatural and refresh it when its text or wrapping changes.
+
+- Keep newer controlled resize offers pending after earlier answers, and undo only the placement fields the gesture changed.
+
+- Select projected stack fallback tabs on the page left by the departure hook.
+
+- Use the mounted slot for drop admission and wrapper previews when an automatic unsplit promotes a pane.
+
+- Restore pending controlled placement answers when an affordance step rolls back.
+
+- Cancel strategy track drags without losing concurrent edits in cyclic configuration.
+
+- Predict the same survivor sizing that an automatic unsplit commits, including temporary turned-pane extents.
+
+- Measure the assigned contents of a boxless shadow slot used as a drop target.
+
+- Resolve percentage-dependent CSS math in resized transforms and transform origins, including stepped inline transforms when Typed OM cannot represent them.
+
+- Honor the pane’s own visibility and clip path in pointer hits, and allow top-layer panes to escape ancestor clips.
+
+- Restore opaque strategy config objects intact when canceling a drag.
+
+- Restore prototype-named placement metadata when canceling an affordance.
+
+- Allow cancellation of position-only drags when the pane becomes resize locked.
+
+- Keep empty rectangular clip paths empty when their elements are rotated or skewed.
+
+- Support edge-only host rectangles throughout element frame conversions.
+
+- Respect ancestor overflow on drop targets that use display: contents.
+
+- Preserve zero-width or zero-height scrollports when overflow clips on the collapsed axis.
+
 - Report delayed controlled sizes and keyboard hide restorations when their owners apply them, even after the handle detaches.
 
 - Settle collapse acceptance in rounds so sibling drop targets do not recursively probe one another.

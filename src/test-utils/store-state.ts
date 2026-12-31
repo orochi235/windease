@@ -13,6 +13,8 @@ export type StoreCoreCapture = CoversStoreCore<{
   ranks: 'derived from node order';
   journal: 'rollback bookkeeping';
   rootIds: 'captured';
+  rootRemovalBatch: 'scoped teardown bookkeeping with journaled pending order';
+
   focusedId: 'captured';
   transaction: 'active transaction bookkeeping';
   delivery: 'active event delivery bookkeeping';

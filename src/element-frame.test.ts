@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { elementFrame, holdingAncestors } from './element-frame.js';
+import { dropRect, elementFrame, holdingAncestors, scrollClip } from './element-frame.js';
 import { onScreen } from './space.js';
 
 it('counts page scrolling once when converting through the document scroller', () => {
@@ -74,4 +74,56 @@ it('keeps a modal frame independent of transforms above the top layer', () => {
   vi.spyOn(layer, 'matches').mockImplementation((selector) => selector === 'dialog:modal');
   const child = layer.appendChild(document.createElement('div'));
   expect(elementFrame(child).matrix).toMatchObject({ a: 1, b: 0, c: 0, d: 1 });
+});
+
+it('keeps a measured zero extent on the axis that clips', () => {
+  const el = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => el.remove());
+  Object.defineProperty(el, 'clientHeight', { value: 80 });
+  el.style.overflowX = 'visible';
+  expect(scrollClip(el)).toBeNull();
+  el.style.overflowX = 'hidden';
+  expect(scrollClip(el)).toEqual({ w: 0, h: 80 });
+});
+
+it('ignores positioning on a boxless drop target when finding its clips', () => {
+  const wrapper = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => wrapper.remove());
+  wrapper.style.overflow = 'hidden';
+  const target = wrapper.appendChild(document.createElement('div'));
+  target.style.cssText = 'display: contents; position: absolute';
+  expect([...holdingAncestors(target)][0]).toMatchObject({ element: wrapper, holds: true });
+});
+
+it('converts coordinates for hosts that only measure rectangle edges', () => {
+  const el = document.createElement('div');
+  const child = el.appendChild(document.createElement('div'));
+  el.getBoundingClientRect = () => ({ left: 20, top: 30, right: 120, bottom: 130 }) as DOMRect;
+  child.getBoundingClientRect = () => ({ left: 30, top: 50, right: 50, bottom: 80 }) as DOMRect;
+  const frame = elementFrame(el);
+  expect(frame.box).toMatchObject({ x: 20, y: 30, w: 100, h: 100 });
+  expect(frame.origin).toEqual(onScreen({ x: 20, y: 30 }));
+  expect(frame.toScreen({ x: 0, y: 0, z: 0, w: 10, h: 10 })).toMatchObject({ x: 20, y: 30 });
+  expect(frame.toLayout(onScreen({ x: 30, y: 50 }))).toEqual({ x: 10, y: 20 });
+  expect(frame.rectOf(child)).toEqual({ x: 10, y: 20, z: 0, w: 20, h: 30 });
+});
+
+it('measures the assigned element and text of a boxless shadow slot', () => {
+  const host = document.createElement('div');
+  const slot = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('slot'));
+  slot.style.display = 'contents';
+  const pane = host.appendChild(document.createElement('div'));
+  const text = host.appendChild(document.createTextNode('label'));
+  const range = document.createRange();
+  Object.defineProperty(range, 'getBoundingClientRect', {
+    value: () => {
+      if (range.startContainer !== host) return new DOMRect();
+      if (host.childNodes[range.startOffset] === pane) return new DOMRect(10, 20, 100, 40);
+      if (host.childNodes[range.startOffset] === text) return new DOMRect(5, 65, 30, 10);
+      return new DOMRect();
+    },
+  });
+  const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+  onTestFinished(() => createRange.mockRestore());
+  expect(dropRect(slot)).toMatchObject({ x: 5, y: 20, width: 105, height: 55 });
 });
