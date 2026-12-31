@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep differently aligned cards on the same wrapping flex insertion line.
+
 - Use resolved grid tracks and configured gutters for placed-grid insertion.
 
 - Allow stepped strip seams to reach a valid width when several followers share the rounding remainder.

@@ -32,12 +32,15 @@ import { useStore } from '../Provider.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import {
   type DropChild,
+  flexLines,
   flowAxis,
   flowDirection,
   flowInline,
   gridFlow,
+  layoutPaneRect,
   otherAxis,
   seamInLines,
+  wrapsFlex,
 } from './flowSeams.js';
 import {
   cellProbePoint,
@@ -260,7 +263,7 @@ export function useDropIntentTarget(
       );
     };
     /** The visible children, and the box each has when no preview displaces it. */
-    const samplePanes = (el: Element, sourceId: NodeId | null | undefined) => {
+    const samplePanes = (el: Element, sourceId: NodeId | null | undefined, flex = false) => {
       const { isFlow, flowOrder, readBaseLayout } = latest.current;
       const visible = store.published
         .getChildren(parentId)
@@ -289,14 +292,17 @@ export function useDropIntentTarget(
       // drawn would bring it straight up again.
       const base = isFlow ? undefined : readBaseLayout?.();
       let children: DropChild[];
+      const flexPanes = flex ? new Map<string, DropChild>() : undefined;
+      const flexStyles = flex ? new Map<string, CSSStyleDeclaration>() : undefined;
       if (base) {
         // A preview can leave out a pane that shows again without it.
         const ids = members.filter((id) => elements.has(id) || (previewed && !mounted.has(id)));
         children = unshiftedChildren(frame, base, ids, scroller, oblique);
       } else {
         children = [...mounted.keys()].flatMap((id) => {
-          const element = elements.get(id);
-          if (!element) return [];
+          const drawn = elements.get(id);
+          const element = drawn ?? (flex ? mounted.get(id) : undefined);
+          if (!element || (!drawn && !renderedBranch(element, el))) return [];
           const css = element.ownerDocument.defaultView?.getComputedStyle(element);
           const rect = paneBox(element, css);
           if (!rect) return [];
@@ -312,7 +318,9 @@ export function useDropIntentTarget(
             const { w, h } = borderBoxSize(element);
             pane.layoutRect = { x: center.x - w / 2, y: center.y - h / 2, w, h, z: rect.z };
           }
-          return [pane];
+          flexPanes?.set(id, pane);
+          if (css) flexStyles?.set(id, css);
+          return drawn ? [pane] : [];
         });
       }
       if (order) children.sort((a, b) => rank(a.id) - rank(b.id));
@@ -327,6 +335,8 @@ export function useDropIntentTarget(
         base,
         children,
         sticky,
+        flexPanes,
+        flexStyles,
         quarter,
         oblique,
       };
@@ -397,9 +407,11 @@ export function useDropIntentTarget(
           base,
           children,
           sticky,
+          flexPanes,
+          flexStyles,
           quarter,
           oblique,
-        } = samplePanes(el, sourceId);
+        } = samplePanes(el, sourceId, wrapsFlex(css));
         const hasSticky = !isFlow && sticky?.size;
         const stickyArrangement = hasSticky ? arrangement() : undefined;
         const gap = stickyArrangement?.options.gap;
@@ -539,6 +551,20 @@ export function useDropIntentTarget(
             ? flowDirection(el, css, placedGap, layoutAxis, layoutAxis, () => 1, grid)
             : undefined;
         const localFlowPoint = localFlow ? frame.toLayout(point) : undefined;
+        const lines =
+          flow && css && flexPanes && flexStyles
+            ? flexLines(
+                [...flexPanes.values()],
+                el,
+                css,
+                localFlow ? layoutAxis : axis,
+                layoutAxis,
+                localFlow ? 1 : sign(axis),
+                (localFlow ?? flow).descending,
+                flexStyles,
+                localFlow ? layoutPaneRect : undefined,
+              )
+            : undefined;
         const resolve = (bands?: DropBands): DropIntent => {
           const tuning = { ...options, ...bands };
           const band =
@@ -566,9 +592,10 @@ export function useDropIntentTarget(
                           localFlowPoint,
                           layoutAxis,
                           localFlow,
-                          (pane) => pane.layoutRect ?? pane.rect,
+                          layoutPaneRect,
+                          lines,
                         )
-                      : seamInLines(layer, under, point, axis, flow),
+                      : seamInLines(layer, under, point, axis, flow, undefined, lines),
                   )
                 : seamAmongMapped(targetRects, targetRects.length);
           } else if (rowPoint) {

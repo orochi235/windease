@@ -1193,6 +1193,28 @@ it.each([
     ...sample,
   })),
   {
+    name: 'start- and end-aligned cards on the same flex line',
+    css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
+    boxes: [
+      [0, 0, 150, 20],
+      [150, 80, 150, 20],
+      [0, 100, 150, 100],
+    ],
+    point: [290, 10],
+    index: 2,
+  },
+  {
+    name: 'start- and end-aligned cards on a reverse flex line',
+    css: { display: 'flex', flexWrap: 'wrap-reverse', flexDirection: 'row' },
+    boxes: [
+      [0, 180, 150, 20],
+      [150, 100, 150, 20],
+      [0, 0, 150, 100],
+    ],
+    point: [290, 190],
+    index: 2,
+  },
+  {
     name: 'the second flex line after its translate overlaps the first',
     css: { display: 'flex', flexWrap: 'wrap' },
     boxes: [

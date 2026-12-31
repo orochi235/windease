@@ -95,6 +95,60 @@ function descendingFlow(
   return naturalReverse !== (main && isFlex(css) && css.flexDirection.endsWith('-reverse'));
 }
 
+type CrossLine = { start: number; end: number };
+type PaneRect = (pane: DropChild) => Rect | ScreenRect;
+const screenPaneRect: PaneRect = (pane) => pane.rect;
+export const layoutPaneRect: PaneRect = (pane) => pane.layoutRect ?? pane.rect;
+
+export function wrapsFlex(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaration {
+  return isFlex(css) && css.flexWrap.startsWith('wrap');
+}
+
+export function flexLines(
+  panes: readonly DropChild[],
+  element: Element,
+  css: CSSStyleDeclaration,
+  axis: 'x' | 'y',
+  layoutAxis: 'x' | 'y',
+  direction: number,
+  descending: boolean,
+  styles: ReadonlyMap<string, CSSStyleDeclaration>,
+  rectOf: PaneRect = screenPaneRect,
+): Map<DropChild, CrossLine> {
+  const across = otherAxis(axis);
+  const mainLength = axis === 'x' ? 'w' : 'h';
+  const crossLength = across === 'x' ? 'w' : 'h';
+  const gap = layoutAxis === (isVerticalWriting(css) ? 'y' : 'x') ? css.columnGap : css.rowGap;
+  const content = gap.includes('%') ? contentBoxSize(element) : undefined;
+  const mainSize = layoutAxis === 'x' ? content?.w : content?.h;
+  const scale = Math.abs(direction);
+  const spacing = (cssLength(gap, mainSize ?? 0) ?? 0) * scale;
+  const localDescending = descending !== direction < 0;
+  const low = layoutAxis === 'x' ? 'marginLeft' : 'marginTop';
+  const high = layoutAxis === 'x' ? 'marginRight' : 'marginBottom';
+  const lines = new Map<DropChild, CrossLine>();
+  let edge = -Infinity;
+  let line: CrossLine | undefined;
+  for (const pane of panes) {
+    if (pane.flowInline === undefined) continue;
+    const rect = rectOf(pane);
+    const style = styles.get(pane.id);
+    const before = (Number.parseFloat(style?.[localDescending ? high : low] ?? '') || 0) * scale;
+    const after = (Number.parseFloat(style?.[localDescending ? low : high] ?? '') || 0) * scale;
+    const start = descending ? -rect[axis] - rect[mainLength] : rect[axis];
+    const crossStart = rect[across];
+    const crossEnd = crossStart + rect[crossLength];
+    if (!line || start - before < edge + spacing - 0.5) line = { start: crossStart, end: crossEnd };
+    else {
+      line.start = Math.min(line.start, crossStart);
+      line.end = Math.max(line.end, crossEnd);
+    }
+    edge = start + rect[mainLength] + after;
+    lines.set(pane, line);
+  }
+  return lines;
+}
+
 /**
  * The seam a point asks for among panes that CSS or a grid laid out in lines: the near side of the
  * pane under it, or else of the nearest pane on its line. In the gutter between two lines it is the
@@ -107,7 +161,8 @@ export function seamInLines(
   point: Pick<ScreenPoint, 'x' | 'y'>,
   axis: 'x' | 'y',
   { oneLine, gutter, spanningGutter, descending, backwards }: FlowDirection,
-  rectOf: (pane: DropChild) => Rect | ScreenRect = (pane) => pane.rect,
+  rectOf: PaneRect = screenPaneRect,
+  lines?: ReadonlyMap<DropChild, CrossLine>,
 ): number {
   const across = otherAxis(axis);
   const end = (rect: Rect | ScreenRect, on: 'x' | 'y') => rect[on] + (on === 'x' ? rect.w : rect.h);
@@ -115,14 +170,20 @@ export function seamInLines(
     const rect = rectOf(pane);
     return Math.max(rect[on] - point[on], point[on] - end(rect, on), 0);
   };
+  const crossStart = (pane: DropChild) => lines?.get(pane)?.start ?? rectOf(pane)[across];
+  const crossEnd = (pane: DropChild) => lines?.get(pane)?.end ?? end(rectOf(pane), across);
+  const crossDistance = (pane: DropChild) =>
+    Math.max(crossStart(pane) - point[across], point[across] - crossEnd(pane), 0);
   const overlaps = (pane: DropChild, other: DropChild) => {
+    if (lines) return lines.get(pane) === lines.get(other);
+
     const a = rectOf(pane);
     const b = rectOf(other);
     return a[across] === b[across] || (a[across] < end(b, across) && end(a, across) > b[across]);
   };
   let near = front && away(front, axis) === 0 && away(front, across) === 0 ? front : undefined;
   if (!near) {
-    const isAhead = (pane: DropChild) => rectOf(pane)[across] > point[across] !== backwards;
+    const isAhead = (pane: DropChild) => crossStart(pane) > point[across] !== backwards;
     const firstOnLine = (next: DropChild): number => {
       let first = next;
       let start = rectOf(next)[axis];
@@ -148,11 +209,10 @@ export function seamInLines(
       let nextDistance = Infinity;
       let lastDistance = Infinity;
       for (const pane of panes) {
-        const rect = rectOf(pane);
-        const distance = away(pane, across);
+        const distance = crossDistance(pane);
         if (distance === 0) {
-          latestStart = Math.max(latestStart, rect[across]);
-          earliestEnd = Math.min(earliestEnd, end(rect, across));
+          latestStart = Math.max(latestStart, crossStart(pane));
+          earliestEnd = Math.min(earliestEnd, crossEnd(pane));
         } else if (isAhead(pane)) {
           if (distance < nextDistance) {
             next = pane;
@@ -192,12 +252,11 @@ export function seamInLines(
     for (const pane of panes) {
       // A pane spanning two lines shares each with the panes beside it, but does not join them.
       if (!oneLine) {
-        const rect = rectOf(pane);
-        const start = rect[across];
-        const edge = end(rect, across);
+        const start = crossStart(pane);
+        const edge = crossEnd(pane);
         const sameLine = nearestLine
           ? pane === nearestLine || overlaps(pane, nearestLine)
-          : away(pane, across) === 0 ||
+          : crossDistance(pane) === 0 ||
             (start < earliestEnd && (edge > latestStart || start === latestStart));
         if (!sameLine) continue;
       }
