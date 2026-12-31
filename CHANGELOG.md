@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh pane coordinates after order changes even when raising is configured.
+
 - Visit nested slot fallback once and measure assigned text without treating fallback as rendered.
 
 - Enable pane wrapper keyboard commands in every visible copy of a pane.
