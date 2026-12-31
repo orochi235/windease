@@ -125,6 +125,11 @@ function deformedOverflow(
 
 const warpComposition = new WeakMap<object, { base: object; passes: readonly Pass[] }>();
 
+/** Passes belonging to a composed strategy, in application order. @internal */
+export function warpPasses(strategy: object): readonly Pass[] | undefined {
+  return warpComposition.get(strategy)?.passes;
+}
+
 /**
  * `strategy` with `passes` run over its result, in order, as one strategy.
  *
@@ -496,10 +501,6 @@ export function warp<TState, TMeta = unknown>(
   // It seeds exactly when `strategy` does, which the type cannot follow.
   const composed: LayoutStrategyHooks<TState, string, TMeta> = {
     name,
-    pressSignature: JSON.stringify([
-      strategy.pressSignature,
-      ...passes.map((pass) => pass.pressSignature),
-    ]),
     ...(configSpec ? { configSpec } : {}),
     ...(strategy.configConflicts ? { configConflicts: strategy.configConflicts } : {}),
     layout: (input) => compose(input) as LayoutResult<string, TMeta>,

@@ -1,11 +1,21 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { Suspense, startTransition, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { asNodeId, createNode, gridStrategy, Store, stripStrategy } from '../index.js';
+import {
+  asNodeId,
+  createNode,
+  gridStrategy,
+  pageStrategy,
+  Store,
+  stripStrategy,
+  tilt,
+  warp,
+} from '../index.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { AffordanceLayer } from './affordances.js';
 import { Container } from './Container.js';
 import { Provider } from './Provider.js';
+import { resolvedStrategy, samePressStrategy } from './press-binding.js';
 import { StrategyRegistryProvider } from './strategies.js';
 
 const Z = asNodeId('z');
@@ -158,6 +168,39 @@ describe('grid gutters in the React layer', () => {
       swap({ ...gridStrategy, layout: (input) => gridStrategy.layout(input) });
       move(150);
       expect(cols()[0]).toBe(120);
+    });
+
+    it('ends the press when a prototype reducer changes', () => {
+      class First {
+        name = gridStrategy.name;
+        layout = gridStrategy.layout;
+        configSpec = gridStrategy.configSpec;
+        reduce(...args: Parameters<NonNullable<typeof gridStrategy.reduce>>) {
+          return gridStrategy.reduce?.(...args);
+        }
+      }
+      class Second extends First {
+        override reduce(..._args: Parameters<NonNullable<typeof gridStrategy.reduce>>) {
+          return undefined;
+        }
+      }
+      const store = makeStore();
+      const binding = (strategy: object) =>
+        resolvedStrategy(store, Z, new Map([['grid', strategy as typeof gridStrategy]]));
+      expect(samePressStrategy(binding(new First()), binding(new Second()))).toBe(false);
+      expect(samePressStrategy(binding(new First()), binding(new First()))).toBe(true);
+    });
+
+    it('includes nested warp pass signatures in the held strategy definition', () => {
+      const store = makeStore();
+      const binding = (angle: number) =>
+        resolvedStrategy(
+          store,
+          Z,
+          new Map([['grid', pageStrategy(warp(gridStrategy, [tilt({ tilt: angle })]))]]),
+        );
+      expect(samePressStrategy(binding(0.1), binding(0.2))).toBe(false);
+      expect(samePressStrategy(binding(0.1), binding(0.1))).toBe(true);
     });
 
     it('keeps the press for a host that builds its strategy on every render', () => {

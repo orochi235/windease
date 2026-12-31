@@ -1,6 +1,9 @@
 import { containerStrategy } from '../focus/strategy-visibility.js';
 import { machineIdentity } from '../fsm.js';
-import type { Affordance, LayoutStrategyHooks, Node, NodeId, StrategyRegistry } from '../index.js';
+import type { Affordance, Node, NodeId, StrategyRegistry } from '../index.js';
+import { wrappedStrategy } from '../layout/inner-config.js';
+import { pageInnerStrategy } from '../layout/page/config.js';
+import { warpPasses } from '../layout/warp/compose.js';
 import type { LifecycleCap } from '../node.js';
 import type { Store } from '../store/index.js';
 import { strategyInstallation } from '../store/installation.js';
@@ -25,7 +28,8 @@ interface Definition {
 const definitions = new Map<string, WeakRef<Definition>>();
 export interface PressStrategy {
   readonly definition: Definition;
-  readonly signature: string | undefined;
+  readonly signatures: readonly (string | undefined)[];
+  readonly layers: readonly PressStrategy[];
 }
 const definitionOf = new WeakMap<object, PressStrategy>();
 
@@ -38,9 +42,13 @@ export function samePressStrategy(
     (!!a &&
       !!b &&
       a.definition === b.definition &&
-      (a.signature === undefined || b.signature === undefined || a.signature === b.signature))
+      a.signatures.every((signature, i) => signaturesMatch(signature, b.signatures[i])))
   );
 }
+export function signaturesMatch<T>(a: T | undefined, b: T | undefined): boolean {
+  return a === undefined || b === undefined || a === b;
+}
+
 let nextDefinitionId = 0;
 const released = new FinalizationRegistry<string>((source) => {
   if (!definitions.get(source)?.deref()) definitions.delete(source);
@@ -52,18 +60,47 @@ const released = new FinalizationRegistry<string>((source) => {
  * last one did, so a held press outlives it. A strategy with another name or
  * another hook is a replacement.
  */
-function strategyDefinition(
-  strategy: Pick<LayoutStrategyHooks, 'name' | 'pressSignature'> | undefined,
-): PressStrategy | undefined {
+function strategyDefinition(strategy: object | undefined): PressStrategy | undefined {
   if (!strategy) return undefined;
   const cached = definitionOf.get(strategy);
   if (cached) return cached;
+
+  const hooks = new Map<string, string[]>();
+  let name: string | undefined;
+  let pressSignature: string | undefined;
+  let declaresName = false;
+  let declaresSignature = false;
+  for (
+    let layer = strategy;
+    layer && layer !== Object.prototype;
+    layer = Object.getPrototypeOf(layer)
+  ) {
+    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(layer))) {
+      if (key === 'pressSignature') {
+        if (!declaresSignature) pressSignature = descriptor.value;
+        declaresSignature = true;
+        continue;
+      }
+      if (key === 'name' && !declaresName) {
+        name = descriptor.value;
+        declaresName = true;
+      }
+      if (key === 'constructor' || hooks.has(key)) continue;
+      if (descriptor.get || descriptor.set) {
+        hooks.set(key, ['accessor', String(descriptor.get), String(descriptor.set)]);
+      } else {
+        const value = descriptor.value;
+        hooks.set(key, typeof value === 'function' ? ['function', String(value)] : [typeof value]);
+      }
+    }
+  }
+  const inner = strategyDefinition(wrappedStrategy(strategy)?.inner ?? pageInnerStrategy(strategy));
+  const layers = (warpPasses(strategy) ?? []).map((pass) => strategyDefinition(pass)!);
+  if (inner) layers.unshift(inner);
   const source = JSON.stringify([
-    strategy.name,
-    Object.entries(strategy)
-      .filter(([key]) => key !== 'pressSignature')
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([key, value]) => [key, typeof value === 'function' ? String(value) : typeof value]),
+    name,
+    [...hooks].sort(([a], [b]) => (a < b ? -1 : 1)),
+    layers.map((layer) => layer.definition.id),
   ]);
   let definition = definitions.get(source)?.deref();
   if (!definition) {
@@ -71,7 +108,11 @@ function strategyDefinition(
     definitions.set(source, new WeakRef(definition));
     released.register(definition, source);
   }
-  const binding = { definition, signature: strategy.pressSignature };
+  const binding = {
+    definition,
+    signatures: [pressSignature, ...layers.flatMap((layer) => layer.signatures)],
+    layers,
+  };
   definitionOf.set(strategy, binding);
   return binding;
 }
