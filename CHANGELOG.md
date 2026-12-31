@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Enable configured drop gestures on standalone declarative Containers.
+
 - Report resize changes that stand when cancellation fails to restore a controlled pane.
 
 - Report surviving pane sizes when the first pane of a resize is removed.

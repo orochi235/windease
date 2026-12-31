@@ -1,6 +1,10 @@
 import { type CSSProperties, useContext, useLayoutEffect, useRef } from 'react';
+import { readDropConfig } from '../../container-config.js';
 import { raiseModeFor } from '../../focus/arrangement.js';
 import type { VisibleRect } from '../../index.js';
+import { declaresNoStrategy } from '../../store/options.js';
+import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
+import { useDropPreview } from '../dnd/useDropPreview.js';
 import { useFlowGeometry } from '../focus/useFlowGeometry.js';
 import { GeometryOwnership } from '../focus/useGeometrySource.js';
 import { usePublishGeometry } from '../focus/usePublishGeometry.js';
@@ -16,7 +20,7 @@ import { Context, useStore } from '../Provider.js';
 import { usePresetFlowLayout } from '../presets/layout-hooks.js';
 import { useSiblingOrder } from '../presets/sibling-order.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
-import { flowPaintDepth } from './flow.js';
+import { FlowSplitPreview, flowPaintDepth } from './flow.js';
 import { CONTAINER_BASE, type DeclarativeContainerProps } from './props.js';
 
 const DECLARATIVE_LAYOUT: LayoutInfo = {
@@ -93,6 +97,18 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
   );
 
   const flow = usePresetFlowLayout(parentId, true, children, registry, sort !== undefined);
+  const config = parent?.container?.config;
+  const axis = (config as { axis?: unknown } | undefined)?.axis;
+  const drop = readDropConfig(config);
+  useDropIntentTarget(parentId, ref, {
+    enabled: parent?.container !== undefined && !hidden,
+    ...(declaresNoStrategy(parent?.container) && (axis === 'x' || axis === 'y') ? { axis } : {}),
+    isFlow: true,
+    flowOrder: flow.flowOrder,
+    stackOnDrop: drop.stack === true,
+    splitOnDrop: drop.split === true,
+  });
+  const preview = useDropPreview(parentId, 'layout');
   const flowDepth = flowPaintDepth(
     children,
     raiseModeFor(store.published, parent, strategies ?? undefined) !== undefined,
@@ -114,6 +130,7 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
           </GeometryOwnership.Provider>
         </ChildRegistryScope>
       </LayoutScope>
+      {preview.drawSplit && <FlowSplitPreview container={ref} split={preview.drawSplit} />}
     </div>
   );
 }
