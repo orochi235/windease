@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Update font-relative spacing on fit frames throughout font transitions and animations.
+
 - Report visible and sticky layout coordinates from the container origin when generated overflow margins shift it inside a scroller.
 
 - Apply overflow margins through the CSS cascade with or without the baseline stylesheet, preserving authored zero margins and compensating before paint.

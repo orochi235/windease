@@ -249,6 +249,31 @@ test('resolves fitted font lengths and interaction state in the box scope', asyn
   await expect(frame).toHaveCSS('left', '12px');
 });
 
+test('moves fitted font-relative spacing throughout a font transition', async ({ page }) => {
+  await page.goto('/?story=desktop--scoped-fit-styles');
+  const box = page.locator('[data-node-container="font-margin"]');
+  await expect(box.locator('..')).toHaveCSS('margin-left', '52px', { timeout: 25_000 });
+  const offsets = await box.evaluate(async (el) => {
+    const box = el as HTMLElement;
+    const frame = box.parentElement!;
+    const rules = document.createElement('style');
+    rules.textContent =
+      '.font-transition { transition: font-size 500ms linear; } .font-transition.grow-font { font-size: 36px !important; }';
+    document.head.append(rules);
+    box.classList.add('font-transition');
+    getComputedStyle(box).fontSize;
+    box.classList.add('grow-font');
+    const offsets: number[] = [];
+    while (offsets.length < 5) {
+      await new Promise((resolve) => setTimeout(resolve, 55));
+      offsets.push(Number.parseFloat(getComputedStyle(frame).marginLeft));
+    }
+    return offsets;
+  });
+  expect(offsets.at(-1)!).toBeGreaterThan(offsets[0]! + 5);
+  await expect(box.locator('..')).toHaveCSS('margin-left', '76px');
+});
+
 test('hides and restores a fitted frame across a display media query', async ({ page }) => {
   await page.goto('/?story=desktop--scoped-fit-styles');
   const box = page.locator('[data-node-container="font-margin"]');

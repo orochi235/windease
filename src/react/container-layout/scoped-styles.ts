@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { isIdentityView, type View } from '../../view.js';
+import { composedParent } from '../../view-dom.js';
 import { replaceDimensions } from '../css-length.js';
 import { canTransition } from '../css-transitions.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
@@ -42,6 +43,26 @@ function fontLengths(doc: Document): ReadonlyMap<string, string> {
   }
   fontProperties.set(doc, properties);
   return properties;
+}
+
+const FONT_EFFECT = /^(?:font|line-?height|--)/i;
+const running = (animation: Animation) => animation.pending || animation.playState === 'running';
+
+function fontEffects(el: Element): Animation[] {
+  const effects: Animation[] = [];
+  for (let node: Element | null = el; node; node = composedParent(node)) {
+    for (const animation of node.getAnimations?.() ?? []) {
+      if (!running(animation)) continue;
+      const changesFont =
+        'transitionProperty' in animation
+          ? FONT_EFFECT.test(String(animation.transitionProperty))
+          : (animation.effect as KeyframeEffect | null)
+              ?.getKeyframes?.()
+              .some((keyframe) => Object.keys(keyframe).some((key) => FONT_EFFECT.test(key)));
+      if (changesFont) effects.push(animation);
+    }
+  }
+  return effects;
 }
 
 /** Sample a class transform without the generated inline view in its cascade. */
@@ -103,13 +124,19 @@ export function useScopedStyles(
       for (const [unit, property] of fontLengthsUsed ?? [])
         el.style.setProperty(property, `1${unit}`);
       for (const { carrier, value } of carriers) if (carrier) el.style.setProperty(carrier, value);
-      const read = () => {
+      let usesFont = false;
+      let individual = false;
+      let origin: string | undefined;
+      let transform: string | undefined;
+      const read = (fontOnly = false) => {
         const css = el.ownerDocument.defaultView?.getComputedStyle(el);
         const font = css?.fontSize;
         const pixels = font?.endsWith('px') ? Number.parseFloat(font) : undefined;
+        usesFont = false;
         const values = carriers.map(({ carrier, value, moved }) => {
           const scoped = carrier ? (css?.getPropertyValue(carrier).trim() ?? '') : value;
           if (!moved) return scoped;
+          usesFont ||= FONT_LENGTH.test(scoped);
           return replaceDimensions(scoped, (amount, unit, token) => {
             const property = fontLengthsUsed?.get(unit);
             const length = property && css?.getPropertyValue(property).trim();
@@ -121,9 +148,11 @@ export function useScopedStyles(
             return factor === undefined ? token : `${amount * factor}px`;
           });
         });
-        const individual = !!(transformValue(css?.rotate) || transformValue(css?.scale));
-        const origin = composed ? css?.transformOrigin : undefined;
-        const transform = composed && !style?.transform ? stylesheetTransform(el, css) : undefined;
+        if (!fontOnly) {
+          individual = !!(transformValue(css?.rotate) || transformValue(css?.scale));
+          origin = composed ? css?.transformOrigin : undefined;
+          transform = composed && !style?.transform ? stylesheetTransform(el, css) : undefined;
+        }
         setResolved((previous) => {
           if (
             previous?.bind === attach &&
@@ -141,16 +170,32 @@ export function useScopedStyles(
           return { bind: attach, values, style: authored, origin, transform, individual };
         });
       };
-      readStyle.current = read;
+      const win = el.ownerDocument.defaultView;
+      let effects: Animation[] = [];
+      let frame: number | undefined;
+      const tick = () => {
+        frame = undefined;
+        read(true);
+        if (usesFont && effects.some(running)) frame = win?.requestAnimationFrame(tick);
+        else effects = [];
+      };
+      const refresh = () => {
+        read();
+        if (!usesFont) return;
+        effects = fontEffects(el);
+        if (frame === undefined && effects.length) frame = win?.requestAnimationFrame(tick);
+      };
+      readStyle.current = refresh;
       const Resize = el.ownerDocument.defaultView?.ResizeObserver;
-      const resize = composed && Resize ? new Resize(read) : undefined;
+      const resize = composed && Resize ? new Resize(refresh) : undefined;
       resize?.observe(el, { box: 'border-box' });
-      const watch = watchComputedStyle(el, read, { ownStyle: false });
+      const watch = watchComputedStyle(el, refresh, { ownStyle: false });
       const fonts = fontLengthsUsed?.size ? el.ownerDocument.fonts : undefined;
-      fonts?.addEventListener('loadingdone', read);
-      read();
+      fonts?.addEventListener('loadingdone', refresh);
+      refresh();
       return () => {
-        fonts?.removeEventListener('loadingdone', read);
+        if (frame !== undefined) win?.cancelAnimationFrame(frame);
+        fonts?.removeEventListener('loadingdone', refresh);
         for (const property of fontLengthsUsed?.values() ?? []) el.style.removeProperty(property);
         readStyle.current = undefined;
         resize?.disconnect();
