@@ -216,7 +216,7 @@ export function selectPendingArrival(c: StoreCore, id: NodeId, lifecycle: Lifecy
   }
 }
 
-/** Forget the arrival of a child destroyed before it was ever shown. */
+/** Forget a deferred arrival when the child leaves its parent or is destroyed. */
 export function dropPendingArrival(c: StoreCore, lifecycle: LifecycleCap): void {
   writeIdentity(c, pendingArrivals, lifecycle, undefined);
 }

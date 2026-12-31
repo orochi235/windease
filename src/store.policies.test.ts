@@ -416,6 +416,38 @@ describe("config show: 'dropped'", () => {
     },
   );
 
+  it.each(['move', 'batch', 'rollback'] as const)(
+    'ties deferred selection to the current membership visit: %s',
+    (how) => {
+      const store = stackSeeded({ show: 'dropped' });
+      const stack = id('st');
+      const origin = id('r');
+      const pane = id('n');
+      store.registerNode(createNode({ id: pane, parentId: origin }));
+      const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (child) => child.lifecycle.state === 'visible',
+      });
+      store.moveNode(pane, stack);
+      if (how === 'rollback') {
+        expect(() =>
+          store.transact(() => {
+            store.moveNode(pane, origin);
+            throw new Error('undo');
+          }),
+        ).toThrow('undo');
+      } else {
+        if (how === 'batch') store.moveNodes([pane], origin);
+        else store.moveNode(pane, origin);
+        store.updateContainerConfig(stack, { show: undefined });
+        store.moveNode(pane, stack);
+        store.updateContainerConfig(stack, { show: 'dropped' });
+      }
+      store.showNode(pane);
+      expect(activeOf(store, stack)).toBe(how === 'rollback' ? pane : id('a'));
+      host.destroy();
+    },
+  );
+
   it.each(['unregister', 'cascade', 'destroy'] as const)(
     'forgets a pane waiting to be shown once it is gone: %s',
     (how) => {

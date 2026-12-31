@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Cancel deferred tab selection when a pane leaves the stack it entered.
+
 - Preserve the outgoing container record when recording strategy-change events.
 
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.

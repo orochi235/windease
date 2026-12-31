@@ -6,6 +6,7 @@ import type { LockAxis } from '../lock.js';
 import type { ContainerCap, LifecycleCap, MembershipCap, Node, NodeId } from '../node.js';
 import type { Publisher } from '../throttle/index.js';
 import type { ChangeChannel } from './changes.js';
+import { dropPendingArrival } from './container.js';
 import type { StoreEmitter } from './events.js';
 import type { MutateOptions } from './options.js';
 import type { Store } from './store.js';
@@ -161,7 +162,9 @@ export function replaceMembership(
 ): void {
   const prev = c.nodes.get(id);
   if (!prev?.membership) return;
-  writeNode(c, id, { ...prev, membership: fn(prev.membership) });
+  const membership = fn(prev.membership);
+  if (membership.parentId !== prev.membership.parentId) dropPendingArrival(c, prev.lifecycle);
+  writeNode(c, id, { ...prev, membership });
   markDirty(c, id, opts);
 }
 
