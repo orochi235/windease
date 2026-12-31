@@ -485,16 +485,18 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    let watchedModal: Element | null = null;
+    let watchedModals = new Set<Element>();
     const Observer = root.ownerDocument.defaultView?.MutationObserver;
     const modalChanges = Observer && new Observer(() => recompute());
     const recompute = () => {
       const active = activeElementFor(root);
-      const modal = nativeModalFor(root, active);
-      if (modal !== watchedModal) {
+      const modals = new Set<Element>();
+      const modal = nativeModalFor(root, active, modals);
+      if (modals.size !== watchedModals.size || [...watchedModals].some((dialog) => !modals.has(dialog))) {
         modalChanges?.disconnect();
-        watchedModal = modal;
-        if (modal) modalChanges?.observe(modal, { attributes: true, attributeFilter: ['open'] });
+        watchedModals = modals;
+        for (const dialog of modals)
+          modalChanges?.observe(dialog, { attributes: true, attributeFilter: ['open'] });
       }
       const visible = navigableLeaves(store, visibleGeometry(root, geometry, modal));
       const current = store.published.focusedId;

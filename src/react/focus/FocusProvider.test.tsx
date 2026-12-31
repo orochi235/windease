@@ -14,7 +14,7 @@ import { StrategyRegistryProvider } from '../strategies.js';
 import { layoutHostInPath } from '../useContainerLayout.js';
 import { watchAncestry } from './ancestry-watch.js';
 
-import { activeElementFor, markRenderer, visibleFocusWrapper } from './domFocusAdapter.js';
+import { activeElementFor, markRenderer, nativeModalFor, visibleFocusWrapper } from './domFocusAdapter.js';
 import { FocusProvider, useFocusBinding, usePaneFocusScope } from './FocusProvider.js';
 import { createPaneScopes } from './pane-scopes.js';
 import { placementScroll } from './placement-scroll.js';
@@ -2507,4 +2507,30 @@ it.each([false, true])('keeps closed shadow focus scopes separate (shared store:
   await act(async () => getByTestId('outer-first').focus());
   await act(async () => widget.focus());
   expect(outer.truth.focusedId).toBe('b');
+});
+
+it('uses top-layer hit order for stacked dialogs without a focused control', () => {
+  const lower = document.createElement('dialog');
+  const upper = document.createElement('dialog');
+  const root = upper.appendChild(document.createElement('div'));
+  document.body.append(lower, upper);
+  lower.open = upper.open = true;
+  const matches = Element.prototype.matches;
+  vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
+    if (selector === 'dialog:modal') return matches.call(this, 'dialog[open]');
+    return matches.call(this, selector);
+  });
+  const hit = vi.fn(() => upper);
+  const previous = document.elementFromPoint;
+  document.elementFromPoint = hit;
+  try {
+    expect(nativeModalFor(root, document.body)).toBe(upper);
+    expect(hit).toHaveBeenCalled();
+    upper.open = false;
+    expect(nativeModalFor(root, document.body)).toBe(lower);
+  } finally {
+    document.elementFromPoint = previous;
+    lower.remove();
+    upper.remove();
+  }
 });

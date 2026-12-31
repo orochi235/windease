@@ -1,5 +1,5 @@
 import { asNodeId, type FocusAdapter, type NodeId, type Store } from '../../index.js';
-import { composedContains, composedParent, isElement, isHTMLElement, isNativeModal, renderedBranch } from '../../view-dom.js';
+import { composedContains, composedParent, isElement, isHTMLElement, isNativeModal, nativeModalAt, renderedBranch } from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -205,32 +205,54 @@ function renderableBranch(wrapper: Element, descendants: boolean): boolean {
 const rememberedModals = new WeakMap<HTMLElement, Element>();
 
 /** Resolve the modal even when it has no focused descendant. */
-export function nativeModalFor(root: HTMLElement, active = activeElementFor(root)): Element | null {
+export function nativeModalFor(
+  root: HTMLElement,
+  active = activeElementFor(root),
+  observed?: Set<Element>,
+): Element | null {
+  let activeModal: Element | null = null;
   for (let node = active; node; node = composedParent(node)) {
     if (!isNativeModal(node)) continue;
+    activeModal = node;
     rememberedModals.set(root, node);
-    return node;
+    if (!observed) return node;
+    break;
   }
-  const remembered = rememberedModals.get(root);
-  if (remembered && isNativeModal(remembered)) return remembered;
-  rememberedModals.delete(root);
-  const selector = 'dialog:modal';
-  let modal: Element | null;
-  try {
-    modal = root.ownerDocument.querySelector(selector);
-    if (!modal) {
-      for (const shadow of openShadowAncestry(root)) {
-        modal = shadow.querySelector(selector);
-        if (modal) break;
+  const doc = root.ownerDocument;
+  const candidates = observed ?? new Set<Element>();
+  if (activeModal) candidates.add(activeModal);
+  const selector = 'dialog[open]';
+  const collect = (dialog: Element) => {
+    if (isNativeModal(dialog)) candidates.add(dialog);
+  };
+  doc.querySelectorAll(selector).forEach(collect);
+  for (let tree = root.getRootNode(); 'host' in tree; tree = (tree as ShadowRoot).host.getRootNode()) {
+    (tree as ShadowRoot).querySelectorAll(selector).forEach(collect);
+  }
+  findInDomScope(root, selector, (dialog) => {
+    collect(dialog);
+    return false;
+  });
+  if (activeModal) return activeModal;
+  let last: Element | null = null;
+  for (const dialog of candidates) last = dialog;
+  if (candidates.size > 1) {
+    const view = doc.defaultView;
+    if (view && doc.elementFromPoint) {
+      for (const [x, y] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.9], [0.1, 0.9], [0.9, 0.1]]) {
+        const hit = nativeModalAt(doc, x! * view.innerWidth, y! * view.innerHeight, (host) => closedRoots.get(host)?.tree);
+        if (hit && candidates.has(hit)) {
+          rememberedModals.set(root, hit);
+          return hit;
+        }
       }
     }
-    modal ??= findInDomScope(root, selector);
-  } catch {
-    // Older DOM implementations do not support the native modal selector.
-    return null;
+    const remembered = rememberedModals.get(root);
+    if (remembered && candidates.has(remembered)) return remembered;
   }
-  if (modal) rememberedModals.set(root, modal);
-  return modal;
+  if (last) rememberedModals.set(root, last);
+  else rememberedModals.delete(root);
+  return last;
 }
 
 export function hasFocusBox(element: HTMLElement): boolean {
