@@ -14,7 +14,7 @@ export interface Theme {
   share: number;
   expansion: string;
   names: string[];
-  types: string[];
+  types: RuleLine[];
   lines: RuleLine[];
 }
 

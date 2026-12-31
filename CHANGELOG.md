@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep ongoing subtypes off one-shot spells in the duel board.
+
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.
 - Refuse strict cell drops on flowed page switchers while allowing ordered drops in the content area.
 
