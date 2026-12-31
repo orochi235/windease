@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh cached drop projections after relevant strategy, scroll, or headless layout state changes.
+
 - Keep desktop icons out of window stacking when a discarded pagination trial shaded them.
 
 - Select flowed tabs using the pointer coordinates their layout wrapper draws.

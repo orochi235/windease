@@ -10,13 +10,18 @@ import { stripStrategy } from '../layout/strip/index.js';
 import type { AnyLayoutStrategy, Size, StrategyRegistry, VisibleRect } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
-import { sameConfig, strategyOptions } from '../same-config.js';
+import { sameConfig, snapshotConfig, strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { captureContainerStrategy, installedStrategy } from '../store/installation.js';
 import { SPLIT_STRATEGY_ID, STACK_STRATEGY_ID } from '../store/options.js';
-import { capturingTrialInputs, recordTrialInput, recordTrialInputOnce } from '../store/trial.js';
+import {
+  capturingTrialInputs,
+  readTrialInput,
+  recordTrialInput,
+  recordTrialInputOnce,
+} from '../store/trial.js';
 import type { StoreView } from '../store/view.js';
 import { trace } from '../trace.js';
 
@@ -623,11 +628,7 @@ function recordedInputs(
     same: (a: T, b: T) => boolean,
     snapshot?: (value: T) => T,
   ): T => {
-    recordTrialInputOnce(store, layoutFieldKey(id, field, host), () => {
-      const seen = snapshot ? snapshot(value) : value;
-      return () => same(current(), seen);
-    });
-    return value;
+    return readTrialInput(store, value, current, same, snapshot, layoutFieldKey(id, field, host));
   };
   return {
     get noted() {
@@ -641,6 +642,7 @@ function recordedInputs(
           Boolean(
             a && b && Object.is(a.storedState, b.storedState) && sameConfig(a.state, b.state),
           ),
+        (noted) => noted && { ...noted, state: snapshotConfig({ state: noted.state }).state },
       );
     },
     get viewport() {
@@ -682,14 +684,13 @@ function recordedInputs(
       );
     },
     get registry() {
-      if (host) return host.registry;
       // Capture the registry that was inherited from the draw, if any. The
       // caller's fallback is already part of the operation using this lookup.
       return (
         read(
           'registry',
-          inputs?.registry,
-          () => now()?.registry,
+          host ? host.registry : inputs?.registry,
+          host ? () => host.registry : () => now()?.registry,
           (a, b) => sameEntries(a, b, Object.is),
           (registry) => registry && new Map(registry),
         ) ?? supplied
@@ -767,6 +768,13 @@ function suppliedGet(supplied: Supplied | undefined, id: string): AnyStrategy | 
   return typeof supplied === 'function' ? supplied(id) : supplied?.get(id);
 }
 
+function registryStrategy(store: Store, registry: StrategyRegistry, id: string) {
+  const strategy = registry.get(id);
+  return capturingTrialInputs(store)
+    ? readTrialInput(store, strategy, () => registry.get(id), Object.is)
+    : strategy;
+}
+
 /** Past the host and the noted layout: the caller's registry, a note's hint, the
  *  store's own registry, the built-ins. */
 function registeredStrategy(
@@ -778,7 +786,7 @@ function registeredStrategy(
   return (
     suppliedGet(supplied, id) ??
     hint ??
-    store.strategies?.get(id) ??
+    (store.strategies && registryStrategy(store, store.strategies, id)) ??
     (includeBuiltIn ? fallbackStrategy(id) : undefined)
   );
 }
@@ -812,7 +820,7 @@ export function containerStrategy(
   const registry = lookup.drawnBy ?? host?.registry;
   const noted = registry ? undefined : notedLayout(store, node);
   if (!lookup.drawnBy) recordLayoutSource(store, node, host, noted);
-  if (registry) return registry.get(id);
+  if (registry) return registryStrategy(store, registry, id);
   return (
     (noted?.inputs && noted.strategy) ?? registeredStrategy(store, id, noted?.strategy, lookup)
   );
@@ -831,7 +839,7 @@ export function strategyNamed(
 ): AnyStrategy | undefined {
   const registry =
     lookup.drawnBy ?? (within === undefined ? undefined : focusHost(store, within)?.registry);
-  if (registry) return registry.get(strategyId);
+  if (registry) return registryStrategy(store, registry, strategyId);
   return registeredStrategy(store, strategyId, undefined, lookup);
 }
 
@@ -894,10 +902,9 @@ export function focusLayoutRegistry(store: Store, parent: Node): StrategyRegistr
   const host = focusHost(store, parent.id);
   const noted = host ? undefined : notedLayout(store, parent);
   recordLayoutSource(store, parent, host, noted);
-  if (host) return host.registry;
   return capturingTrialInputs(store)
-    ? recordedInputs(store, parent, undefined, noted?.inputs, undefined).registry
-    : noted?.inputs?.registry;
+    ? recordedInputs(store, parent, host, noted?.inputs, undefined).registry
+    : (host?.registry ?? noted?.inputs?.registry);
 }
 
 /** The drag `parent` is laid out for: the caller's, or its renderer's where the caller has no

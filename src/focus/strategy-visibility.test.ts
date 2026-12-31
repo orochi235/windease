@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { pageStrategy } from '../layout/page.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { LayoutStrategy } from '../layout-types.js';
@@ -8,6 +9,7 @@ import { asNodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { childrenShowing } from '../showing.js';
 import { Store } from '../store/index.js';
+import { projectedDepartures } from '../store/participants.js';
 import { captureTrialInputs, trialInputsCurrent } from '../store/trial.js';
 import {
   focusHost,
@@ -281,3 +283,39 @@ it.each(['filter', 'drag'] as const)('publishes a stable headless %s only once',
   expect(changed).toHaveBeenCalledTimes(1);
   stop();
 });
+
+it.each(['registry', 'scroll', 'page'] as const)(
+  'invalidates a projected layout after its %s changes',
+  (input) => {
+    const store = new Store();
+    const parent = asNodeId('root');
+    const child = asNodeId('child');
+    const strategy = { ...stripStrategy, depart: () => undefined };
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+    store.registerNode(createNode({ id: child, parentId: parent }));
+    store.showNode(child);
+    const registry = new Map([['strip', strategy]]);
+    const host = input === 'page' ? undefined : new ContainerHost(store, parent, registry);
+    const viewport = { w: 100, h: 100 };
+    host?.setViewport(viewport);
+    const pager = pageStrategy(stripStrategy);
+    const state = { page: 0, inner: undefined };
+    const draw = () => runStrategyForContainer(store, parent, viewport, pager, state);
+    if (input === 'page') draw();
+    if (input === 'scroll') store.setContainerState(parent, {});
+    const { inputs } = captureTrialInputs(store, () =>
+      input === 'scroll'
+        ? [...projectedDepartures(store, parent)]
+        : childrenShowing(store.truth, store.truth.getNode(parent)!),
+    );
+    expect(trialInputsCurrent(store, inputs)).toBe(true);
+    if (input === 'scroll') host?.setScroll({ x: 0, y: 20 });
+    if (input === 'registry') registry.set('strip', { ...strategy });
+    if (input === 'page') {
+      state.page = 1;
+      draw();
+    }
+    expect(trialInputsCurrent(store, inputs)).toBe(false);
+    host?.destroy();
+  },
+);
