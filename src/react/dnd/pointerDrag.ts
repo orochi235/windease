@@ -196,22 +196,24 @@ function watchModals(
       proven: hitsGrip(root.elementFromPoint(at.clientX, at.clientY)),
     });
   }
+  const hitAtPress = (root: Document | ShadowRoot) => {
+    const { w, h } = viewport();
+    const usePressed = pressed?.isConnected && pressedBox;
+    const now = (usePressed ? pressed : grip)!.getBoundingClientRect();
+    const then = usePressed || pressBox;
+    const x = at.clientX + now.x - then.x;
+    const y = at.clientY + now.y - then.y;
+    return x >= 0 && x < w && y >= 0 && y < h ? root.elementFromPoint?.(x, y) : undefined;
+  };
   const closedModalAt = (root: Document | ShadowRoot) => {
     const { w, h } = viewport();
     const host = cornerHost(root, w, h);
     if (!host) return false;
     const prior = baseline.get(root);
     if (prior?.proven) {
-      const usePressed = pressed?.isConnected && pressedBox;
-      const now = (usePressed ? pressed : grip)!.getBoundingClientRect();
-      const then = usePressed || pressBox;
-      const x = at.clientX + now.x - then.x;
-      const y = at.clientY + now.y - then.y;
-      if (x >= 0 && x < w && y >= 0 && y < h) {
-        const hit = root.elementFromPoint(x, y);
-        if (hitsGrip(hit)) return false;
-        if (hit === host) return true;
-      }
+      const hit = hitAtPress(root);
+      if (hitsGrip(hit)) return false;
+      if (hit === host) return true;
     }
     return host !== prior?.host;
   };
@@ -247,8 +249,11 @@ function watchModals(
         shadows.get(host),
       );
       if (front && !composedContains(front, grip)) return true;
+      const ownRoot = grip.getRootNode();
+      const directHit =
+        'elementFromPoint' in ownRoot && hitsGrip(hitAtPress(ownRoot as Document | ShadowRoot));
       for (const root of roots) {
-        if (closedModalAt(root)) return true;
+        if (!directHit && closedModalAt(root)) return true;
         // Some roots provide their own hit test without a document-level hit.
         const local =
           !front && root !== grip.ownerDocument

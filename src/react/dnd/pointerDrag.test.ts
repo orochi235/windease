@@ -825,6 +825,37 @@ describe('a modal opened over a pending press', () => {
     expect(drag.state()).toBeNull();
   });
 
+  it.each([false, true])(
+    'checks the shadow grip when a corner overlay expires (modal=%s)',
+    (opens) => {
+      vi.useFakeTimers();
+      const drag = controller();
+      const host = document.body.appendChild(document.createElement('div'));
+      dialogs.push(host);
+      const shadow = host.attachShadow({ mode: 'closed' });
+      const pressed = shadow.appendChild(document.createElement('button'));
+      const dialog = modal(shadow);
+      const notification = document.createElement('aside');
+      let expires = false;
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: (x: number, y: number) => (!expires && x === 0 && y === 0 ? notification : host),
+      });
+      Object.defineProperty(shadow, 'elementFromPoint', {
+        value: () => (dialog.open ? dialog : pressed),
+      });
+      const press = { ...start, clientX: 20, clientY: 20, pointerType: 'touch' };
+      trackPress(drag, A, { ...press, currentTarget: pressed, target: pressed }, 4, {
+        touchHold: { delay: 100 },
+      });
+      expires = true;
+      dialog.open = opens;
+      vi.advanceTimersByTime(100);
+      expect(drag.state()?.draggingId).toBe(opens ? undefined : A);
+      fireEvent.pointerUp(window, press);
+    },
+  );
+
   it.each(['hit', 'no hit'])('refuses a reopened closed-root modal with %s', (hit) => {
     vi.useFakeTimers();
     const drag = controller();

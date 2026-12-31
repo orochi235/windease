@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep shadow-root drag handles interactive when an unrelated corner overlay disappears.
+
 - Keep whole-pane reordering available inside a modal when its pressed icon is replaced.
 
 - Preserve unsqueezed pixel sizes when resizing two sized panes beside a fill pane.
