@@ -1008,7 +1008,7 @@ function nestedViewportSize(
                 enclosing,
                 enclosing.ownerDocument.defaultView!.getComputedStyle(enclosing),
               )
-            : svgLayoutExtent(enclosing);
+            : (svgLayoutExtent(enclosing) ?? undefined);
         }
       }
       if (reference) return cssLength(declared, reference[axis]) ?? absolute;
