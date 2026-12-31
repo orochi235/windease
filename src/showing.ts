@@ -626,6 +626,7 @@ function layoutAnswerInputs(
       layout.includeChild,
       layout.pointer,
       layout.noted,
+      layout.registry,
       navigation && (navigation.drag === undefined ? layout.drag : navigation.drag),
     ]),
   ];

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Refresh headless visibility when the supplied registry changes nested size limits.
+
 - Use each drawing host’s strategy when projecting inherited resize locks for visibility.
 
 - Preserve option references shared with descendants of Map keys and Set members in previews.
