@@ -197,7 +197,7 @@ describe('grid gutters in the React layer', () => {
         resolvedStrategy(
           store,
           Z,
-          new Map([['grid', pageStrategy(warp(gridStrategy, [tilt({ tilt: angle })]))]]),
+          new Map([['grid', pageStrategy({ ...warp(gridStrategy, [tilt({ tilt: angle })]) })]]),
         );
       expect(samePressStrategy(binding(0.1), binding(0.2))).toBe(false);
       expect(samePressStrategy(binding(0.1), binding(0.1))).toBe(true);

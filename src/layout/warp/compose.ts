@@ -123,11 +123,17 @@ function deformedOverflow(
     : undefined;
 }
 
-const warpComposition = new WeakMap<object, { base: object; passes: readonly Pass[] }>();
+const WARP_COMPOSITION = Symbol('warpComposition');
+
+function compositionOf(strategy: object): { base: object; passes: readonly Pass[] } | undefined {
+  return (strategy as { [WARP_COMPOSITION]?: { base: object; passes: readonly Pass[] } })[
+    WARP_COMPOSITION
+  ];
+}
 
 /** Passes belonging to a composed strategy, in application order. @internal */
 export function warpPasses(strategy: object): readonly Pass[] | undefined {
-  return warpComposition.get(strategy)?.passes;
+  return compositionOf(strategy)?.passes;
 }
 
 /**
@@ -152,7 +158,7 @@ export function warp<TState, TMeta = unknown>(
   suppliedPasses: readonly Pass[],
 ): LayoutStrategy<TState, string, TMeta> {
   const name = `warp(${[strategy.name, ...suppliedPasses.map((pass) => pass.name)].join(', ')})`;
-  const inner = warpComposition.get(strategy);
+  const inner = compositionOf(strategy);
   if (inner) strategy = inner.base as LayoutStrategy<TState, string, TMeta>;
   const passes = [...(inner?.passes ?? []), ...suppliedPasses];
   for (const pass of passes) {
@@ -846,7 +852,7 @@ export function warp<TState, TMeta = unknown>(
     };
   }
 
-  warpComposition.set(composed, { base: strategy, passes });
+  Object.assign(composed, { [WARP_COMPOSITION]: { base: strategy, passes } });
   return withInnerStrategy(
     composed as LayoutStrategy<TState, string, TMeta>,
     strategy,

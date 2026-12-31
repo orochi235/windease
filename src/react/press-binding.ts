@@ -65,7 +65,7 @@ function strategyDefinition(strategy: object | undefined): PressStrategy | undef
   const cached = definitionOf.get(strategy);
   if (cached) return cached;
 
-  const hooks = new Map<string, string[]>();
+  const hooks = new Map<PropertyKey, string[]>();
   let name: string | undefined;
   let pressSignature: string | undefined;
   let declaresName = false;
@@ -75,7 +75,8 @@ function strategyDefinition(strategy: object | undefined): PressStrategy | undef
     layer && layer !== Object.prototype;
     layer = Object.getPrototypeOf(layer)
   ) {
-    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(layer))) {
+    for (const key of Reflect.ownKeys(layer)) {
+      const descriptor = Object.getOwnPropertyDescriptor(layer, key)!;
       if (key === 'pressSignature') {
         if (!declaresSignature) pressSignature = descriptor.value;
         declaresSignature = true;
@@ -99,7 +100,9 @@ function strategyDefinition(strategy: object | undefined): PressStrategy | undef
   if (inner) layers.unshift(inner);
   const source = JSON.stringify([
     name,
-    [...hooks].sort(([a], [b]) => (a < b ? -1 : 1)),
+    [...hooks]
+      .map(([key, hook]) => [typeof key === 'symbol' ? String(key) : key, hook] as const)
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
     layers.map((layer) => layer.definition.id),
   ]);
   let definition = definitions.get(source)?.deref();
@@ -307,13 +310,17 @@ export function retainBinding(held: PressBinding, next: PressBinding): PressBind
   const a = held.container.at(-1) as PressStrategy | undefined;
   const b = next.container.at(-1) as PressStrategy | undefined;
   const buryAction = held.buryAction ?? next.buryAction;
-  if (!a || !b || a === b) return buryAction === held.buryAction ? held : { ...held, buryAction };
-  const signatures = a.signatures.map((signature, i) => signature ?? b.signatures[i]);
-  if (signatures.every((signature, i) => signature === a.signatures[i]))
-    return buryAction === held.buryAction ? held : { ...held, buryAction };
+  if (
+    !a ||
+    !b ||
+    a === b ||
+    !a.signatures.some((signature, i) => signature !== undefined && b.signatures[i] === undefined)
+  )
+    return buryAction === next.buryAction ? next : { ...next, buryAction };
+  const signatures = b.signatures.map((signature, i) => signature ?? a.signatures[i]);
   return {
-    ...held,
+    ...next,
     buryAction,
-    container: [...held.container.slice(0, -1), { ...a, signatures }],
+    container: [...next.container.slice(0, -1), { ...b, signatures }],
   };
 }
