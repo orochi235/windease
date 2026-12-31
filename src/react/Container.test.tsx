@@ -388,7 +388,7 @@ describe('Container declarative children', () => {
     const { container } = render(
       <Provider store={store}>
         {host === 'zone' ? (
-          <Zone id={z} sort={sort}>
+          <Zone id={z} hints={{ render: 'flow' }} sort={sort}>
             <Container parentId={z}>{panes}</Container>
           </Zone>
         ) : (
