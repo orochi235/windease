@@ -703,7 +703,7 @@ describe('desktop affordances in <Container>', () => {
             origin.current = dispatch;
           }}
           onClick={() =>
-            origin.current?.({ kind: 'drag', affordanceId: control.id, payload: { delta: 1 } })
+            origin.current?.({ kind: 'drag', affordanceId: control.id, payload: { dx: 1 } })
           }
         >
           Seam
