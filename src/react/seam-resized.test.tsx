@@ -281,12 +281,16 @@ describe('seam.resized', () => {
   });
 
   it('reports the step whose own store event takes the handle away', async () => {
-    const { store, heard, seam, setAffordances } = renderRow();
+    const { container, store, heard, seam, setAffordances } = renderRow();
     await act(async () => fireEvent.pointerDown(seam('b'), at(400)));
+    const elFor = (paneId: string) =>
+      container.querySelector<HTMLElement>(`[data-node="${paneId}"]`);
     store.events.on('node.placementChanged', () => flushSync(() => setAffordances(false)));
     await act(async () => fireEvent.pointerMove(window, at(430)));
     expect(width(store, 'b')).toBeGreaterThan(200);
     expect(heard).toEqual([{ affordanceId: 'resize-x-b', resized: ['b'], held: [] }]);
+    const pane = elFor('b');
+    expect(pane?.style.transition).toBe('');
   });
 
   it('ends a press at once when the report it makes takes the handle away', async () => {

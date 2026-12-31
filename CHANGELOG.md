@@ -8,6 +8,38 @@ section below.
 
 ## Unreleased
 
+- Report delayed controlled sizes and keyboard hide restorations when their owners apply them, even after the handle detaches.
+
+- Settle collapse acceptance in rounds so sibling drop targets do not recursively probe one another.
+
+- Keep the last resize write immediate when a listener detaches its handle during dispatch.
+
+- Skip resize completion reports when strategy tracks return to their starting sizes.
+
+- Refresh pane order when a late open shadow root changes how its children are slotted.
+
+- Hide window controls for placed panes omitted by an overlay that marks its visible panes.
+
+- Draw split previews over overlay panes at their rendered depth and use the drawn contents of boxless flow panes.
+
+- Enable configured drop gestures on standalone declarative Containers.
+
+- Report resize changes that stand when cancellation fails to restore a controlled pane.
+
+- Report surviving pane sizes when the first pane of a resize is removed.
+
+- Keep hit-testing the original overlay panes while a drop preview moves them out of view.
+
+- Keep declared panes in the enclosing preset’s layout and drop boundary when a Container wraps the same node.
+
+- Clarify viewport sizing for both forms of React Container.
+
+- Avoid retaining IDs from abandoned React renders in mounted child registries.
+
+- Keep settle transitions enabled in independent React stores during an outer resize.
+
+- Keep ongoing subtypes off one-shot spells in the duel board.
+
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.
 - Refuse strict cell drops on flowed page switchers while allowing ordered drops in the content area.
 

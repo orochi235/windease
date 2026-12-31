@@ -195,6 +195,15 @@ describe('the duel board card pool', () => {
     },
   );
 
+  it('keeps ongoing subtypes available only to permanents', () => {
+    for (const theme of THEMES) {
+      const spellTypes = rulesFor(theme.types, 'spell');
+      expect(spellTypes.length).toBeGreaterThan(0);
+      expect(spellTypes.join(' ')).not.toMatch(/ongoing/i);
+    }
+    expect(THEMES.flatMap((theme) => rulesFor(theme.types, 'unit'))).toContain('Effect — Ongoing');
+  });
+
   it.each(THEMES)('keeps controller and arrival rules off spells in $id', (theme) => {
     for (const rule of rulesFor(theme.lines, 'spell')) {
       expect(rule).not.toMatch(/\bits controller\b|\bwhen(?:ever)? this (?:enters|arrives)\b/i);

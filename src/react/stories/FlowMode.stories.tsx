@@ -270,3 +270,37 @@ export const ReorderFlowZone: Story = () => {
     </Provider>
   );
 };
+
+export const ReorderDeclarativeContainer: Story = () => {
+  const [store] = useState(() => {
+    const next = new Store();
+    next.registerNode(
+      createNode({
+        id: FLOW_REORDER_ZONE,
+        hints: { render: 'flow' },
+        container: { strategyId: 'flow', config: { axis: 'x', reorder: true } },
+      }),
+    );
+    next.showNode(FLOW_REORDER_ZONE);
+    return next;
+  });
+  return (
+    <Provider store={store}>
+      <DragProvider dragOverlay={defaultDragOverlay}>
+        <Container
+          parentId={FLOW_REORDER_ZONE}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 120px)',
+            gap: 8,
+            width: 'max-content',
+          }}
+        >
+          {['first', 'second', 'third'].map((id) => (
+            <Panel key={id} id={asNodeId(id)} title={id} className="cap-pane" />
+          ))}
+        </Container>
+      </DragProvider>
+    </Provider>
+  );
+};

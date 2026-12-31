@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { childElementsForContainer } from '../dnd/insertionIndex.js';
 import {
   asNodeId,
   createNode,
@@ -16,7 +17,7 @@ import {
   useGeometryRegistry,
   useGeometrySource,
 } from './focus/useGeometrySource.js';
-import { type ChromeMap, Container, Panel } from './index.js';
+import { type ChromeMap, Container, Panel, ParentScope, Zone } from './index.js';
 import { useLayoutContext } from './LayoutContext.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
@@ -374,6 +375,62 @@ describe('Container — affordances callback', () => {
 });
 
 describe('Container declarative children', () => {
+  it.each(['scope', 'zone'])('uses the order from the registry host under %s', (host) => {
+    const store = new Store();
+    const z = asNodeId('z');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const sort = () => [b, a];
+    const panes = [<Panel key={a} id={a} />, <Panel key={b} id={b} />];
+    if (host === 'scope') {
+      store.registerNode(createNode({ id: z, container: { strategyId: 'flow', config: {} } }));
+      store.showNode(z);
+    }
+    const { container } = render(
+      <Provider store={store}>
+        {host === 'zone' ? (
+          <Zone id={z} hints={{ render: 'flow' }} sort={sort}>
+            <Container parentId={z}>{panes}</Container>
+          </Zone>
+        ) : (
+          <ParentScope parentId={z}>
+            <Container parentId={z} sort={sort}>
+              {panes}
+            </Container>
+          </ParentScope>
+        )}
+      </Provider>,
+    );
+    expect(store.truth.getNode(z)?.container?.childOrder).toEqual([b, a]);
+    const roots = container.querySelectorAll('[data-node-container-root][data-node-container="z"]');
+    expect(roots).toHaveLength(1);
+    expect(childElementsForContainer(roots[0]!).map(({ id }) => id)).toEqual([a, b]);
+    expect(container.querySelector<HTMLElement>('[data-node="a"]')?.style.order).toBe('1');
+    expect(container.querySelector<HTMLElement>('[data-node="b"]')?.style.order).toBe('0');
+  });
+
+  it('keeps the enclosing preset’s placements through a same-node wrapper', () => {
+    const store = new Store();
+    const z = asNodeId('z');
+    const a = asNodeId('a');
+    const { getByTestId } = render(
+      withProviders(
+        store,
+        { strip: stripStrategy },
+        <Zone id={z} strategyId="strip" config={{ fill: true }} viewport={{ w: 200, h: 100 }}>
+          <Container parentId={z}>
+            <Panel id={a} data-testid="placed-pane" />
+          </Container>
+        </Zone>,
+      ),
+    );
+    expect(getByTestId('placed-pane').parentElement?.style).toMatchObject({
+      position: 'absolute',
+      width: '200px',
+      height: '100px',
+    });
+  });
+
   it('renders provided children directly', () => {
     const store = new Store();
     store.registerNode(

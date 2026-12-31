@@ -141,7 +141,9 @@ export function cardPool(count = 320, seed = 20260921): PoolCard[] {
       name: theme ? pick(r, themedNames.get(theme)!.get(kind)!) : nameFor(r, kind),
       power: kind === 'unit' ? `${p}/${t}` : '',
       cost: land ? 0 : 1 + Math.floor(r() * 6),
-      type: theme ? `${KIND_LABEL[kind]} — ${pick(r, theme.types)}` : typeLineFor(r, kind),
+      type: theme
+        ? `${KIND_LABEL[kind]} — ${pick(r, rulesFor(theme.types, kind))}`
+        : typeLineFor(r, kind),
       text: `${kind === 'aura' ? 'Attach to a unit you control. ' : ''}${rules?.length ? pick(r, rules) : textFor(r, kind)}`,
       rarity,
       expansion: theme ? theme.expansion : pick(r, land ? LAND_EXPANSIONS : openExpansions),

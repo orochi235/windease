@@ -801,7 +801,7 @@ describe('<Container splitPreview>', () => {
           <div
             key={id}
             data-node={id}
-            style={{ position: 'absolute', left: x, top: y, width: w, height: h }}
+            style={{ position: 'absolute', left: x, top: y, width: w, height: h, zIndex: 5 }}
           />
         ));
       const { container } = render(
@@ -830,8 +830,103 @@ describe('<Container splitPreview>', () => {
       );
       // Over the overlay's panes, which are later in the document than the library's own.
       expect(el?.nextElementSibling).toBeNull();
+      expect(el?.style.zIndex).toBe('5');
     },
   );
+
+  it('keeps the base slot of an overlay pane displaced past grid capacity', async () => {
+    const store = new Store();
+    const outside = asNodeId('outside');
+    const source = asNodeId('source');
+    for (const [id, config] of [
+      [Z, { cols: 2, maxItems: 2 }],
+      [outside, {}],
+    ] as const) {
+      store.registerNode(createNode({ id, container: { strategyId: 'grid', config } }));
+      store.showNode(id);
+    }
+    for (const [id, parentId] of [
+      [asNodeId('a'), Z],
+      [asNodeId('b'), Z],
+      [source, outside],
+    ] as const) {
+      store.registerNode(createNode({ id, parentId }));
+      store.showNode(id);
+    }
+
+    let controller!: DragController;
+    const seen: string[][] = [];
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ grid: gridStrategy as never }}>
+          <DragProvider>
+            <CaptureController into={(c) => (controller = c)} />
+            <Container
+              parentId={Z}
+              viewport={{ w: 200, h: 100 }}
+              overlay={({ placements }) =>
+                [...placements.keys()].map((id) => <div key={id} data-node={id} />)
+              }
+              acceptPolicy={() => true}
+              dropIntent={({ rects }) => {
+                seen.push(rects.map(({ id }) => id));
+                return { kind: 'insert', index: 0 };
+              }}
+            />
+          </DragProvider>
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    await hover(controller, container, { x: 150, y: 5 }, source);
+    expect(container.querySelector('[data-node="b"]')).toBeNull();
+    await act(async () => controller.updateHoverByPoint(150, 6));
+    expect(seen.at(-1)).toContain('b');
+  });
+
+  it('shades a boxless flow overlay over its contents without remounting the overlay', async () => {
+    const store = makeStore();
+    store.setHints(Z, { render: 'flow' });
+    const createRange = document.createRange.bind(document);
+    const range = vi.spyOn(document, 'createRange').mockImplementation(() => {
+      const measured = createRange();
+      measured.getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+      return measured;
+    });
+    let controller!: DragController;
+    try {
+      const { container } = render(
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <DragProvider>
+              <CaptureController into={(c) => (controller = c)} />
+              <Container
+                parentId={Z}
+                viewport={{ w: 200, h: 100 }}
+                style={{ display: 'flex' }}
+                overlay={
+                  <>
+                    <div data-node="a" />
+                    <div data-node="b" style={{ display: 'contents' }}>
+                      <div>Card B</div>
+                    </div>
+                  </>
+                }
+                splitOnDrop
+              />
+            </DragProvider>
+          </StrategyRegistryProvider>
+        </Provider>,
+      );
+      const pane = container.querySelector('[data-node="b"]');
+      await hover(controller, container, { x: 150, y: 5 });
+      expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'split', ontoId: 'b' });
+      await waitFor(() => expect(preview(container)?.style.height).toBe('50px'));
+      expect(preview(container)?.previousElementSibling).toBe(pane);
+      expect(container.querySelector('[data-node="b"]')).toBe(pane);
+    } finally {
+      range.mockRestore();
+    }
+  });
 
   it('only publishes and targets the panes an overlay marks', async () => {
     const store = makeStore();

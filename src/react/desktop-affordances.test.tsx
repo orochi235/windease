@@ -100,6 +100,26 @@ describe('desktop affordances in <Container>', () => {
     expect(requests).toHaveBeenCalledOnce();
   });
 
+  it('keeps controls for marked panes and minimized panes as overlay markers change', async () => {
+    let mark!: (id: string) => void;
+    function Overlay() {
+      const [id, setId] = useState('a');
+      mark = setId;
+      return <div data-node={id} />;
+    }
+    const { store, hit } = renderDesktop(
+      { drag: true, controls: ['close', 'minimize'] },
+      { overlay: <Overlay /> },
+    );
+    expect(hit('desktop:close:a')).not.toBeNull();
+    expect(hit('desktop:close:b')).toBeNull();
+    await act(async () => mark('b'));
+    expect(hit('desktop:close:a')).toBeNull();
+    expect(hit('desktop:close:b')).not.toBeNull();
+    await act(async () => store.patchPlacement(asNodeId('a'), { minimized: true }));
+    expect(hit('desktop:minimize:a')).not.toBeNull();
+  });
+
   it.each(['press', 'close listener'] as const)(
     'does not activate or raise a replacement after a %s',
     (phase) => {

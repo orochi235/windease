@@ -1,9 +1,11 @@
 import {
+  answersPlacementOffer,
   type DragLog,
   dragResized,
   handOff,
   logPlacement,
   releasePlacementHandoff,
+  TRACK_PLACEMENT_OFFER,
 } from '../drag-log.js';
 import {
   APPLY_ATOMIC_PLACEMENT,
@@ -99,7 +101,9 @@ export function writePlacement(
     s.store.truth.getNode(id)?.membership?.parentId !== s.parentId
   )
     return;
-  const delivery = opts as (MutateOptions & DeferredPlacementOptions) | undefined;
+  const delivery = opts as
+    | (MutateOptions & DeferredPlacementOptions & { [TRACK_PLACEMENT_OFFER]?: DragLog })
+    | undefined;
   const deferred = delivery?.[DEFER_PLACEMENT_OWNERS];
   const control = s.placementControls.get(id);
   if (!control) {
@@ -116,7 +120,13 @@ export function writePlacement(
     if (current !== patch && Object.keys(current).length === 0) return;
     const { placement } = s.store.assertPlacementPatch(id, current, opts);
     trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
-    control.commit(patchedPlacement(placement, current), { affordanceId, parentId: s.parentId });
+    const track = delivery?.[TRACK_PLACEMENT_OFFER];
+    const handoff = track && handOff(s.store, live, current, track, control);
+    control.commit(patchedPlacement(placement, current), {
+      affordanceId,
+      parentId: s.parentId,
+      ...(handoff?.acknowledge ? { acknowledge: handoff.acknowledge } : {}),
+    });
   };
   if (deferred) deferred.push(notify);
   else notify();
@@ -233,7 +243,7 @@ export function applyPlacements(
       }
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
-      const handoff = log && handOff(s.store, { id, lifecycle }, patch, log, control);
+      const handoff = log && handOff(s.store, { id, lifecycle, membership }, patch, log, control);
       const acknowledge = handoff?.acknowledge;
       control.commit(next, {
         affordanceId,
@@ -242,13 +252,7 @@ export function applyPlacements(
       });
       if (handoff && acknowledge && !handoff.answer) {
         const after = currentMembership(id, lifecycle)?.placement;
-        if (
-          after &&
-          Object.keys(patch).some(
-            (key) => !samePlacementValue(after[key], membership.placement[key]),
-          )
-        )
-          acknowledge(after);
+        if (after && answersPlacementOffer(patch, membership.placement, after)) acknowledge(after);
       }
       if (hold) held?.add(id);
       else if (resizing) written?.add(id);
