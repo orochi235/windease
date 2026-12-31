@@ -20,6 +20,7 @@ import { screenPoint } from '../../space.js';
 import { composedParent, isOrdinaryInline, renderedChildren } from '../../view-dom.js';
 import { watchUpgrades } from '../custom-element-upgrades.js';
 import { useStore } from '../Provider.js';
+import { scopedSheet } from '../scoped-sheet.js';
 import {
   FRAME_ATTRIBUTES,
   STYLE_PRESS_EVENTS,
@@ -95,14 +96,7 @@ interface GripStyles {
 }
 
 /** Document styles do not apply to a grip declared inside a shadow root. */
-const gripStyles = new WeakMap<ShadowRoot, { remove: () => void; count: number }>();
-function retainGripStyles(grip: Element): GripStyles {
-  const root = grip.getRootNode();
-  if (!('host' in root)) return { root, release() {} };
-  const shadow = root as ShadowRoot;
-  let entry = gripStyles.get(shadow);
-  if (!entry) {
-    const rules = `
+const retainShadowGripStyles = scopedSheet(`
       [${GRIP_POLICY}="claim"][data-windease-handle],
       [${CONTENTS_GRIP}] > *,
       [${CONTENTS_GRIP}] > [data-windease-measure-contents] > *,
@@ -117,35 +111,9 @@ function retainGripStyles(grip: Element): GripStyles {
         -webkit-user-select: none;
         user-select: none;
       }
-    `;
-    const Sheet = grip.ownerDocument.defaultView?.CSSStyleSheet;
-    let remove: () => void;
-    if (Sheet?.prototype.replaceSync && shadow.adoptedStyleSheets) {
-      const sheet = new Sheet();
-      sheet.replaceSync(rules);
-      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
-      remove = () => {
-        shadow.adoptedStyleSheets = shadow.adoptedStyleSheets.filter((value) => value !== sheet);
-      };
-    } else {
-      const style = grip.ownerDocument.createElement('style');
-      style.textContent = rules;
-      shadow.append(style);
-      remove = () => style.remove();
-    }
-    entry = { remove, count: 0 };
-    gripStyles.set(shadow, entry);
-  }
-  entry.count++;
-  const bound = entry;
-  return {
-    root,
-    release() {
-      if (--bound.count > 0) return;
-      bound.remove();
-      gripStyles.delete(shadow);
-    },
-  };
+`);
+function retainGripStyles(grip: Element): GripStyles {
+  return retainShadowGripStyles(grip, true);
 }
 
 /** Keep `held` while the grip stays in its tree, or retain the styles of the one it moved to. */

@@ -20,6 +20,7 @@ import { buryArmed, clickRaiseHandler } from '../affordance-hit.js';
 import { AffordanceLayer } from '../affordances.js';
 import { registerContainerControls } from '../container-controls.js';
 import { useScopedStyles } from '../container-layout/scoped-styles.js';
+import { useViewEffect } from '../container-layout/view-effect.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
 import { splitPreviewPane, splitPreviewStyle, useDropPreview } from '../dnd/useDropPreview.js';
 import { useReorderSources } from '../dnd/useReorderSources.js';
@@ -183,6 +184,7 @@ export function StoreContainer({
     (layout.mode === 'flow' || layout.viewport !== null) &&
     layout.view.scale < 1;
   // Before anything below measures where the box is drawn.
+  useViewEffect(ref, layout.view, style);
   useZoomedFootprint(ref, layout.view, zoomedScroll);
 
   const renderedPlacements = useMemo(() => {
@@ -340,8 +342,6 @@ export function StoreContainer({
     geometryOwner,
   );
 
-  useScrollOffset(scroller, layout.observeScroll);
-
   useEffect(() => {
     if (!active || !onChildOrderChange) return;
     const offStore = registerContainerControls(store, parentId, {
@@ -394,6 +394,8 @@ export function StoreContainer({
     ref,
     effectiveFit,
     scopedStyle,
+    true,
+    scroller,
   );
   const leadingOverflow = !viewport && !scroller ? overflowExtent : undefined;
   const [buryArmedId, setBuryArmedId] = useState<NodeId | null>(null);
@@ -420,7 +422,9 @@ export function StoreContainer({
         ...(zoomedScroll && !isFlow ? { overflow: 'visible' } : null),
         ...viewedStyle(layout.view, scopedStyle, composedStyle),
       };
-  useOverflowOrigin(scroller, viewport || scroller ? overflowOrigin : undefined, style);
+  const scrollMargin = viewport || scroller ? overflowOrigin : undefined;
+  useOverflowOrigin(scroller, scrollMargin, style, ref);
+  useScrollOffset(scroller, layout.observeScroll, layout.setScrollOrigin, scrollMargin);
   const framed = (box: ReactNode) => (
     <div
       ref={frameRef}

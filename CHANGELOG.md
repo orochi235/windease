@@ -76,6 +76,40 @@ section below.
 
 - Restore the measurement element’s original style attribute presence when releasing a natural-size binding.
 
+- Compose Container and Zone pan and zoom with authored transforms, including their CSS animations, transitions, inheritance, and important declarations.
+
+- Reserve leading overflow for a container’s drawn transform and account for CSS zoom when compensating its scroller.
+
+- Bound SVG seam clips by their filled paths, excluding retraced lines and contours canceled by the fill rule.
+
+- Remap a stationary drop preview when its container or an ancestor scrolls under the pointer.
+
+- Update font-relative spacing on fit frames throughout font transitions and animations.
+
+- Report visible and sticky layout coordinates from the container origin when generated overflow margins shift it inside a scroller.
+
+- Apply overflow margins through the CSS cascade with or without the baseline stylesheet, preserving authored zero margins and compensating before paint.
+
+- Resolve fitted self-alignment using the container’s writing direction, including RTL and vertical writing modes.
+
+- Restore generated overflow spacing in layout-hosting Panels when a logical margin’s CSS variable is unset.
+
+- Keep reversed scrollers anchored when their range stays fixed and restore the scroll displacement a container introduced when it unmounts.
+
+- Preserve inline transforms and margins that override class styles when fitting a Container or Zone.
+
+- Measure the natural height of width-only panes independently of the shelf slot they fill.
+
+- Publish a replacement container host’s viewport to ancestor previews after React commits it.
+
+- Retire custom affordance presses and renderer state together when the strategy signature or bury action changes.
+
+- End held affordance presses when a strategy changes a prototype hook or replaces the behavior inside a wrapper.
+
+- Keep click affordances pressed across accessible name changes. Use `action` to distinguish actions of a name-only control that shares one ID.
+
+- Wrap quarter-turned content-sized panes at their upright width.
+
 - Publish container switches with the child updates that make the new selection possible and with focus handoffs that change what the container draws.
 - Refuse strict cell drops on flowed page switchers while allowing ordered drops in the content area.
 

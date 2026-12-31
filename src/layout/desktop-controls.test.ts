@@ -92,6 +92,7 @@ describe('desktop window controls', () => {
       {
         id: 'desktop:minimize:a',
         kind: 'click',
+        action: 'minimize',
         rect: { x: 88, y: 20, z: 1, w: 22, h: 22 },
         cursor: 'pointer',
         label: 'minimize',

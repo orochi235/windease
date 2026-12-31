@@ -3,7 +3,7 @@ import type { CollapsePolicy } from '../collapse.js';
 import { applyDrop } from '../drag-engine/commit/apply.js';
 import type { DropPlan } from '../drag-engine/commit/plan.js';
 import { DragEngine } from '../drag-engine/index.js';
-import { focusHosts } from '../focus/strategy-visibility.js';
+import { focusHosts, watchHosts } from '../focus/strategy-visibility.js';
 import { asNodeId, createNode, type Node, Store, stackStrategy, stripStrategy } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
@@ -1240,6 +1240,26 @@ describe('hand-set drop previews', () => {
     expect(result.isPreview).toBeFalsy();
     expect(result.placements.has(moving)).toBe(true);
     expect(store.truth.getParent(moving)?.id).toBe(target);
+    host.destroy();
+  });
+
+  it('publishes a replacement measurement only when the detached host attaches', async () => {
+    const [root, nested] = ids('root', 'nested');
+    const store = new Store();
+    container(store, root);
+    container(store, nested, root);
+    store.updateContainerConfig(nested, { overflowMode: 'unplaced' });
+    const host = new ContainerHost(store, nested, registry, { detached: true });
+    const notify = vi.fn();
+    const unwatch = watchHosts(store, notify);
+    host.setViewport(viewport);
+    expect(host.layout().viewport).toEqual(viewport);
+    await Promise.resolve();
+    expect(notify).not.toHaveBeenCalled();
+    host.attach();
+    await Promise.resolve();
+    expect(notify).toHaveBeenCalledTimes(1);
+    unwatch();
     host.destroy();
   });
 

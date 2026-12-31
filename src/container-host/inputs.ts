@@ -97,6 +97,7 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
   const measurementChanged = (s.viewport === null) !== (v === null);
   s.viewport = v && { ...v };
   inputsChanged(s);
+  if (s.destroyed) return; // Attaching publishes the seeded viewport with the new host.
   // Told after this host's own readers: a watcher moving onto it would otherwise hear twice.
   const defaultChanged = measurementChanged && hostMeasurementChanged(s.store, s.parentId);
   if (defaultChanged) {

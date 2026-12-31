@@ -946,6 +946,21 @@ export function placementTransform(
   };
 }
 
+/** The drawn border box's own transform, in its unzoomed CSS coordinates. */
+export function drawnBoxTransform(el: HTMLElement): ElementTransform | undefined {
+  const win = el.ownerDocument.defaultView;
+  if (!win?.DOMMatrixReadOnly) return undefined;
+  return (
+    placementTransform(el, win.getComputedStyle(el), {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: el.offsetWidth,
+      h: el.offsetHeight,
+    }) ?? { ...IDENTITY_MATRIX, x: 0, y: 0 }
+  );
+}
+
 /** Compose the linear part of the element's own and ancestor transforms. */
 export function linearTransform(el: Element): LinearTransform {
   const win = el.ownerDocument?.defaultView;

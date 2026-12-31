@@ -276,6 +276,7 @@ function controlBox(
     rect: box,
     cursor: 'pointer',
     label,
+    action: label,
     childId: item.id,
     ...(control === 'zoom' ? { affects: [item.id] } : {}),
   };

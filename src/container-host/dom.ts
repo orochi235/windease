@@ -5,7 +5,7 @@ import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
 import { pointOnDescendant } from '../view-dom.js';
-import { createAncestryWatch } from './ancestry.js';
+import { createAncestryWatch, surfaceScrollListeners } from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
 import type { NaturalOptions, PointerOptions } from './types.js';
@@ -14,12 +14,20 @@ import type { NaturalOptions, PointerOptions } from './types.js';
  *  is read again. Half a pixel: below the scroll's whole-pixel resolution. */
 const RESTING_POINTER_SLACK = 0.5;
 
+export function restingPointIsStable(previous: LayoutPoint, next: LayoutPoint): boolean {
+  return (
+    Math.abs(next.x - previous.x) < RESTING_POINTER_SLACK &&
+    Math.abs(next.y - previous.y) < RESTING_POINTER_SLACK
+  );
+}
+
 interface NaturalTarget {
   key: string;
   chrome?: Element | undefined;
   content?: { w: number; h: number };
   /** Read the width unwrapped rather than from the box (`width: 'max-content'`). */
   measureWidth?: () => number | undefined;
+  measureHeight?: () => number | undefined;
   disconnectChrome?: () => void;
   refreshContent?: () => void;
   disconnectContent?: () => void;
@@ -28,20 +36,29 @@ interface NaturalTarget {
 // Ancestor and subtree observations can cross host boundaries.
 const maxContentObservers = new Map<MutationObserver, () => void>();
 
-/** The width inside `el`'s border and padding, or `undefined` where nothing is laid out. */
-function contentWidth(el: Element, style: CSSStyleDeclaration): number | undefined {
+/** The extent inside `el`'s border and padding, or `undefined` where nothing is laid out. */
+function contentExtent(
+  el: Element,
+  style: CSSStyleDeclaration,
+  axis: 'width' | 'height',
+): number | undefined {
   // An environment that does no layout (jsdom) answers with the declared value.
-  if (!/px$/.test(style.width)) return undefined;
-  const width = Number.parseFloat(style.width);
-  if (style.boxSizing !== 'border-box') return width;
-  const border = extent(style.borderLeftWidth, style.borderRightWidth);
-  const padding = extent(style.paddingLeft, style.paddingRight);
-  // The CSS border-box width includes the gutter, but the client box excludes it.
-  const gutter =
-    'offsetWidth' in el
-      ? Math.max(0, (el as HTMLElement).offsetWidth - el.clientWidth - Math.round(border))
-      : 0;
-  return Math.max(0, width - border - padding - gutter);
+  if (!/px$/.test(style[axis])) return undefined;
+  const size = Number.parseFloat(style[axis]);
+  if (style.boxSizing !== 'border-box') return size;
+  const wide = axis === 'width';
+  const border = wide
+    ? extent(style.borderLeftWidth, style.borderRightWidth)
+    : extent(style.borderTopWidth, style.borderBottomWidth);
+  const padding = wide
+    ? extent(style.paddingLeft, style.paddingRight)
+    : extent(style.paddingTop, style.paddingBottom);
+  // The CSS border-box size includes the gutter, but the client box excludes it.
+  const box = el as HTMLElement;
+  const outer = wide ? box.offsetWidth : box.offsetHeight;
+  const inner = wide ? el.clientWidth : el.clientHeight;
+  const gutter = 'offsetWidth' in el ? Math.max(0, outer - inner - Math.round(border)) : 0;
+  return Math.max(0, size - border - padding - gutter);
 }
 
 function restoreInlineStyle(el: Element, original: string | null): void {
@@ -53,10 +70,12 @@ function hasTransitionTime(list: string): boolean {
   return list !== '0s' && list.split(',').some((time) => Number.parseFloat(time) > 0);
 }
 
-/** The width `el`'s content takes unwrapped. Lays it out once at
- *  `max-content` and restores it before anything paints or observes it;
- *  `undefined` where nothing is laid out. */
-function maxContentWidth(el: Element): number | undefined {
+/** Probe an intrinsic axis, then restore the drawn box before paint. */
+function intrinsicExtent(
+  el: Element,
+  axis: 'width' | 'height',
+  value: 'max-content' | 'auto',
+): number | undefined {
   const box = el as HTMLElement;
   const view = el.ownerDocument?.defaultView;
   if (!box.style || !view) return undefined;
@@ -66,30 +85,30 @@ function maxContentWidth(el: Element): number | undefined {
     original.transitionProperty &&
     original.transitionProperty !== 'none' &&
     (hasTransitionTime(original.transitionDuration) || hasTransitionTime(original.transitionDelay));
-  const logical = /^(vertical|sideways)-/.test(writing) ? 'block-size' : 'inline-size';
+  const vertical = /^(vertical|sideways)-/.test(writing);
+  const logical = vertical === (axis === 'width') ? 'block-size' : 'inline-size';
   const prior = box.getAttribute('style');
   for (const [observer, queue] of maxContentObservers) {
     if (observer.takeRecords().length) queue();
   }
   try {
     if (transitions) box.style.setProperty('transition-property', 'none', 'important');
-    box.style.setProperty('width', 'max-content', 'important');
-    box.style.setProperty('max-width', 'none', 'important');
-    box.style.setProperty('min-width', '0', 'important');
+    for (const property of [axis, logical]) {
+      box.style.setProperty(property, value, 'important');
+      box.style.setProperty(`max-${property}`, 'none', 'important');
+      box.style.setProperty(`min-${property}`, '0', 'important');
+    }
     box.style.setProperty('flex-shrink', '0', 'important');
     box.style.setProperty('flex-grow', '0', 'important');
     box.style.setProperty('flex-basis', 'auto', 'important');
-    box.style.setProperty(logical, 'max-content', 'important');
-    box.style.setProperty(`max-${logical}`, 'none', 'important');
-    box.style.setProperty(`min-${logical}`, '0', 'important');
     const style = view.getComputedStyle(box);
-    return contentWidth(box, style);
+    return contentExtent(box, style, axis);
   } finally {
     restoreInlineStyle(box, prior);
     if (transitions) {
       box.style.setProperty('transition-property', 'none', 'important');
-      // Settle the restored width before enabling transitions again.
-      void view.getComputedStyle(box).width;
+      // Settle the restored size before enabling transitions again.
+      void view.getComputedStyle(box)[axis];
       restoreInlineStyle(box, prior);
     }
     for (const observer of maxContentObservers.keys()) observer.takeRecords();
@@ -108,6 +127,8 @@ export interface DomBindings {
   readPointer: (() => boolean) | null;
   setPointerOver: ((over: NonNullable<PointerOptions['over']>) => void) | null;
   readScroll: (() => void) | null;
+  scrollOriginX: number;
+  scrollOriginY: number;
 }
 
 export function createDomBindings(): DomBindings {
@@ -120,6 +141,8 @@ export function createDomBindings(): DomBindings {
     readPointer: null,
     setPointerOver: null,
     readScroll: null,
+    scrollOriginX: 0,
+    scrollOriginY: 0,
   };
 }
 
@@ -212,7 +235,7 @@ export function observeNatural(
       if (owner === undefined || dom.naturalTargets.get(entry.target) !== owner) continue;
       owner.refreshContent?.();
       const w = owner.measureWidth?.() ?? entry.contentRect.width;
-      owner.content = { w, h: entry.contentRect.height };
+      owner.content = { w, h: owner.measureHeight?.() ?? entry.contentRect.height };
       reportNatural(s, owner);
     }
   });
@@ -260,7 +283,7 @@ export function observeNatural(
       const view = el.ownerDocument?.defaultView;
       const w =
         owner.content && !owner.measureWidth && view
-          ? contentWidth(el, view.getComputedStyle(el))
+          ? contentExtent(el, view.getComputedStyle(el), 'width')
           : undefined;
       if (owner.content && w !== undefined) owner.content = { ...owner.content, w };
       reportNatural(s, owner);
@@ -285,15 +308,18 @@ export function observeNatural(
       }
     };
   }
-  if (options?.width === 'max-content') {
+  if (options?.width === 'max-content')
+    owner.measureWidth = () => intrinsicExtent(el, 'width', 'max-content');
+  if (options?.height === 'auto') owner.measureHeight = () => intrinsicExtent(el, 'height', 'auto');
+  if (owner.measureWidth || owner.measureHeight) {
     const remeasure = () => {
       if (!owns() || !owner.content) return;
-      const w = owner.measureWidth?.();
-      if (w === undefined) return;
-      owner.content = { ...owner.content, w };
+      owner.content = {
+        w: owner.measureWidth?.() ?? owner.content.w,
+        h: owner.measureHeight?.() ?? owner.content.h,
+      };
       reportNatural(s, owner);
     };
-    owner.measureWidth = () => maxContentWidth(el);
     const watch = watchIntrinsicWidth(el, remeasure, () => {
       if (!observed || !owns()) return;
       dom.naturalObserver?.unobserve(el);
@@ -472,7 +498,14 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   const previous = dom.scrollTeardown;
   dom.scrollTeardown = null;
   previous?.();
-  const read = () => setScroll(s, scrollOffset(el), scrollClip(el));
+  const read = () => {
+    const offset = scrollOffset(el);
+    setScroll(
+      s,
+      { x: offset.x - dom.scrollOriginX, y: offset.y - dom.scrollOriginY },
+      scrollClip(el),
+    );
+  };
   const sample = () => sampleScroll(s, dom);
   dom.readScroll = read;
   const doc = el.ownerDocument;
@@ -505,12 +538,42 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   return off;
 }
 
-function sampleScroll(s: HostState, dom: DomBindings): void {
+/** Read the corrected scroll and the resting pointer under a single host notice. */
+export function setScrollOrigin(s: HostState, dom: DomBindings, x: number, y: number): void {
+  if (dom.scrollOriginX === x && dom.scrollOriginY === y) return;
+  dom.scrollOriginX = x;
+  dom.scrollOriginY = y;
+  if (dom.readScroll) sampleScroll(s, dom);
+}
+
+function sampleScroll(s: HostState, dom: DomBindings, readPreview?: () => void): void {
   holdNotices(s, () => {
     dom.readScroll?.();
     dom.readPointer?.();
+    readPreview?.();
   });
   payNotice(s);
+}
+
+/** Resample a screen-space preview only while a surface has one bound. */
+export function observePreviewScroll(
+  s: HostState,
+  dom: DomBindings,
+  el: Element,
+  read: (scroller: Node) => void,
+): () => void {
+  const listeners = surfaceScrollListeners(el, (scroller) =>
+    sampleScroll(s, dom, () => read(scroller)),
+  );
+  const refresh = () => ancestry.refresh();
+  const Observer = el.ownerDocument.defaultView?.MutationObserver;
+  const observer = Observer && new Observer(refresh);
+  const ancestry = createAncestryWatch(el, observer, refresh, listeners.follow);
+  refresh();
+  return () => {
+    listeners.stop();
+    ancestry.disconnect();
+  };
 }
 
 export function observePointer(
@@ -540,15 +603,7 @@ export function observePointer(
       }
     }
     const had = s.pointer;
-    if (
-      !pointerMoved &&
-      had &&
-      point &&
-      Math.abs(point.x - had.x) < RESTING_POINTER_SLACK &&
-      Math.abs(point.y - had.y) < RESTING_POINTER_SLACK
-    ) {
-      return false;
-    }
+    if (!pointerMoved && had && point && restingPointIsStable(had, point)) return false;
     const changed = setPointer(s, point);
     if (changed && !pointerMoved)
       trace(
@@ -568,12 +623,7 @@ export function observePointer(
     read();
     if (pointers.size > 0) frame = win?.requestAnimationFrame?.(trackPosition);
   };
-  const scrollRoots = new Set<Document | ShadowRoot>();
-  const ancestors = new Set<Node>();
-  const scroll = (event: Event) => {
-    const target = event.composedPath()[0] ?? event.target;
-    if (target === doc || ancestors.has(target as Node)) sampleScroll(s, dom);
-  };
+  const scroll = surfaceScrollListeners(el, () => sampleScroll(s, dom));
   // React and other bindings may apply the transform after calling setView.
   const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
   const moved = () => {
@@ -581,24 +631,9 @@ export function observePointer(
     read();
   };
   const viewChange = Observer ? new Observer(moved) : null;
-  const unfollow = () => {
-    for (const root of scrollRoots) root.removeEventListener('scroll', scroll, true);
-    scrollRoots.clear();
-    ancestors.clear();
-  };
   const ancestry = createAncestryWatch(el, viewChange, moved, (nodes) => {
-    unfollow();
     viewChange?.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'slot'] });
-    ancestors.add(el);
-    if (doc) scrollRoots.add(doc);
-    for (const node of nodes) {
-      // An anchor element has a `host` too, so ask the node's type.
-      if (node.nodeType === 11) scrollRoots.add(node as ShadowRoot);
-      else ancestors.add(node);
-    }
-    for (const root of scrollRoots) {
-      root.addEventListener('scroll', scroll, { capture: true, passive: true });
-    }
+    scroll.follow(nodes);
   });
   const move = (e: Event) => {
     if (pointers.size === 0) {
@@ -623,7 +658,7 @@ export function observePointer(
     if (frame !== undefined) win?.cancelAnimationFrame(frame);
     frame = undefined;
     win?.removeEventListener('resize', reread);
-    unfollow();
+    scroll.clear();
     ancestry.disconnect();
   };
   const clear = () => {
@@ -639,9 +674,6 @@ export function observePointer(
     clear();
   };
   win?.addEventListener('blur', clear);
-  // A detached element's own scroll events do not reach its owner document.
-  const sample = () => sampleScroll(s, dom);
-  el.addEventListener('scroll', sample, { passive: true });
   el.addEventListener('pointermove', move, true);
   el.addEventListener('pointerenter', enter);
   el.addEventListener('pointerleave', leave);
@@ -649,7 +681,7 @@ export function observePointer(
   const off = () => {
     stopWatching();
     win?.removeEventListener('blur', clear);
-    el.removeEventListener('scroll', sample);
+    scroll.stop();
     el.removeEventListener('pointermove', move, true);
     el.removeEventListener('pointerenter', enter);
     el.removeEventListener('pointerleave', leave);

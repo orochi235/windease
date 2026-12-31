@@ -35,6 +35,7 @@ const seam: Required<GridSeam & DesktopResizeAffordance> = {
   keyboardGroup: 'g',
   cursor: 'nwse-resize',
   label: 'move',
+  action: 'resize',
   name: 'Row 1',
   current: 'page',
   meta: { a: 1 },

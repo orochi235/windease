@@ -447,6 +447,64 @@ export const TurnedPanel: Story = () => {
   );
 };
 
+/** Text measures unwrapped while a turned shelf card wraps in its upright box. */
+export const TurnedContent: Story = () => {
+  const [wide, setWide] = useState(false);
+  return (
+    <Provider>
+      <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+        <button type="button" onClick={() => setWide(!wide)}>
+          Toggle shelf width
+        </button>
+        <Zone
+          strategyId="shelf"
+          config={{ rotate: true }}
+          viewport={{ w: wide ? 240 : 100, h: 350 }}
+          settleMs={0}
+        >
+          {([true, false] as const).map((both) => (
+            <Panel
+              key={String(both)}
+              id={asNodeId(both ? 'turned-both' : 'turned-width')}
+              hints={{
+                preferredSize: { w: 182, h: 32 },
+                sizing: { w: 'content', ...(both ? { h: 'content' } : {}) },
+              }}
+            >
+              <p style={{ margin: 0, lineHeight: '24px' }}>
+                <span style={{ display: 'inline-block', width: 90 }}>Text in a</span>
+                <span style={{ display: 'inline-block', width: 90 }}>turned pane</span>
+              </p>
+            </Panel>
+          ))}
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
+/** A placed pane that fills its slot while the shelf follows its intrinsic height. */
+export const WidthOnlyShelf: Story = () => {
+  const [tall, setTall] = useState(false);
+  return (
+    <Provider>
+      <StrategyRegistryProvider strategies={{ shelf: shelfStrategy as never }}>
+        <button type="button" onClick={() => setTall(!tall)}>
+          Toggle card height
+        </button>
+        <Zone strategyId="shelf" viewport={{ w: 240, h: 300 }} settleMs={0}>
+          <Panel
+            id={asNodeId('width-only-card')}
+            hints={{ preferredSize: { w: 120, h: 60 }, sizing: { w: 'content' } }}
+          >
+            <div style={{ width: 120, height: tall ? 100 : 80 }} />
+          </Panel>
+        </Zone>
+      </StrategyRegistryProvider>
+    </Provider>
+  );
+};
+
 const intrinsicChanges = ['attribute', 'detached', 'query', 'shadow', 'transition'] as const;
 type IntrinsicChange = (typeof intrinsicChanges)[number];
 

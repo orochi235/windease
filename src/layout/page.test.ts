@@ -348,6 +348,7 @@ describe('pageStrategy — bar', () => {
       {
         id: 'page:0',
         kind: 'click',
+        action: 'show-page',
         rect: { x: 0, y: 80, z: 0, w: 50, h: 20 },
         label: 'show',
         name: 'Page 1 of 2',
@@ -356,6 +357,7 @@ describe('pageStrategy — bar', () => {
       {
         id: 'page:1',
         kind: 'click',
+        action: 'show-page',
         rect: { x: 50, y: 80, z: 0, w: 50, h: 20 },
         label: 'show',
         name: 'Page 2 of 2',

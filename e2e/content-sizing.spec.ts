@@ -437,6 +437,30 @@ test.describe('the measurement box', () => {
     expect(chromeBadge!.y + chromeBadge!.h).toBeLessThanOrEqual(panelBadge!.y);
   });
 
+  test('a width-only shelf card grows and shrinks with its content', async ({ page }) => {
+    await openStory(page, 'content-sizing--width-only-shelf');
+    const panel = page.locator('[data-node="width-only-card"]');
+    const toggle = page.getByRole('button', { name: 'Toggle card height' });
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(82);
+    await toggle.click();
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(102);
+    await toggle.click();
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(82);
+  });
+
+  test('quarter-turned content wraps and settles at the upright width', async ({ page }) => {
+    await openStory(page, 'content-sizing--turned-content');
+    const panels = ['turned-both', 'turned-width'].map((id) => page.locator(`[data-node="${id}"]`));
+    for (const panel of panels) {
+      await expect.poll(() => boxOf(panel)).toMatchObject({ w: 26, h: 182 });
+      await expect.poll(() => settledBox(panel)).toMatchObject({ w: 26, h: 182 });
+    }
+    await page.getByRole('button', { name: 'Toggle shelf width' }).click();
+    for (const panel of panels) {
+      await expect.poll(() => boxOf(panel)).toMatchObject({ w: 182, h: 26 });
+    }
+  });
+
   test('a turned panel keeps its size when its border is measured again', async ({ page }) => {
     await openStory(page, 'content-sizing--turned-panel');
     const panel = page.locator('[data-node="turned"]');
