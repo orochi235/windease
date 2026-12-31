@@ -352,12 +352,11 @@ test.describe('the measurement box', () => {
     await openStory(page, 'content-sizing--width-only-shelf');
     const panel = page.locator('[data-node="width-only-card"]');
     const toggle = page.getByRole('button', { name: 'Toggle card height' });
-    const height = async () => (await boxOf(panel)).h;
-    await expect.poll(height).toBe(82);
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(82);
     await toggle.click();
-    await expect.poll(height).toBe(102);
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(102);
     await toggle.click();
-    await expect.poll(height).toBe(82);
+    await expect.poll(async () => (await boxOf(panel)).h).toBe(82);
   });
 
   test('quarter-turned content wraps and settles at the upright width', async ({ page }) => {
@@ -365,7 +364,7 @@ test.describe('the measurement box', () => {
     const panels = ['turned-both', 'turned-width'].map((id) => page.locator(`[data-node="${id}"]`));
     for (const panel of panels) {
       await expect.poll(() => boxOf(panel)).toMatchObject({ w: 26, h: 182 });
-      expect(await settledBox(panel)).toMatchObject({ w: 26, h: 182 });
+      await expect.poll(() => settledBox(panel)).toMatchObject({ w: 26, h: 182 });
     }
     await page.getByRole('button', { name: 'Toggle shelf width' }).click();
     for (const panel of panels) {

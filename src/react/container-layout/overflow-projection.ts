@@ -8,11 +8,9 @@ import {
 } from 'react';
 import type { Overflow, Size } from '../../layout-types.js';
 import type { View } from '../../view.js';
-import { type ElementTransform, placementTransform, transformedBounds } from '../../view-dom.js';
+import { drawnBoxTransform, type ElementTransform, transformedBounds } from '../../view-dom.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';
-
-const identity = { a: 1, b: 0, c: 0, d: 1, x: 0, y: 0 };
 
 export function leadingOverflow(overflow: Overflow, viewport: Size, matrix: ElementTransform) {
   const x = overflow.left ?? 0;
@@ -49,17 +47,10 @@ export function useOverflowProjection(
     (element: Element) => {
       const el = element as HTMLElement;
       const win = el.ownerDocument.defaultView;
-      if (!win?.DOMMatrixReadOnly) return () => {};
+      if (!win) return () => {};
       const read = () => {
-        const css = win.getComputedStyle(el);
-        const transform =
-          placementTransform(el, css, {
-            x: 0,
-            y: 0,
-            z: 0,
-            w: el.offsetWidth,
-            h: el.offsetHeight,
-          }) ?? identity;
+        const transform = drawnBoxTransform(el);
+        if (!transform) return;
         const zoom = cumulativeZoom(el) / cumulativeZoom(scroller);
         setProjection((before) => {
           const old = before?.transform;

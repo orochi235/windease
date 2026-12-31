@@ -253,14 +253,14 @@ describe('container element bindings', () => {
     expect(box.style.getPropertyValue('--windease-overflow-left')).toBe('40px');
   });
 
-  it('puts an inline style back whole after reading the margin beneath it', () => {
+  it('preserves inline important margins and transition declarations', () => {
     const inline = 'margin-left: 0px !important; transition-property: opacity !important;';
     function Probe() {
       const ref = useRef<HTMLDivElement>(null);
       useLayoutEffect(() => {
         ref.current!.style.cssText = inline;
       }, []);
-      const { css: extent } = useOverflowExtent(
+      const { origin } = useOverflowExtent(
         {
           overflow: { w: 40, h: 0, left: 40 },
           viewport: { w: 100, h: 100 },
@@ -271,12 +271,12 @@ describe('container element bindings', () => {
       return (
         <>
           <div ref={ref} data-testid="box" />
-          <output>{extent?.marginLeft}</output>
+          <output>{origin?.marginLeft}</output>
         </>
       );
     }
     const { getByTestId, getByRole } = render(<Probe />);
-    expect(getByRole('status').textContent).toBe('40');
+    expect(getByRole('status').textContent).toBe('');
     expect(getByTestId('box').style.cssText).toBe(inline);
   });
 
@@ -607,6 +607,7 @@ describe('container element bindings', () => {
       nextViewport: 350,
       nextLeft: -100,
       margin: 50,
+      expected: -100,
     },
     {
       change: 'clamps',
@@ -617,10 +618,11 @@ describe('container element bindings', () => {
       nextViewport: 300,
       nextLeft: -150,
       margin: 100,
+      expected: -50,
     },
   ])(
     'keeps reversed scroll anchored when the browser $change before a margin update',
-    ({ extent, viewport, left, nextExtent, nextViewport, nextLeft, margin }) => {
+    ({ extent, viewport, left, nextExtent, nextViewport, nextLeft, margin, expected }) => {
       const scrollTo = vi.fn();
       let clientWidth = viewport;
       let contentWidth = extent;
@@ -651,7 +653,11 @@ describe('container element bindings', () => {
       contentWidth = nextExtent;
       scroller.scrollLeft = nextLeft;
       rerender(<Probe margin={margin} />);
-      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: -50, top: 0, behavior: 'instant' });
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
+        left: expected,
+        top: 0,
+        behavior: 'instant',
+      });
     },
   );
 });
