@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve drawn spacing and stable track order when warping frozen panes.
+
 - Project each warped grid divider band through its bordering cells and keep empty bands whole.
 
 - Invert warped divider slices at their shared anchor and tall custom grips at their drawn depth.

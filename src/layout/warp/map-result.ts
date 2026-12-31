@@ -25,6 +25,7 @@ import {
   type GridSeam,
   type GridSeamBand,
 } from '../grid/seams.js';
+import { STICKY_TRACK, type TrackedInset } from '../sticky-track.js';
 import { REVEAL_ANCHOR, type RevealAffordance } from '../strip/handles.js';
 import { FLAT_TRACK_SEAM, type TrackBand } from './pass.js';
 
@@ -399,13 +400,13 @@ function seamSpan(
     : { start: mapped[cross], size: mapped[extent] };
 }
 
-const STICKY_TRACK = { x: Symbol('stickyTrackX'), y: Symbol('stickyTrackY') } as const;
-type TrackedInset = StickyInset & { [key: symbol]: number | undefined };
-
 interface StickyGroup {
   track: number;
   start: number;
   mappedStart: number;
+  flatEdge: number;
+  drawnEdge: number;
+  logical: boolean;
   scale: number;
   extent: number;
   trailing: boolean;
@@ -454,9 +455,18 @@ function overGroup(group: StickyGroup, start: number, extent: number): boolean {
 }
 
 /** How far the tracks up to `group` move a cell `extent` long that sticks at `start`. */
-function stickyShift(group: StickyGroup | undefined, start: number, extent: number): number {
+function stickyShift(
+  group: StickyGroup | undefined,
+  start: number,
+  extent: number,
+  flatEdge: number,
+  drawnEdge: number,
+): number {
   if (!group) return 0;
-  const passed = overGroup(group, start, extent) ? start - group.start : group.extent;
+  const advance = start - group.start;
+  if (group.logical && !group.borrowed && Math.abs(flatEdge - group.flatEdge - advance) < 1e-9)
+    return group.mappedStart - start + drawnEdge - group.drawnEdge;
+  const passed = group.logical || overGroup(group, start, extent) ? advance : group.extent;
   return group.mappedStart - group.start + passed * (group.scale - 1);
 }
 
@@ -510,15 +520,21 @@ function mappedSticky(
           const start = inset[axis]!;
           const first = lanes.get(rect[cross])!;
           const end = lanes.get(rect[cross] + rect[crossExtent])!;
+          const drawn = after.get(id)!;
+          const flatEdge = trailing ? -rect[axis] - rect[extent] : rect[axis];
+          const drawnEdge = trailing ? -drawn[axis] - drawn[extent] : drawn[axis];
           let shift = -Infinity;
           for (let lane = first; lane < end; lane++) {
-            shift = Math.max(shift, stickyShift(latest[lane], start, rect[extent]));
+            shift = Math.max(shift, stickyShift(latest[lane], start, rect[extent], flatEdge, drawnEdge));
           }
           const group: StickyGroup = {
             track,
             start,
             mappedStart: start + (end > first ? shift : 0),
-            scale: mappedScale(rect, after.get(id)!, extent),
+            flatEdge,
+            drawnEdge,
+            logical: (original.get(id) as TrackedInset)[STICKY_TRACK[axis]] !== undefined,
+            scale: mappedScale(rect, drawn, extent),
             extent: rect[extent],
             trailing,
             borrowed: false,
@@ -528,7 +544,11 @@ function mappedSticky(
           inset[axis] = group.mappedStart;
           inset[STICKY_TRACK[axis]] = track;
           groups[axis].push(group);
-          for (let lane = first; lane < end; lane++) own[lane] = group;
+          for (let lane = first; lane < end; lane++) {
+            const prior = own[lane];
+            if (!prior || prior.mappedStart + prior.extent * prior.scale < group.mappedStart + group.extent * group.scale)
+              own[lane] = group;
+          }
         }
         const ahead: number[] = new Array(latest.length);
         for (let lane = latest.length - 1, next = -1; lane >= 0; lane--) {
@@ -557,7 +577,7 @@ function mappedSticky(
             run = undefined;
             continue;
           }
-          const mappedStart = source.start + stickyShift(last, source.start, source.extent);
+          const mappedStart = source.start + stickyShift(last, source.start, source.extent, source.flatEdge, source.drawnEdge);
           if (run?.source === source && run.group.mappedStart === mappedStart) {
             run.group.crossEnd = edges[lane + 1]!;
           } else {

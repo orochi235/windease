@@ -985,6 +985,28 @@ describe('warp uses the geometry that is drawn', () => {
     },
   );
 
+  it.each([tilt({ tilt: 1, vanishX: 0 }), swell({ gain: 2, reach: 100 })])(
+    'preserves the drawn gap before scrolling adjacent frozen tracks under $name',
+    (pass) => {
+      const result = warp(gridStrategy, [pass]).layout({
+        items: [0, 1].map((col) => ({ id: String(col), placement: { cell: { col, row: 0 }, sticky: 'x' } })),
+        container: { w: 400, h: 400 }, state: undefined, pointer: { x: 0, y: 0 },
+        options: { cols: 2, gap: 20, tracks: { cols: [100, 100], rows: [100] } },
+      });
+      expect(result.sticky!.get('1')!.x).toBeCloseTo(result.placements.get('1')!.x);
+    },
+  );
+
+  it('restacks coincident frozen tracks in track order', () => {
+    const items = [0, 1, 2].map((col) => ({ id: String(col), placement: { cell: { col, row: 0 }, sticky: 'x' } }));
+    const strategy = warp(gridStrategy, [swell({ gain: 2 })]);
+    const inset = (items: LayoutItem[]) => strategy.layout({
+      items, container: { w: 400, h: 400 }, state: undefined, pointer: { x: 0, y: 0 },
+      options: { cols: 3, gap: -30, tracks: { cols: [20, 100, 100], rows: [100] } },
+    }).sticky!.get('2')!.x;
+    expect(inset(items)).toBeCloseTo(inset([...items].reverse())!);
+  });
+
   it('keeps a tilted reveal handle beside the seam that opens its slot', () => {
     const result = warp(stripStrategy, [tilt({ tilt: 2 })]).layout({
       items: ['a', 'c'].map((id) => ({
