@@ -417,26 +417,45 @@ it('selects a plain tab that the default view draws as a floater', () => {
   host.destroy();
 });
 
-it('selects a flowed tab using the pointer below the pager bar', () => {
-  const pointerStack = {
-    ...stackStrategy,
-    layout(input: Parameters<typeof stackStrategy.layout>[0]) {
-      const { unplaced: _unplaced, ...layout } = stackStrategy.layout(input);
-      return input.pointer && input.pointer.y < 16 && input.items.length > 1
-        ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
-        : layout;
-    },
-  };
-  const { store, host } = hosted(
-    pageStrategy(pointerStack),
-    { mode: 'flowed', bar: 32, barSide: 'top' },
-    { first: {}, second: {} },
-  );
-  host.setPointer({ x: 10, y: 40 });
-  store.setActiveChild(ROOT, id('second'));
-  expect(host.layout().placements.has(id('second'))).toBe(true);
-  host.destroy();
-});
+it.each(['pager', 'nested pager', 'warp'] as const)(
+  'selects a flowed tab using the pointer inside a %s',
+  (wrapper) => {
+    const pointerStack = {
+      ...stackStrategy,
+      layout(input: Parameters<typeof stackStrategy.layout>[0]) {
+        const { unplaced: _unplaced, ...layout } = stackStrategy.layout(input);
+        return input.pointer && input.pointer.y < 16 && input.items.length > 1
+          ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
+          : layout;
+      },
+    };
+    const pager = pageStrategy(pointerStack);
+    const strategy =
+      wrapper === 'warp'
+        ? warp(pager, [
+            {
+              name: 'pointer-offset',
+              moves: false,
+              apply: (result) => result,
+              invert: (point) => ({ ...point, y: point.y - 32 }),
+            },
+          ])
+        : wrapper === 'nested pager'
+          ? pageStrategy(pager)
+          : pager;
+    const { store, host } = hosted(
+      strategy,
+      wrapper === 'warp'
+        ? { mode: 'flowed' }
+        : { mode: 'flowed', bar: 32, barSide: 'top', inner: { mode: 'flowed' } },
+      { first: {}, second: {} },
+    );
+    host.setPointer({ x: 10, y: 40 });
+    store.setActiveChild(ROOT, id('second'));
+    expect(host.layout().placements.has(id('second'))).toBe(true);
+    host.destroy();
+  },
+);
 
 it.each(['bottom-left', 'top-right', 'bottom-right'] as const)(
   'selects a flowed tab in the desktop icon frame at %s',

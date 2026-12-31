@@ -177,7 +177,8 @@ export function cycleOrder(
 
   // Keep projected positions local to their container. Its current box can order
   // the block in page space even when the children have no current positions.
-  const blocks = new Map<NodeId, Rect | null>();
+  type CycleBox = Pick<Rect, 'x' | 'y'>;
+  const blocks = new Map<NodeId, CycleBox | null>();
   for (const entry of positions) {
     if (entry.current) continue;
     let id = entry.id;
@@ -226,7 +227,7 @@ export function cycleOrder(
         children.sort(byCreation);
     }
   });
-  const entries = new Map<NodeId, { rect: Rect | null; ids: NodeId[] }>();
+  const entries = new Map<NodeId, { rect: CycleBox | null; ids: NodeId[] }>();
   for (const leaf of traversal) {
     let owner = leaf;
     for (let parent = view.getParent(leaf); parent; parent = view.getParent(parent.id)) {

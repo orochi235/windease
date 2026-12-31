@@ -574,7 +574,7 @@ function hostLayouts(
 }
 
 /** Freeze the inputs selected by the same rule as a live visibility query. */
-export function captureOutgoingLayouts(store: StoreView['store'], parent: Node) {
+export function captureOutgoingLayouts(store: StoreView['store'], parent: Node): LayoutInputs[] {
   return hostLayouts(store, parent, {}, true).map((layout) => ({
     ...layout,
     viewport: layout.viewport && { ...layout.viewport },

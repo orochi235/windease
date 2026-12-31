@@ -659,32 +659,48 @@ it.each(['cycleNext', 'cyclePrev'] as const)(
   },
 );
 
-it('interleaves current roots when a third root has stale geometry', () => {
-  const store = new Store();
-  const boxes = new Map<NodeId, Rect>();
-  for (const [x, name] of ['left', 'right', 'stale'].entries()) {
-    const parent = id(name);
-    store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
-    store.showNode(parent);
-    boxes.set(parent, { x: x * 100, y: 0, z: 0, w: 100, h: 200 });
-    for (const [y, slot] of ['top', 'bottom'].entries()) {
-      const child = id(`${name}-${slot}`);
-      store.registerNode(createNode({ id: child, parentId: parent, focus: true }));
-      store.showNode(child);
-      boxes.set(child, { x: x * 100, y: y * 100, z: 0, w: 100, h: 100 });
+it.each([false, true])(
+  'interleaves current branches with stale geometry (nested: %s)',
+  (nested) => {
+    const store = new Store();
+    const root = id('outer');
+    if (nested) {
+      store.registerNode(
+        createNode({ id: root, container: { strategyId: 'strip', config: { fill: true } } }),
+      );
+      store.showNode(root);
     }
-  }
-  const order = cycleOrder(store, {
-    rectOf: (node) => boxes.get(node) ?? null,
-    isCurrent: (node) => node !== id('stale-top'),
-  });
-  expect(order.filter((node) => !node.startsWith('stale'))).toEqual([
-    'left-top',
-    'right-top',
-    'left-bottom',
-    'right-bottom',
-  ]);
-});
+    const boxes = new Map<NodeId, Rect>();
+    for (const [x, name] of ['left', 'right', 'stale'].entries()) {
+      const parent = id(name);
+      store.registerNode(
+        createNode({
+          id: parent,
+          ...(nested ? { parentId: root } : {}),
+          container: { strategyId: 'strip', config: {} },
+        }),
+      );
+      store.showNode(parent);
+      boxes.set(parent, { x: x * 100, y: 0, z: 0, w: 100, h: 200 });
+      for (const [y, slot] of ['top', 'bottom'].entries()) {
+        const child = id(`${name}-${slot}`);
+        store.registerNode(createNode({ id: child, parentId: parent, focus: true }));
+        store.showNode(child);
+        boxes.set(child, { x: x * 100, y: y * 100, z: 0, w: 100, h: 100 });
+      }
+    }
+    const order = cycleOrder(store, {
+      rectOf: (node) => boxes.get(node) ?? null,
+      isCurrent: (node) => node !== id('stale-top'),
+    });
+    expect(order.filter((node) => !node.startsWith('stale'))).toEqual([
+      'left-top',
+      'right-top',
+      'left-bottom',
+      'right-bottom',
+    ]);
+  },
+);
 
 it('projects stale cycle positions using the source host', () => {
   const { store, geometry } = grid();

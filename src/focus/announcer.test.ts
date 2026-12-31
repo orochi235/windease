@@ -2305,7 +2305,7 @@ it.each(['hide', 'hide then close', 'hide then refocus and close'] as const)(
 it('does not announce an in-scope group reorder for an out-of-scope focused leaf', () => {
   const store = row('root', ['notes', 'group']);
   row('source', ['editor'], store);
-  store.ensureContainer(id('group'), 'strip');
+  store.ensureContainer(id('group'), 'strip', {});
   store.moveNode(id('editor'), id('group'));
   store.focusNode(id('editor'));
   const adapter = spyAdapter();
@@ -2318,9 +2318,13 @@ it('does not announce an in-scope group reorder for an out-of-scope focused leaf
 });
 
 it('continues announcing deferred moves after a scope query throws', async () => {
-  const store = row('source', ['editor']);
+  const store = row('source', ['group']);
   row('middle', [], store);
-  row('target', [], store);
+  row('start', ['editor', 'target'], store);
+  store.ensureContainer(id('group'), 'strip', {});
+  store.ensureContainer(id('target'), 'strip', {});
+  store.moveNode(id('target'), id('group'));
+  store.moveNode(id('editor'), id('group'));
   store.setMeta(id('editor'), { title: 'Editor' });
   store.setMeta(id('target'), { title: 'Target' });
   store.focusNode(id('editor'));
@@ -2336,9 +2340,7 @@ it('continues announcing deferred moves after a scope query throws', async () =>
       return true;
     },
   });
-  store.moveNode(id('editor'), id('middle'));
-  await Promise.resolve();
-  expect(adapter.spoken).toEqual([]);
+  store.moveNode(id('group'), id('middle'));
   store.moveNode(id('editor'), id('target'));
   await Promise.resolve();
   expect(adapter.spoken).toEqual(['Editor moved to Target, position 1 of 1']);
@@ -2406,6 +2408,55 @@ it.each(['small', 'unplaced'] as const)(
     expect(adapter.spoken).toEqual([
       refusal === 'small' ? 'Editor moved to position 2 of 3' : 'Editor moved to position 2 of 2',
     ]);
+    host.destroy();
+  },
+);
+
+it.each(['unmeasured filter', 'initial state'] as const)(
+  'compares the outgoing renderer with its %s',
+  (input) => {
+    const store = row('source', ['editor', 'notes']);
+    const source = id('source');
+    const editor = id('editor');
+    store.updateContainerConfig(source, { fill: true });
+    const strategy = {
+      ...stripStrategy,
+      initialState: (items: readonly { id: string }[]) => items[0]?.id,
+      layout({
+        state,
+        ...layout
+      }: Omit<Parameters<typeof stripStrategy.layout>[0], 'state'> & { state: unknown }) {
+        return stripStrategy.layout({
+          ...layout,
+          state: undefined,
+          items: layout.items.filter((item) => item.id === state),
+        });
+      },
+    };
+    const host = new ContainerHost(
+      store,
+      source,
+      new Map([
+        ['strip', input === 'initial state' ? strategy : stripStrategy],
+        ['custom', stripStrategy],
+      ]),
+      {
+        includeChild: (node) =>
+          node.id === editor ||
+          (input === 'initial state' &&
+            store.truth.getNode(source)?.container?.strategyId === 'strip'),
+      },
+    );
+    if (input === 'initial state') host.setViewport({ w: 400, h: 100 });
+    store.setMeta(editor, { title: 'Editor' });
+    store.focusNode(editor);
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, { rectOf: () => BOX });
+    store.transact(() => {
+      store.setStrategy(source, 'custom');
+      store.reorderInParent(editor, 1);
+    });
+    expect(adapter.spoken).toEqual([]);
     host.destroy();
   },
 );

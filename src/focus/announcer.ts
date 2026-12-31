@@ -170,7 +170,7 @@ export function bindAnnouncer(
       if (name === 'container.stateChanged')
         parent = { ...node, container: { ...node.container, state: payload.from } };
       if (name === 'node.hintsChanged') {
-        const { render: _render, ...hints } = node.hints;
+        const { render: _render, ...hints } = node.hints ?? {};
         const render = payload.changes.render?.from;
         parent = {
           ...node,
