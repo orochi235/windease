@@ -933,3 +933,29 @@ it.each([
   pane.style.transformOrigin = `${value} 0`;
   expect(placementTransform(pane, pane.style, rect)?.x).toBeCloseTo(-expected);
 });
+
+it('resolves computed math inside both axes of a translate transform', () => {
+  const parsed = vi.fn();
+  vi.stubGlobal(
+    'DOMMatrixReadOnly',
+    class {
+      readonly a = 1;
+      readonly b = 0;
+      readonly c = 0;
+      readonly d = 1;
+      readonly e = 0;
+      readonly f = 0;
+      constructor(css: string) {
+        parsed(css);
+      }
+    },
+  );
+  try {
+    const pane = document.createElement('div');
+    pane.style.transform = 'translate(round(down, 50%, 10px), mod(50%, 23px))';
+    placementTransform(pane, pane.style, { x: 0, y: 0, z: 0, w: 110, h: 100 });
+    expect(parsed).toHaveBeenCalledWith('translate(50px, 4px)');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

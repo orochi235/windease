@@ -9,6 +9,8 @@ const source = `/@fs/${sourcePath.replace(/^\//, '')}`;
 
 const placements = [
   ['calc translate', 'translate:calc(50% + 8px) 0'],
+  ['rounded translate', 'translate:round(down, 50%, 10px)'],
+  ['remainder transform origin', 'rotate:90deg;transform-origin:rem(50%, 23px) 0'],
   ['percentage transform', 'transform:translateX(50%) rotate(20deg)'],
   ['origin without Typed OM', 'transform:rotate(90deg)'],
   [
