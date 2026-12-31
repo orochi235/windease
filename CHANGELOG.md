@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep the last resize write immediate when a listener detaches its handle during dispatch.
+
 - Skip resize completion reports when strategy tracks return to their starting sizes.
 
 - Refresh pane order when a late open shadow root changes how its children are slotted.
