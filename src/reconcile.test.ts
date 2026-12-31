@@ -1035,3 +1035,21 @@ describe('strategy options written between declarative changes', () => {
     expect(store.truth.getNode(Z)).toBe(before);
   });
 });
+
+it('keeps an imperatively cleared pager limit when another declaration changes', () => {
+  const store = build();
+  const scope = reconciliationOptionsFor(desktopStrategy(pageStrategy(gridStrategy)));
+  const nested = { inner: { pages: 2, inner: { resizable: true } } };
+  reconcileContainerConfig(store, Z, nested, {}, scope);
+  const grid = { resizable: true, tracks: { cols: [130, 70] } };
+  store.updateContainerConfig(Z, { inner: { pages: 2, inner: grid } });
+  const flat = { pages: 2 };
+  reconcileContainerConfig(store, Z, flat, nested, scope);
+  expect(store.truth.getNode(Z)?.container?.config).toHaveProperty('inner.pages', 2);
+  store.updateContainerConfig(Z, { inner: { inner: grid } });
+  const icon = { ...flat, iconFrom: 'top-right' };
+  reconcileContainerConfig(store, Z, icon, flat, scope);
+  expect(store.truth.getNode(Z)?.container?.config).not.toHaveProperty('inner.pages');
+  reconcileContainerConfig(store, Z, { ...icon, pages: 3 }, icon, scope);
+  expect(store.truth.getNode(Z)?.container?.config).toHaveProperty('inner.pages', 3);
+});

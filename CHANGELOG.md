@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep an imperatively cleared nested setting when an unrelated layout declaration changes.
+
 - Keep lookups keyed by declared inner option bags working after reconciliation.
 
 - Detect changes to shared option references when applying strategy configuration.
