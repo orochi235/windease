@@ -4,6 +4,7 @@ import { ContainerHost } from './container-host/index.js';
 import {
   asNodeId,
   CapabilityMissingError,
+  desktopStrategy,
   InvariantViolationError,
   LockedError,
   type NodeId,
@@ -15,6 +16,7 @@ import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { limitHints } from './layout-node-adapter.js';
 import { serialize } from './snapshot/index.js';
+import { floatNode } from './tear.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { recordEvents } from './test-utils/record-events.js';
 
@@ -596,6 +598,25 @@ describe('Store.stackNodes', () => {
     expect(cap.matching(/stack: a onto b in new s1@1/)).toHaveLength(1);
     cap.stop();
   });
+
+  it.each([false, true])(
+    'keeps a window floating in a new desktop stack (locked: %s)',
+    (locked) => {
+      const desktop = desktopStrategy();
+      const { s, a, b } = seeded({
+        strategies: { stack: desktopStrategy(stackStrategy) as never },
+      });
+      const desk = id('desk');
+      s.registerNode(createNode({ id: desk, container: { strategyId: 'desktop', config: {} } }));
+      s.setHints(a, { preferredSize: { w: 80, h: 60 } });
+      floatNode(s, desktop as never, a, desk, { at: { x: 40, y: 50 }, size: { w: 120, h: 100 } });
+      if (locked) s.setLock(a, { resize: true });
+      const before = s.getPlacement(a);
+      s.stackNodes(a, b, { id: id('wrapper') });
+      expect(s.getPlacement(a)).toEqual(before);
+      expect(s.getNode(a)?.hints?.preferredSize).toEqual({ w: 120, h: 100 });
+    },
+  );
 
   it.each([
     [stackStrategy, { activeId: id('b') }, { activeId: id('b') }],

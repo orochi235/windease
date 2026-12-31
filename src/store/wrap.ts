@@ -174,8 +174,6 @@ export function stackNodes(
     operation,
     opts,
   );
-  assertFloatWrapPlacement(store, sourceId, false, opts);
-  assertFloatWrapPlacement(store, ontoId, false, opts);
   // Permission was checked above; the steps of the wrap do not ask again.
   const force = { force: true };
   const fill: WrapperMoveOptions = {
@@ -208,8 +206,12 @@ export function stackNodes(
         ? mergeConfigRecord(stack.outer, stack.patch({ activeId: undefined }))
         : mergeConfigRecord(config, { activeId: undefined });
     }
-    const docks = opts[APPLY_DOCK_METADATA] === undefined && docksInNewStack(store, t, stack);
-    const dock = prepareWrapDock(store, docks ? [sourceId, ontoId] : [ontoId], opts.id, false);
+    const explicitDock = opts[APPLY_DOCK_METADATA] !== undefined;
+    const docks = !explicitDock && docksInNewStack(store, sourceId, stack);
+    const dockIds = docks ? [sourceId, ontoId] : [ontoId];
+    for (const id of dockIds) assertFloatWrapPlacement(store, id, false, opts);
+    if (explicitDock) assertFloatWrapPlacement(store, sourceId, false, opts);
+    const dock = prepareWrapDock(store, dockIds, opts.id, false);
     const activateWrapper = registerVisibleWrapper(c, wrapper);
     const keepsSelection = captureArrivalSelection(c, opts.id);
     if (slot.pinned === null) reorderInParent(c, opts.id, slot.at, force, true);
@@ -230,14 +232,15 @@ export function stackNodes(
 }
 
 /** Whether `wrapper`, about to stack the source, takes it as a tab rather than a window. */
-function docksInNewStack(
+export function docksInNewStack(
   store: Store,
-  t: WrapTargets,
+  sourceId: NodeId,
   stack: ReturnType<typeof effectiveStack>,
 ): boolean {
   if (!stack?.filtersTabs) return true;
-  const from = containerStrategy(store, requireNode(coreOf(store), t.sourceParentId));
-  return dockingInto(store, t.source.id, from, stack) !== undefined;
+  const parent = store.truth.getParent(sourceId);
+  const from = parent && containerStrategy(store, parent);
+  return dockingInto(store, sourceId, from, stack) !== undefined;
 }
 
 /** Refuse a tab whose own departure would dissolve the stack it is headed for. */
@@ -278,9 +281,26 @@ export type SplitWrapOptions = {
 const SPLIT_CLEARS = ['size', 'share', 'fill'] as const;
 
 /** Whether `id` holds an extent a split would clear, under a lock that keeps it. */
-export function splitClearsLockedExtent({ truth }: Store, id: NodeId): boolean {
+function splitClearsLockedExtent({ truth }: Store, id: NodeId): boolean {
   const placement = truth.getNode(id)?.membership?.placement ?? {};
   return SPLIT_CLEARS.some((key) => key in placement) && truth.isLocked(id, 'resize');
+}
+
+/** Only direct split panes lose their old extents and float metadata. */
+export function splitPaneWrites(source: NodeId, onto: NodeId, wrapsSource: boolean) {
+  return wrapsSource ? [onto] : [source, onto];
+}
+
+export function assertSplitPaneWrites(
+  store: Store,
+  panes: readonly NodeId[],
+  opts?: MutateOptions,
+) {
+  for (const id of panes) {
+    if (splitClearsLockedExtent(store, id))
+      assertUnlocked(coreOf(store), id, 'resize', 'splitInto', opts);
+    assertFloatWrapPlacement(store, id, true, opts);
+  }
 }
 
 function assertSplitAllowed(
@@ -303,10 +323,6 @@ function assertSplitAllowed(
     'splitInto',
     opts,
   );
-  for (const n of [t.source, t.onto]) {
-    if (splitClearsLockedExtent(c.store, n.id))
-      assertUnlocked(c, n.id, 'resize', 'splitInto', opts);
-  }
 }
 
 export function splitInto(
@@ -324,13 +340,12 @@ export function splitInto(
   if (sourceWrapper && (sourceWrapper.id === opts.id || c.nodes.has(sourceWrapper.id))) {
     throw new DuplicateNodeError(sourceWrapper.id);
   }
-  if (!sourceWrapper) assertFloatWrapPlacement(store, sourceId, true, opts);
-  assertFloatWrapPlacement(store, ontoId, true, opts);
+  const paneWrites = splitPaneWrites(sourceId, ontoId, sourceWrapper !== undefined);
+  assertSplitPaneWrites(store, paneWrites, opts);
   const force = { force: true };
   const fill: WrapperMoveOptions = {
     ...force,
     [FILL_NEW_WRAPPER]: opts.id,
-    arrivalPlacement: Object.fromEntries(SPLIT_CLEARS.map((key) => [key, undefined])),
   };
 
   const { strict } = opts;
@@ -340,12 +355,7 @@ export function splitInto(
   store.transact(() => {
     const slot = captureSlot(c, ontoId, opts.id, { strict: opts.strict });
     // The configured source wrapper carries its own docking policy.
-    const dock = prepareWrapDock(
-      store,
-      sourceWrapper ? [ontoId] : [sourceId, ontoId],
-      opts.id,
-      true,
-    );
+    const dock = prepareWrapDock(store, paneWrites, opts.id, true);
     const wrapper = createNode({
       id: opts.id,
       kind: 'group',
@@ -391,10 +401,17 @@ export function splitInto(
     applyStrictFloor(store, sourceId, opts.strict);
     applyStrictFloor(store, ontoId, strict);
     slot.transfer();
-    const { replacement: promoted, destination } = moveIntoWrapper(c, t, wrapper, opts.edge, {
-      ...fill,
-      [APPLY_DOCK_METADATA]: dock.applyMetadata,
-    });
+    const { replacement: promoted, destination } = moveIntoWrapper(
+      c,
+      t,
+      wrapper,
+      opts.edge,
+      {
+        ...fill,
+        [APPLY_DOCK_METADATA]: dock.applyMetadata,
+      },
+      paneWrites,
+    );
     if (sourceWrapper) {
       reorderInParent(c, sourceWrapper.id, opts.edge === 'start' ? 0 : 1, force, true);
       const sourceFill: WrapperMoveOptions = {
@@ -439,6 +456,7 @@ function moveIntoWrapper(
   wrapper: Node,
   edge: 'start' | 'end',
   fill: WrapperMoveOptions,
+  clearExtents?: readonly NodeId[],
 ) {
   const { source, onto, sourceParentId, parentId } = targets;
   const { id: sourceId } = source;
@@ -462,7 +480,13 @@ function moveIntoWrapper(
   const store = c.store;
   const options: WrapperMoveOptions = { ...fill, [KEEP_REPLACED_SLOT_PARENT]: keepSource };
   const move = (id: NodeId, at?: number) => {
-    store.moveNode(id, wrapperId, at, options);
+    const arrival = clearExtents?.includes(id)
+      ? {
+          ...options,
+          arrivalPlacement: Object.fromEntries(SPLIT_CLEARS.map((key) => [key, undefined])),
+        }
+      : options;
+    store.moveNode(id, wrapperId, at, arrival);
     // The original pin must not route the other pane away from its edge.
     store.unpin(id, { force: true });
   };

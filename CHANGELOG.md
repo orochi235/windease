@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Preserve pane extents inside configured split wrappers and let locked windows stay floating in new stacks.
+
 - Roll back a wrap if a departure hook destroys a participant or relocates the wrapper.
 
 - Raise panes against the siblings drawn in each view that admits them.

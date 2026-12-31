@@ -162,7 +162,7 @@ export function splitDockingFrom(
 }
 
 /** The stack a container of `strategyId` made inside `parent` would be, when it is one. */
-function prospectiveStack(
+export function prospectiveStack(
   world: Pick<DropWorld, 'store' | 'getStrategy' | 'suppliedStrategyDraws'>,
   parent: Node,
   strategyId: string,
