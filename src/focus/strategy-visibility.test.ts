@@ -251,3 +251,33 @@ it('scavenges dead parent references when publishing measurements for a moving p
     spy.mockRestore();
   }
 });
+
+it.each(['filter', 'drag'] as const)('publishes a stable headless %s only once', async (kind) => {
+  const store = new Store();
+  const parent = asNodeId('root');
+  const child = asNodeId('child');
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(createNode({ id: child, parentId: parent }));
+  store.showNode(child);
+  const changed = vi.fn();
+  const stop = watchHost(store, parent, () => focusHost(store, parent), changed);
+  const include = () => true;
+  const drag = { ids: [child], accepts: () => true };
+  for (let frame = 0; frame < 3; frame++) {
+    runStrategyForContainer(
+      store,
+      parent,
+      { w: 100, h: 100 },
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      kind === 'drag' ? drag : undefined,
+      kind === 'filter' ? include : undefined,
+    );
+    await Promise.resolve();
+  }
+  expect(changed).toHaveBeenCalledTimes(1);
+  stop();
+});

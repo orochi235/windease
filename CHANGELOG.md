@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep headless layout subscriptions settled when a draw reuses its child filter or drag callbacks.
+
 - Compare focus positions against the previous renderer frame when container settings change.
 
 - Keep focus position announcements within the host scope and recover from a failed scope query.

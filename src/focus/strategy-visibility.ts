@@ -325,6 +325,7 @@ export interface HeadlessInputs {
   storedState: unknown;
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
+  filterSource?: HeadlessInputs['includeChild'];
   pointer: LayoutPoint | undefined;
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
@@ -353,6 +354,29 @@ export function forgetHeadlessMeasurements(store: Store, node: Node): void {
   }
 }
 
+const dragCallbacks = new WeakMap<
+  CollapseDrag,
+  {
+    original: CollapseDrag['accepts'];
+    bound: CollapseDrag['accepts'];
+  }
+>();
+
+function dragCallback(drag: CollapseDrag): CollapseDrag['accepts'] {
+  const cached = dragCallbacks.get(drag);
+  if (cached?.original === drag.accepts) return cached.bound;
+  const bound = drag.accepts.bind(drag);
+  dragCallbacks.set(drag, { original: drag.accepts, bound });
+  return bound;
+}
+
+function sameHeadlessInputs(a: HeadlessInputs | undefined, b: HeadlessInputs | undefined): boolean {
+  if (!a || !b) return a === b;
+  const { includeChild: aFilter, filterSource: aSource, ...aInputs } = a;
+  const { includeChild: bFilter, filterSource: bSource, ...bInputs } = b;
+  return (aSource ?? aFilter) === (bSource ?? bFilter) && sameConfig(aInputs, bInputs);
+}
+
 /** Snapshot mutable measurements and keep adapter methods on their original receiver. */
 function rememberInputs(
   inputs: HeadlessInputs,
@@ -364,7 +388,7 @@ function rememberInputs(
     viewport: { ...viewport },
     natural: measured,
     pointer: pointer && { ...pointer },
-    drag: drag && { ids: [...drag.ids], accepts: (id) => drag.accepts(id) },
+    drag: drag && { ids: [...drag.ids], accepts: dragCallback(drag) },
   };
 }
 
@@ -475,7 +499,7 @@ export function noteHeadlessStrategy(
     }
   });
   const saved = inputs && (core.trial ? inputs : rememberInputs(inputs, measured));
-  const unchanged = current?.strategy === strategy && sameConfig(current.inputs, saved);
+  const unchanged = current?.strategy === strategy && sameHeadlessInputs(current.inputs, saved);
   const noted: HeadlessLayout = {
     strategyId,
     installation,
