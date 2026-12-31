@@ -18,6 +18,7 @@ import {
   hasCurrentFocusLayout,
   layoutDrag,
   projectedFocusPromotion,
+  retiredLayout,
   type VisibilityProjection,
 } from './focus/strategy-visibility.js';
 import type { GeometrySource } from './focus/types.js';
@@ -547,21 +548,13 @@ const SHOWN_ORDER: readonly Showing[] = [
   'hidden',
 ];
 
-function hostLayouts(store: StoreView['store'], parent: Node, projection: ShowingProjection) {
-  if (projection.retired) {
-    const layouts = projection.retired.length ? projection.retired : [null];
-    return layouts.map((layout) =>
-      focusLayoutInputs(
-        store,
-        parent,
-        projection.strategies,
-        undefined,
-        layout,
-        false,
-        projection.drawnBy,
-      ),
-    );
-  }
+function hostLayouts(
+  store: StoreView['store'],
+  parent: Node,
+  projection: ShowingProjection,
+  outgoing = false,
+): readonly LayoutInputs[] {
+  if (projection.retired) return projection.retired;
   const hosts = projection.host ? [projection.host] : focusHosts(store, parent.id);
   const every = (hosts.length > 0 ? hosts : [undefined]).map((host) =>
     focusLayoutInputs(
@@ -569,8 +562,8 @@ function hostLayouts(store: StoreView['store'], parent: Node, projection: Showin
       parent,
       projection.strategies,
       host,
-      undefined,
-      true,
+      outgoing && !host ? (retiredLayout(store, parent) ?? null) : undefined,
+      !outgoing,
       projection.drawnBy,
     ),
   );
@@ -578,6 +571,20 @@ function hostLayouts(store: StoreView['store'], parent: Node, projection: Showin
   // what its strategy would infer does not outrank what another host has drawn.
   const measured = parent.hints?.render === 'flow' ? [] : every.filter((layout) => layout.viewport);
   return measured.length > 0 ? measured : every;
+}
+
+/** Freeze the inputs selected by the same rule as a live visibility query. */
+export function captureOutgoingLayouts(store: StoreView['store'], parent: Node): LayoutInputs[] {
+  return hostLayouts(store, parent, {}, true).map((layout) => ({
+    ...layout,
+    viewport: layout.viewport && { ...layout.viewport },
+    natural: layout.natural && new Map([...layout.natural].map(([id, size]) => [id, { ...size }])),
+    pointer: layout.pointer && { ...layout.pointer },
+    drag: layout.drag && {
+      ids: [...layout.drag.ids],
+      accepts: layout.drag.accepts.bind(layout.drag),
+    },
+  }));
 }
 
 function askHosts(
@@ -734,7 +741,7 @@ export function chosenChild(
 }
 
 /** How a node with no parent to lay it out shows. A mounted root can still render its subtree. */
-function rootShowing(view: StoreView, node: Node): Showing {
+export function rootShowing(view: StoreView, node: Node): Showing {
   const state = view.stateOf(node.lifecycle);
   if (state === 'visible') return 'open';
   if (state !== 'mounted') return 'hidden';
@@ -803,6 +810,15 @@ export function measuredCollapsed(geometry: GeometrySource, id: NodeId): boolean
 /** Whether the geometry has this pane left out of its parent's layout. */
 export function measuredUnplaced(geometry: GeometrySource, id: NodeId): boolean {
   return geometry.isPlaced?.(id) === false;
+}
+
+/** The first explicit or measured reason this source refuses a pane. */
+export function geometryRefusal(geometry: GeometrySource, id: NodeId, explicitOnly = false) {
+  if (measuredUnplaced(geometry, id)) return 'unplaced';
+  if (measuredCollapsed(geometry, id) === true) return 'collapsed';
+  if (explicitOnly) return undefined;
+  const rect = geometry.rectOf(id);
+  return rect !== null && !usableRect(rect) ? 'small' : undefined;
 }
 
 export interface ShowingQuery {

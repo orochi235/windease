@@ -26,10 +26,16 @@ import type {
   StrategyCommand,
 } from '../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../node.js';
+import { sameConfig } from '../same-config.js';
 import { coreOf } from '../store/core.js';
 import { captureContainerStrategy } from '../store/installation.js';
 import { afterCommit, whenTransactionSettles } from '../store/transaction.js';
-import { capturingTrialInputs, readTrialSize, recordTrialInput } from '../store/trial.js';
+import {
+  capturingTrialInputs,
+  readTrialInput,
+  readTrialSize,
+  recordTrialInput,
+} from '../store/trial.js';
 import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import { visibleRect } from '../view.js';
@@ -624,9 +630,11 @@ export function departureLayout(s: HostState): DepartureLayout | undefined {
   const strategy = s.registry.get(container.strategyId);
   if (!strategy?.depart) return;
   const { items, hidden } = layoutRow(s.store.truth, s.parentId, context, projection);
+  const readViewport = () => visibleRect(s.scroll, s.view, s.viewport, s.clip);
+  const layoutViewport = readTrialInput(s.store, readViewport(), readViewport, sameConfig);
   return {
     container: viewport,
-    layoutViewport: visibleRect(s.scroll, s.view, viewport, s.clip),
+    layoutViewport,
     options: hostOptions(s, strategy, container.config),
     items,
     ...(context.pointer ? { pointer: context.pointer } : {}),

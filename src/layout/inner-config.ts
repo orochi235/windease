@@ -1,4 +1,5 @@
-import type { LayoutItem, LayoutStrategy } from '../layout-types.js';
+import type { LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import type { LayoutPoint } from '../space.js';
 import {
   type ConfigConflict,
   type ConfigSpec,
@@ -36,10 +37,21 @@ export function combineCrossSizeAxes(
   return first ?? second;
 }
 
+type InnerPointer = (
+  pointer: LayoutPoint | undefined,
+  input: {
+    items: LayoutItem[];
+    options: Record<string, unknown>;
+    container?: Size | undefined;
+    state: unknown;
+  },
+) => LayoutPoint | undefined;
+
 interface InnerStrategy {
   inner: object;
   options: WrapperOptions;
   items: ForwardedItems | undefined;
+  pointer?: InnerPointer;
   crossSizeAxis?: (config: Record<string, unknown>) => CrossSizeAxis | undefined;
 }
 
@@ -50,6 +62,7 @@ export function withInnerStrategy<T extends object>(
   options: WrapperOptions,
   items?: ForwardedItems,
   crossSizeAxis?: NonNullable<InnerStrategy['crossSizeAxis']>,
+  pointer?: InnerPointer,
 ): T {
   return inner
     ? Object.assign(wrapper, {
@@ -57,6 +70,7 @@ export function withInnerStrategy<T extends object>(
           inner,
           options,
           items,
+          ...(pointer ? { pointer } : {}),
           ...(crossSizeAxis ? { crossSizeAxis } : {}),
         } satisfies InnerStrategy,
       })

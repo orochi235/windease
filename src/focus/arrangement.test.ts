@@ -417,23 +417,98 @@ it('selects a plain tab that the default view draws as a floater', () => {
   host.destroy();
 });
 
-it('selects a flowed tab using the pointer below the pager bar', () => {
-  const pointerStack = {
-    ...stackStrategy,
-    layout(input: Parameters<typeof stackStrategy.layout>[0]) {
-      const { unplaced: _unplaced, ...layout } = stackStrategy.layout(input);
-      return input.pointer && input.pointer.y < 16 && input.items.length > 1
-        ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
-        : layout;
-    },
-  };
+it.each(['pager', 'nested pager', 'warp'] as const)(
+  'selects a flowed tab using the pointer inside a %s',
+  (wrapper) => {
+    const pointerStack = {
+      ...stackStrategy,
+      layout(input: Parameters<typeof stackStrategy.layout>[0]) {
+        const { unplaced: _unplaced, ...layout } = stackStrategy.layout(input);
+        return input.pointer && input.pointer.y < 16 && input.items.length > 1
+          ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
+          : layout;
+      },
+    };
+    const pager = pageStrategy(pointerStack);
+    const strategy =
+      wrapper === 'warp'
+        ? warp(pager, [
+            {
+              name: 'pointer-offset',
+              moves: false,
+              apply: (result) => result,
+              invert: (point) => ({ ...point, y: point.y - 32 }),
+            },
+          ])
+        : wrapper === 'nested pager'
+          ? pageStrategy(pager)
+          : pager;
+    const { store, host } = hosted(
+      strategy,
+      wrapper === 'warp'
+        ? { mode: 'flowed' }
+        : { mode: 'flowed', bar: 32, barSide: 'top', inner: { mode: 'flowed' } },
+      { first: {}, second: {} },
+    );
+    host.setPointer({ x: 10, y: 40 });
+    store.setActiveChild(ROOT, id('second'));
+    expect(host.layout().placements.has(id('second'))).toBe(true);
+    host.destroy();
+  },
+);
+
+it.each(['bottom-left', 'top-right', 'bottom-right'] as const)(
+  'selects a flowed tab in the desktop icon frame at %s',
+  (iconFrom) => {
+    const pointerStack = {
+      ...stackStrategy,
+      layout(input: Parameters<typeof stackStrategy.layout>[0]) {
+        const { unplaced: _unplaced, ...layout } = stackStrategy.layout(input);
+        const { x, y } = input.pointer ?? { x: 100, y: 100 };
+        const fits = (iconFrom === 'bottom-left' || x < 16) && (iconFrom === 'top-right' || y < 16);
+        return fits && input.items.length > 1
+          ? { ...layout, unplaced: input.items.slice(1).map(({ id }) => id) }
+          : layout;
+      },
+    };
+    const { store, host } = hosted(
+      desktopStrategy(pageStrategy(pointerStack)),
+      { iconFrom, inner: { mode: 'flowed' } },
+      { first: { icon: true }, second: { icon: true } },
+    );
+    host.setPointer({
+      x: iconFrom === 'bottom-left' ? 10 : 590,
+      y: iconFrom === 'top-right' ? 10 : 390,
+    });
+    store.setActiveChild(ROOT, id('second'));
+    expect(host.layout().placements.has(id('second'))).toBe(true);
+    host.destroy();
+  },
+);
+
+it('keeps the shown page’s icon out of desktop stacking after pagination probes', () => {
+  const minimized = { minimized: true, size: { w: 100, h: 100 } };
   const { store, host } = hosted(
-    pageStrategy(pointerStack),
-    { mode: 'flowed', bar: 32, barSide: 'top' },
-    { first: {}, second: {} },
+    pageStrategy(desktopStrategy(gridStrategy)),
+    {
+      mode: 'flowed',
+      inner: { minimize: 'icon', raise: 'click', inner: { maxItems: 1, cols: 1 } },
+    },
+    {
+      a: minimized,
+      b: minimized,
+      oversized: {},
+      c: minimized,
+      d: minimized,
+    },
   );
-  host.setPointer({ x: 10, y: 40 });
-  store.setActiveChild(ROOT, id('second'));
-  expect(host.layout().placements.has(id('second'))).toBe(true);
+  store.showNode(ROOT);
+  const page = host.layout().channels?.get(id('c'))?.page;
+  expect(page).toBeGreaterThan(0);
+  host.command({ type: 'page', to: page } as never);
+  expect(host.layout().placements.has(id('c'))).toBe(true);
+  expect(host.layout().placements.has(id('d'))).toBe(true);
+  store.raise(id('c'));
+  expect(store.truth.getNode(id('c'))?.membership?.placement.rank).toBeUndefined();
   host.destroy();
 });

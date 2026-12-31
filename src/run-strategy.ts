@@ -120,6 +120,7 @@ export function runStrategyForContainer<TState>(
             storedState: parent.container.state,
             natural,
             includeChild: filter,
+            filterSource: includeChild,
             pointer,
             drag,
             registry,

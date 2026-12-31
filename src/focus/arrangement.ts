@@ -1,6 +1,7 @@
 import { readRaiseConfig } from '../container-config.js';
 import { isIcon } from '../layout/desktop/place.js';
-import { desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
+import { desktopMark, desktopShades, hasDesktopLayout } from '../layout/desktop/strategy.js';
+import { carryPoint, inward } from '../layout/frame-fields.js';
 import {
   type CrossSizeAxis,
   combineCrossSizeAxes,
@@ -8,6 +9,7 @@ import {
   innerConfigPatch,
   wrappedStrategy,
 } from '../layout/inner-config.js';
+import { pageFrame } from '../layout/page/config.js';
 import { paginate } from '../layout/page/paginate.js';
 import { initialPageState } from '../layout/page/state.js';
 import {
@@ -67,6 +69,11 @@ function layerInside(strategy: object, options: Record<string, unknown>) {
       options: pageInnerOptions(options, pager),
       assigned: options.mode !== 'flowed',
       items: undefined,
+      pointer: (
+        pointer: LayoutPoint | undefined,
+        { container }: { container?: Size | undefined },
+      ) =>
+        pointer && container ? carryPoint(pointer, inward(pageFrame(options, container))) : pointer,
     };
   const wrapper = wrappedStrategy(strategy);
   if (!wrapper) return undefined;
@@ -77,6 +84,7 @@ function layerInside(strategy: object, options: Record<string, unknown>) {
     options: shared ? options : innerConfig(options, true),
     assigned: false,
     items: wrapper.items,
+    pointer: wrapper.pointer,
   };
 }
 
@@ -156,15 +164,14 @@ export function desktopStacking(
       const row = layoutRow(view, parent.id, inputs, { departing });
       const state = strategyStateFor({ state: drawn }, strategy, row.items, options);
       shades = desktopShades(
-        desktops.map(({ strategy }) => strategy),
-        () => strategy.layout(layoutInput(row, inputs, { state, options, container: viewport })),
+        strategy.layout(layoutInput(row, inputs, { state, options, container: viewport })),
       );
     } catch (error) {
       trace('store', `raise: ${strategy.name}.layout threw in ${parent.id}: ${error}`);
     }
   }
   const shaded = (desktop: DesktopLayer, node: Node) =>
-    shades?.get(desktop.strategy)?.has(node.id) === true;
+    shades?.get(desktopMark(desktop.strategy))?.has(node.id) === true;
   const owner = (node: Node) => {
     const placement = node.membership?.placement;
     if (placement?.icon === true) return undefined;
@@ -436,6 +443,13 @@ function buildArrangement(
         if (!strategy) return state;
         const layer = layerInside(strategy, options);
         if (!layer) return state;
+        if (layer.pointer)
+          pointer = layer.pointer(pointer, {
+            items: candidates,
+            options,
+            container: viewport,
+            state,
+          });
         if (layer.kind === 'shared')
           return select(
             layer.strategy,
@@ -450,11 +464,7 @@ function buildArrangement(
         let nextItems = layer.items?.(candidates, options) ?? candidates;
         let size = viewport;
         if (layer.kind === 'pager') {
-          if (size) {
-            const area = areaOf(size, options);
-            size = area.size;
-            if (pointer && area.dy) pointer = { x: pointer.x, y: pointer.y - area.dy };
-          }
+          if (size) size = areaOf(size, options).size;
           if (layer.assigned) {
             page = assignedPage(nodeToLayoutItem(child));
             nextItems = candidates.filter((item) => assignedPage(item) === page);

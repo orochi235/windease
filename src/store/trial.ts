@@ -115,6 +115,26 @@ export function recordTrialInputOnce(store: Store, key: unknown, check: () => Tr
   if (inputs && !inputs.has(key)) inputs.set(key, check());
 }
 
+/** Return the live input while recording the value the trial actually observed. */
+export function readTrialInput<T>(
+  store: Store,
+  value: T,
+  current: () => T,
+  same: (current: T, observed: T) => boolean,
+  snapshot?: (value: T) => T,
+  key?: object | string,
+): T {
+  if (capturingTrialInputs(store)) {
+    const check = () => {
+      const observed = snapshot ? snapshot(value) : value;
+      return () => same(current(), observed);
+    };
+    if (key === undefined) recordTrialInput(store, check());
+    else recordTrialInputOnce(store, key, check);
+  }
+  return value;
+}
+
 /** Read a size and track its value while a cached drop trial is being recorded. */
 export function readTrialSize<T extends Size | null | undefined>(store: Store, read: () => T): T {
   const size = read();

@@ -19,6 +19,25 @@ section below.
 - Reject mismatched parent and child links before converting legacy split layouts.
 
 - Reject missing root and child records in current snapshots.
+- Refresh cached drop projections after relevant strategy, scroll, or headless layout state changes.
+
+- Keep desktop icons out of window stacking when a discarded pagination trial shaded them.
+
+- Select flowed tabs using the pointer coordinates their layout wrapper draws.
+
+- Preserve spatial focus cycling around stale branches and project stale positions in the host that initiated navigation.
+
+- Exclude explicitly unplaced panes from focus reorder announcements when only their size changed.
+
+- Honor measured focus boundaries under mounted roots that already render children.
+
+- Keep headless layout subscriptions settled when a draw reuses its child filter or drag callbacks.
+
+- Compare focus positions against the previous renderer frame when container settings change.
+
+- Keep focus position announcements within the host scope and recover from a failed scope query.
+
+- Announce a pane as closed when it is hidden and removed in the same transaction.
 
 - Choose a stack’s fallback tab from the original slot when dissolving its active split group.
 
