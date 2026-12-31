@@ -78,6 +78,29 @@ const moves = [
   ['moveNodes', (s: Store, child: string, to: string) => s.moveNodes([id(child)], id(to))],
 ] as const;
 
+describe('moves whose hooks change the tree', () => {
+  it.each(moves)('lands only the current visit after a round trip through %s', (_name, move) => {
+    const store = new Store();
+    for (const name of ['src', 'dst', 'other']) box(store, name);
+    pane(store, 'a', 'src');
+    const land = vi.fn(({ state }: { state: unknown }) => state);
+    new ContainerHost(
+      store,
+      id('dst'),
+      new Map([['strip', { ...stripStrategy, land } as AnyStrategy]]),
+    );
+    onDepart(store, 'src', 'a', () => {
+      store.moveNode(id('a'), id('other'));
+      store.moveNode(id('a'), id('dst'));
+    });
+
+    move(store, 'a', 'dst');
+
+    expect(parentOf(store, 'a')).toBe('dst');
+    expect(land).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('a removal whose departure hook changes the tree', () => {
   it.each(['move', 'remove', 'replace'] as const)(
     'rehomes only the panes still in the container after a hook takes one: %s',
@@ -506,24 +529,31 @@ describe('a slot whose heir a landing hook replaces under its id', () => {
   });
 });
 
-it('does not place a floated pane its departure hook sent on elsewhere', () => {
-  const store = new Store();
-  box(store, 'main');
-  box(store, 'desk', undefined, { strategyId: 'floating' });
-  store.setContainerState(id('desk'), { kept: true });
-  box(store, 'group', 'desk');
-  for (const name of ['a', 'b']) pane(store, name, 'group');
-  onDepart(store, 'group', 'a', () => store.moveNode(id('a'), id('main')));
-  const floating = floatingStrategy(stripStrategy) as unknown as AnyStrategy;
-  new ContainerHost(store, id('desk'), new Map([['floating', floating]])).setViewport({
-    w: 400,
-    h: 300,
-  });
-  const before = store.truth.getContainerState(id('desk'));
+it.each(['redirected', 'destroyed'] as const)(
+  'does not place a floated pane %s by its hook',
+  (outcome) => {
+    const store = new Store();
+    box(store, 'main');
+    box(store, 'desk', undefined, { strategyId: 'floating' });
+    store.setContainerState(id('desk'), { kept: true });
+    box(store, 'group', 'desk');
+    for (const name of ['a', 'b']) pane(store, name, 'group');
+    onDepart(store, 'group', 'a', () => {
+      if (outcome === 'redirected') store.moveNode(id('a'), id('main'));
+      else store.truth.getNode(id('a'))!.lifecycle.send('destroy');
+    });
+    const floating = floatingStrategy(stripStrategy) as unknown as AnyStrategy;
+    new ContainerHost(store, id('desk'), new Map([['floating', floating]])).setViewport({
+      w: 400,
+      h: 300,
+    });
+    const before = store.truth.getContainerState(id('desk'));
 
-  floatNode(store, floating, id('a'), id('desk'), { at: { x: 20, y: 30 } });
+    floatNode(store, floating, id('a'), id('desk'), { at: { x: 20, y: 30 } });
 
-  expect(parentOf(store, 'a')).toBe('main');
-  expect(store.truth.getPlacement(id('a'))).toEqual({});
-  expect(store.truth.getContainerState(id('desk'))).toBe(before);
-});
+    if (outcome === 'redirected') expect(parentOf(store, 'a')).toBe('main');
+    else expect(store.truth.getNode(id('a'))!.lifecycle.state).toBe('destroyed');
+    expect(store.truth.getPlacement(id('a'))).toEqual({});
+    expect(store.truth.getContainerState(id('desk'))).toBe(before);
+  },
+);

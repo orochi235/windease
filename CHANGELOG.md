@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Run landing hooks once for the current visit and skip float placement for destroyed arrivals.
+
 - Treat empty batch moves as a no-op even if the destination has closed.
 
 - Report only stored resize changes, including late controlled sizes and sizes restored by a keyboard hide.

@@ -21,6 +21,7 @@ import {
   type NodeRanks,
   type Subscription,
   type TruthNodes,
+  writeIdentity,
   writeNode,
 } from './write.js';
 
@@ -126,6 +127,33 @@ export function isStillIn(
   parentId: NodeId | undefined,
 ): boolean {
   return isSameRecord(c, id, lifecycle) && c.nodes.get(id)?.membership?.parentId === parentId;
+}
+
+const arrivals = new WeakMap<LifecycleCap, object>();
+
+/** A visit starts on registration or a change of parent. */
+export function recordArrival(c: StoreCore, lifecycle: LifecycleCap): object {
+  const visit = {};
+  writeIdentity(c, arrivals, lifecycle, visit);
+  return visit;
+}
+
+export function isLiveResident(c: StoreCore, record: RecordRef, parent: RecordRef): boolean {
+  return (
+    record.lifecycle.state !== 'destroyed' &&
+    parent.lifecycle.state !== 'destroyed' &&
+    isSameRecord(c, parent.id, parent.lifecycle) &&
+    isStillIn(c, record, parent.id)
+  );
+}
+
+export function arrived(
+  c: StoreCore,
+  record: RecordRef,
+  parent: RecordRef,
+  visit: object,
+): boolean {
+  return arrivals.get(record.lifecycle) === visit && isLiveResident(c, record, parent);
 }
 
 /** Replace the node entry with a fresh object so referential subscribers

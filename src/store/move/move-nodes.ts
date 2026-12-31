@@ -3,11 +3,12 @@ import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
+  arrived,
   assertUnlocked,
   clampIndex,
   focusedChildOf,
   isDescendantOf,
-  isStillIn,
+  recordArrival,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -36,7 +37,8 @@ export function moveNodes(
   opts?: GroupReplacementMoveOptions,
 ): void {
   if (ids.length === 0) return;
-  assertMoveTarget(c, requireNode(c, toParentId));
+  const target = requireNode(c, toParentId);
+  assertMoveTarget(c, target);
 
   const unique: NodeId[] = [];
   const seen = new Set<NodeId>();
@@ -146,8 +148,10 @@ export function moveNodes(
       releasePin(c, vacating);
     }
     for (const p of from) arrange(c, p, { remove: moving });
+    const visits = new Map<NodeId, object>();
     for (const id of crossing) {
       replaceMembership(c, id, (m) => ({ ...m, parentId: toParentId }));
+      visits.set(id, recordArrival(c, departed.get(id)!.lifecycle));
     }
     const { after: landed } = arrange(c, toParentId, { run: ordered, at: insertAt, vacating });
     if (crossing.length > 0) linkChanges(c, [...crossing, ...sources, toParentId]);
@@ -216,9 +220,9 @@ export function moveNodes(
       moved: crossing,
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
-    const arrived = (id: NodeId) => isStillIn(c, departed.get(id)!, toParentId);
-    landOn(c, toParentId, crossing.filter(arrived), promote ? first : undefined);
+    const currentVisit = (id: NodeId) => arrived(c, departed.get(id)!, target, visits.get(id)!);
+    landOn(c, toParentId, crossing.filter(currentVisit), promote ? first : undefined);
     if (!promote && keepsSelection())
-      crossing.some((id) => arrived(id) && showArrival(c, toParentId, id));
+      crossing.some((id) => currentVisit(id) && showArrival(c, toParentId, id));
   }, 'moveNodes');
 }

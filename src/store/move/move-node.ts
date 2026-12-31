@@ -4,11 +4,13 @@ import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
+  arrived,
   assertParentStays,
   assertUnlocked,
   clampIndex,
   isDescendantOf,
-  isStillIn,
+  isLiveResident,
+  recordArrival,
   replaceMembership,
   requireNode,
   type StoreCore,
@@ -87,13 +89,13 @@ function moveOne(
     const keepsSelection = captureArrivalSelection(c, newParentId);
     reorderInParent(c, id, index, { ...opts, force: true });
     opts?.[APPLY_DOCK_METADATA]?.(id);
-    opts?.[PLACE_ARRIVAL]?.(id);
-    if (opts?.[STACK_ARRIVAL] === true && isStillIn(c, node, newParentId)) {
+    if (isLiveResident(c, node, newParent)) opts?.[PLACE_ARRIVAL]?.(id);
+    if (opts?.[STACK_ARRIVAL] === true && isLiveResident(c, node, newParent)) {
       const parent = c.nodes.get(newParentId);
       const child = c.nodes.get(id);
       const stack = parent && effectiveStack(c.store.truth, parent);
       if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id]);
-      if (keepsSelection() && isStillIn(c, node, newParentId)) {
+      if (keepsSelection() && isLiveResident(c, node, newParent)) {
         showArrival(c, newParentId, id, 'moved', true);
       }
     }
@@ -113,6 +115,7 @@ function moveOne(
   if (!newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
   replaceMembership(c, id, (s) => ({ ...s, parentId: newParentId }));
+  const visit = recordArrival(c, node.lifecycle);
   const insertIndex = clampIndex(at, newParent.container?.childOrder.length ?? 0);
   const { after: landed } = arrange(c, newParentId, { run: [id], at: insertIndex });
   linkChanges(c, [id, fromParentId, newParentId]);
@@ -143,11 +146,11 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  const arrived = () => isStillIn(c, node, newParentId);
-  if (!arrived()) return;
+  if (!isLiveResident(c, node, newParent)) return;
   opts?.[PLACE_ARRIVAL]?.(id);
+  if (!arrived(c, node, newParent, visit)) return;
   landOn(c, newParentId, [id]);
-  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection() && arrived()) {
+  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection() && arrived(c, node, newParent, visit)) {
     showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
   }
 }

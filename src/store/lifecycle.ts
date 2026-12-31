@@ -24,6 +24,7 @@ import {
   isSameRecord,
   isStillIn,
   type RecordRef,
+  recordArrival,
   requireNode,
   type StoreCore,
 } from './core.js';
@@ -105,6 +106,7 @@ export function registerSnapshotNode(
   }
   const { id, lifecycle, focus } = node;
   const transit = node.membership?.transit;
+  if (transit) recordArrival(c, lifecycle);
   assertMachineOwner(lifecycle, c.machineOwner, id);
   if (focus) assertMachineOwner(focus, c.machineOwner, id);
   if (transit) assertMachineOwner(transit, c.machineOwner, id);
