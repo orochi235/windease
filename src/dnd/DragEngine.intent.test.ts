@@ -1512,7 +1512,10 @@ describe('DragEngine — an inner target ceding to an enclosing split', () => {
         },
       ),
     );
-    const remove = e.addDropTarget(inner, target({ kind: 'cell', cell: { col: 0, row: 0 } }));
+    const remove = e.addDropTarget(
+      inner,
+      target({ kind: 'cell', cell: { col: 0, row: 0 } }, { depth: () => 2 }),
+    );
     e.tryBegin(asNodeId('p'));
     e.updateHoverByPoint(50, 50);
     expect(e.state()?.hover).toMatchObject({ targetId: inner, intent: { kind: 'cell' } });
