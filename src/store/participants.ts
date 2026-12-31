@@ -111,9 +111,18 @@ function* answering(hosts: ReadonlySet<Participant>, hook: Hook) {
  *
  * @internal
  */
-export function departStrategies(store: Store, parentId: NodeId): AnyStrategy[] {
+export function* projectedDepartures(store: Store, parentId: NodeId) {
   const hosts = participants.get(store)?.get(parentId);
-  return hosts ? Array.from(answering(hosts, 'depart'), ({ strategy }) => strategy) : [];
+  if (!hosts) return;
+  for (const { host, strategy } of answering(hosts, 'depart')) {
+    let context: DepartureLayout | undefined;
+    try {
+      context = host.captureDeparture?.();
+    } catch (error) {
+      trace('layout', 'Could not capture projected departure layout', error);
+    }
+    yield { strategy, context };
+  }
 }
 
 interface OwedLanding {

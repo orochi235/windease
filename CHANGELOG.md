@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Use the participating host’s measured layout and active drag when projecting focus succession.
+
 - Keep capacity-excluded collapsed panes outside the drop area and query held panes together during headless hit-testing.
 
 - Allow navigation through flow and opaque layout branches when their old placement measurements are stale.

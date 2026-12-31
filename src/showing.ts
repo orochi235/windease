@@ -376,24 +376,7 @@ function askHost(
     const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
     let state = notedState ? notedState.state : stored;
     const depart = (id: NodeId) => {
-      state = projectedDepartureState(view, parent, state, id, () => {
-        if (!viewport) return undefined;
-        const beforeDeparture = layoutRow(view, parent.id, ctx, {
-          children: order.flatMap((child) => read(child) ?? []),
-        });
-        const layoutViewport = host?.layoutViewport?.();
-        return withLayoutPointer(
-          {
-            items: beforeDeparture.items,
-            ...(layoutViewport ? { layoutViewport } : {}),
-            container: viewport,
-            options: strategyOptions(container.config),
-            ...(beforeDeparture.hidden.length ? { hidden: beforeDeparture.hidden } : {}),
-          },
-          layout,
-          tracking,
-        );
-      });
+      state = projectedDepartureState(view, parent, state, id);
     };
     if (
       projection.removeSlot &&
