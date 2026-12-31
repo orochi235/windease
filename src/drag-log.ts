@@ -95,6 +95,7 @@ interface HandoffScope {
 type Awaiting = {
   panes: Map<NodeId, HandoffScope>;
   settle(id: NodeId): void;
+  discard(id: NodeId): void;
 };
 export const TRACK_PLACEMENT_OFFER = Symbol('track placement offer');
 
@@ -173,15 +174,18 @@ export function resizePartsChanged(
  */
 function watchAnswers(store: Store): Awaiting {
   const panes: Awaiting['panes'] = new Map();
-  const settle = (id: NodeId, stored = false) => {
-    const scope = panes.get(id);
-    if (!scope) return;
-    scope.live.active = false;
+  const discard = (id: NodeId) => {
     panes.delete(id);
     if (panes.size === 0) {
       awaiting.delete(store);
       for (const off of offs) off();
     }
+  };
+  const settle = (id: NodeId, stored = false) => {
+    const scope = panes.get(id);
+    if (!scope) return;
+    scope.live.active = false;
+    discard(id);
     settleStored(scope, stored);
   };
   const offs = [
@@ -198,7 +202,7 @@ function watchAnswers(store: Store): Awaiting {
     }),
     store.events.on('node.unregistered', ({ id }) => settle(id)),
   ];
-  const watching = { panes, settle };
+  const watching = { panes, settle, discard };
   awaiting.set(store, watching);
   return watching;
 }
@@ -267,19 +271,42 @@ export function handOff(
   owner: DragLog,
   control?: object,
 ): Handoff {
-  const { panes } = awaiting.get(store) ?? watchAnswers(store);
-  const previous = panes.get(id);
-  let scope = previous;
-  if (!scope || scope.lifecycle !== lifecycle || scope.control !== control) {
-    if (scope) scope.live.active = false;
-    scope = { lifecycle, control, owner, live: { active: true } };
-    panes.set(id, scope);
+  let watching = awaiting.get(store);
+  const previous = watching?.panes.get(id);
+  const live =
+    previous?.lifecycle === lifecycle && previous.control === control
+      ? previous.live
+      : { active: true };
+  let rolledBack = false;
+  const handoff = proposalHandoff(patch, {
+    get active() {
+      return live.active && !rolledBack;
+    },
+  });
+  const { journal } = coreOf(store);
+  if (journal.keeping) {
+    journal.note(awaiting, handoff, () => {
+      rolledBack = true;
+      if (previous) watching?.panes.set(id, previous);
+      else watching?.discard(id);
+    });
   }
-  if (previous) settleStored(previous, false);
-  scope.owner = owner;
-  scope.unstored = patch;
-  scope.original = membership?.placement;
-  return proposalHandoff(patch, scope.live);
+  watching ??= watchAnswers(store);
+  watching.panes.set(id, {
+    lifecycle,
+    control,
+    owner,
+    live,
+    unstored: patch,
+    original: membership?.placement,
+  });
+  if (previous) {
+    journal.finalize(() => {
+      if (previous.live !== live) previous.live.active = false;
+      settleStored(previous, false);
+    });
+  }
+  return handoff;
 }
 
 function proposalHandoff(patch: Handoff['patch'], scope: HandoffScope['live']): Handoff {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import {
   createDragLog,
@@ -212,3 +212,29 @@ it('restores track widths while keeping an app edit in a cyclic config', () => {
   const { inner } = config as ReturnType<typeof options>;
   expect(inner.self).toBe(inner);
 });
+
+it.each([false, true])(
+  'rolls back pending placement offers at a savepoint (previous: %s)',
+  (previous) => {
+    const { store, a, placement, log, step } = resizeHistory();
+    if (previous) step(a, { w: 120, h: 80 }, true);
+    const failed = createDragLog();
+    const report = vi.fn();
+    if (previous) expect(watchDragAnswers(store, log, report)).toBe(true);
+    store.transact(() => {
+      expect(() =>
+        store.transact(() => {
+          handOff(store, store.truth.getNode(a)!, { size: { w: 140, h: 80 } }, failed);
+          throw new Error('placement owner failed');
+        }),
+      ).toThrow('placement owner failed');
+      expect(watchDragAnswers(store, failed, vi.fn())).toBe(false);
+    });
+    expect(report).not.toHaveBeenCalled();
+    if (previous) {
+      store.patchPlacement(a, { size: { w: 120, h: 80 } });
+      expect(report).toHaveBeenCalledWith(a, true, true);
+      expect(placement(a).size).toEqual({ w: 120, h: 80 });
+    }
+  },
+);

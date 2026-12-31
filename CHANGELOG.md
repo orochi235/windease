@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore pending controlled placement answers when an affordance step rolls back.
+
 - Cancel strategy track drags without losing concurrent edits in cyclic configuration.
 
 - Predict the same survivor sizing that an automatic unsplit commits, including temporary turned-pane extents.
