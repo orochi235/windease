@@ -33,11 +33,13 @@ import { watchAncestry } from './ancestry-watch.js';
 import {
   activeElementFor,
   bindFocusRoot,
+  blurredFocusTarget,
   closestInComposedTree,
   createDomFocusAdapter,
   delegatesFocusTo,
   findInFocusScope,
   focusOwner,
+  followFocusRoot,
   focusWrapper,
   focusWrapperId,
   inFocusScope,
@@ -45,6 +47,7 @@ import {
   isVisibleFocusTarget,
   markRenderer,
   nativeModalFor,
+  resolveFocusTarget,
   visibleFocusWrapper,
   WITHHELD_ROOT,
 } from './domFocusAdapter.js';
@@ -274,9 +277,11 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       if ((event as KeyboardEvent).key === 'Tab') settleFor(event);
     };
     const handled = new WeakSet<Event>();
+    let lastFocusTarget: Element | null = null;
     const onIn = (event?: Event) => {
       if (event && handled.has(event)) return;
-      const target = (event?.composedPath()[0] as Element | null) ?? activeElementFor(el);
+      const target = resolveFocusTarget(event?.composedPath()[0]) ?? activeElementFor(el);
+      lastFocusTarget = target;
       if (!inFocusScope(el, target)) return;
       if (event) handled.add(event);
       if (event && !caretOurs.current) settle.current?.();
@@ -293,7 +298,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     const blurWatches = new Set<ReturnType<typeof watchAncestry>>();
     const onOut = (e: Event) => {
       if (handled.has(e)) return;
-      const blurred = e.composedPath()[0] as Element | null;
+      const blurred = blurredFocusTarget(e.composedPath()[0], lastFocusTarget);
       if (!inFocusScope(el, blurred)) return;
       handled.add(e);
       const next = (e as FocusEvent).relatedTarget as Element | null;
@@ -335,7 +340,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       });
     };
     const onDocumentFocus = (event: Event) => {
-      const target = readPath(event)[0] as Element | null;
+      const target = resolveFocusTarget(readPath(event)[0]);
       if (!target || target === el.ownerDocument.body || inFocusScope(el, target)) return;
       caretOurs.current = false;
       pendingBlur.current = null;
@@ -353,6 +358,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       boundTrees.delete(tree);
     };
     const followHome = () => {
+      followFocusRoot(el);
       const next = new Set<Node>([el.ownerDocument]);
       let tree = el.getRootNode();
       while ('host' in tree) {
@@ -600,7 +606,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const path = e.nativeEvent.composedPath();
-    const target = (path[0] ?? e.target) as Element | null;
+    const target = resolveFocusTarget(path[0] ?? e.target);
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !inFocusScope(el, target))
       return;
     const wrapperId = focusWrapperId(el, target);

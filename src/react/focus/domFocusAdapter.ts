@@ -1,5 +1,5 @@
 import { asNodeId, type FocusAdapter, type NodeId, type Store } from '../../index.js';
-import { composedContains, composedParent, isHTMLElement, isNativeModal, renderedBranch } from '../../view-dom.js';
+import { composedContains, composedParent, isElement, isHTMLElement, isNativeModal, renderedBranch } from '../../view-dom.js';
 
 export interface DomFocusAdapterOptions {
   root: { current: HTMLElement | null };
@@ -13,13 +13,42 @@ export interface DomFocusAdapterOptions {
   speak: (text: string) => void;
 }
 
-const focusRoots = new WeakMap<Element, { store: Store; retire: Set<() => void> }>();
+const focusRoots = new WeakMap<
+  Element,
+  { store: Store; retire: Set<() => void>; shadows: Set<ShadowRoot> }
+>();
+const closedRoots = new WeakMap<Element, { tree: ShadowRoot; bindings: number }>();
+
+function releaseShadow(tree: ShadowRoot) {
+  const held = closedRoots.get(tree.host);
+  if (held && --held.bindings === 0) closedRoots.delete(tree.host);
+}
+
+export function followFocusRoot(root: Element): void {
+  const binding = focusRoots.get(root);
+  if (!binding) return;
+  const next = new Set<ShadowRoot>();
+  for (let tree = root.getRootNode(); 'host' in tree; tree = (tree as ShadowRoot).host.getRootNode()) {
+    const shadow = tree as ShadowRoot;
+    if (shadow.mode === 'closed') next.add(shadow);
+  }
+  for (const tree of binding.shadows) if (!next.has(tree)) releaseShadow(tree);
+  for (const tree of next) {
+    if (binding.shadows.has(tree)) continue;
+    const held = closedRoots.get(tree.host);
+    if (held) held.bindings++;
+    else closedRoots.set(tree.host, { tree, bindings: 1 });
+  }
+  binding.shadows = next;
+}
 
 export function bindFocusRoot(root: Element, store: Store): () => void {
-  const binding = { store, retire: new Set<() => void>() };
+  const binding = { store, retire: new Set<() => void>(), shadows: new Set<ShadowRoot>() };
   focusRoots.set(root, binding);
+  followFocusRoot(root);
   return () => {
     if (focusRoots.get(root) === binding) focusRoots.delete(root);
+    for (const tree of binding.shadows) releaseShadow(tree);
     for (const cancel of binding.retire) cancel();
   };
 }
@@ -233,12 +262,29 @@ export function inFocusScope(root: HTMLElement, element: Element | null): elemen
 
 export function activeElementFor(root: HTMLElement): Element | null {
   const scope = root.getRootNode();
-  let active =
+  const active =
     'activeElement' in scope
       ? ((scope as Document | ShadowRoot).activeElement ?? root.ownerDocument.activeElement)
       : root.ownerDocument.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
+  return resolveFocusTarget(active);
+}
+
+/** Follow a retargeted event into a shadow tree whose active element we can read. */
+export function resolveFocusTarget(target: EventTarget | null | undefined): Element | null {
+  if (!isElement(target)) return null;
+  let active: Element = target;
+  for (;;) {
+    const tree = active.shadowRoot ?? closedRoots.get(active)?.tree;
+    if (!tree?.activeElement || tree.activeElement === active) return active;
+    active = tree.activeElement;
+  }
+}
+
+export function blurredFocusTarget(target: EventTarget | undefined, last: Element | null) {
+  if (!isElement(target)) return null;
+  if (last && (target.shadowRoot || closedRoots.has(target)) && composedContains(target, last))
+    return last;
+  return target;
 }
 
 // Standard HTML elements that can host an author shadow root. Autonomous

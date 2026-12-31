@@ -2480,3 +2480,31 @@ it('observes rendered boxes inside a detached boxless shadow host', async () => 
     vi.unstubAllGlobals();
   }
 });
+
+it.each([false, true])('keeps closed shadow focus scopes separate (shared store: %s)', async (shared) => {
+  const outer = makeStore();
+  const inner = shared ? outer : makeStore();
+  const host = document.createElement('div');
+  const shadow = host.attachShadow({ mode: 'closed' });
+  const widget = shadow.appendChild(document.createElement('input'));
+  const { getByTestId } = render(
+    barePanes(outer, [
+      <div key="a" data-node="a" tabIndex={-1} data-testid="outer-first" />,
+      <div key="b" data-node="b" tabIndex={-1} ref={(element) => { element?.append(host); }}>
+        {createPortal(
+          barePanes(inner, <div data-node="a" tabIndex={-1}><input /></div>),
+          shadow,
+        )}
+      </div>,
+    ]),
+  );
+  const editor = shadow.querySelector('.windease-focus-root input') as HTMLInputElement;
+  await act(async () => getByTestId('outer-first').focus());
+  await act(async () => editor.focus());
+  expect(outer.truth.focusedId).toBe('a');
+  expect(inner.truth.focusedId).toBe('a');
+  expect(shadow.activeElement).toBe(editor);
+  await act(async () => getByTestId('outer-first').focus());
+  await act(async () => widget.focus());
+  expect(outer.truth.focusedId).toBe('b');
+});

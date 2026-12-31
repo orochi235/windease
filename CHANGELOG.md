@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep focus inside a nested provider in a closed shadow root without selecting its enclosing pane.
+
 - Refresh directional navigation when surviving siblings trade places.
 
 - Reconsider excluded panes when a nested pane’s size limits change.
