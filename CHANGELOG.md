@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Restore the active drag overlay if an app dismisses its popover.
+
 - Keep shadow-root drag handles interactive when an unrelated corner overlay disappears.
 
 - Keep whole-pane reordering available inside a modal when its pressed icon is replaced.
