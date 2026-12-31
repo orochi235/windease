@@ -360,6 +360,19 @@ test.describe('the measurement box', () => {
     await expect.poll(height).toBe(82);
   });
 
+  test('quarter-turned content wraps and settles at the upright width', async ({ page }) => {
+    await openStory(page, 'content-sizing--turned-content');
+    const panels = ['turned-both', 'turned-width'].map((id) => page.locator(`[data-node="${id}"]`));
+    for (const panel of panels) {
+      await expect.poll(() => boxOf(panel)).toMatchObject({ w: 26, h: 182 });
+      expect(await settledBox(panel)).toMatchObject({ w: 26, h: 182 });
+    }
+    await page.getByRole('button', { name: 'Toggle shelf width' }).click();
+    for (const panel of panels) {
+      await expect.poll(() => boxOf(panel)).toMatchObject({ w: 182, h: 26 });
+    }
+  });
+
   test('a turned panel keeps its size when its border is measured again', async ({ page }) => {
     await openStory(page, 'content-sizing--turned-panel');
     const panel = page.locator('[data-node="turned"]');
