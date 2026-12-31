@@ -544,3 +544,23 @@ it('uses the logical point when a portal is carried by its own child', () => {
   engine.tryBegin(MOVING);
   expect(hoverAt(50, 50)).toBe(MIDDLE);
 });
+
+it('uses the replacement bounds layer’s own depth and scroller', () => {
+  const { engine, hoverAt } = scene();
+  const bounds = () => box(0, 0, 100, 200);
+  const by = vi.fn(() => false);
+  engine.addDropTarget(OUTER, { bounds: () => box(0, 0, 70, 200), depth: () => 1 });
+  engine.addDropTarget(MIDDLE, { bounds, depth: () => 2, scroll: { bounds, by } });
+  let present = true;
+  const remove = engine.addDropTarget(MIDDLE, { bounds, present: () => present });
+  engine.tryBegin(MOVING);
+  expect(hoverAt(50, 190)).toBe(OUTER);
+  expect(hoverAt(90, 190)).toBe(MIDDLE);
+  expect(by).not.toHaveBeenCalled();
+  present = false;
+  expect(hoverAt(50, 190)).toBe(MIDDLE);
+  expect(by).toHaveBeenCalled();
+  remove();
+  expect(hoverAt(50, 190)).toBe(MIDDLE);
+  engine.cancel();
+});

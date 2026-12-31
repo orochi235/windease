@@ -340,6 +340,7 @@ const unchangedChildPoint: ReturnType<NonNullable<DropTarget['childPoints']>> = 
 interface DropElementRegistration {
   target?: DropTarget;
   readonly childPoints: DropTarget['childPoints'];
+  readonly drawnPlacements: DropTarget['drawnPlacements'];
   readElement(): Element | null;
   element(): Element | null;
   scrollElement(): Element | null;
@@ -636,6 +637,9 @@ export class DragController {
         const scroll = options?.scrollEl;
         return (typeof scroll === 'function' ? scroll() : scroll) ?? null;
       },
+      get drawnPlacements() {
+        return options?.drawnPlacements;
+      },
       get childPoints() {
         return options?.childPoints;
       },
@@ -716,7 +720,17 @@ export class DragController {
       ...(options?.getInsertionIndex ? { getInsertionIndex: options.getInsertionIndex } : {}),
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
-      ...(options?.drawnPlacements ? { drawnPlacements: options.drawnPlacements } : {}),
+      readDrawnPlacements: () => {
+        if (registration.drawnPlacements) return registration.drawnPlacements;
+        const el = registration.element();
+        if (!el) return undefined;
+        for (let i = layers.length - 1; i >= 0; i--) {
+          const layer = layers[i]!;
+          if (!layer.drawnPlacements) continue;
+          if (layer.element() === el) return layer.drawnPlacements;
+        }
+        return undefined;
+      },
       childPoints: () => {
         if (registration.childPoints) return registration.childPoints();
         const el = registration.element();

@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- A headless drop registration that replaces bounds supplies its own scroll, depth, and drawn tear geometry. Same-view DOM policy registrations preserve drawn tear sizes.
+
 - Use the visible corner pane to probe frozen gutters when a scrolled heading ends at the same edge.
 
 - Keep collapsed frozen panes from claiming grid drop probes.

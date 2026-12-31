@@ -144,6 +144,8 @@ export interface DropTarget {
   cedesWithResolver?: boolean;
   /** @internal Undisplaced body sizes in this view. */
   drawnPlacements?: (() => ReadonlyMap<NodeId, Size> | undefined) | undefined;
+  /** @internal The live drawn-size reader, when the active view has one. */
+  readDrawnPlacements?(): DropTarget['drawnPlacements'];
   /** @internal Where this target draws its children against where they belong
    *  without a preview. */
   childPoints?: (() => ChildPoints) | undefined;

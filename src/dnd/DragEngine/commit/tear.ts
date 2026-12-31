@@ -102,7 +102,7 @@ export function tearSizeReader(world: DropWorld, draggingId: NodeId): () => Size
     }
     const preferred = world.readSourceTarget?.(stackId);
     const target = preferred ?? world.dropTargets.get(stackId);
-    const readPlacements = target?.drawnPlacements;
+    const readPlacements = target?.readDrawnPlacements?.() ?? target?.drawnPlacements;
     const drawn = readPlacements
       ? readPlacements.call(target)
       : preferred

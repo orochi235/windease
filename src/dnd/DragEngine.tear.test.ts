@@ -532,6 +532,7 @@ describe('DragEngine — tear: float', () => {
       if (action === 'dockStack') {
         e.addDropTarget(STACK, {
           bounds: () => STACK_BOX,
+          depth: () => 2,
           getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
         });
       }
@@ -729,7 +730,7 @@ describe('DragEngine — tear: float', () => {
   it('replans a tear when a reused viewport object changes dimensions', () => {
     const { s, e } = setup();
     const extent = { w: 200, h: 300 };
-    e.addDropTarget(STACK, { bounds: () => STACK_BOX, layoutExtent: () => extent });
+    e.addDropTarget(STACK, { bounds: () => STACK_BOX, depth: () => 2, layoutExtent: () => extent });
     const source = id('a');
     e.tryBegin(source);
     e.updateHoverByPoint(500, 200);
@@ -814,7 +815,10 @@ describe('DragEngine — tear: float', () => {
     const firstView = element(STACK_BOX, root);
     const pressed = element(STACK_BOX, firstView);
     const inner = element(STACK_BOX, pressed);
-    const other = element(STACK_BOX, view === 'nearby mirror' ? inner : element(STACK_BOX, root));
+    const other = element(
+      STACK_BOX,
+      view === 'nearby mirror' || view === 'policy layer' ? inner : element(STACK_BOX, root),
+    );
     const grip = element(
       STACK_BOX,
       view === 'external strip' ? firstView : view === 'nearby mirror' ? inner : pressed,
@@ -1081,6 +1085,7 @@ describe('DragEngine — tear: float', () => {
     });
     e.addDropTarget(STACK, {
       bounds: () => STACK_BOX,
+      depth: () => 2,
       frame: () => ({ ...STACK_BOX, y: -50, h: 400 }),
     });
 
@@ -1303,6 +1308,7 @@ describe('DragEngine — docking back', () => {
       const source = id('a');
       e.addDropTarget(STACK, {
         bounds: () => STACK_BOX,
+        depth: () => 2,
         getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
       });
       s.events.on('transaction.begin', ({ label }) => {
@@ -1328,6 +1334,7 @@ describe('DragEngine — docking back', () => {
       s.updateContainerConfig(STACK, { tear: undefined });
       e.addDropTarget(STACK, {
         bounds: () => STACK_BOX,
+        depth: () => 2,
         getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
       });
       s.events.on('transaction.begin', ({ label }) => {
@@ -1350,6 +1357,7 @@ describe('DragEngine — docking back', () => {
     e.drop();
     e.addDropTarget(STACK, {
       bounds: () => STACK_BOX,
+      depth: () => 2,
       getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
     });
     e.tryBegin(source);
@@ -1527,6 +1535,7 @@ describe('DragEngine — docking back', () => {
     e.drop();
     e.addDropTarget(STACK, {
       bounds: () => STACK_BOX,
+      depth: () => 2,
       getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
       acceptPolicy: ({ items }) => {
         const incoming = items.find((item) => item.id === 'a');
@@ -1563,6 +1572,7 @@ describe('DragEngine — docking back', () => {
     s.showNode(source);
     e.addDropTarget(STACK, {
       bounds: () => STACK_BOX,
+      depth: () => 2,
       getDropIntent: () => ({ kind: 'stack', ontoId: tab }),
     });
     e.tryBegin(source);
@@ -1583,6 +1593,7 @@ describe('DragEngine — docking back', () => {
     s.setLock(id('a'), { resize: true });
     e.addDropTarget(STACK, {
       bounds: () => STACK_BOX,
+      depth: () => 2,
       getDropIntent: () => ({ kind: 'stack', ontoId: 'b' }),
     });
     e.tryBegin(id('a'));
@@ -1670,6 +1681,7 @@ describe('DragEngine — the torn size of a mounted stack', () => {
       host.setViewport({ w: 200, h: 300 });
       e.addDropTarget(STACK, {
         bounds: () => STACK_BOX,
+        depth: () => 2,
         drawnPlacements: () => host.layout().placements,
       });
       e.tryBegin(id('a'));
@@ -1694,6 +1706,7 @@ describe('DragEngine — the torn size of a mounted stack', () => {
     s.setHints(tab, { preferredSize: { w: 140, h: 90 } });
     e.addDropTarget(STACK, {
       bounds: () => STACK_BOX,
+      depth: () => 2,
       layoutExtent: () => ({ w: 200, h: 50 }),
       drawnPlacements: () =>
         new Map([
@@ -1716,6 +1729,7 @@ describe('DragEngine — the torn size of a mounted stack', () => {
       host.setViewport({ w: 200, h: 300 });
       e.addDropTarget(STACK, {
         bounds: () => STACK_BOX,
+        depth: () => 2,
         drawnPlacements: () => host.layout().placements,
       });
       host.layout();
@@ -1747,6 +1761,7 @@ describe('DragEngine — the torn size of a mounted stack', () => {
       if (viewport) host.setViewport(viewport);
       e.addDropTarget(STACK, {
         bounds: () => STACK_BOX,
+        depth: () => 2,
         drawnPlacements: () => host.layout().placements,
       });
       e.tryBegin(id('a'));
@@ -1985,6 +2000,28 @@ it.each(['hover', 'release'] as const)(
           );
     expect(accepted).toBe(false);
     expect(s.truth.getParent(source)?.id).toBe(STACK);
+  },
+);
+
+it.each(['active', 'absent', 'removed'])(
+  'owns tear dimensions with a replacement view %s',
+  (view) => {
+    const { s, e } = setup({ stackBounds: false });
+    const pane = id('a');
+    e.addDropTarget(STACK, {
+      bounds: () => STACK_BOX,
+      drawnPlacements: () => new Map([[pane, { w: 600, h: 200 }]]),
+    });
+    let present = true;
+    const remove = e.addDropTarget(STACK, {
+      present: () => present,
+      bounds: () => ({ ...STACK_BOX, w: 300 }),
+    });
+    if (view === 'absent') present = false;
+    if (view === 'removed') remove();
+    expect(e.tryBegin(pane)).toBe(true);
+    e.drop({ x: 500, y: 200 });
+    expect(s.truth.getNode(pane)?.hints?.preferredSize?.w).toBe(view === 'active' ? 292 : 600);
   },
 );
 

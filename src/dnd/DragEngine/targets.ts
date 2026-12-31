@@ -54,6 +54,9 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
     get drawnPlacements() {
       return current()?.drawnPlacements;
     },
+    get readDrawnPlacements() {
+      return current()?.readDrawnPlacements;
+    },
     get childPoints() {
       return current()?.childPoints;
     },
@@ -92,20 +95,30 @@ export function mergedTarget(layers: readonly DropTarget[]): DropTarget | null {
   return target as DropTarget;
 }
 
+const renderingKeys = [
+  'mayContain', 'geometryCarrier', 'frame', 'clips', 'layoutExtent',
+  'drawnPlacements', 'readDrawnPlacements', 'childPoints', 'contentPoint', 'scale', 'depth', 'scroll',
+] as const satisfies readonly (keyof DropTarget)[];
+
+const landingKeys = [
+  'acceptPolicy', 'getInsertionIndex', 'getDropIntent', 'splits', 'cedes',
+] as const satisfies readonly (keyof DropTarget)[];
+
+const mergeKeys = ['bounds', ...renderingKeys, ...landingKeys] as const satisfies
+  readonly Exclude<keyof DropTarget, 'present' | 'cedesWithResolver'>[];
+
+type MissingMergeKeys = Exclude<
+  keyof DropTarget,
+  (typeof mergeKeys)[number] | 'present' | 'cedesWithResolver'
+>;
+
 function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
-  const merged: Record<string, unknown> = {};
+  const merged: Record<string, unknown> & Record<MissingMergeKeys, never> = {};
   let cedesWithResolver = false;
   for (const layer of layers) {
     // A bounds registration owns the geometry of its box.
     if (layer.bounds !== undefined) {
-      delete merged.mayContain;
-      delete merged.geometryCarrier;
-      delete merged.frame;
-      delete merged.clips;
-      delete merged.contentPoint;
-      delete merged.layoutExtent;
-      delete merged.scale;
-      delete merged.childPoints;
+      for (const key of renderingKeys) delete merged[key];
     }
     // Where a drop lands is one question with two forms of answer; a layer
     // that gives either replaces both.
@@ -116,26 +129,7 @@ function mergeAvailableLayers(layers: readonly DropTarget[]): DropTarget {
       if (cedesWithResolver) delete merged.cedes;
     }
     if (layer.cedes !== undefined) cedesWithResolver = layer.cedesWithResolver === true;
-    const keys = [
-      'bounds',
-      'mayContain',
-      'geometryCarrier',
-      'frame',
-      'clips',
-      'layoutExtent',
-      'drawnPlacements',
-      'childPoints',
-      'contentPoint',
-      'scale',
-      'depth',
-      'acceptPolicy',
-      'getInsertionIndex',
-      'getDropIntent',
-      'splits',
-      'cedes',
-      'scroll',
-    ] as const;
-    for (const key of keys) {
+    for (const key of mergeKeys) {
       const value = layer[key];
       if (value !== undefined)
         merged[key] = typeof value === 'function' ? value.bind(layer) : value;

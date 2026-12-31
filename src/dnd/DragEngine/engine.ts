@@ -254,10 +254,9 @@ export class DragEngine {
   }
 
   /**
-   * Registrations for one id stack: the target the engine asks is the latest,
-   * with each field it leaves out answered by the one before. So a host that
-   * registers only an `acceptPolicy` for a container keeps the insertion index
-   * that container's own registration computes. `getInsertionIndex` and
+   * Registrations for one id stack. The registration supplying bounds owns
+   * the rendering geometry, including depth and scrolling. Policy and landing
+   * fields can carry over from earlier layers. `getInsertionIndex` and
    * `getDropIntent` go together: giving either replaces both. Removing a
    * registration leaves the rest.
    */
