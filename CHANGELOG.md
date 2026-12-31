@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep model focus in sync when an editor synchronously redirects focus back to the requested pane.
+
 - Keep measured navigation geometry when a second view draws a boxless copy of the pane.
 
 - Report delayed controlled sizes and keyboard hide restorations when their owners apply them, even after the handle detaches.

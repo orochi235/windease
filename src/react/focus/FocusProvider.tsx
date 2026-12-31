@@ -251,9 +251,9 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
     };
     const focusFrom = (initial: Element | null) => {
       const target = applyingTarget.current;
-      if (initial === target || closestInComposedTree(initial, WITHHELD_ROOT)) return;
-      if (target && delegatesFocusTo(target, initial)) {
-        // Only the first delegated focusin is ours. An application may redirect it again.
+      if (closestInComposedTree(initial, WITHHELD_ROOT)) return;
+      if (target && (initial === target || delegatesFocusTo(target, initial))) {
+        // Consume the presentation event so subsequent redirects feed back into the model.
         applyingTarget.current = null;
         return;
       }

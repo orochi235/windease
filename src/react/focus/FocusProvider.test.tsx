@@ -1769,6 +1769,30 @@ it('adopts an app redirect during model-to-DOM focus presentation', async () => 
   expect(store.truth.focusedId).toBe(bId);
 });
 
+it('adopts a synchronous focus redirect back to the requested pane', async () => {
+  const store = makeStore();
+  const id = asNodeId('a');
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <FocusProvider>
+        <button type="button" data-node="a" data-testid="first" tabIndex={-1} />
+        <div data-node="b" tabIndex={-1}>
+          <button type="button" data-testid="second" />
+        </div>
+      </FocusProvider>
+    </Provider>,
+  );
+  const first = getByTestId('first');
+  const second = getByTestId('second');
+  document.addEventListener('focusin', (event) => {
+    if (event.target === first) second.focus();
+  }, { once: true });
+  second.addEventListener('focusin', () => first.focus(), { once: true });
+  await act(async () => store.focusNode(id));
+  expect(document.activeElement).toBe(first);
+  expect(store.truth.focusedId).toBe(id);
+});
+
 it('resolves reorder permission against the renderer handling the key', () => {
   const store = makeStore();
   const zone = asNodeId('z');
