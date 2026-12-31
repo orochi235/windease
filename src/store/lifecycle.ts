@@ -62,6 +62,7 @@ import { rehomeKeepsTarget } from './reads.js';
 import { linkChanges, markDirty, markGlobalsDirty, markRegistered } from './transaction.js';
 import {
   removeNode,
+  removeRoot,
   writeFocusedId,
   writeNode,
   writeRoots,
@@ -289,6 +290,22 @@ function observeLifecycle(
     }
     succeedFocusLeaving(c, id, to);
   });
+}
+
+/** Remove every root, including roots that a departure hook adds during teardown. */
+export function unregisterRoots(c: StoreCore): void {
+  const enclosing = c.rootRemovalBatch;
+  c.rootRemovalBatch ??= { pending: new Set() };
+  try {
+    for (let ids = c.rootIds; ids.length > 0; ids = c.rootIds) {
+      const roots = ids.flatMap((id) => c.nodes.get(id) ?? []);
+      for (const root of roots) {
+        if (isStillIn(c, root, undefined)) c.store.unregisterNode(root.id);
+      }
+    }
+  } finally {
+    c.rootRemovalBatch = enclosing;
+  }
 }
 
 export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOptions): void {
@@ -605,10 +622,7 @@ function detachAndRemove(
   forgetFocus(c, membership?.parentId, id);
   if (membership) {
     arrange(c, membership.parentId, { remove: new Set([id]) });
-  } else {
-    const idx = c.rootIds.indexOf(id);
-    if (idx >= 0) writeRoots(c, [...c.rootIds.slice(0, idx), ...c.rootIds.slice(idx + 1)]);
-  }
+  } else removeRoot(c, id);
   if (c.turning.has(id)) {
     writeTurn(c, id, undefined);
     trace('store', `turn: ${id} dropped mid-turn (unregistered)`);

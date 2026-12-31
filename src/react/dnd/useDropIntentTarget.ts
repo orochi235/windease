@@ -1,4 +1,5 @@
 import { type RefObject, useMemo } from 'react';
+import { readDropConfig } from '../../container-config.js';
 import type { DropTargetOptions } from '../../dnd/DragController.js';
 import {
   DEFAULT_BAND,
@@ -7,12 +8,14 @@ import {
   intentInPane,
   resolveDropIntent,
   SPLIT_PREVIEW,
+  WRAPPED_INSERT_EDGE,
 } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
 import { stickyGutterAt, stickySlot } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
+import { insertDropWrap } from '../../dnd/structuralDrop.js';
 import type { AcceptPolicy } from '../../drag-engine/index.js';
 import { dropRect, type ElementFrame, elementFrame, screenRectOf } from '../../element-frame.js';
 import { arrangementOf } from '../../focus/arrangement.js';
@@ -241,10 +244,12 @@ export function useDropIntentTarget(
     opts.strategyId === undefined || !registry
       ? undefined
       : strategyNamed(store, opts.strategyId, undefined, { drawnBy: registry });
-  const latest = useCommittedOptions({ ...opts, strategy });
+  const wrapInsert =
+    readDropConfig(store.published.getNode(parentId)?.container?.config).wrapInsert === true;
+  const latest = useCommittedOptions({ ...opts, strategy, wrapInsert });
   const liveRef = useCommittedOptions(ref);
   const hasPolicy = opts.acceptPolicy !== undefined;
-  const splits = splitOnDrop === true || opts.dropIntent !== undefined;
+  const splits = splitOnDrop === true || opts.dropIntent !== undefined || wrapInsert;
   const hasScroll = opts.scrollRef !== undefined;
   const controller = useStoreDragController();
   const target = useMemo<DropTargetOptions>(() => {
@@ -499,9 +504,22 @@ export function useDropIntentTarget(
           );
           return index;
         };
+        const source =
+          sourceId !== undefined && latest.current.wrapInsert
+            ? store.truth.getNode(sourceId)
+            : undefined;
+        const wrapInsert = Boolean(
+          source &&
+            source.membership?.parentId !== parentId &&
+            insertDropWrap(
+              store.truth.getNode(parentId)?.container?.config,
+              source.container?.strategyId,
+            ),
+        );
         const options = {
           ...(stackOnDrop ? { stack: true } : {}),
           ...(splitOnDrop ? { split: true } : {}),
+          ...(wrapInsert ? { wrapInsert: true } : {}),
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
@@ -594,7 +612,7 @@ export function useDropIntentTarget(
         const resolve = (bands?: DropBands): DropIntent => {
           const tuning = { ...options, ...bands };
           const band =
-            front && (tuning.stack || tuning.split)
+            front && (tuning.stack || tuning.split || tuning.wrapInsert)
               ? intentInPane(
                   front,
                   point,
@@ -641,7 +659,13 @@ export function useDropIntentTarget(
             seam = seamAmongMapped(targetRects, intent.index);
           }
           const index = visibleIndex(seam);
-          return { kind: 'insert', index };
+          return {
+            kind: 'insert',
+            index,
+            ...(band?.kind === 'insert' && band[WRAPPED_INSERT_EDGE]
+              ? { [WRAPPED_INSERT_EDGE]: true }
+              : {}),
+          };
         };
         const intent = custom
           ? dropIntent({

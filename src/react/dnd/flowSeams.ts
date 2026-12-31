@@ -1,4 +1,4 @@
-import { cssLength, cssParts } from '../../css-length.js';
+import { components, cssLength } from '../../css-length.js';
 import { axisFromRects } from '../../dnd/insertionIndex.js';
 import type { Rect } from '../../layout-types.js';
 import type { ScreenPoint, ScreenRect } from '../../space.js';
@@ -167,7 +167,7 @@ export function cssGridLine(
   };
   return (reference) => {
     const template = inline ? css.gridTemplateColumns : css.gridTemplateRows;
-    const tracks = cssParts(template.replace(/\[[^\]]*\]/g, '')).map((track) =>
+    const tracks = components(template.replace(/\[[^\]]*\]/g, '')).map((track) =>
       cssLength(track, 0),
     );
     if (tracks.length < 2 || tracks.some((track) => track === undefined)) return undefined;

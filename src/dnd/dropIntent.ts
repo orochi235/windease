@@ -3,6 +3,9 @@ import type { ScreenPointInput, ScreenRectInput } from '../space.js';
 import { insertionIndexByMidpoint } from './insertionIndex.js';
 
 /** @internal How the container that resolved this split wants it drawn, whichever host draws it. */
+/** @internal An insert requested from the edge of a painted pane. */
+export const WRAPPED_INSERT_EDGE = Symbol('wrappedInsertEdge');
+
 export const SPLIT_PREVIEW = Symbol('splitPreview');
 
 /** What a prospective split draws. See `<Container splitPreview>`. */
@@ -10,7 +13,7 @@ export type SplitPreviewMode = 'none' | 'element' | 'layout';
 
 /** What kind of drop the cursor is asking for. */
 export type DropIntent =
-  | { kind: 'insert'; index: number }
+  | { kind: 'insert'; index: number; [WRAPPED_INSERT_EDGE]?: true }
   | { kind: 'stack'; ontoId: ItemId }
   /** `axis` is the strip axis of the group a split would create — the *cross*
    *  axis of the container that resolved this, not that container's own. */
@@ -34,6 +37,8 @@ export interface DropIntentOptions {
   stack?: boolean;
   /** Carve cross-axis bands that split the hovered child. */
   split?: boolean;
+  /** Mark main-axis edge inserts that may wrap an incoming pane. */
+  wrapInsert?: boolean;
   /** Band thickness as a fraction of the child's extent. Defaults to 0.25. */
   band?: number;
   /** The main axis runs from the higher screen coordinate to the lower one. */
@@ -78,7 +83,7 @@ export function resolveDropIntent(
     return { kind: 'insert', index: index < 0 ? rects.length : index };
   };
 
-  if (!options.stack && !options.split) return insert();
+  if (!options.stack && !options.split && !options.wrapInsert) return insert();
 
   let hit = -1;
   let top = Number.NEGATIVE_INFINITY;
@@ -112,8 +117,13 @@ export function intentInPane(
   // Main axis wins the corners: an insert is the reversible answer, and a
   // gesture that reaches a corner was usually aiming at the seam.
   const mainOffset = options.descending ? mainStart + mainExtent - main : main - mainStart;
-  if (mainOffset < mainExtent * band) return { kind: 'insert', index: hit };
-  if (mainOffset > mainExtent * (1 - band)) return { kind: 'insert', index: hit + 1 };
+  if (mainOffset < mainExtent * band || mainOffset > mainExtent * (1 - band)) {
+    return {
+      kind: 'insert',
+      index: mainOffset < mainExtent * band ? hit : hit + 1,
+      ...(options.wrapInsert ? { [WRAPPED_INSERT_EDGE]: true } : {}),
+    };
+  }
 
   if (options.split) {
     const cross: 'x' | 'y' = axis === 'x' ? 'y' : 'x';

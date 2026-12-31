@@ -103,6 +103,27 @@ export function inheritSlotFloor(placement: Record<string, unknown>, survivor: N
   if (placement.minMain === undefined && floor !== undefined) placement.minMain = floor;
 }
 
+/** The placement a survivor inherits when its group gives up the outer slot. */
+export function promotedSlotPlacement(
+  group: Node,
+  survivor: Node,
+  size: Size | undefined,
+  keepPin: boolean,
+): Record<string, unknown> {
+  const placement = { ...group.membership?.placement };
+  if (!keepPin) delete placement.pinned;
+  inheritSlotFloor(placement, survivor);
+  rebaseFloatSizeRecord(placement, survivor, size);
+  const previous = splitRequests.get(machineIdentity(group.lifecycle));
+  const inherited = placement.size;
+  if (previous && isRecord(inherited) && inherited[previous.key] === previous.extent) {
+    const { [previous.key]: _written, ...rest } = inherited;
+    if (Object.keys(rest).length) placement.size = rest;
+    else delete placement.size;
+  }
+  return placement;
+}
+
 /**
  * `incoming` is about to take over `outgoing`'s slot. The only way one child
  * replaces another (`scripts/one-slot-replacement.grit`): everything a parent
@@ -122,27 +143,21 @@ export function captureSlot(
   const order = parent.container?.childOrder ?? [];
   const at = order.indexOf(outgoing);
   const pinned = getPinnedIndex(c.nodes, outgoing);
-  const { pinned: _pin, ...restPlacement } = held;
-  const placement: Record<string, unknown> = restPlacement;
-
   const row = captureRow(store.truth, parent, outgoing, incoming);
   const float = prepareFloatSlot(store, node, incoming, row);
   // A survivor promoted out of its group is already a node, with hints of its own.
   const survivor = store.truth.getNode(incoming);
-  if (survivor) {
-    inheritSlotFloor(placement, survivor);
-    rebaseFloatSizeRecord(placement, survivor, float?.size);
-  } else float?.applyRecord(placement);
+  const placement = survivor
+    ? promotedSlotPlacement(node, survivor, float?.size, false)
+    : { ...held };
+  if (!survivor) {
+    delete placement.pinned;
+    float?.applyRecord(placement);
+  }
   const request = !survivor && row && turnedSlotRequest(store.truth, parent, node, row);
-  const inheritedSize = isRecord(placement.size) ? placement.size : {};
-  if (request) placement.size = { ...inheritedSize, [request.key]: request.extent };
-  if (survivor) {
-    const previous = splitRequests.get(machineIdentity(node.lifecycle));
-    if (previous && inheritedSize[previous.key] === previous.extent) {
-      const { [previous.key]: _written, ...rest } = inheritedSize;
-      if (Object.keys(rest).length) placement.size = rest;
-      else delete placement.size;
-    }
+  if (request) {
+    const inheritedSize = isRecord(placement.size) ? placement.size : {};
+    placement.size = { ...inheritedSize, [request.key]: request.extent };
   }
   const hints = survivor
     ? undefined

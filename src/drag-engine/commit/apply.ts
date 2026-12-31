@@ -1,12 +1,14 @@
+import { createNode } from '../../constructors.js';
 import {
   type ChildOrderCommit,
   commitControlled,
   isStoreOrderCommit,
   prepareControlled,
 } from '../../dnd/controlledOrder.js';
-import { dropSplit, dropStack } from '../../dnd/structuralDrop.js';
+import { dropSplit, dropStack, splitWrapperHints } from '../../dnd/structuralDrop.js';
 import type { NodeId } from '../../node.js';
 import { coreOf } from '../../store/core.js';
+import { registerVisibleWrapper } from '../../store/lifecycle.js';
 import { STACK_ARRIVAL, type WrapperMoveOptions } from '../../store/options.js';
 import { mutate } from '../../store/transaction.js';
 import { runTrial, withTrialInputChecks } from '../../store/trial.js';
@@ -14,7 +16,7 @@ import type { TruthView } from '../../store/view.js';
 import { assertStackKept } from '../../store/wrap.js';
 import { dockNodeWithMoveOptions } from '../../tear/dock.js';
 import { floatNodeWithDrag } from '../../tear/float.js';
-import { dockNode } from '../../tear.js';
+import { dockedWrapperHints, dockNode } from '../../tear.js';
 import { trace } from '../../trace.js';
 import { dockingFromFor, noteDropStrategy, splitDockingFrom } from '../tree.js';
 import type { DropWorld } from '../types.js';
@@ -66,7 +68,7 @@ export function applyDrop(
       const plan = typeof prepare === 'function' ? prepare() : prepare;
       if (!plan) throw REFUSED;
       const start = core.journal.size;
-      const ordered = plan.kind === 'insert' || plan.kind === 'cell';
+      const ordered = plan.kind === 'cell' || (plan.kind === 'insert' && !plan.wrap);
       const source = ordered
         ? store.truth.getNode(plan.draggingId)?.membership?.parentId
         : undefined;
@@ -286,11 +288,32 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
       return;
     }
     case 'insert': {
-      const { targetId, index, dock } = plan;
+      const { targetId, index, dock, wrap } = plan;
       const options: WrapperMoveOptions = {
         ...(plan.clearCell ? { clearCell: true } : {}),
         ...(plan.select === undefined ? {} : { [STACK_ARRIVAL]: plan.select }),
       };
+      if (wrap) {
+        const sourceParent = store.truth.getParent(draggingId);
+        if (sourceParent) noteDropStrategy(world, sourceParent.id);
+        noteDropStrategy(world, targetId);
+        const { kind = 'group', ...container } = wrap.config;
+        const wrapper = createNode({
+          id: wrap.id,
+          kind,
+          parentId: targetId,
+          hints: splitWrapperHints(dockedWrapperHints(store, draggingId, dock)),
+          container: { ...container, config: container.config ?? {} },
+        });
+        const activate = registerVisibleWrapper(coreOf(store), wrapper);
+        if (index !== undefined) store.reorderInParent(wrapper.id, index);
+        if (dock) dockNodeWithMoveOptions(store, draggingId, wrapper.id, { from: dock }, options);
+        else store.moveNode(draggingId, wrapper.id, undefined, options);
+        if (store.truth.getParent(draggingId)?.lifecycle !== wrapper.lifecycle) throw REFUSED;
+        activate();
+        trace('dnd', `drop: ${draggingId} → ${targetId} in ${wrapper.id}`);
+        return;
+      }
       if (dock) {
         noteDropStrategy(world, targetId);
         dockNodeWithMoveOptions(

@@ -385,6 +385,36 @@ function noteNode(c: StoreCore, id: NodeId): void {
   );
 }
 
+/** Remove a root, deferring the order copy during a wholesale teardown. */
+export function removeRoot(c: StoreCore, id: NodeId): void {
+  const batch = c.rootRemovalBatch;
+  if (batch) {
+    const { pending } = batch;
+    if (!pending.has(id)) {
+      c.journal.note(pending, id, () => pending.delete(id));
+      pending.add(id);
+    }
+    return;
+  }
+  const ids = c.rootIds;
+  const index = ids.indexOf(id);
+  if (index >= 0) writeRoots(c, [...ids.slice(0, index), ...ids.slice(index + 1)]);
+}
+
+/** Materialize pending removals before exposing the order or changing it. */
+export function flushRemovedRoots(c: StoreCore, ids: readonly NodeId[]): readonly NodeId[] {
+  const batch = c.rootRemovalBatch;
+  if (!batch?.pending.size) return ids;
+  const { pending } = batch;
+  const remaining = ids.filter((id) => !pending.has(id));
+  c.journal.note(batch, 'pending', () => {
+    batch.pending = pending;
+  });
+  batch.pending = new Set();
+  writeRoots(c, remaining);
+  return remaining;
+}
+
 export function writeRoots(c: StoreCore, ids: readonly NodeId[]): void {
   const prior = c.rootIds;
   bump(c);

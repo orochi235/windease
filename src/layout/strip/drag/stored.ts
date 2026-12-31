@@ -6,8 +6,6 @@ import { type ControlledLayoutItem, LOCKED_PLACEMENT_CONTROL } from '../../place
 import type { StripConfig } from '../config.js';
 import {
   collapseOf,
-  effectiveMaxAxis,
-  effectiveMinAxis,
   explicitAxis,
   fillsRow,
   requestedAxis,

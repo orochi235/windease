@@ -1,4 +1,4 @@
-import { cssLength, cssParts } from './css-length.js';
+import { components, cssLength, transformArguments } from './css-length.js';
 import type { PlacedRect } from './layout-types.js';
 import type { ScreenPoint } from './space.js';
 import { trace } from './trace.js';
@@ -678,8 +678,8 @@ function composed(outer: LinearTransform, inner: LinearTransform): LinearTransfo
   };
 }
 
-/** How an outermost `<svg>` stretches its viewBox over its own CSS box. */
-function viewBoxScale(svg: SVGSVGElement, { w, h } = contentBoxSize(svg)): AxisScale {
+/** How an SVG viewport stretches its viewBox over its own layout box. */
+export function viewBoxScale(svg: SVGSVGElement, { w, h } = contentBoxSize(svg)): AxisScale {
   const box = svg.viewBox?.baseVal;
   if (!box || !(box.width > 0 && box.height > 0 && w > 0 && h > 0)) return { x: 1, y: 1 };
   const x = w / box.width;
@@ -761,11 +761,19 @@ function withOwnTransform(
   };
 }
 
+function transformLength(value: string | undefined, span: number): number {
+  if (!value) return 0;
+  const length = cssLength(value, span);
+  if (Number.isFinite(length)) return length;
+  trace('layout', 'Cannot resolve a CSS transform length', value);
+  return 0;
+}
+
 function originAlong(value: string | undefined, size: number): number {
   if (value === 'left' || value === 'top') return 0;
   if (value === 'right' || value === 'bottom') return size;
   if (!value || value === 'center') return size / 2;
-  return cssLength(value, size) ?? 0;
+  return transformLength(value, size);
 }
 
 type StyleMap = { get(name: string): { toString(): string } | undefined };
@@ -783,13 +791,20 @@ function resizedStyle(
   h: number,
 ): { transform: string; origin: string } {
   const html = el as HTMLElement;
-  const map = styleMapOf(el);
   const current = { transform: css.transform, origin: css.transformOrigin };
-  if (map) {
-    return {
-      transform: map.get('transform')?.toString() || current.transform,
-      origin: map.get('transform-origin')?.toString() || current.origin,
-    };
+  // Some Typed OM implementations cannot represent stepped math in a transform.
+  const stepped = /\b(?:round|mod|rem)\(/i;
+  if (
+    !stepped.test(html.style?.transform ?? '') &&
+    !stepped.test(html.style?.transformOrigin ?? '')
+  ) {
+    const map = styleMapOf(el);
+    const transform = map?.get('transform')?.toString();
+    if (map && (transform || current.transform === 'none' || !current.transform))
+      return {
+        transform: transform || current.transform,
+        origin: map.get('transform-origin')?.toString() || current.origin,
+      };
   }
   const view = el.ownerDocument.defaultView;
   if (
@@ -826,15 +841,15 @@ function resizedStyle(
 }
 
 function resolveTransform(transform: string, w: number, h: number): string {
-  if (!/(?:%|calc\(|min\(|max\(|clamp\()/i.test(transform)) return transform;
-  return cssParts(transform)
+  if (!/%|translate(?:3d|[xyz])?\([^)]*\(/i.test(transform)) return transform;
+  return components(transform)
     .map((functionText) => {
       const call = /^(translate(?:3d|[xyz])?)\((.*)\)$/i.exec(functionText);
       if (!call) return functionText;
       const name = call[1]!;
-      const args = cssParts(call[2]!, /[,\s]/);
+      const args = transformArguments(call[2]!);
       const sizes = name.toLowerCase() === 'translatey' ? [h] : [w, h, 0];
-      const values = args.map((value, index) => `${cssLength(value, sizes[index] ?? 0) ?? 0}px`);
+      const values = args.map((value, index) => `${transformLength(value, sizes[index] ?? 0)}px`);
       return `${name}(${values.join(', ')})`;
     })
     .join(' ');
@@ -922,11 +937,11 @@ export function placementTransform(
     c: own.c * scaleX,
     d: own.d * scaleY,
   });
-  const [first, second] = cssParts(style.origin ?? '');
+  const [first, second] = components(style.origin ?? '');
   const swapped = first === 'top' || first === 'bottom' || second === 'left' || second === 'right';
   const ox = left + originAlong(swapped ? second : first, rw);
   const oy = top + originAlong(swapped ? first : second, rh);
-  const [tx, ty] = cssParts(translate ?? '');
+  const [tx, ty] = components(translate ?? '');
   return {
     ...matrix,
     x:
@@ -935,14 +950,14 @@ export function placementTransform(
       matrix.c * oy +
       rotation.a * scaleX * x +
       rotation.c * scaleY * y +
-      (cssLength(tx ?? '', rw) ?? 0),
+      transformLength(tx, rw),
     y:
       oy -
       matrix.b * ox -
       matrix.d * oy +
       rotation.b * scaleX * x +
       rotation.d * scaleY * y +
-      (cssLength(ty ?? '', rh) ?? 0),
+      transformLength(ty, rh),
   };
 }
 
@@ -1027,7 +1042,7 @@ function nestedViewportSize(
   let reference: { w: number; h: number } | undefined;
   const length = (declared: string, attribute: SVGAnimatedLength | undefined, axis: 'w' | 'h') => {
     const absolute = cssLength(declared, 0);
-    if (absolute !== undefined) {
+    if (Number.isFinite(absolute)) {
       if (!declared.includes('%')) return absolute;
       if (!reference) {
         const enclosing = svg.ownerSVGElement;
@@ -1043,7 +1058,10 @@ function nestedViewportSize(
             : (svgLayoutExtent(enclosing) ?? undefined);
         }
       }
-      if (reference) return cssLength(declared, reference[axis]) ?? absolute;
+      if (reference) {
+        const resolved = cssLength(declared, reference[axis]);
+        if (Number.isFinite(resolved)) return resolved;
+      }
     }
     return attribute?.baseVal.value ?? 0;
   };

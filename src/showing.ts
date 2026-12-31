@@ -359,13 +359,37 @@ function askHost(
         }
       }
     }
+    const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
+    let state = notedState ? notedState.state : stored;
+    const depart = (id: NodeId) => {
+      state = projectedDepartureState(view, parent, state, id);
+    };
+    if (
+      projection.removeSlot &&
+      departing !== undefined &&
+      container.childOrder.includes(departing) &&
+      read(departing)?.lifecycle.state !== 'destroyed'
+    ) {
+      depart(departing);
+    }
+    if (replacement?.floatRestored) state = replacement.parentState;
+    else if (replacement) depart(replacement.group.id);
+    const beforeDeparture = arrangement;
+    const arrangedAfterDeparture = (config: unknown) =>
+      arrangementOf(view, parent, config, strategy, host, undefined, {
+        state,
+        storedState: view.getContainerState(parent.id),
+      });
+    if (state !== (notedState ? notedState.state : stored))
+      arrangement = arrangedAfterDeparture(options);
     const stack = arrangement?.arranges === 'stack' ? arrangement : undefined;
+    const tabsBefore = beforeDeparture?.arranges === 'stack' ? beforeDeparture : undefined;
     if (departing !== undefined && stack && order.includes(departing)) {
       const child = read(departing);
       if (child?.lifecycle.state === 'visible' && stack.includes(child)) {
         const visible = new Set(stack.items(items).map(({ id }) => id as NodeId));
         // The page showing now, which a pager may leave once this child has gone.
-        const before = stack.members(
+        const before = (tabsBefore ?? stack).members(
           order.flatMap((id) => {
             const each = read(id);
             return each && view.stateOf(each.lifecycle) === 'visible' ? each : [];
@@ -387,26 +411,11 @@ function askHost(
         );
         if (selection) {
           options = mergeConfigRecord(options, stack.patch({ activeId: selection.activeId }));
-          arrangement = arranged(options);
+          arrangement = arrangedAfterDeparture(options);
         }
       }
     }
 
-    const notedState = noted && Object.is(stored, noted.storedState) ? noted : undefined;
-    let state = notedState ? notedState.state : stored;
-    const depart = (id: NodeId) => {
-      state = projectedDepartureState(view, parent, state, id);
-    };
-    if (
-      projection.removeSlot &&
-      departing !== undefined &&
-      container.childOrder.includes(departing) &&
-      read(departing)?.lifecycle.state !== 'destroyed'
-    ) {
-      depart(departing);
-    }
-    if (replacement?.floatRestored) state = replacement.parentState;
-    else if (replacement) depart(replacement.group.id);
     if (!notedState && state === undefined) state = strategy.initialState?.(items, options);
 
     let cached: StrategyAnswers | undefined;

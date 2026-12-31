@@ -6,9 +6,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { replaceDimensions } from '../../css-length.js';
 import { isIdentityView, type View } from '../../view.js';
 import { composedParent } from '../../view-dom.js';
-import { replaceDimensions } from '../css-length.js';
 import { canTransition } from '../css-transitions.js';
 import { watchComputedStyle } from '../stylesheet-watch.js';
 import { useElementBinding } from './binding.js';

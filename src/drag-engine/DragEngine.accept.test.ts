@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { collapse } from '../collapse.js';
 import { ContainerHost } from '../container-host/index.js';
-import type { DropIntent } from '../dnd/dropIntent.js';
+import { type DropIntent, WRAPPED_INSERT_EDGE } from '../dnd/dropIntent.js';
 import { projectDeparture } from '../drop-departure.js';
 import {
   asNodeId,
@@ -19,6 +19,8 @@ import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { applyMove } from '../move.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
+
 import { type AcceptContext, DragEngine, type DropTarget } from './index.js';
 
 /** Refuses anything past 2 items — stands in for a strip at its maxItems cap. */
@@ -57,8 +59,11 @@ const DEPARTURE_GROUP = asNodeId('group');
 const DEPARTURE_TARGET = asNodeId('destination');
 const DEPARTURE_SOURCE = asNodeId('source');
 
-function departureStore(mode: 'autoPrune' | 'autoUnsplit', siblings: string[]) {
-  const store = new Store();
+function departureStore(
+  mode: 'autoPrune' | 'autoUnsplit',
+  siblings: string[],
+  store = new Store(),
+) {
   store.registerNode(
     createNode({
       id: DEPARTURE_ROOT,
@@ -2021,4 +2026,69 @@ it('reports a drop that committed as one when its listeners loop', () => {
   expect(n).toBeGreaterThan(1);
   expect(store.truth.getParent(pane)?.id).toBe(to);
   expect(engine.state()).toBeNull();
+});
+
+it.each([false, true])('admits the survivor from its mounted slot (throttled: %s)', (throttled) => {
+  const clock = new FakeClock();
+  const store = departureStore(
+    'autoUnsplit',
+    ['survivor'],
+    throttled ? new Store({ clock, throttle: { notifyMs: 100 } }) : new Store(),
+  );
+  store.flushNow();
+  const host = new ContainerHost(store, DEPARTURE_ROOT, new Map([['desktop', desktopStrategy()]]), {
+    includeChild: ({ id }) => id === DEPARTURE_GROUP,
+  });
+  host.setViewport({ w: 400, h: 300 });
+  const engine = new DragEngine(store);
+  engine.addDropTarget(
+    DEPARTURE_ROOT,
+    at(SQUARE, {
+      getDropIntent: () => ({ kind: 'insert', index: 0 }),
+      acceptPolicy: ({ items }) => items.length === 2,
+    }),
+  );
+  try {
+    expect(engine.tryBegin(DEPARTURE_SOURCE)).toBe(true);
+    engine.updateHoverByPoint(50, 50);
+    expect(engine.state()?.hover?.accepted).toBe(true);
+    engine.drop();
+    expect(store.truth.getParent(DEPARTURE_SOURCE)?.id).toBe(DEPARTURE_ROOT);
+  } finally {
+    host.destroy();
+  }
+});
+
+it.each([
+  { optIn: false, edge: true, reorder: false, wraps: false },
+  { optIn: true, edge: false, reorder: false, wraps: false },
+  { optIn: true, edge: true, reorder: true, wraps: false },
+  { optIn: true, edge: true, reorder: false, wraps: true },
+])('previews the same insertion wrapper that commits (%j)', ({ optIn, edge, reorder, wraps }) => {
+  const store = fullStore();
+  const target = asNodeId('z2');
+  const source = asNodeId('p');
+  store.updateContainerConfig(target, {
+    drop: { wrapInsert: optIn, wrap: { strategyId: 'stack', autoPrune: true } },
+  });
+  if (reorder) store.moveNode(source, target);
+  const engine = new DragEngine(store);
+  engine.addDropTarget(
+    target,
+    at(SQUARE, {
+      getDropIntent: () => ({
+        kind: 'insert',
+        index: 0,
+        ...(edge ? { [WRAPPED_INSERT_EDGE]: true } : {}),
+      }),
+    }),
+  );
+  expect(engine.tryBegin(source)).toBe(true);
+  engine.updateHoverByPoint(50, 50);
+  const projected = engine.previewOutcome?.reader.getParent(source);
+  expect(projected).toBeDefined();
+  expect(projected?.id === target).toBe(!wraps);
+  if (wraps) expect(projected?.container).toMatchObject({ strategyId: 'stack', autoPrune: true });
+  engine.drop();
+  expect(store.truth.getParent(source)?.id).toBe(projected?.id);
 });
