@@ -181,8 +181,42 @@ function clipsAway(point: ScreenPoint, parent: Element, style: CSSStyleDeclarati
   return outside(elementFrame(parent).within(point), edge, clipX, clipY);
 }
 
-/** A screen hit within the part of `el`'s border box its ancestors leave visible. What is drawn
- *  over it does not count. */
+/** Which boxes can clip this element, from its own shape up through its ancestors. */
+export function* visibleClips(el: Element, ownStyle: CSSStyleDeclaration) {
+  const doc = el.ownerDocument;
+  const view = doc.defaultView;
+  if (!view) return;
+  yield {
+    element: el,
+    style: ownStyle,
+    hidden:
+      ownStyle.display === 'none' ||
+      ownStyle.visibility === 'hidden' ||
+      ownStyle.visibility === 'collapse',
+    shape:
+      ownStyle.display !== 'contents' && Boolean(ownStyle.clipPath && ownStyle.clipPath !== 'none'),
+    overflow: false,
+  };
+  for (const { element, style, holds, aboveTopLayer } of holdingAncestors(el, ownStyle)) {
+    const hidden = style.display === 'none' || style.contentVisibility === 'hidden';
+    const shape = !aboveTopLayer && style.display !== 'contents';
+    const overflow =
+      shape &&
+      holds &&
+      element !== doc.documentElement &&
+      (element !== doc.body || bodyClips(element, style, view)) &&
+      !isOrdinaryInline(element, style);
+    yield {
+      element,
+      style,
+      hidden,
+      shape: shape && Boolean(style.clipPath && style.clipPath !== 'none'),
+      overflow,
+    };
+  }
+}
+
+/** A screen hit within the part of `el` that CSS leaves visible. */
 export function pointInVisibleBox(point: ScreenPoint, el: Element): boolean {
   if (!pointInElementBox(point, el)) return false;
   const doc = el.ownerDocument;
@@ -190,14 +224,12 @@ export function pointInVisibleBox(point: ScreenPoint, el: Element): boolean {
   if (!view) return true;
   const viewport = documentViewport(doc);
   if (viewport && outside(point, viewport)) return false;
-  for (const { element, style, holds } of holdingAncestors(el)) {
-    if (style.display === 'none' || style.contentVisibility === 'hidden') return false;
-    if (style.display === 'contents') continue;
-    if (clipsByShape(point, element, style)) return false;
-    if (!holds || element === doc.documentElement) continue;
-    if (element === doc.body && !bodyClips(element, style, view)) continue;
-    if (isOrdinaryInline(element, style)) continue;
-    if (clipsAway(point, element, style)) return false;
+  for (const { element, style, hidden, shape, overflow } of visibleClips(
+    el,
+    view.getComputedStyle(el),
+  )) {
+    if (hidden || (shape && clipsByShape(point, element, style))) return false;
+    if (overflow && clipsAway(point, element, style)) return false;
   }
   return true;
 }

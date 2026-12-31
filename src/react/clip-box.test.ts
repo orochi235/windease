@@ -116,3 +116,37 @@ it('clips to body paint containment even when the root allows overflow', () => {
     document.body.removeAttribute('style');
   }
 });
+
+it.each([0, 30])('applies a pane’s own shape when turned %d degrees', (deg) => {
+  const hit = clipped('', { deg });
+  hit.pane.style.clipPath = 'inset(0 50% 0 0)';
+  expect(hit(125, 25)).toBe(true);
+  expect(hit(175, 25)).toBe(false);
+});
+
+it.each(['hidden', 'collapse'])('excludes a pane with visibility %s', (visibility) => {
+  const hit = clipped('');
+  hit.pane.style.visibility = visibility;
+  expect(hit(25, 25)).toBe(false);
+});
+
+it('lets a modal escape ancestor clipping while preserving its own clip', () => {
+  const hit = clipped('overflow: hidden; clip-path: inset(0)');
+  const dialog = hit.frame.appendChild(document.createElement('dialog'));
+  dialog.open = true;
+
+  dialog.appendChild(hit.pane);
+  vi.spyOn(dialog, 'matches').mockImplementation((selector) => selector === 'dialog:modal');
+  hit.pane.style.clipPath = 'inset(0 25% 0 0)';
+  expect(hit(200, 25)).toBe(true);
+  expect(hit(250, 25)).toBe(false);
+  hit.frame.style.contentVisibility = 'hidden';
+  expect(hit(200, 25)).toBe(false);
+});
+
+it('uses the pane’s inherited visibility and permits an explicit override', () => {
+  const hit = clipped('visibility: hidden');
+  expect(hit(25, 25)).toBe(false);
+  hit.pane.style.visibility = 'visible';
+  expect(hit(25, 25)).toBe(true);
+});
