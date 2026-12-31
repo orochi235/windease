@@ -142,6 +142,23 @@ describe('captureStoreState', () => {
     expect(before.published.nodes).toContainEqual(record);
   });
 
+  it('copies collection entries and own properties through the same snapshot memo', () => {
+    const store = build();
+    const descriptor = { title: 'before' };
+    const map = Object.assign(new Map([[descriptor, descriptor]]), { selected: descriptor });
+    const set = Object.assign(new Set([descriptor]), { map });
+    store.setMeta(A, { map, set });
+    const pane = captureStoreState(store).nodes.find(({ id }) => id === A);
+    const captured = pane!.meta as { map: typeof map; set: typeof set };
+    const [key, value] = [...captured.map][0]!;
+    descriptor.title = 'after';
+    expect(key.title).toBe('before');
+    expect(captured.map.get(value)).toBe(value);
+    expect(captured.map.selected).toBe(value);
+    expect(captured.set.has(value)).toBe(true);
+    expect(captured.set.map).toBe(captured.map);
+  });
+
   it('preserves null-prototype option bags in a snapshot', () => {
     const store = build();
     store.updateContainerConfig(Z, { inner: Object.assign(Object.create(null), { cols: 2 }) });
