@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.container` (6 files, 1347 lines) at th
 `7c8dbd0498`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: D181 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.26. `skulkr ledger report react.container` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.43, or 40 occasions have run.
+Stopped: D193 has been found 5 times, so it goes to a spot fix first. The next defect should cost about $0.42. `skulkr ledger report react.container` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -80,6 +80,11 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  63 | codex  |        5 |   2 |      182 | 106 |  37 |      331.4 |  149.4 |    32.4% | $0.77 |    $0.19 |     3.7 |
 |  64 | codex  |        4 |   3 |      185 | 109 |  37 |      343.0 |  158.0 |    32.9% | $0.59 |    $0.19 |     2.7 |
 |  65 | codex  |        6 |   3 |      188 | 110 |  39 |      340.7 |  152.7 |    32.6% | $0.65 |    $0.19 |     3.2 |
+|  66 | codex  |        6 |   6 |      194 | 116 |  39 |      363.9 |  169.9 |    33.8% | $0.71 |    $0.19 |     3.6 |
+|  67 | codex  |        5 |   4 |      198 | 119 |  40 |      372.4 |  174.4 |    34.1% | $0.64 |    $0.19 |     3.4 |
+|  68 | codex  |        5 |   2 |      200 | 119 |  41 |      370.2 |  170.2 |    33.7% | $0.63 |    $0.19 |     3.6 |
+|  69 | codex  |        3 |   1 |      201 | 119 |  42 |      367.1 |  166.1 |    33.4% | $0.64 |    $0.19 |     4.2 |
+|  70 | codex  |        5 |   1 |      202 | 118 |  43 |      361.6 |  159.6 |    32.6% | $0.74 |    $0.20 |     4.2 |
 
 ## Estimates
 
@@ -88,8 +93,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         6 |       15 |       25.4 |   10.4 |    37.5% |       – |
-| all sources | Chao2     |        65 |      188 |       65.0 |  152.7 |    32.6% |       – |
+| codex       | Chao2     |         5 |       14 |       20.4 |    6.4 |    26.7% |       – |
+| all sources | Chao2     |        70 |      202 |       70.0 |  159.6 |    32.6% |       – |
 
 ## Defects
 
@@ -289,3 +294,17 @@ Each source's column counts the occasions that found the defect.
 | D190 | Controlled resize reports can name a pane whose size never changed                                                                                              | src/react/AffordanceHandle.tsx:315 (AffordanceHandle.reportResize)                                        |    65 |     1 | medium   |
 | D191 | A workspace can register the wrong store's root under a shared ID                                                                                               | src/react/ParentContext.tsx:134 (DetachedScope)                                                           |    65 |     1 | medium   |
 | D192 | Escape cancels a pointer resize and also dismisses the modal that contains it                                                                                   | src/react/AffordanceHandle.tsx:764 (AffordanceHandle.onPointerDown)                                       |    65 |     1 | medium   |
+| D193 | A completed resize loses its delayed report when another gesture starts                                                                                         | src/react/AffordanceHandle.tsx:434 (AffordanceHandle.dispatch)                                            |    66 |     5 | medium   |
+| D194 | Populating an open shadow root after mount can leave the registry's pane order stale                                                                            | src/react/ParentContext.tsx:337 (useChildRegistry.bind)                                                   |    66 |     1 | low      |
+| D195 | Resizing an outer store suppresses animations in an independent portaled store                                                                                  | src/react/ParentContext.tsx:135 (DetachedScope)                                                           |    66 |     2 | low      |
+| D196 | A grid seam reports a completed resize after returning to its original track sizes                                                                              | src/react/AffordanceHandle.tsx:454 (AffordanceHandle.dispatch)                                            |    66 |     1 | low      |
+| D197 | An unrelated height change is reported as acceptance of a delayed width resize                                                                                  | src/react/AffordanceHandle.tsx:363 (AffordanceHandle.reportResize)                                        |    66 |     2 | medium   |
+| D198 | Canceling a resize loses the completion report when a controlled pane refuses restoration                                                                       | src/react/AffordanceHandle.tsx:680 (AffordanceHandle.finish)                                              |    66 |     1 | medium   |
+| D199 | A shadow root attached after the registry binds is never observed, so the child order can stay stale                                                            | src/react/ParentContext.tsx:336 (useChildRegistry.updateRoots)                                            |    67 |     3 | low      |
+| D200 | Confirming a keyboard hide with Enter omits controlled sizes that are restored asynchronously from the resize report                                            | src/react/AffordanceHandle.tsx:1012 (AffordanceHandle.onKeyDown)                                          |    67 |     2 | medium   |
+| D201 | A handle detached by its own first resize can leave the final write animated                                                                                    | src/react/AffordanceHandle.tsx:797 (AffordanceHandle.movePointer)                                         |    67 |     1 | low      |
+| D202 | Removing the first pane of a resize can erase the surviving pane's resize report                                                                                | src/react/AffordanceHandle.tsx:149 (emitResize)                                                           |    67 |     2 | medium   |
+| D203 | A controlled resize loses its completion report when the handle unmounts                                                                                        | src/react/AffordanceHandle.tsx:927 (AffordanceHandle)                                                     |    68 |     1 | medium   |
+| D204 | Abandoned renders can retain pane IDs for the life of a child registry                                                                                          | src/react/ParentContext.tsx:273 (useChildRegistry.observe)                                                |    68 |     1 | low      |
+| D205 | Leaving (blurring) a desktop corner handle drops its delayed keyboard resize report                                                                             | src/react/AffordanceHandle.tsx:1090 (AffordanceHandle.onBlur)                                             |    69 |     1 | medium   |
+| D206 | A resize can install a placement listener after its handle has unmounted, so the listener is left attached with no handle to clean it up                        | src/react/AffordanceHandle.tsx:459 (AffordanceHandle.dispatch)                                            |    70 |     1 | medium   |

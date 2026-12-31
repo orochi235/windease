@@ -4,8 +4,8 @@ Repeated blind reviews of the area `react.stories.board-cards` (9 files, 1091 li
 `77edb81fc6`, with no fixes between them, from `codex`.
 Each occasion is one review, or one ingested report; its findings are matched against the ledger of distinct
 defects so far. Reviews stop once fewer than 1 defect per thousand lines is estimated unseen, the chance that the next occasion
-finds something new falls under 20%, the next defect would cost over $0.42, or 40 occasions have run.
-Stopped: the next pass is expected to find fewer than 1 new defect (0.86). The next defect should cost about $0.27. `skulkr ledger report react.stories.board-cards` rewrites this file from the ledger.
+finds something new falls under 20%, the next defect would cost over $0.43, or 40 occasions have run.
+Stopped: the next defect would cost about $0.45, over the limit of $0.43 (4× the $0.11 going rate). The next defect should cost about $0.45. `skulkr ledger report react.stories.board-cards` rewrites this file from the ledger.
 
 ## Yield by occasion
 
@@ -54,6 +54,15 @@ occasion up to the row has cost, divided by the distinct defects found so far.
 |  37 | codex  |        2 |   1 |       49 |  30 |   8 |      103.7 |   54.7 |    33.2% | $0.26 |    $0.20 |     1.1 |
 |  38 | codex  |        1 |   0 |       49 |  29 |   9 |       94.5 |   45.5 |    31.7% | $0.29 |    $0.21 |     1.7 |
 |  39 | codex  |        0 |   0 |       49 |  29 |   9 |       94.5 |   45.5 |    31.7% | $0.16 |    $0.21 |     1.1 |
+|  40 | codex  |        1 |   1 |       50 |  30 |   9 |       98.8 |   48.8 |    32.5% | $0.33 |    $0.22 |     1.7 |
+|  41 | codex  |        2 |   2 |       52 |  32 |   9 |      107.5 |   55.5 |    33.9% | $0.31 |    $0.21 |     1.8 |
+|  42 | codex  |        1 |   0 |       52 |  31 |  10 |       98.9 |   46.9 |    32.5% | $0.31 |    $0.22 |     1.5 |
+|  43 | codex  |        2 |   1 |       53 |  32 |   9 |      108.6 |   55.6 |    32.9% | $0.34 |    $0.22 |     1.9 |
+|  44 | codex  |        3 |   2 |       55 |  34 |   9 |      117.8 |   62.8 |    33.9% | $0.33 |    $0.22 |     2.0 |
+|  45 | codex  |        2 |   2 |       57 |  36 |   9 |      127.4 |   70.4 |    35.2% | $0.28 |    $0.22 |     1.4 |
+|  46 | codex  |        1 |   0 |       57 |  35 |  10 |      116.9 |   59.9 |    33.9% | $0.26 |    $0.22 |     1.4 |
+|  47 | codex  |        1 |   0 |       57 |  34 |  11 |      108.4 |   51.4 |    32.6% | $0.25 |    $0.23 |     1.7 |
+|  48 | codex  |        2 |   0 |       57 |  32 |  13 |       95.6 |   38.6 |    30.0% | $0.29 |    $0.23 |     2.0 |
 
 ## Estimates
 
@@ -62,8 +71,8 @@ the same things every time. Chapman between two sources is better while they fin
 
 | over        | estimator | occasions | distinct | est. total | unseen | next-new | overlap |
 |-------------|-----------|----------:|---------:|-----------:|-------:|---------:|--------:|
-| codex       | Chao2     |         3 |        1 |        1.0 |    0.0 |     0.0% |       – |
-| all sources | Chao2     |        42 |       52 |       39.0 |   43.9 |    30.8% |       – |
+| codex       | Chao2     |         9 |        8 |        9.0 |    1.0 |    15.0% |       – |
+| all sources | Chao2     |        51 |       60 |       48.0 |   38.1 |    29.2% |       – |
 
 ## Defects
 
@@ -130,3 +139,11 @@ Each source's column counts the occasions that found the defect.
 | D57 | The Combo Number Two expansion symbol draws its blue half over the red half                                              | src/react/stories/board-cards/expansions.ts:77 (EXPANSIONS)                                     |    31 |     1 | low      |
 | D58 | The turn-rule filter excludes enchantments even though their card faces rotate                                           | src/react/stories/board-cards/card.ts:38 (rulesFor)                                             |    32 |     1 | low      |
 | D59 | The Joint Filing pile-splitting spell gives the opponent a choice of piles but never states what happens as a result     | src/react/stories/board-cards/themes/people.ts:127 (DIVORCE)                                    |    37 |     2 | low      |
+| D60 | The farm damage rule includes targets that have no toughness                                                             | src/react/stories/board-cards/words.ts:216 (FARM_LINES)                                         |    40 |     1 | low      |
+| D61 | The Joint Filing end-of-turn rule asks players to return half of a single card                                           | src/react/stories/board-cards/themes/people.ts:130 (DIVORCE)                                    |    41 |     4 | low      |
+| D62 | The Dad Jokes hunger condition leaves the card in its default state                                                      | src/react/stories/board-cards/themes/people.ts:90 (DAD_JOKES)                                   |    41 |     1 | low      |
+| D63 | Themed flavor text can replace the entire effect of a one-shot spell, leaving the card with no effect                    | src/react/stories/board-cards/pool.ts:145 (cardPool)                                            |    43 |     2 | low      |
+| D64 | Flame Broiled prints a controller-only turn rule that the board lets either side ignore                                  | src/react/stories/board-cards/themes/things.ts:136 (COOKOUT)                                    |    44 |     2 | low      |
+| D65 | Second Harvest prints a no-look restriction on a card that remains open to repeat inspection                             | src/react/stories/board-cards/themes/people.ts:40 (DATING)                                      |    44 |     1 | low      |
+| D66 | Printed one-shot spell instructions never resolve                                                                        | src/react/stories/board-cards/words.ts:227 (SPELL_LINES)                                        |    45 |     2 | medium   |
+| D67 | Joint Filing can print a one-shot spell as an ongoing effect                                                             | src/react/stories/board-cards/pool.ts:144 (cardPool)                                            |    45 |     2 | low      |
