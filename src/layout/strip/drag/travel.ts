@@ -55,7 +55,11 @@ export function shareOut(
       const group = indices.map((i) => items[i]!);
       const planned = group.map((item) => out.get(item.id) ?? 0);
       const requests = planned.map((explicit) => ({ explicit }));
-      stepped(group, planned, axis, step, requests).forEach((size, i) => {
+      const constrain = (i: number, size: number) => {
+        const start = sizes[indices[i]!] ?? 0;
+        return amount > 0 ? Math.min(start, size) : Math.max(start, size);
+      };
+      stepped(group, planned, axis, step, requests, constrain).forEach((size, i) => {
         out.set(group[i]!.id, size);
       });
     }

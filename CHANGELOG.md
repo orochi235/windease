@@ -8,6 +8,8 @@ section below.
 
 ## Unreleased
 
+- Keep stepped strip resize recipients from moving opposite to the requested trade.
+
 - Restore the active drag overlay if an app dismisses its popover.
 
 - Keep shadow-root drag handles interactive when an unrelated corner overlay disappears.

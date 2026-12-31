@@ -275,3 +275,11 @@ it.each([200, 180])('preserves a held request of %ipx when it renders at its flo
   expect(result.wrote).toEqual(['a', 'b']);
   expect(widths(result.items, 300, options)).toEqual({ a: 120, b: 80, c: 100, main: 0 });
 });
+
+it('keeps stepped recipients from gaining width while giving space back', () => {
+  const options = { step: 10 };
+  const row = [sized('a', 100, 0), sized('b', 754, 0), sized('c', 10, 0)];
+  const result = drag(row, 'a', 10, 864, options);
+  expect(result.items[2]?.placement?.size).toEqual({ w: 10 });
+  expect(widths(result.items, 864, options)).toEqual({ a: 110, b: 744, c: 10 });
+});
