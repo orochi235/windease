@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { childElementsForContainer } from '../dnd/insertionIndex.js';
 import {
   asNodeId,
   createNode,
@@ -401,11 +402,33 @@ describe('Container declarative children', () => {
       </Provider>,
     );
     expect(store.truth.getNode(z)?.container?.childOrder).toEqual([b, a]);
-    expect(
-      container.querySelectorAll('[data-node-container-root][data-node-container="z"]'),
-    ).toHaveLength(1);
+    const roots = container.querySelectorAll('[data-node-container-root][data-node-container="z"]');
+    expect(roots).toHaveLength(1);
+    expect(childElementsForContainer(roots[0]!).map(({ id }) => id)).toEqual([a, b]);
     expect(container.querySelector<HTMLElement>('[data-node="a"]')?.style.order).toBe('1');
     expect(container.querySelector<HTMLElement>('[data-node="b"]')?.style.order).toBe('0');
+  });
+
+  it('keeps the enclosing preset’s placements through a same-node wrapper', () => {
+    const store = new Store();
+    const z = asNodeId('z');
+    const a = asNodeId('a');
+    const { getByTestId } = render(
+      withProviders(
+        store,
+        { strip: stripStrategy },
+        <Zone id={z} strategyId="strip" config={{ fill: true }} viewport={{ w: 200, h: 100 }}>
+          <Container parentId={z}>
+            <Panel id={a} data-testid="placed-pane" />
+          </Container>
+        </Zone>,
+      ),
+    );
+    expect(getByTestId('placed-pane').style).toMatchObject({
+      position: 'absolute',
+      width: '200px',
+      height: '100px',
+    });
   });
 
   it('renders provided children directly', () => {

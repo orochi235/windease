@@ -1087,6 +1087,28 @@ it('keeps memoized siblings in their slots while reordering observed children', 
   expect(registry.snapshot().map(({ id }) => id)).toEqual([a, d, e, c, b]);
 });
 
+it('does not carry render-only order observations across an unbind', () => {
+  const { result } = renderHook(() => useChildRegistry(() => {}));
+  const registry = result.current;
+  const host = document.createElement('div');
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  const off = registry.bind(host);
+  for (const id of [a, b]) {
+    const element = host.appendChild(document.createElement('div'));
+    registry.report({ id, element, order: undefined });
+  }
+  expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b]);
+  registry.observe(b);
+  registry.observe(a);
+  registry.observe(asNodeId('abandoned'));
+  off();
+  expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b]);
+  const rebind = registry.bind(host);
+  expect(registry.snapshot().map(({ id }) => id)).toEqual([a, b]);
+  rebind();
+});
+
 it.each([false, true])(
   'discovers a late shadow root on interaction (filled later: %s)',
   async (later) => {
