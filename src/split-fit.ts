@@ -106,7 +106,7 @@ export function replacementSizingHints(
       }) !== null;
     const drawn = reshaped
       ? undefined
-      : (strip.undeformed ? slot?.size(strip) : (strict?.size ?? slot?.size(strip)))?.[key];
+      : (strip.undeformedStrategy ? slot?.size(strip) : (strict?.size ?? slot?.size(strip)))?.[key];
     const asked = () => {
       const fixed = explicitAxis(
         { id: node.id, placement: node.membership?.placement ?? {} },

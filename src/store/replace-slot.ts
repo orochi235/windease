@@ -145,9 +145,9 @@ export function captureSlot(
           const viewport = row?.viewport();
           if (!row || !viewport) return undefined;
           const input = row.inputAt(viewport, row.state());
-          const { undeformed } = strip;
-          if (!undeformed) return row.strategy.layout(input).placements.get(outgoing);
-          return undeformed.strategy
+          const { undeformedStrategy, undeformedState } = strip;
+          if (!undeformedStrategy) return row.strategy.layout(input).placements.get(outgoing);
+          return undeformedStrategy
             .layout(
               layoutInput(
                 { items: strip.items(input.items), hidden: input.hidden ?? [] },
@@ -155,7 +155,7 @@ export function captureSlot(
                 {
                   container: strip.area(input.container).size,
                   options: strip.options,
-                  state: undeformed.state ?? (strip.paged ? undefined : input.state),
+                  state: undeformedState ?? (strip.paged ? undefined : input.state),
                 },
               ),
             )
