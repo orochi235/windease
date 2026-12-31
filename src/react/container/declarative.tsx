@@ -1,7 +1,7 @@
-import { type CSSProperties, useContext, useLayoutEffect, useRef } from 'react';
+import { type CSSProperties, type RefObject, useContext, useLayoutEffect, useRef } from 'react';
 import { readDropConfig } from '../../container-config.js';
 import { raiseModeFor } from '../../focus/arrangement.js';
-import type { VisibleRect } from '../../index.js';
+import type { NodeId, VisibleRect } from '../../index.js';
 import { declaresNoStrategy } from '../../store/options.js';
 import { useDropIntentTarget } from '../dnd/useDropIntentTarget.js';
 import { useDropPreview } from '../dnd/useDropPreview.js';
@@ -108,7 +108,6 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
     stackOnDrop: drop.stack === true,
     splitOnDrop: drop.split === true,
   });
-  const preview = useDropPreview(parentId, 'layout');
   const flowDepth = flowPaintDepth(
     children,
     raiseModeFor(store.published, parent, strategies ?? undefined) !== undefined,
@@ -130,7 +129,18 @@ function DeclarativeStoreContainer(props: DeclarativeContainerProps) {
           </GeometryOwnership.Provider>
         </ChildRegistryScope>
       </LayoutScope>
-      {preview.drawSplit && <FlowSplitPreview container={ref} split={preview.drawSplit} />}
+      {drop.split === true && <DeclarativeSplitPreview parentId={parentId} container={ref} />}
     </div>
   );
+}
+
+function DeclarativeSplitPreview({
+  parentId,
+  container,
+}: {
+  parentId: NodeId;
+  container: RefObject<HTMLDivElement | null>;
+}) {
+  const { drawSplit } = useDropPreview(parentId, 'layout');
+  return drawSplit ? <FlowSplitPreview container={container} split={drawSplit} /> : null;
 }
