@@ -11,7 +11,7 @@ import {
 } from './focus/useGeometrySource.js';
 import { Provider } from './Provider.js';
 import { StrategyRegistryProvider } from './strategies.js';
-import { useDropContainerLayout, useElementBinding } from './useContainerLayout.js';
+import { useDropContainerLayout, useElementBinding, useOverflowOrigin } from './useContainerLayout.js';
 
 const Z = asNodeId('z');
 
@@ -54,12 +54,14 @@ it.each(['wrapper', 'ancestor'] as const)(
     const preview = { screen: { insertId: 'a', cursor: onScreen({ x: 140, y: 12 }) } };
     const set = vi.spyOn(ContainerHost.prototype, 'setPreview');
     let left = 0;
-    function Surface() {
+    function Surface({ margin }: { margin: number }) {
       const ref = useRef<HTMLDivElement>(null);
+      const scroller = useRef<HTMLDivElement>(null);
       useDropContainerLayout(Z, ref, { w: 200, h: 100 }, preview);
+      useOverflowOrigin(scroller, { marginLeft: margin }, undefined, ref);
       return (
         <div data-testid="ancestor">
-          <div data-testid="wrapper">
+          <div ref={scroller} data-testid="wrapper">
             <div
               ref={(element) => {
                 ref.current = element;
@@ -70,13 +72,14 @@ it.each(['wrapper', 'ancestor'] as const)(
         </div>
       );
     }
-    const view = render(
+    const tree = (margin: number) => (
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
-          <Surface />
+          <Surface margin={margin} />
         </StrategyRegistryProvider>
       </Provider>,
     );
+    const view = render(tree(0));
     try {
       expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 140, y: 12 } }));
       left = -0.25;
@@ -85,6 +88,15 @@ it.each(['wrapper', 'ancestor'] as const)(
       left = -40;
       act(() => view.getByTestId(which).dispatchEvent(new Event('scroll')));
       expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 180, y: 12 } }));
+      view.rerender(tree(30));
+      const wrapper = view.getByTestId('wrapper');
+      expect(wrapper.scrollLeft).toBe(30);
+      left = -65;
+      act(() => wrapper.dispatchEvent(new Event('scroll')));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 180, y: 12 } }));
+      wrapper.scrollLeft = 50;
+      act(() => wrapper.dispatchEvent(new Event('scroll')));
+      expect(set).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { x: 205, y: 12 } }));
     } finally {
       set.mockRestore();
     }
