@@ -1,6 +1,6 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
-import { dropRect, elementFrame } from '../../element-frame.js';
+import { dropRect, type ElementFrame, elementFrame } from '../../element-frame.js';
 import type { NodeId, Rect } from '../../index.js';
 import { paintDepthsFor, paintRankOf } from '../../paint-rank.js';
 import { onScreen } from '../../space.js';
@@ -15,6 +15,22 @@ export function flowPaintDepth(children: ReturnType<typeof useChildren>, raises:
       .map((child) => [child.id, paintRankOf(child)]),
   );
   return paintDepthsFor([...ranks.keys()], (id) => ranks.get(id) ?? 0);
+}
+
+function contentsInLayout(frame: ElementFrame, bounds: DOMRect, z: number): Rect {
+  const tl = frame.toLayout(onScreen({ x: bounds.left, y: bounds.top }));
+  const tr = frame.toLayout(onScreen({ x: bounds.right, y: bounds.top }));
+  const bl = frame.toLayout(onScreen({ x: bounds.left, y: bounds.bottom }));
+  const br = frame.toLayout(onScreen({ x: bounds.right, y: bounds.bottom }));
+  const x = Math.min(tl.x, tr.x, bl.x, br.x);
+  const y = Math.min(tl.y, tr.y, bl.y, br.y);
+  return {
+    x,
+    y,
+    w: Math.max(tl.x, tr.x, bl.x, br.x) - x,
+    h: Math.max(tl.y, tr.y, bl.y, br.y) - y,
+    z,
+  };
 }
 
 export function FlowSplitPreview({
@@ -45,20 +61,9 @@ export function FlowSplitPreview({
         setRect(null);
         return;
       }
-      let next = { ...frame.rectOf(child.element), z };
-      if (drawn) {
-        const corners = [
-          frame.toLayout(onScreen({ x: drawn.left, y: drawn.top })),
-          frame.toLayout(onScreen({ x: drawn.right, y: drawn.top })),
-          frame.toLayout(onScreen({ x: drawn.left, y: drawn.bottom })),
-          frame.toLayout(onScreen({ x: drawn.right, y: drawn.bottom })),
-        ];
-        const xs = corners.map(({ x }) => x);
-        const ys = corners.map(({ y }) => y);
-        const x = Math.min(...xs);
-        const y = Math.min(...ys);
-        next = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, z };
-      }
+      const next = drawn
+        ? contentsInLayout(frame, drawn, z)
+        : { ...frame.rectOf(child.element), z };
       setRect((old) =>
         old &&
         old.x === next.x &&
