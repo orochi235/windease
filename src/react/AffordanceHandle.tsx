@@ -28,7 +28,6 @@ import {
   type Affordance,
   accessibleName,
   captureSeam,
-  captureSeamInParent,
   commitBury,
   destroyBlockedBy,
   type LayoutEvent,
@@ -40,7 +39,12 @@ import {
 } from '../index.js';
 import { desktopResizeAnchor, desktopResizeEdge } from '../layout/desktop/resize-edge.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
-import { coordinatedSeamWriter, isBuryEndpoint, restorableSeam } from '../layout/seam-bury.js';
+import {
+  captureSeamInParent,
+  coordinatedSeamWriter,
+  isBuryEndpoint,
+  restorableSeam,
+} from '../layout/seam-bury.js';
 import { STRIP_REACH_PROBE } from '../layout/strip/reach.js';
 import type { LifecycleCap } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
