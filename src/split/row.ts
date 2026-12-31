@@ -51,20 +51,21 @@ export function layOutRow(
     pointer,
     registry: inputs.registry ?? inherited.registry,
   };
+  const children =
+    slotPanes && store.truth.getChildren(parent.id).filter((child) => slotPanes.includes(child.id));
   const row = layoutRow(store.truth, parent.id, context, {
+    ...(children && { children }),
     readNatural: atViewport
       ? (read, id) => strict.naturalSizes?.get(id) ?? read()
       : strictNatural(strict),
   });
   const parentOptions = strategyOptions(parent.container?.config);
   const options = slotPanes ? { ...parentOptions, padding: 0, zoom: undefined } : parentOptions;
-  const { items, hidden } = slotPanes
-    ? { items: row.items.filter(({ id }) => slotPanes.includes(id as NodeId)), hidden: [] }
-    : row;
+  const { items } = row;
   const state = containerStateFor(store.truth, parent.id, strategy, { items, options });
   return {
     items: items.map((item) => withStrictFloor(item, limits)),
-    layout: strategy.layout(layoutInput({ items, hidden }, context, { container: size, state, options })),
+    layout: strategy.layout(layoutInput(row, context, { container: size, state, options })),
   };
 }
 
@@ -112,6 +113,27 @@ const EPSILON = 1e-6;
 
 /** Whether `rect` gives a pane its floor on `key`. */
 const meets = (floor: number, rect: Size, key: keyof Size) => floor <= rect[key] + EPSILON;
+
+/** Check only the new split's panes against the floors in the settled row. */
+export function flattenFloorShortfall(
+  own: ReadonlySet<string>,
+  after: LaidRow,
+  axis: 'x' | 'y',
+): SplitShortfall | null {
+  const floor = stripFloor(axis);
+  const axes = axis === 'x' ? (['x', 'y'] as const) : (['y', 'x'] as const);
+  for (const pane of after.items) {
+    if (!own.has(pane.id)) continue;
+    const rect = after.layout.placements.get(pane.id);
+    if (!rect) continue;
+    for (const axis of axes) {
+      const key = axis === 'x' ? 'w' : 'h';
+      const needed = floor(pane, key);
+      if (!meets(needed, rect, key)) return { axis, needed, available: rect[key] };
+    }
+  }
+  return null;
+}
 
 /**
  * Judge a flattened split by the row it leaves, in `area`, the part of the container the row is

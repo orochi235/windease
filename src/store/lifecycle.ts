@@ -54,8 +54,8 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
-  REQUIRE_EMPTY_REHOME,
   REPLACED_SLOT_TABS,
+  REQUIRE_EMPTY_REHOME,
 } from './options.js';
 import { captureDeparture, departFrom, departOwed } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
@@ -213,9 +213,10 @@ function readDeparture(
   if (!parent?.container) return undefined;
   return {
     parent,
-    tabs: replacedSlotTabs && isSameRecord(c, parent.id, replacedSlotTabs.parent.lifecycle)
-      ? replacedSlotTabs
-      : captureRemovalTabs(c, parent, node),
+    tabs:
+      replacedSlotTabs && isSameRecord(c, parent.id, replacedSlotTabs.parent.lifecycle)
+        ? replacedSlotTabs
+        : captureRemovalTabs(c, parent, node),
     layouts: captureDeparture(c, parent.id),
   };
 }
@@ -597,7 +598,8 @@ function detachAndRemove(
   const node = c.nodes.get(id);
   if (!node || !isSameRecord(c, id, expected.lifecycle)) return undefined;
   const { membership } = node;
-  const departure = node.lifecycle.state === 'destroyed' ? undefined : readDeparture(c, node, replacedSlotTabs);
+  const departure =
+    node.lifecycle.state === 'destroyed' ? undefined : readDeparture(c, node, replacedSlotTabs);
   const parent = departure?.parent ?? (membership && c.nodes.get(membership.parentId));
   // The original chain must be intact when its remembered pane is cleared.
   forgetFocus(c, membership?.parentId, id);

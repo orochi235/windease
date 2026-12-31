@@ -21,8 +21,8 @@ import {
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   PLACE_ARRIVAL,
-  STACK_ARRIVAL,
   RELEASE_INHERITED_PIN,
+  STACK_ARRIVAL,
   type WrapperMoveOptions,
 } from '../options.js';
 import { captureDeparture, departFrom, landOn } from '../participants.js';

@@ -96,7 +96,8 @@ export function viewHost(view: StrictView | undefined, parentId: NodeId) {
 /** The visible children `parentId` lays out: its host's `includeChild` can leave some out. */
 export function shownChildren(store: Store, parentId: NodeId, view?: StrictView): Node[] {
   const parent = store.truth.getNode(parentId);
-  const includeChild = parent && focusLayoutInputs(store, parent, undefined, viewHost(view, parentId)).includeChild;
+  const includeChild =
+    parent && focusLayoutInputs(store, parent, undefined, viewHost(view, parentId)).includeChild;
   return store.truth
     .getChildren(parentId)
     .filter((child) => child.lifecycle.state === 'visible' && includeChild?.(child) !== false);
@@ -128,11 +129,16 @@ export function strictContext(
   store: Store,
   parentId: NodeId | undefined,
   view?: StrictView,
-): LayoutContext & { host?: AttachedHost } {
+): LayoutContext & { host?: AttachedHost | undefined } {
   let parent = parentId === undefined ? undefined : store.truth.getNode(parentId);
   while (parent) {
-    const { host, noted, drag, registry } = focusLayoutInputs(store, parent, undefined, viewHost(view, parent.id));
-    if (host || noted) return { ...UNHOSTED, drag, registry, ...(host && { host }) };
+    const { host, noted, drag, registry } = focusLayoutInputs(
+      store,
+      parent,
+      undefined,
+      viewHost(view, parent.id),
+    );
+    if (host || noted) return { ...UNHOSTED, drag, registry, host };
     parent = store.truth.getParent(parent.id);
   }
   return UNHOSTED;

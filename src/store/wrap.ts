@@ -38,10 +38,10 @@ import {
   FILL_NEW_WRAPPER,
   KEEP_REPLACED_SLOT_PARENT,
   type MutateOptions,
+  RELEASE_INHERITED_PIN,
   SPLIT_STRATEGY_ID,
   STACK_ARRIVAL,
   STACK_STRATEGY_ID,
-  RELEASE_INHERITED_PIN,
   type WrapperMoveOptions,
 } from './options.js';
 import { captureSlot } from './replace-slot.js';
