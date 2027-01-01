@@ -43,6 +43,7 @@ export function departureNodes(view: StoreView, source: NodeId, destination?: No
     }
     if (multiple) break;
     if (soleChild === undefined && group.container.autoPrune) {
+      if (view.getNode(group.membership.parentId)?.lock?.arrange) break;
       removed.add(parentId);
       parentId = group.membership.parentId;
       continue;

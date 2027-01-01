@@ -126,7 +126,9 @@ export function coalesceParent(
   if (isBeingRemoved(c, parentId)) return;
   const grandparent = c.nodes.get(node.membership.parentId);
   if (container.childOrder.length === 0 && container.autoPrune) {
-    if (!node.lock?.destroy && grandparent) prune(c, parentId, grandparent, afterLoss);
+    if (!node.lock?.destroy && grandparent && !grandparent.lock?.arrange) {
+      prune(c, parentId, grandparent, afterLoss);
+    }
     return;
   }
   if (!container.autoUnsplit || container.childOrder.length !== 1) return;
