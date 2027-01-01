@@ -307,7 +307,9 @@ export function usePublishGeometry(
       const measured = frame?.box;
       const previousOwner = registry.owners.get(nodeId);
       const ownBox = isVisibleFocusTarget(el);
-      const scroller = bindingElement(scrollRef);
+      const configuredScroller = bindingElement(scrollRef);
+      const nativeScroll = el !== null && configuredScroller === el;
+      const scroller = nativeScroll ? undefined : configuredScroller;
       const shadowRoots = new Set<Node>();
       const boxes = new Set<Element>();
       const rendered =
@@ -400,13 +402,16 @@ export function usePublishGeometry(
           scrollY: (selfRect?.y ?? 0) + pan.y - origin.y,
         };
       }
-      const { visible } = layout;
+      const visible =
+        nativeScroll && el
+          ? { ...layout.visible, x: el.scrollLeft, y: el.scrollTop }
+          : layout.visible;
       // The frame takes off the element's own scroll. The layout's can be another
       // element's, or a host's that has none. That scroller sits outside the view,
       // so its offset still has the pan in it.
       const scrolled = frame?.scroll ?? { x: 0, y: 0 };
-      const shiftX = scrolled.x - (measuredScroll ? 0 : visible.x + view.x / view.scale);
-      const shiftY = scrolled.y - (measuredScroll ? 0 : visible.y + view.y / view.scale);
+      const shiftX = scrolled.x - (nativeScroll || measuredScroll ? 0 : visible.x + view.x / view.scale);
+      const shiftY = scrolled.y - (nativeScroll || measuredScroll ? 0 : visible.y + view.y / view.scale);
       if (mayPublish && owner.available() && (!placedByParent || selfRect || !ownBox)) {
         for (const [key, { placed, slot }] of shown) {
           const r = stuckRect(placed, layout.sticky?.get(key as NodeId), visible);
