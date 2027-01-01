@@ -638,7 +638,13 @@ describe('DragProvider overlay', () => {
           ? root.querySelector('[data-testid="windease-drag-overlay"]')
           : view.getByTestId('windease-drag-overlay')
         )?.parentElement?.parentElement;
-      return { begin, register, mount, move: (x: number) => controller.updateHoverByPoint(x, 0) };
+      return {
+        begin,
+        register,
+        mount,
+        controller,
+        move: (x: number) => controller.updateHoverByPoint(x, 0),
+      };
     }
 
     function popovers() {
@@ -680,6 +686,19 @@ describe('DragProvider overlay', () => {
         expect(mount()?.querySelector('[popover]')).toBeNull();
       },
     );
+
+    it('starts a fresh fallback host when drags hand off in one batch', () => {
+      const { begin, controller } = dragging();
+      begin();
+      const chip = document.querySelector('[data-testid="windease-drag-overlay"]');
+      const host = chip?.parentElement;
+      act(() => {
+        controller.cancel();
+        begin();
+      });
+      expect(host?.isConnected).toBe(false);
+      expect(document.querySelector('[data-testid="windease-drag-overlay"]')).toBeTruthy();
+    });
 
     it('raises the ghost over a modal already open in a root a new target brings in', () => {
       const show = popovers();

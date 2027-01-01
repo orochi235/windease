@@ -80,10 +80,15 @@ export function useOverlayMount(
   target: Document | null,
   controller: DragController,
 ): HTMLElement | null {
-  const [layer, setLayer] = useState<{ document: Document; host: HTMLElement } | null>(null);
+  const session = controller.collapseDrag();
+  const [layer, setLayer] = useState<{
+    document: Document;
+    host: HTMLElement;
+    session: NonNullable<typeof session>;
+  } | null>(null);
   useLayoutEffect(() => {
     const body = target?.body;
-    if (!target || !body) return;
+    if (!target || !body || !session) return;
     const host = target.createElement('div');
     dragOverlays.add(host);
     Object.assign(host.style, {
@@ -419,7 +424,7 @@ export function useOverlayMount(
       startFallback();
     }
     started = true;
-    setLayer({ document: target, host });
+    setLayer({ document: target, host, session });
     // Captured, so content that stops the event cannot hide its fullscreen from the ghost.
     target.addEventListener('fullscreenchange', onFullscreen, true);
     return () => {
@@ -439,6 +444,6 @@ export function useOverlayMount(
       }
       host.remove();
     };
-  }, [controller, target]);
-  return layer?.document === target ? layer.host : null;
+  }, [controller, session, target]);
+  return layer?.document === target && layer.session === session ? layer.host : null;
 }
