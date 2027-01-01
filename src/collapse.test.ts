@@ -716,7 +716,7 @@ it('projects the fallback tab on the page settled by departure', () => {
 it.each([false, true])('takes back writes from a projected departure that throws: %s', (throws) => {
   const store = new Store();
   const extra = asNodeId('extra');
-  store.registerNode(createNode({ id: ROOT, container: { strategyId: 'custom' } }));
+  store.registerNode(createNode({ id: ROOT, container: { strategyId: 'custom', config: {} } }));
   const strategy = {
     ...stackStrategy,
     depart() {
@@ -737,7 +737,7 @@ it.each([false, true])('takes back writes from a projected departure that throws
 
 it('projects departure hooks using the strategy on the supplied record', () => {
   const store = new Store();
-  store.registerNode(createNode({ id: ROOT, container: { strategyId: 'old' } }));
+  store.registerNode(createNode({ id: ROOT, container: { strategyId: 'old', config: {} } }));
   const strategy = (name: string) => ({ ...stackStrategy, depart: () => name });
   const host = new ContainerHost(
     store,

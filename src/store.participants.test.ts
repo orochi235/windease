@@ -153,7 +153,7 @@ describe('container hosts taking part in a move', () => {
     const depart = vi.fn(() => ({ held: [] }));
     host(store, FROM, holding({ depart }));
     store.setHints(FROM, { render: 'flow' });
-    expect([...projectedDepartures(store, FROM)]).toEqual([]);
+    expect([...projectedDepartures(store, store.truth.getNode(FROM)!)]).toEqual([]);
 
     store.moveNode(PANE, TO);
     store.moveNodes([PEER], TO);

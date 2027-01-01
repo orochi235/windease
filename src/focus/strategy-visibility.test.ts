@@ -307,7 +307,7 @@ it.each(['registry', 'scroll', 'page'] as const)(
     if (input === 'scroll') store.setContainerState(parent, {});
     const { inputs } = captureTrialInputs(store, () =>
       input === 'scroll'
-        ? [...projectedDepartures(store, parent)]
+        ? [...projectedDepartures(store, store.truth.getNode(parent)!)]
         : childrenShowing(store.truth, store.truth.getNode(parent)!),
     );
     expect(trialInputsCurrent(store, inputs)).toBe(true);
