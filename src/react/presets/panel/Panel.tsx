@@ -13,6 +13,7 @@ import {
   lifecycleFor,
   reconcilePresetConfig,
   reconcileStrategy,
+  useContainerDeclarationTarget,
   useForceRerenderOnLockChange,
   usePresetReconciler,
 } from '../reconcile.js';
@@ -68,6 +69,7 @@ export function Panel(props: PanelProps) {
   const registry = useOptionalStrategyRegistry();
   const declaredConfig = useRef<unknown>(props.container?.config ?? {});
   const declaredStrategy = useRef(props.container?.strategyId);
+  const changedContainer = useContainerDeclarationTarget();
   const declaredContainer = useRef(props.container !== undefined);
   const declaredKind = useRef(props.kind ?? 'panel');
   const container = props.container;
@@ -115,6 +117,8 @@ export function Panel(props: PanelProps) {
           if (store.truth.isLocked(id, 'arrange')) reconcileLock(store, id);
           if (store.truth.isLocked(id, 'arrange')) return;
           store.ensureContainer(id, container.strategyId, container.config ?? {});
+          const node = store.truth.getNode(id);
+          if (node) changedContainer(node);
           declaredStrategy.current = container.strategyId;
           declaredConfig.current = container.config ?? {};
           declaredContainer.current = true;
@@ -128,14 +132,19 @@ export function Panel(props: PanelProps) {
         store.setKind(id, kind);
         declaredKind.current = kind;
       }
-      const liveContainer = store.truth.getNode(id)?.container;
+      const live = store.truth.getNode(id);
+      const liveContainer = live?.container;
       if (container && liveContainer) {
+        if (changedContainer(live)) {
+          declaredStrategy.current = undefined;
+          declaredConfig.current = undefined;
+        }
         declaredContainer.current = true;
         declaredStrategy.current = reconcileStrategy(
           store,
           id,
           container.strategyId,
-          declaredStrategy.current ?? liveContainer.strategyId,
+          declaredStrategy.current,
         );
         declaredConfig.current = reconcilePresetConfig(
           store,

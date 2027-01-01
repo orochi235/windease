@@ -5,6 +5,7 @@ import { reconcileContainerConfig, reconcileHints, reconcilePlacement } from '..
 import { type LockSet, resolveLock } from '../../lock.js';
 import { assertPlacementProp, reconciliationOptionsFor } from '../../reconcile.js';
 import { sameConfig } from '../../same-config.js';
+import { containerInstallations } from '../../store/installation.js';
 import { notifyOrHold } from '../renderWrites.js';
 import { JSX_OWNER_META_KEY } from '../useNodeBinding.js';
 import type { CommonBindingProps } from './props.js';
@@ -26,7 +27,28 @@ export function useForceRerenderOnLockChange(
   }, [store, id, target]);
 }
 
-export function reconcileStrategy(store: Store, id: NodeId, next: string, prev: string): string {
+/** Track which container received the JSX declarations. Strategy and config
+ * writes within that installation leave the baseline intact. */
+export function useContainerDeclarationTarget() {
+  const previous = useRef<
+    { lifecycle: Node['lifecycle']; installation: object | undefined } | undefined
+  >(undefined);
+  return (node: Node): boolean => {
+    const { lifecycle } = node;
+    const installation = containerInstallations.get(lifecycle);
+    const last = previous.current;
+    if (last?.lifecycle === lifecycle && last.installation === installation) return false;
+    previous.current = { lifecycle, installation };
+    return last !== undefined;
+  };
+}
+
+export function reconcileStrategy(
+  store: Store,
+  id: NodeId,
+  next: string,
+  prev: string | undefined,
+): string | undefined {
   if (prev === next || store.truth.isLocked(id, 'arrange')) return prev;
   store.setStrategy(id, next);
   return next;

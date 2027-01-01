@@ -16,6 +16,7 @@ import {
   lifecycleFor,
   reconcilePresetConfig,
   reconcileStrategy,
+  useContainerDeclarationTarget,
   useForceRerenderOnLockChange,
   usePresetReconciler,
 } from '../reconcile.js';
@@ -87,8 +88,9 @@ export function Zone({ fit, ...props }: ZoneProps) {
     autoPrune: props.autoPrune,
     autoUnsplit: props.autoUnsplit,
   };
-  const declaredPolicies = useRef(policies);
-  const declaredStrategy = useRef(props.strategyId ?? FLOW_STRATEGY_ID);
+  const declaredPolicies = useRef<Partial<typeof policies>>(policies);
+  const changedContainer = useContainerDeclarationTarget();
+  const declaredStrategy = useRef<string | undefined>(props.strategyId ?? FLOW_STRATEGY_ID);
   const declaredKind = useRef(props.kind ?? 'zone');
   const validateStrategy = (id: NodeId) => {
     if (!props.strategyId && props.hints?.render !== 'flow') {
@@ -135,6 +137,12 @@ export function Zone({ fit, ...props }: ZoneProps) {
       if (kind !== declaredKind.current) {
         store.setKind(id, kind);
         declaredKind.current = kind;
+      }
+      const live = store.truth.getNode(id);
+      if (live?.container && changedContainer(live)) {
+        declaredStrategy.current = undefined;
+        declaredConfig.current = undefined;
+        declaredPolicies.current = {};
       }
       declaredStrategy.current = reconcileStrategy(
         store,

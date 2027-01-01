@@ -1923,6 +1923,59 @@ describe('declarative presets', () => {
     expect(store.getNode(asNodeId('p1'))?.container?.config).toMatchObject({ cols: 4 });
   });
 
+  it.each([
+    { kind: 'zone', locked: false },
+    { kind: 'zone', locked: true },
+    { kind: 'panel', locked: false },
+    { kind: 'panel', locked: true },
+  ])(
+    'reapplies $kind declarations after container replacement (locked: $locked)',
+    ({ kind, locked }) => {
+      const store = new Store();
+      const id = asNodeId('replaceable');
+      const view = (arrange: boolean) => (
+        <Provider store={store}>
+          {kind === 'zone' ? (
+            <Zone
+              id={id}
+              strategyId="grid"
+              config={{ cols: 3 }}
+              allowsPinning={false}
+              lock={{ arrange }}
+            />
+          ) : (
+            <Zone strategyId="grid">
+              <Panel
+                id={id}
+                container={{ strategyId: 'grid', config: { cols: 3 } }}
+                lock={{ arrange }}
+              />
+            </Zone>
+          )}
+        </Provider>
+      );
+      const { rerender } = render(view(locked));
+      act(() => {
+        store.transact(() => {
+          store.removeContainer(id, { force: true });
+          store.ensureContainer(id, 'strip', { cols: 1 }, { force: true });
+          store.setLock(id, { arrange: locked });
+        });
+      });
+      rerender(view(locked));
+      if (locked) expect(store.truth.getNode(id)?.container?.strategyId).toBe('strip');
+      rerender(view(false));
+      expect(store.truth.getNode(id)?.container).toMatchObject({
+        strategyId: 'grid',
+        config: { cols: 3 },
+        ...(kind === 'zone' ? { allowsPinning: false } : {}),
+      });
+      act(() => store.setStrategy(id, 'strip'));
+      rerender(view(false));
+      expect(store.truth.getNode(id)?.container?.strategyId).toBe('strip');
+    },
+  );
+
   it('skips the config reconcile while the container is arrange-locked', () => {
     const store = new Store();
     const Tree = ({ cols }: { cols: number }) => (
