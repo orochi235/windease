@@ -1147,3 +1147,27 @@ it('bounds reentrant permission checks and still arms a finite fallback chain', 
   g.offer('a');
   expect(g.state().armed).toBe('c');
 });
+
+it('retries publication when the host reoffers an abandoned arm unchanged', () => {
+  const onArm = vi.fn();
+  const gesture = new Gesture({
+    name: 'feedback',
+    same: (a: { id: number }, b: { id: number }) => a.id === b.id,
+    commit: () => true,
+    onArm,
+  });
+  const stop = gesture.subscribe(({ armed }) => {
+    if (armed) gesture.offer({ ...armed });
+  });
+  const heard = vi.fn();
+  gesture.subscribe(({ armed }) => {
+    if (armed) heard(armed);
+  });
+  gesture.begin();
+  expect(() => gesture.offer({ id: 0 })).toThrow(/past .* responses/);
+  stop();
+  const { armed } = gesture.state();
+  expect(gesture.offer(armed)).toBe(true);
+  expect(heard).toHaveBeenCalledExactlyOnceWith(armed);
+  expect(onArm).toHaveBeenCalledExactlyOnceWith(armed);
+});

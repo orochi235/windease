@@ -228,18 +228,21 @@ export class Gesture<T> {
       if (forRelease) this.reportArm(this.current);
       return;
     }
+    const retry = this.abandonedArm !== null;
+    if (retry && forRelease) return;
+    this.abandonedArm = null;
     this.publishing = true;
     try {
       for (let responses = 0; responses <= RESPONSE_LIMIT; responses++) {
         const state = this.current;
         if (!state.active || this.sealed(this.generation)) return;
-        if (state !== this.published) this.notify(state);
+        if (state !== this.published || (retry && responses === 0)) this.notify(state);
         if (this.current === state && !this.sealed(this.generation)) this.reportArm(state);
         if (this.current === state) return;
       }
       const message = `${this.options.name}: gesture callbacks kept offering past ${RESPONSE_LIMIT} responses`;
       trace('dnd', message);
-      this.published = this.abandonedArm = this.current;
+      this.abandonedArm = this.current;
       throw new InvariantViolationError('event-loop', message, { name: this.options.name });
     } finally {
       this.publishing = false;
