@@ -1,5 +1,7 @@
+import { InvariantViolationError } from '../errors.js';
 import type { AnyLayoutStrategy, DepartureLayout } from '../layout-types.js';
 import type { LifecycleCap, NodeId } from '../node.js';
+import { RESPONSE_LIMIT } from '../response-limit.js';
 import { trace } from '../trace.js';
 import {
   arrivalVisit,
@@ -169,11 +171,18 @@ function ask(
       }
     }
     if (!outer) {
+      let responses = 0;
       while (owedLandings.has(frame)) {
         const pending: OwedLanding[] = [];
         for (let item = owedLandings.get(frame); item; item = item.previous) pending.push(item);
         writeIdentity(c, owedLandings, frame, undefined);
         for (const { arrivals, promotedId } of pending.reverse()) {
+          if (++responses > RESPONSE_LIMIT) {
+            const ids = arrivals.map(({ record }) => record.id);
+            const message = `landing hooks in ${parentId} kept responding past ${RESPONSE_LIMIT} changes`;
+            trace('store', message, ids);
+            throw new InvariantViolationError('event-loop', message, { parentId, ids });
+          }
           deliverLanding(c, parent, arrivals, promotedId);
         }
       }
