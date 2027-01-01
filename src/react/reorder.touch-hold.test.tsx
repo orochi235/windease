@@ -107,19 +107,23 @@ function touchMoveBlocked(): boolean {
   return e.defaultPrevented;
 }
 
-it.each([false, true])(
-  'resolves the first touch in a late open shadow tree (inner scroller: %s)',
-  (scroll) => {
-    const name = scroll ? 'late-scroll-grip' : 'late-touch-grip';
-    customElements.define(name, class extends HTMLElement {});
-    const store = makeStore(false);
+it.each([
+  { name: 'late-touch-grip', scroll: false, hold: false },
+  { name: 'late-scroll-grip', scroll: true, hold: false },
+  { name: 'div', scroll: false, hold: false },
+  { name: 'div', scroll: false, hold: true },
+])(
+  'resolves the first touch in a late $name shadow tree (scroller: $scroll, hold: $hold)',
+  ({ name, scroll, hold }) => {
+    if (name !== 'div') customElements.define(name, class extends HTMLElement {});
+    const store = makeStore(hold ? 'hold' : false);
     store.updateContainerConfig(Z, { reorder: 'handle' });
     let controller!: DragController;
     function Capture() {
       controller = useDragController();
       return null;
     }
-    const { getByTestId } = render(
+    const { getByTestId, unmount } = render(
       <Provider store={store}>
         <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
           <DragProvider dragOverlay={null}>
@@ -148,7 +152,18 @@ it.each([false, true])(
     fireEvent.touchStart(pressed, {
       changedTouches: [{ identifier: 5, clientX: 10, clientY: 10 }],
     });
-    expect(fireEvent.touchMove(pressed, { changedTouches: [{ identifier: 5 }] })).toBe(scroll);
+    expect(fireEvent.touchMove(pressed, { changedTouches: [{ identifier: 5 }] })).toBe(
+      scroll || hold,
+    );
+    if (hold) {
+      expect(grip.getAttribute('data-windease-grip-policy')).toBe('hold');
+      move(40, 40);
+      expect(controller.state()).toBeNull();
+      up(40, 40);
+      unmount();
+      expect(grip.hasAttribute('data-windease-grip-policy')).toBe(false);
+      return;
+    }
     expect(fireEvent.touchMove(grip, { changedTouches: [{ identifier: 6 }] })).toBe(true);
     expect(grip.getAttribute('data-windease-grip-policy')).toBe('claim');
     move(40, 40);

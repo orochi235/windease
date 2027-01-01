@@ -193,7 +193,7 @@ function bindHandlePolicy(
   const observer = view?.MutationObserver && new view.MutationObserver(update);
   const upgrades = watchUpgrades(view, update);
   update();
-  if (policy === 'claim') refreshHandlePolicy.set(source, update);
+  refreshHandlePolicy.set(source, update);
   const releaseTouch =
     policy === 'hold' ? retainGripTouchGuard(source) : listenForGripTouch(source);
   return () => {
@@ -338,10 +338,7 @@ export function useReorderSources(
       const identity = machineIdentity(drawn.lifecycle);
       if (identity !== machineIdentity(live.lifecycle)) return;
       const refresh =
-        mode === 'handle' &&
-        e.pointerType === 'touch' &&
-        !touchScroll &&
-        !handle.hasAttribute(GRIP_POLICY)
+        mode === 'handle' && touchScroll !== true && !handle.hasAttribute(GRIP_POLICY)
           ? refreshHandlePolicy.get(grip)
           : undefined;
       const at = screenPoint(e);
@@ -355,7 +352,9 @@ export function useReorderSources(
         {
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           modalGrip: mode === 'handle' ? handle : target,
-          ...(refresh ? { lateTouchGrip: handle } : {}),
+          ...(refresh && !touchScroll && e.pointerType === 'touch'
+            ? { lateTouchGrip: handle }
+            : {}),
           canBegin: () => {
             const child = store.truth.getNode(childId);
             const current = currentGripPath(path, grip);
