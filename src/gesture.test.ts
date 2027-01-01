@@ -1066,3 +1066,19 @@ it.each([null, 'b', 'a'])('checks the offer %s again at interruptible admission'
   g.offer({ id: 'a' });
   expect(g.release()).toBe(offer === 'a');
 });
+
+it.each([null, 'other'])('cancels when admission rejects a void commit after offering %s', (target) => {
+  const onEnd = vi.fn();
+  const { g } = make({
+    interruptibleCommit: true,
+    onEnd,
+    commit: (_target, admit) => {
+      g.offer(target);
+      expect(admit()).toBe(false);
+    },
+  });
+  g.begin();
+  g.offer('start');
+  expect(g.release()).toBe(false);
+  expect(onEnd).toHaveBeenCalledWith('cancel');
+});

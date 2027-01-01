@@ -291,7 +291,9 @@ export class Gesture<T> {
         )
           return;
         this.committing = generation;
-        const admit = () => {
+        let admission: boolean | undefined;
+        const admit = () => (admission = checkAdmission());
+        const checkAdmission = () => {
           if (this.committing !== generation || !this.isCurrent(generation)) return false;
           const current = this.current;
           if (
@@ -304,7 +306,8 @@ export class Gesture<T> {
           return true;
         };
         try {
-          committed = runSynchronous('Gesture.commit', () => commit(armed, admit)) !== false;
+          const result = runSynchronous('Gesture.commit', () => commit(armed, admit));
+          committed = result !== false && admission !== false;
         } catch (error) {
           committed = changeStands(error);
           throw error;
