@@ -2,10 +2,12 @@
  "area": "store.reads-pins",
  "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
  "files": [
-  "src/store/store.ts",
-  "src/store/transaction.ts",
-  "src/store/trial.bench.ts",
-  "src/store/trial.ts"
+  "src/store/patches.ts",
+  "src/store/pins.ts",
+  "src/store/reads.ts",
+  "src/store/recent-tabs.ts",
+  "src/store/replace-slot.ts",
+  "src/store/store.ts"
  ],
  "occasions": [
   {
@@ -322,6 +324,54 @@
    "at": "2026-12-26T07:57:38.040Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.660976,
+   "minutes": 4.085216666666667,
+   "at": "2026-12-31T04:51:44.804Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.6129339,
+   "minutes": 3.48155,
+   "at": "2026-12-31T04:55:31.140Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.638638,
+   "minutes": 3.6627,
+   "at": "2026-12-31T04:59:22.671Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.739344,
+   "minutes": 4.6561,
+   "at": "2026-12-31T05:04:15.761Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -3928,6 +3978,10 @@
     "sightings": [
      30
     ]
+   },
+   "movedTo": {
+    "area": "store.transactions",
+    "id": "D85"
    }
   },
   {
@@ -3948,6 +4002,10 @@
     "sightings": [
      31
     ]
+   },
+   "movedTo": {
+    "area": "store.transactions",
+    "id": "D86"
    }
   },
   {
@@ -3968,6 +4026,10 @@
     "sightings": [
      32
     ]
+   },
+   "movedTo": {
+    "area": "store.transactions",
+    "id": "D87"
    }
   },
   {
@@ -5136,6 +5198,10 @@
       22
      ]
     }
+   },
+   "movedTo": {
+    "area": "store.transactions",
+    "id": "D88"
    }
   },
   {
@@ -5166,6 +5232,10 @@
       14
      ]
     }
+   },
+   "movedTo": {
+    "area": "store.transactions",
+    "id": "D89"
    }
   },
   {
@@ -5197,6 +5267,334 @@
       27
      ]
     }
+   },
+   "movedTo": {
+    "area": "store.transactions",
+    "id": "D90"
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "Focus transition listeners can leave two nodes focused",
+   "where": "src/store.ts:1810 (#focusInner)",
+   "severity": "high",
+   "scenario": "A host listens for focus entering a group and forwards it to its first editor with focusNode. When the group's focused event fires, focusedIdTruth still names the previous node or is null. The nested call focuses the editor without blurring the group, and the outer call then writes the group's id as the global focus. Both machines stay focused and a serialized snapshot can fail multi-focus validation.",
+   "size": "function",
+   "cause": "emits the focus event before committing the global focus holder",
+   "confidence": "sure",
+   "fix": [
+    "src/store.test.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/store/focus/succession.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "late": [
+    7,
+    8,
+    9
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.focus-locks",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D130",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D99",
+     "sightings": [],
+     "from": {
+      "area": "store.focus-locks",
+      "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+      "id": "D128",
+      "sightings": [],
+      "from": {
+       "area": "store.core",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D3",
+       "sightings": [
+        6
+       ],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D10",
+        "sightings": [
+         1,
+         2,
+         3
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "Layout sees live child visibility while the child's publication is held",
+   "where": "src/store.ts:270 (getChildren)",
+   "severity": "medium",
+   "scenario": "Attach a ContainerHost to a visible root with two visible panes and set lifecycle dwell. Hide one pane and read the host's invalidated layout before its dwell ends. The adapter enumerates getChildren and filters by each live lifecycle, so it drops that pane and reflows the other while getNode still shows the pane as visible. The layout should consume the same published records as the renderer.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/container-host.ts"
+   ],
+   "size": "design",
+   "cause": "the layout selector reads truth while the rest of the host reads published nodes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.move",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D86",
+    "sightings": [],
+    "from": {
+     "area": "store.focus-locks",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D10",
+     "sightings": [],
+     "from": {
+      "area": "core.store",
+      "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+      "id": "D19",
+      "sightings": [
+       1
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "Cancelling a turn with another hint edit suppresses the turn's frame event",
+   "where": "src/store/patches.ts:125 (setHints)",
+   "severity": "low",
+   "scenario": "Start a turn from 10 to 90 and tick until the rendered angle is 50. Reset it with setHints(id, { turn: 10, zoom: true }). As with resetting turn alone, the rendered angle changes without committing a different turn for history. With the additional hint, the store only emits node.hintsChanged for zoom and a turn.frame listener misses the reset to 10.",
+   "size": "function",
+   "cause": "a hint event and an uncommitted turn frame are treated as mutually exclusive",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.move",
+    "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+    "id": "D173",
+    "sightings": [],
+    "from": {
+     "area": "store.focus-locks",
+     "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+     "id": "D192",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D107",
+      "sightings": [
+       24
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "Metadata-driven tab switches lose the previous tab",
+   "where": "src/store/patches.ts:141 (setMeta)",
+   "severity": "medium",
+   "scenario": "Attach a stack host with `fallback: 'recent'`, children ordered C, A, B, activeId A, and `includeChild: child => child.meta?.enabled !== false`. Start with C excluded. Exclude A, making B the displayed tab, then re-include A, making A the displayed tab again. Enable C and hide A. The store has no record that B was displayed and falls back to C instead of B. The metadata change can change the displayed child just like a kind or placement change, but no visit is captured before the metadata write.",
+   "size": "function",
+   "cause": "missing visit capture before a metadata write",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "Pinning in place can switch the displayed tab without recording the visit",
+   "where": "src/store/pins.ts:98 (writePin)",
+   "severity": "low",
+   "scenario": "A recent-fallback stack host uses `includeChild` to omit pinned children from its tab view because it displays them in a separate area. Start with order C, A, B, with C hidden and A active. `setPinned(A)` shows B and `unpin(A)` shows A again. Show C, then close A. Neither pin write captured a visit, so the stack falls back to C instead of B. A normal placement patch captures the visit through `replaceMembership`.",
+   "size": "line",
+   "cause": "pin writes bypass the placement visit capture",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    31
+   ],
+   "sources": {
+    "codex": [
+     29,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "A caught rollback can make a successful page change record the wrong host",
+   "where": "src/store/recent-tabs.ts:52 (captureRecentTab)",
+   "severity": "medium",
+   "scenario": "Mount two filtered hosts of a recent-fallback assigned pager. Host 1 sees A on page 0 and B on page 1. Host 2 sees C on page 0 and D on page 1. Inside a custom strategy's land hook, try a nested transaction that advances host 1 and throws. Catch it and advance host 2 successfully. The savepoint restores the page write but leaves host 1's visit in the shared map. Host 2's successful command cannot capture its own visit, so the final comparison records A instead of C.",
+   "fix": [
+    "src/store/transaction.ts"
+   ],
+   "size": "design",
+   "cause": "the first captured host survives savepoint rollback",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "Renaming a placement field can discard a floating pane's position",
+   "where": "src/store/replace-slot.ts:198 (captureSlot transfer)",
+   "severity": "low",
+   "scenario": "A custom floating strategy stores free positions by child ID in state through its `float.place` and `float.release` hooks. Its `renameChild` returns a placement patch to update an unrelated placement ID reference and leaves positioning to the float hook. Stack two panes so a wrapper replaces a pane with a saved position. Any placement patch suppresses the float handoff and marks the position as already renamed. The wrapper uses the strategy's default position instead of the pane's saved position, despite the measured slot and working float hooks.",
+   "fix": [
+    "src/tear/wrap.ts",
+    "src/drop-departure.ts"
+   ],
+   "size": "design",
+   "cause": "any rename placement patch is treated as a complete position handoff",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "Saving a split loses the information needed to remove its temporary width",
+   "where": "src/store/replace-slot.ts:132 (captureSlot)",
+   "severity": "medium",
+   "scenario": "In a horizontal strip, put a card with preferred size 120×80 and turn 90° beside a pane with a fixed pixel width. Split the card vertically or stack another tab onto it. The new wrapper gets a synthetic 80px placement width and the store remembers its origin only in a WeakMap keyed by the wrapper's lifecycle machine. Save and restore this layout, then remove the added pane to promote the card. The restored wrapper still has the 80px size but has a new lifecycle machine, so the promoted card keeps that fixed size. Turning it upright still reserves 80px where the same promotion without a snapshot would let its 120px footprint take effect.",
+   "fix": [
+    "src/snapshot/serialize.ts",
+    "src/snapshot/build-node.ts",
+    "src/snapshot/types.ts",
+    "src/snapshot/deserialize.ts"
+   ],
+   "size": "design",
+   "cause": "persistent placement size has transient provenance",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "Departure projection keeps a temporary split width that the committed promotion clears, so the preview and the commit disagree",
+   "where": "src/store/replace-slot.ts:132 (captureSlot)",
+   "severity": "medium",
+   "scenario": "In a mixed horizontal strip, wrap a 90-degree, 120×60 pane in a vertical split beside a fixed-width sibling and enable autoUnsplit on its group. Change the original pane's turn to zero inside the group. Project moving the other child out. projectPromotion keeps the group's synthetic 60px placement on the promoted pane, while the real promotion clears it and lets the strip ask for the now-upright pane's 120px footprint. A caller laying out the projected survivor gets a narrower slot than the committed move.",
+   "fix": [
+    "src/drop-departure.ts"
+   ],
+   "size": "function",
+   "cause": "synthetic-width cleanup only runs in the mutation path",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    32
+   ],
+   "sources": {
+    "codex": [
+     30,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "Recent fallback inside a composite operation misses the tab that was showing when the operation started",
+   "where": "src/store/recent-tabs.ts:73 (recordRecentTabChanges)",
+   "severity": "medium",
+   "scenario": "Show A and then C in a stack with fallback 'recent', leaving A in history. A hosted move's land hook selects B in that stack and then hides B. The enclosing move captures C but defers updating recentIds until after the hook. Hiding B therefore selects A from stale history, even though C is visible and was the stack's front tab immediately before the move.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "departure fallback cannot see the pending visit",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "Wrapping a turned pane changes the rounding of its sibling in a stepped strip",
+   "where": "src/store/replace-slot.ts:130 (captureSlot)",
+   "severity": "low",
+   "scenario": "Use a horizontal strip with step 10, no gap, ample space, and two panes. A stores width 52, and B has turn 90 and preferredSize { w: 120, h: 60 }. The strip rounds A to 50 and assigns the 2px remainder to B's hinted request, drawing B at 62px. Split B vertically. The wrapper writes its request as explicit size 60, so rounding assigns the remainder back to A and their widths become 52px and 60px. Splitting B changes its inherited slot and resizes A despite no change to the main-axis requests.",
+   "fix": [
+    "src/layout/strip/step.ts",
+    "src/layout/strip/row.ts"
+   ],
+   "size": "design",
+   "cause": "synthetic size changes the request's rounding priority",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32
+    ]
    }
   }
  ],
@@ -5512,7 +5910,7 @@
    "changed": false
   }
  ],
- "reviewAt": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
+ "reviewAt": "855d622782e226cf10e5e649d0b7c638e0a6a453",
  "fixMoves": [
   {
    "run": 255,
@@ -5548,6 +5946,13 @@
    "from": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
    "to": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
    "changed": true
+  },
+  {
+   "run": 641,
+   "after": 28,
+   "from": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
+   "to": "baa87f623fac643b724e9b7aacecd12c00881343",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5578,6 +5983,13 @@
    "from": "4bd363b1db82f367962cbcab1ef004a70eb95d34",
    "to": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
    "kept": 0.973
+  },
+  {
+   "after": 28,
+   "from": "baa87f623fac643b724e9b7aacecd12c00881343",
+   "to": "855d622782e226cf10e5e649d0b7c638e0a6a453",
+   "kept": 0.876,
+   "gained": 1
   }
  ],
  "firstArea": "store_4"

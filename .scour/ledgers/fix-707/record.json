@@ -1,0 +1,512 @@
+{
+ "run": 707,
+ "areas": [
+  {
+   "area": "store.move",
+   "ledgerCommit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "519fa32ec1ce67a1955843781d6ac45570be1f0e",
+     "defects": [
+      {
+       "id": "D245",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-nodes.ts"
+       ]
+      },
+      {
+       "id": "D238",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts"
+       ]
+      },
+      {
+       "id": "D248",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts",
+        "src/store/move/move-nodes.ts",
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D235",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D246",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D236",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D239",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts"
+       ]
+      },
+      {
+       "id": "D244",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D241",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D243",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D237",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D242",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D250",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D247",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D249",
+       "recurrent": false,
+       "files": [
+        "src/store/move/reorder.ts",
+        "src/store/pins.ts"
+       ]
+      },
+      {
+       "id": "D240",
+       "recurrent": false,
+       "files": [
+        "src/store/core.ts",
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D233",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D245",
+       "verdict": "fixed",
+       "line": "[D245] Departure snapshots omit in-transit panes (scour) — fixed `66bd4cc41`.",
+       "sha": null
+      },
+      {
+       "id": "D238",
+       "verdict": "fixed",
+       "line": "[D238] An obsolete float overrides a newer drop point (scour) — fixed `c7a495964`.",
+       "sha": null
+      },
+      {
+       "id": "D248",
+       "verdict": "fixed",
+       "line": "[D248] Deferred landings select tabs before they become eligible (scour) — fixed `88cae4d5f`.",
+       "sha": null
+      },
+      {
+       "id": "D235",
+       "verdict": "fixed",
+       "line": "[D235] Nested departures let an outer hook restore stale state (scour) — fixed `e9e521558`.",
+       "sha": null
+      },
+      {
+       "id": "D234",
+       "verdict": "fixed",
+       "line": "[D234] Redirecting landing hooks can prevent a transaction from completing (scour) — fixed `9fc2f28b1`.",
+       "sha": null
+      },
+      {
+       "id": "D246",
+       "verdict": "fixed",
+       "line": "[D246] A throwing landing hook can mutate the next host’s arrival list (scour) — fixed `9bfa26445`.",
+       "sha": null
+      },
+      {
+       "id": "D236",
+       "verdict": "fixed",
+       "line": "[D236] Paying an owed departure can land the same visit twice (scour) — fixed `047ba92d4`.",
+       "sha": null
+      },
+      {
+       "id": "D239",
+       "verdict": "fixed",
+       "line": "[D239] An old landing can deliver a replacement pane (scour) — fixed `047ba92d4`.",
+       "sha": null
+      },
+      {
+       "id": "D244",
+       "verdict": "fixed",
+       "line": "[D244] Flowed stacks can choose fallback from an off-page pane (scour) — fixed `166d81f8a`. Resource cost — capturing the displayed tab may lay out the source row and scales with its children.",
+       "sha": null
+      },
+      {
+       "id": "D241",
+       "verdict": "fixed",
+       "line": "[D241] Hiding a sibling in a hook can change the departing selection (scour) — fixed `166d81f8a`. Resource cost — capturing the displayed tab may lay out the source row and scales with its children.",
+       "sha": null
+      },
+      {
+       "id": "D243",
+       "verdict": "fixed",
+       "line": "[D243] A zoomed tab’s departure can change its own collapse answer (scour) — fixed `166d81f8a`. Resource cost — capturing the displayed tab may lay out the source row and scales with its children.",
+       "sha": null
+      },
+      {
+       "id": "D237",
+       "verdict": "fixed",
+       "line": "[D237] Reusing a departing tab’s ID can suppress fallback (scour) — fixed `f08dcfc7e`.",
+       "sha": null
+      },
+      {
+       "id": "D242",
+       "verdict": "fixed",
+       "line": "[D242] A tab that returns hidden can suppress fallback (scour) — fixed `f08dcfc7e`.",
+       "sha": null
+      },
+      {
+       "id": "D250",
+       "verdict": "fixed",
+       "line": "[D250] Stack fallback can rewrite a custom layout’s config (scour) — fixed `4225368d6`.",
+       "sha": null
+      },
+      {
+       "id": "D247",
+       "verdict": "fixed",
+       "line": "[D247] Removing a collapsed zoom target can switch the displayed tab (scour) — fixed `166d81f8a`. Resource cost — capturing the displayed tab may lay out the source row and scales with its children.",
+       "sha": null
+      },
+      {
+       "id": "D249",
+       "verdict": "fixed",
+       "line": "[D249] Public move options can authorize pinning (scour) — fixed `55cff928a`.",
+       "sha": null
+      },
+      {
+       "id": "D240",
+       "verdict": "fixed",
+       "line": "[D240] An unsplit can suppress cleanup of a replacement group (scour) — fixed `f984aa0e6`.",
+       "sha": null
+      },
+      {
+       "id": "D233",
+       "verdict": "fixed",
+       "line": "[D233] Auto-prune can rearrange a locked parent (scour) — fixed `6c0d13666`.",
+       "sha": null
+      }
+     ],
+     "commits": 38,
+     "branch": "scour707-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 34,
+      "testFiles": {
+       "failed": 0,
+       "passed": 294,
+       "total": 294
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.2612296322580647,
+     "minutes": 9.040567741935485
+    }
+   ]
+  },
+  {
+   "area": "store.reads-pins",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "519fa32ec1ce67a1955843781d6ac45570be1f0e",
+     "defects": [
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/step.ts",
+        "src/layout/strip/row.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/serialize.ts",
+        "src/snapshot/build-node.ts",
+        "src/snapshot/types.ts",
+        "src/snapshot/deserialize.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/tear/wrap.ts",
+        "src/drop-departure.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/store/patches.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/store/pins.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Wrapping a turned pane changes stepped-strip rounding (scour) — fixed `e8c0947b2`. Resource cost — projection and mixed-strip sizing read one extra hint per child.",
+       "sha": null
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Saving a split can turn a temporary width into a persistent one (scour) — fixed `e8c0947b2`. Resource cost — projection and mixed-strip sizing read one extra hint per child.",
+       "sha": null
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Projection and promotion disagree on temporary split widths (scour) — fixed `e8c0947b2`. Resource cost — projection and mixed-strip sizing read one extra hint per child.",
+       "sha": null
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Renaming an unrelated placement field can discard a float’s position (scour) — fixed `9773cf39f`.",
+       "sha": null
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] Metadata-driven tab switches lose the previous visit (scour) — fixed `b109d3f13`.",
+       "sha": null
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] Pinning can change the displayed tab without recording a visit (scour) — fixed `b109d3f13`.",
+       "sha": null
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] A rolled-back page change can capture the wrong host (scour) — fixed `c79c9e775`.",
+       "sha": null
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] Recent fallback can miss the visit pending in a composite operation (scour) — fixed `ff6640de2`.",
+       "sha": null
+      }
+     ],
+     "commits": 38,
+     "branch": "scour707-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 34,
+      "testFiles": {
+       "failed": 0,
+       "passed": 294,
+       "total": 294
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.5605465032258066,
+     "minutes": 4.018030107526882
+    }
+   ]
+  },
+  {
+   "area": "core.history",
+   "ledgerCommit": "cc4dab68fca706b3d0da78d7f076e83805adcc39",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "519fa32ec1ce67a1955843781d6ac45570be1f0e",
+     "defects": [
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] Headless import depends on a global URL constructor (scour) — fixed `5b276f989`.",
+       "sha": null
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] Multiline native constructor source breaks built-in equality (scour) — fixed `b556c8cf4`.",
+       "sha": null
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "[D148] History drops changes between fixed and length-tracking views (scour) — fixed `dc311f11f`. Resource cost — comparisons can clone resizable buffers or temporarily grow an out-of-bounds buffer up to its maximum.",
+       "sha": null
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] History drops object key reordering (scour) — fixed `f4f5f0cf2`.",
+       "sha": null
+      },
+      {
+       "id": "D147",
+       "verdict": "fixed",
+       "line": "[D147] A projected layout item can mutate the live resize lock (scour) — fixed `4a93c620b`.",
+       "sha": null
+      }
+     ],
+     "commits": 38,
+     "branch": "scour707-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 34,
+      "testFiles": {
+       "failed": 0,
+       "passed": 294,
+       "total": 294
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.3503415645161291,
+     "minutes": 2.511268817204301
+    }
+   ]
+  }
+ ],
+ "commit": "519fa32ec1ce67a1955843781d6ac45570be1f0e",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T03:46:51.360Z"
+}
