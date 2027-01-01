@@ -68,7 +68,7 @@ export interface StoreCore {
   /** Subtrees currently being removed, which cannot regain focus. */
   readonly focusDepartures: (FocusDeparture & { lifecycle: LifecycleCap })[];
   /** Groups being pruned or unsplit now, each with the parent whose slot it gives up. */
-  readonly coalescing: Map<NodeId, 'dissolving' | 'slot'>;
+  readonly coalescing: Map<LifecycleCap, 'dissolving' | 'slot'>;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;
   scheduledPublicationResponses: number;

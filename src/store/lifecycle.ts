@@ -408,7 +408,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     if (!wasIn || !isSameRecord(c, wasIn.id, wasIn.lifecycle)) return;
     const defer = opts?.[DEFER_PARENT_COALESCENCE];
     if (!defer) {
-      coalesceParent(c, wasIn.id, { departed: id });
+      coalesceParent(c, wasIn.id, { departed: node.lifecycle });
       return;
     }
     const order = c.nodes.get(wasIn.id)?.container?.childOrder;
@@ -537,9 +537,12 @@ function unregisterSubtree(
   };
   const deferredProjection = () => {
     if (!opts?.[DEFER_PARENT_COALESCENCE]) return undefined;
-    const parentId = c.nodes.get(id)?.membership?.parentId;
+    const current = c.nodes.get(id);
+    const parentId = current?.membership?.parentId;
+    const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
     const coalescing =
-      c.coalescing.has(id) || (parentId !== undefined && c.coalescing.has(parentId));
+      (current && c.coalescing.has(current.lifecycle)) ||
+      (parent && c.coalescing.has(parent.lifecycle));
     return {
       departing: coalescing ? id : focusDepartureScope(c.store.truth, id),
       removeSlot: true,

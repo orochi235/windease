@@ -103,13 +103,13 @@ export function coalesceParent(
     afterLoss = (parent) => coalesceParent(c, parent.id),
   }: {
     /** The child whose removal this answers. */
-    departed?: NodeId;
+    departed?: LifecycleCap;
     /** Settles a container this takes a child from, in place of doing it at once. */
     afterLoss?: (parent: RecordRef) => void;
   } = {},
 ): void {
   const node = c.nodes.get(parentId);
-  const role = c.coalescing.get(parentId);
+  const role = node && c.coalescing.get(node.lifecycle);
   if (role) {
     // `unsplit` unregisters the group, which re-enters here for its parent. That group gave its
     // slot to its survivor; any other child a hook removes meanwhile is a loss of its own.
@@ -155,7 +155,7 @@ const owedCoalescence = new WeakMap<LifecycleCap, object>();
 
 /** Whether `parent` lost a child of its own while its group dissolved, once no such group is left. */
 function takeOwed(c: StoreCore, { id, lifecycle }: RecordRef): boolean {
-  if (c.coalescing.has(id) || !owedCoalescence.has(lifecycle)) return false;
+  if (c.coalescing.has(lifecycle) || !owedCoalescence.has(lifecycle)) return false;
   writeIdentity(c, owedCoalescence, lifecycle, undefined);
   return isSameRecord(c, id, lifecycle);
 }
@@ -184,14 +184,14 @@ function duringCoalescence(
   apply: () => void,
   operation: 'autoPrune' | 'autoUnsplit',
 ): boolean {
-  const added: NodeId[] = [];
-  const suppress = (key: NodeId, role: 'dissolving' | 'slot') => {
-    if (c.coalescing.has(key)) return;
+  const added: LifecycleCap[] = [];
+  const suppress = (key: LifecycleCap | undefined, role: 'dissolving' | 'slot') => {
+    if (!key || c.coalescing.has(key)) return;
     c.coalescing.set(key, role);
     added.push(key);
   };
-  suppress(id, 'dissolving');
-  suppress(parentId, 'slot');
+  suppress(c.nodes.get(id)?.lifecycle, 'dissolving');
+  suppress(c.nodes.get(parentId)?.lifecycle, 'slot');
   try {
     apply();
     return true;
