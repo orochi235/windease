@@ -347,6 +347,7 @@ export function observeNatural(
     const style = view?.getComputedStyle(el);
     const inline = !!style && isOrdinaryInline(el, style);
     if (!inline) {
+      if (style?.display === 'none' || style?.display === 'contents') watchContent();
       if (owner.inline) {
         owner.inline = false;
         inlineResize?.disconnect();
@@ -400,8 +401,7 @@ export function observeNatural(
     reportNatural(s, owner);
     return true;
   };
-  const initialStyle = el.ownerDocument?.defaultView?.getComputedStyle(el);
-  if (probes || initialStyle?.display === 'none') watchContent();
+  if (probes) watchContent();
   observed = true;
   dom.naturalObserver?.observe(el);
   owner.sampleInline();
