@@ -591,14 +591,10 @@ export function useDropIntentTarget(
           isFlow || isPlacedGrid
             ? flowDirection(el, css, placedGap, layoutAxis, axis, sign, grid)
             : undefined;
-        // A frozen row is drawn over whichever row has scrolled under it, so each is read alone.
-        const inFrozen = !!gutter && gutter.held === heldAcross;
         const layer =
-          front || !isPlacedGrid || !sticky?.size
+          front || gutter || !isPlacedGrid || !sticky?.size
             ? targetRects
-            : targetRects.filter(
-                ({ id }) => (sticky.get(id as NodeId)?.[heldAcross] !== undefined) === inFrozen,
-              );
+            : targetRects.filter(({ id }) => sticky.get(id as NodeId)?.[heldAcross] === undefined);
         /** The seam in `mapped` beside the same pane as `seam` in `panes`. */
         const seamAmongMapped = (panes: readonly DropChild[], seam: number): number => {
           const next = panes[seam];
@@ -667,6 +663,22 @@ export function useDropIntentTarget(
           if (band?.kind === 'split' || band?.kind === 'stack') {
             if (localPoint && band.kind === 'split') (band as SplitIntent)[LOCAL_SPLIT] = true;
             return band;
+          }
+          // The frozen track owns its gutter even when scrolling cells are
+          // underneath it. A source that occupies the anchor keeps its seam.
+          if (isPlacedGrid && gutter) {
+            const anchor = members.indexOf(gutter.before as NodeId);
+            if (anchor >= 0) {
+              const sourceIndex = members.indexOf(sourceId as NodeId);
+              const direction = localFlow ?? flow;
+              const reversed =
+                gutter.held === layoutAxis ? direction?.backwards : direction?.descending;
+              const index =
+                anchor +
+                (anchor === sourceIndex || reversed ? 0 : 1) -
+                (sourceIndex >= 0 && sourceIndex < anchor ? 1 : 0);
+              return { kind: 'insert', index };
+            }
           }
           let seam: number;
           if (flow && !onSticky) {

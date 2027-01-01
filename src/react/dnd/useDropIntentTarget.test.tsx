@@ -484,16 +484,23 @@ it('reads a grid’s frozen row apart from the row scrolled under it', async () 
   }
 });
 
-it.each(['row', 'column', 'turned row'] as const)(
+it.each([
+  'row',
+  'column',
+  'turned row',
+  'row flow with a frozen column',
+  'column flow with a frozen row',
+] as const)(
   'keeps cell probes and insertion on a frozen %s over the source slot',
   async (track) => {
     const store = storeWithNodes();
     store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
     store.showNode(THIRD);
     store.setStrategy(Z, 'grid');
-    const column = track === 'column';
+    const column = track === 'column' || track === 'row flow with a frozen column';
+    const mainTrack = track.includes('flow with');
     const turned = track === 'turned row';
-    store.updateContainerConfig(Z, { gap: 20, flow: column ? 'column' : 'row' });
+    store.updateContainerConfig(Z, { gap: 20, flow: column !== mainTrack ? 'column' : 'row' });
     const held = column ? 'x' : 'y';
     const rect = (x: number, y: number) => ({
       x: column ? y : x,
