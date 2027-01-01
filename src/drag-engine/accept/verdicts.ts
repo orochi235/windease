@@ -129,13 +129,6 @@ export class AcceptVerdicts {
       this.#used.clear();
       return;
     }
-    if (!this.#used.size) return;
-    for (const id of this.#kept.keys()) {
-      if (!this.#used.has(id)) this.#kept.delete(id);
-    }
-    for (const id of this.#unanswered.keys()) {
-      if (!this.#used.has(id)) this.#unanswered.delete(id);
-    }
     this.#used.clear();
   }
 

@@ -1,5 +1,5 @@
 import type { CollapseDrag } from '../collapse.js';
-import type { PlacedRect } from '../layout-types.js';
+import type { PlacedRect, Size } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { PagePane } from '../space.js';
 import type { StoreView } from '../store/view.js';
@@ -9,6 +9,8 @@ import type { StoreView } from '../store/view.js';
 export interface GeometrySource {
   /** A box measured on the page, or a placement where the tree is one container. */
   rectOf(id: NodeId): PlacedRect | PagePane | null;
+  /** Container extent in layout pixels, or undefined when unknown. */
+  layoutViewport?(id: NodeId): Size | undefined;
   /** False when this pane cannot take focus in the host’s current focus scope. */
   isInFocusScope?(id: NodeId): boolean;
   /** Whether the parent placed this node, or undefined when placement is unknown. */

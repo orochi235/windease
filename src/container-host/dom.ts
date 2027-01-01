@@ -1,6 +1,7 @@
 import { pointInVisibleBox } from '../clip-box.js';
 import { watchStylesheets } from '../dom-stylesheets.js';
 import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
+import { restoreInlineStyle } from '../inline-style.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
@@ -31,6 +32,7 @@ interface NaturalTarget {
   disconnectChrome?: () => void;
   refreshContent?: () => void;
   disconnectContent?: () => void;
+  disconnectInline?: () => void;
   sampleInline?: () => boolean;
   inline?: boolean;
 }
@@ -63,13 +65,42 @@ function contentExtent(
   return Math.max(0, size - border - padding - gutter);
 }
 
-function restoreInlineStyle(el: Element, original: string | null): void {
-  if (original === null) el.removeAttribute('style');
-  else el.setAttribute('style', original);
-}
-
 function hasTransitionTime(list: string): boolean {
   return list !== '0s' && list.split(',').some((time) => Number.parseFloat(time) > 0);
+}
+
+/** Keep both descendant and enclosing scroll positions across the forced layout. */
+function preserveProbeScroll(el: Element): (() => void) | undefined {
+  let offsets: Map<Element, ReturnType<typeof scrollOffset>> | undefined;
+  const capture = (box: Element) => {
+    const offset = scrollOffset(box);
+    if (!offset.x && !offset.y) return;
+    offsets ??= new Map();
+    offsets.set(box, offset);
+  };
+  const visit = (box: Element) => {
+    capture(box);
+    if (box.shadowRoot) {
+      for (const child of box.shadowRoot.children) visit(child);
+    }
+    if (box.localName === 'slot' && 'assignedElements' in box) {
+      for (const child of (box as HTMLSlotElement).assignedElements()) visit(child);
+    }
+    for (let child = box.firstElementChild; child; child = child.nextElementSibling) visit(child);
+  };
+  visit(el);
+  for (let parent = composedParent(el); parent; parent = composedParent(parent)) capture(parent);
+  const page = el.ownerDocument.scrollingElement;
+  if (page && !offsets?.has(page)) capture(page);
+  if (!offsets) return;
+  const saved = offsets;
+  return () => {
+    for (const [box, { x, y }] of saved) {
+      const current = scrollOffset(box);
+      if (x !== current.x || y !== current.y)
+        box.scrollTo?.({ left: x, top: y, behavior: 'instant' });
+    }
+  };
 }
 
 /** Probe an intrinsic axis, then restore the drawn box before paint. */
@@ -90,6 +121,7 @@ function intrinsicExtent(
   const vertical = /^(vertical|sideways)-/.test(writing);
   const logical = vertical === (axis === 'width') ? 'block-size' : 'inline-size';
   const prior = box.getAttribute('style');
+  const restoreScroll = preserveProbeScroll(box);
   for (const [observer, queue] of maxContentObservers) {
     if (observer.takeRecords().length) queue();
   }
@@ -115,6 +147,7 @@ function intrinsicExtent(
       void view.getComputedStyle(box)[axis];
       restoreInlineStyle(box, prior);
     }
+    restoreScroll?.();
     for (const observer of maxContentObservers.keys()) observer.takeRecords();
   }
 }
@@ -260,10 +293,11 @@ export function observeNatural(
   let observed = false;
   let inlineResize: ResizeObserver | undefined;
   let wrappingBox: Element | undefined;
+  owner.disconnectInline = () => inlineResize?.disconnect();
   const release = () => {
     owner.disconnectChrome?.();
     owner.disconnectContent?.();
-    inlineResize?.disconnect();
+    owner.disconnectInline?.();
     if (dom.naturalTargets.get(el) === owner) {
       dom.naturalTargets.delete(el);
       if (observed) dom.naturalObserver?.unobserve(el);
@@ -348,6 +382,7 @@ export function observeNatural(
     const style = view?.getComputedStyle(el);
     const inline = !!style && isOrdinaryInline(el, style);
     if (!inline) {
+      if (style?.display === 'none' || style?.display === 'contents') watchContent();
       if (owner.inline) {
         owner.inline = false;
         inlineResize?.disconnect();
@@ -796,6 +831,7 @@ export function destroyDom(dom: DomBindings): void {
   for (const owner of dom.naturalTargets.values()) {
     owner.disconnectChrome?.();
     owner.disconnectContent?.();
+    owner.disconnectInline?.();
   }
   dom.naturalTargets.clear();
 }

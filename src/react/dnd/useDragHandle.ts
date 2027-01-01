@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
+import { listenForGripTouch } from '../../dnd/touchHold-dom.js';
 import { machineIdentity } from '../../fsm.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
@@ -34,7 +35,7 @@ import { watchDragLocks } from './watchDragLocks.js';
  * followed on window. The remaining pointer handlers are kept for existing grips.
  */
 export interface DragHandleHandlers {
-  /** Retains the hold gesture's touch listener on the grip's owning window. */
+  /** Binds touch listeners to the grip. Compose this with any ref you supply. */
   ref?: typeof bindHoldGrip;
   onPointerDown: (e: ReactPointerEvent<Element>) => void;
   onPointerMove: (e: ReactPointerEvent<Element>) => void;
@@ -211,6 +212,10 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
     onPointerDown,
     draggable: false,
     'data-windease-drag-handle': nodeId,
-    ...(holds ? { ref: bindHoldGrip, 'data-windease-touch-scroll': 'hold' } : {}),
+    ...(holds
+      ? { ref: bindHoldGrip, 'data-windease-touch-scroll': 'hold' }
+      : leavesTouch
+        ? {}
+        : { ref: listenForGripTouch }),
   };
 }

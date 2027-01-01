@@ -14,10 +14,14 @@ a host supplies the geometry.
 ```ts
 interface GeometrySource {
   rectOf(id: NodeId): Rect | null;
+  layoutViewport?(id: NodeId): { w: number; h: number } | undefined;
 }
 ```
 
 **React**
+
+For page-space rectangles, supply `layoutViewport` in layout pixels, or return
+`undefined` when the container size is unknown.
 
 `<GeometryProvider>` maintains the registry; `useGeometrySource()` reads it.
 Rects come from what the presets and `<Container>` published, not from

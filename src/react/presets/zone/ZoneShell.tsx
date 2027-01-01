@@ -258,6 +258,9 @@ export function ZoneShell(props: ZoneShellProps) {
           {props.children}
           {imperativeRenders}
         </GeometryOwnership.Provider>
+        {shade && shade.id === undefined ? (
+          <div className="windease-split-preview" style={shade.style} aria-hidden="true" />
+        ) : null}
         <AffordanceLayer
           render={placesChildren ? (props.affordances ?? false) : false}
           affordances={presetAffordances(

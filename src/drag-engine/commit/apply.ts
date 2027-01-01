@@ -9,7 +9,11 @@ import { dropSplit, dropStack, splitWrapperHints } from '../../dnd/structuralDro
 import type { NodeId } from '../../node.js';
 import { coreOf } from '../../store/core.js';
 import { registerVisibleWrapper } from '../../store/lifecycle.js';
-import { STACK_ARRIVAL, type WrapperMoveOptions } from '../../store/options.js';
+import {
+  RELEASE_INHERITED_PIN,
+  STACK_ARRIVAL,
+  type WrapperMoveOptions,
+} from '../../store/options.js';
 import { mutate } from '../../store/transaction.js';
 import { runTrial, withTrialInputChecks } from '../../store/trial.js';
 import type { TruthView } from '../../store/view.js';
@@ -69,9 +73,11 @@ export function applyDrop(
       if (!plan) throw REFUSED;
       const start = core.journal.size;
       const ordered = plan.kind === 'cell' || (plan.kind === 'insert' && !plan.wrap);
-      const source = ordered
-        ? store.truth.getNode(plan.draggingId)?.membership?.parentId
-        : undefined;
+      const source = store.truth.getNode(plan.draggingId)?.membership?.parentId;
+      const destination =
+        plan.kind === 'stack' || plan.kind === 'split' ? plan.parentId : plan.targetId;
+      if (source !== undefined && source !== destination) noteDropStrategy(world, source);
+      noteDropStrategy(world, destination);
       const controlled =
         ordered &&
         source !== undefined &&
@@ -231,11 +237,6 @@ function refused(): false {
 function write(world: DropApplyWorld, plan: DropPlan): void {
   const { store } = world;
   const { draggingId } = plan;
-  if (plan.kind === 'stack' || plan.kind === 'split') {
-    const sourceParent = store.truth.getNode(draggingId)?.membership?.parentId;
-    if (sourceParent !== undefined && sourceParent !== plan.parentId)
-      noteDropStrategy(world, sourceParent);
-  }
   switch (plan.kind) {
     case 'tear': {
       floatNodeWithDrag(store, plan.strategy, draggingId, plan.targetId, plan.input);
@@ -245,7 +246,6 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
     }
     case 'stack': {
       const { ontoId, parentId, wrapperId } = plan;
-      noteDropStrategy(world, parentId);
       if (wrapperId !== undefined) {
         const from = dockingFromFor(world, draggingId, parentId, 'newStack');
         dropStack(store, draggingId, ontoId, wrapperId, plan.config, from);
@@ -264,7 +264,6 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
       return;
     }
     case 'split':
-      noteDropStrategy(world, plan.parentId);
       dropSplit(store, {
         draggingId,
         targetId: plan.parentId,
@@ -294,9 +293,6 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
         ...(plan.select === undefined ? {} : { [STACK_ARRIVAL]: plan.select }),
       };
       if (wrap) {
-        const sourceParent = store.truth.getParent(draggingId);
-        if (sourceParent) noteDropStrategy(world, sourceParent.id);
-        noteDropStrategy(world, targetId);
         const { kind = 'group', ...container } = wrap.config;
         const wrapper = createNode({
           id: wrap.id,
@@ -307,15 +303,16 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
         });
         const activate = registerVisibleWrapper(coreOf(store), wrapper);
         if (index !== undefined) store.reorderInParent(wrapper.id, index);
-        if (dock) dockNodeWithMoveOptions(store, draggingId, wrapper.id, { from: dock }, options);
-        else store.moveNode(draggingId, wrapper.id, undefined, options);
+        const intoWrapper = { ...options, [RELEASE_INHERITED_PIN]: true } as const;
+        if (dock)
+          dockNodeWithMoveOptions(store, draggingId, wrapper.id, { from: dock }, intoWrapper);
+        else store.moveNode(draggingId, wrapper.id, undefined, intoWrapper);
         if (store.truth.getParent(draggingId)?.lifecycle !== wrapper.lifecycle) throw REFUSED;
         activate();
         trace('dnd', `drop: ${draggingId} → ${targetId} in ${wrapper.id}`);
         return;
       }
       if (dock) {
-        noteDropStrategy(world, targetId);
         dockNodeWithMoveOptions(
           store,
           draggingId,

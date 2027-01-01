@@ -232,7 +232,8 @@ export function stackNodes(
       },
     });
     dock.release();
-    if (!selected && keepsSelection()) showArrival(c, opts.id, sourceId, 'moved', true);
+    if (!selected && keepsSelection())
+      showArrival(c, opts.id, sourceId, 'moved', true, keepsSelection);
     slot.restore(promoted);
     activateWrapper();
     trace('store', `stack: ${sourceId} onto ${ontoId} in new ${opts.id}@${slot.at}`);

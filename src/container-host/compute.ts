@@ -76,7 +76,7 @@ export function compute(s: HostState): ContainerLayout {
   }
   const options = hostOptions(s, strategy, container.config);
   const { items } = hostRow(s, s.store.published, recordNestedAdmissions(s));
-  s.laidOut ??= () => JSON.stringify([rowKey(items)]);
+  s.laidOut ??= s.attemptedOutcome ? projectedRows(s) : () => JSON.stringify([rowKey(items)]);
   const state = strategyStateFor(container, strategy, items, options);
   if (s.preview) trace('layout', `preview: ${s.parentId} has no outcome to lay out`);
   return layoutOf(s, runStrategy(s, viewport, strategy, state, options), viewport, false);

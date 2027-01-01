@@ -45,8 +45,7 @@ node already removed:
 ```tsx
 <Container
   parentId={zoneId}
-  dropIntent={({ rects, point, axis }) =>
-    resolveDropIntent(rects, point, axis, { split: true, band: 0.4 })}
+  dropIntent={({ resolve }) => resolve({ split: true, band: 0.4 })}
 />
 ```
 

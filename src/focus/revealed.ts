@@ -196,6 +196,7 @@ export function undrawnGeometry(
   };
   return {
     rectOf: (id) => geometry.rectOf(id),
+    ...(geometry.layoutViewport ? { layoutViewport: geometry.layoutViewport.bind(geometry) } : {}),
     ...(geometry.isInFocusScope && { isInFocusScope: geometry.isInFocusScope.bind(geometry) }),
     ...(geometry.isPlaced ? { isPlaced: (id) => geometry.isPlaced?.(id) } : {}),
     ...(geometry.isCollapsed ? { isCollapsed: (id) => geometry.isCollapsed?.(id) } : {}),

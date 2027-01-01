@@ -232,7 +232,10 @@ export function moveNodes(
       promote ? first : undefined,
       (deferred) => {
         if (!promote && keepsSelection(deferred))
-          crossing.some((id) => currentVisit(id) && showArrival(c, toParentId, id));
+          crossing.some(
+            (id) =>
+              currentVisit(id) && showArrival(c, toParentId, id, 'moved', false, keepsSelection),
+          );
       },
     );
   }, 'moveNodes');

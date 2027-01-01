@@ -9,6 +9,7 @@ import {
 } from '../clip-box.js';
 import { elementFrame, elementFrameWithBorder } from '../element-frame.js';
 import type { NodeId, Rect, Size, Store, WorkspaceLayout } from '../index.js';
+import { restoreInlineStyle } from '../inline-style.js';
 import type { ExtentAxis, LimitScale } from '../layout/limits.js';
 import { limitHints } from '../layout-node-adapter.js';
 import type { ScreenDelta } from '../space.js';
@@ -217,8 +218,7 @@ function solveSingleDrive(
     }
     return { key, extent, local };
   } finally {
-    if (authored === null) el.removeAttribute('style');
-    else el.setAttribute('style', authored);
+    restoreInlineStyle(el, authored);
   }
 }
 

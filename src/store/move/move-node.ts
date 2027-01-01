@@ -104,7 +104,7 @@ function moveOne(
           isLiveResident(c, node, newParent) &&
           arrivalVisit(node.lifecycle) === visit
         )
-          showArrival(c, newParentId, id, 'moved', true);
+          showArrival(c, newParentId, id, 'moved', true, keepsSelection);
       };
       if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id], undefined, select);
       else select(false);
@@ -165,7 +165,7 @@ function moveOne(
       keepsSelection(deferred) &&
       arrived(c, node, newParent, visit)
     ) {
-      showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
+      showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL], keepsSelection);
     }
   });
 }

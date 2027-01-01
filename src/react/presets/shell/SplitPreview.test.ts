@@ -150,6 +150,17 @@ describe('preset split shade', () => {
   };
   const shadeAt = (incomingZ: number) => paintAt(incomingZ).shade;
 
+  it.each([false, true])('keeps a shade without a drawn anchor (higher pane: %s)', (higher) => {
+    const drawn = new Map(higher ? [[next.id, rect(3)]] : []);
+    const placements = new Map([...drawn, [incoming, rect(1)]]);
+    const paint = presetPlacedPaint(drawn, [next], [], 1);
+    const layout = { placements, unplaced: [first.id], settleMs: 0 };
+
+    const shade = presetSplitShade(drawn, state, layout, true, paint);
+    expect(shade?.id).toBeUndefined();
+    expect(shade?.style).toMatchObject({ zIndex: 1, width: rect(1).w });
+  });
+
   it('paints an undrawn incoming pane’s half at that pane’s depth', () => {
     expect(shadeAt(1)).toMatchObject({ id: first.id, style: { zIndex: 1 } });
     expect(shadeAt(2)).toMatchObject({ id: first.id, style: { zIndex: 2 } });

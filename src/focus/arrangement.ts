@@ -7,6 +7,7 @@ import {
   combineCrossSizeAxes,
   innerConfig,
   innerConfigPatch,
+  mergeConfigRecord,
   type SizeDependents,
   wrappedStrategy,
 } from '../layout/inner-config.js';
@@ -544,8 +545,9 @@ function buildArrangement(
         { size: container, dy: 0 },
       ),
     /** Select the page containing the tab, preserving each wrapper's state. */
-    pageStateFor(child: Node): unknown {
+    pageStateFor(child: Node, patch: Record<string, unknown>): unknown {
       if (!paged) return stored;
+      const selectedOptions = mergeConfigRecord(outer, patch);
       let pageLayout = layout;
       // An unmeasured view has no pages of its own; read them from a measured one.
       if (flowed && layout && !layout.viewport) {
@@ -623,7 +625,7 @@ function buildArrangement(
       };
       const next = select(
         outerStrategy,
-        outer,
+        selectedOptions,
         drawnState,
         items,
         pageLayout?.viewport ?? undefined,
@@ -634,13 +636,13 @@ function buildArrangement(
       if (drawnState !== undefined || !initialize) return next;
       return select(
         outerStrategy,
-        outer,
+        selectedOptions,
         initialize.call(
           outerStrategy,
           flowed && pageLayout?.viewport
             ? items
             : layoutRow(view, node.id, pageLayout ?? UNHOSTED).items,
-          outer,
+          selectedOptions,
         ),
         items,
         pageLayout?.viewport ?? undefined,

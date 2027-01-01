@@ -32,16 +32,19 @@ export function presetSplitShade(
   const id = splitPreviewPane(drawn, state, usesSource);
   const style = splitPreviewStyle(layout.placements, state, layout, hasLayoutPreview);
   const pane = id && drawn.get(id);
-  if (!id || !style || !pane) return undefined;
+  if (!style) return undefined;
   const incoming = laidOut
     ? undrawnPreviewDepth(layout.placements, drawn, state.sourceId)
     : undefined;
-  if (!paint || incoming === undefined || incoming === pane.z) {
+  if (id && pane && (!paint || incoming === undefined || incoming === pane.z)) {
     return { id, style: { ...style, zIndex: paint?.depths.get(id) ?? Math.round(pane.z) } };
   }
-  const zIndex = paint.paneDepth(incoming);
+  const depth = incoming ?? (id && layout.placements.get(id)?.z);
+  if (typeof depth !== 'number') return { style };
+  if (!paint) return { style: { ...style, zIndex: Math.round(depth) } };
+  const zIndex = paint.paneDepth(depth);
   // Panes at the shade's own layer are ordered by the DOM, so it follows the top one.
-  let over = id;
+  let over = pane ? id : undefined;
   let top = -Infinity;
   for (const [paneId, depth] of paint.depths) {
     if (depth <= zIndex && depth > top) {
@@ -49,7 +52,7 @@ export function presetSplitShade(
       top = depth;
     }
   }
-  return { id: over, style: { ...style, zIndex } };
+  return { ...(over === undefined ? {} : { id: over }), style: { ...style, zIndex } };
 }
 
 /** Allocate distinct CSS layers for pane and control depths that round to the

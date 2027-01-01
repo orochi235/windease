@@ -6,7 +6,12 @@ import { viewOf } from '../../fsm.js';
 import type { LifecycleCap, Node, NodeId } from '../../node.js';
 import { strategyOptions } from '../../same-config.js';
 import { trace } from '../../trace.js';
-import { selectArrival, selectionWrite, selectStackFallback } from '../container.js';
+import {
+  type captureArrivalSelection,
+  selectArrival,
+  selectionWrite,
+  selectStackFallback,
+} from '../container.js';
 import {
   configKey,
   isBeingRemoved,
@@ -441,6 +446,7 @@ export function showArrival(
   id: NodeId,
   how: 'moved' | 'registered' = 'moved',
   stacked = false,
+  selection?: ReturnType<typeof captureArrivalSelection>,
 ): boolean {
-  return selectArrival(c, parentId, id, how, stacked);
+  return selectArrival(c, parentId, id, how, stacked, selection);
 }

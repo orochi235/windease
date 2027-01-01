@@ -125,7 +125,7 @@ The workspace measures automatic cross sizing in the DOM adapter before committi
 
 ## Workspace seam clipping
 
-Workspace seams and box pointer tracking are clipped to the bounding rectangle of each transformed CSS clip.
+Workspace seams, box pointer tracking, and drop targets are clipped to the bounding rectangle of each transformed CSS clip.
 Pointer tracking also applies each shape’s bounding rectangle in the element’s local frame.
 For a one-axis overflow clip, a quarter turn swaps the clipped screen axis.
 An oblique band that is unbounded on both screen axes adds no rectangular clip.

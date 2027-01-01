@@ -1040,35 +1040,66 @@ describe('DragController', () => {
     },
   );
 
-  it('keeps the painted overflow clip margin available for drops', () => {
+  it.each([{ overflow: 'clip' }, { contain: 'paint' }, { contentVisibility: 'auto' }])(
+    'keeps the painted overflow clip margin available for drops (%j)',
+    (style) => {
+      const store = buildStore();
+      const controller = new DragController(store);
+      const parent = Object.assign(makeFakeElement(0, 0, 100, 100), {
+        clientWidth: 100,
+        clientHeight: 100,
+        clientTop: 0,
+        clientLeft: 0,
+      });
+      const target = Object.assign(makeFakeElement(0, 0, 125, 100), {
+        parentElement: parent,
+        ownerDocument: {
+          defaultView: {
+            getComputedStyle: (element: Element) =>
+              element === parent
+                ? {
+                    ...style,
+                    getPropertyValue: (key: string) =>
+                      key === 'overflow-clip-margin' ? '12px' : '',
+                  }
+                : {},
+          },
+        },
+      });
+      controller.registerDropTarget(asNodeId('z2'), target);
+      controller.tryBegin(asNodeId('p'));
+      controller.drop({ x: 114, y: 50 });
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
+      controller.tryBegin(asNodeId('p'));
+      controller.drop({ x: 108, y: 50 });
+      expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
+    },
+  );
+
+  it.each(['target', 'ancestor'])('leaves clipped-away areas out of a %s drop', (carrier) => {
     const store = buildStore();
     const controller = new DragController(store);
-    const parent = Object.assign(makeFakeElement(0, 0, 100, 100), {
-      clientWidth: 100,
-      clientHeight: 100,
-      clientTop: 0,
-      clientLeft: 0,
-    });
-    const target = Object.assign(makeFakeElement(0, 0, 125, 100), {
-      parentElement: parent,
-      ownerDocument: {
-        defaultView: {
-          getComputedStyle: (element: Element) =>
-            element === parent
-              ? {
-                  overflow: 'clip',
-                  getPropertyValue: (key: string) => (key === 'overflow-clip-margin' ? '12px' : ''),
-                }
-              : {},
-        },
+    const parent = makeFakeElement(0, 0, 100, 100);
+    const target = Object.assign(makeFakeElement(0, 0, 100, 100), { parentElement: parent });
+    const mask = carrier === 'target' ? target : parent;
+    Object.assign(mask, { offsetWidth: 100, offsetHeight: 100 });
+    const document = {
+      defaultView: {
+        getComputedStyle: (element: Element) => ({
+          width: 'auto',
+          height: 'auto',
+          clipPath: element === mask ? 'inset(0 0 60% 0)' : 'none',
+        }),
       },
-    });
+    };
+    Object.assign(parent, { ownerDocument: document });
+    Object.assign(target, { ownerDocument: document });
     controller.registerDropTarget(asNodeId('z2'), target);
     controller.tryBegin(asNodeId('p'));
-    controller.drop({ x: 114, y: 50 });
+    controller.drop({ x: 50, y: 70 });
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z1');
     controller.tryBegin(asNodeId('p'));
-    controller.drop({ x: 108, y: 50 });
+    controller.drop({ x: 50, y: 20 });
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
@@ -1200,7 +1231,9 @@ describe('DragController', () => {
           top = Math.round(value) || 0;
         },
       });
-      controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+      const registration = controller.registerDropTarget(asNodeId('z2'), scroller, {
+        scrollEl: scroller,
+      });
       controller.tryBegin(asNodeId('p'));
       const pointerY = reverse ? 47 : 103;
       controller.updateHoverByPoint(75, pointerY);
@@ -1218,6 +1251,7 @@ describe('DragController', () => {
       controller.updateHoverByPoint(75, pointerY);
       runFrame(frames);
       expect(top).toBe(0);
+      registration.update({ scrollEl: scroller, acceptPolicy: () => true });
       runFrame(frames);
       expect(top).toBe(reverse ? -1 : 1);
       controller.cancel();

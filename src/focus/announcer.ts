@@ -143,9 +143,25 @@ export function bindAnnouncer(
   let draining: { moves: Map<NodeId, PendingMove>; changes: UndrawnChanges } | undefined;
   let transactionChanges: ArrangementChanges | undefined;
   const retired = new WeakMap<object, PreviousFrame>();
+  const focusScopes = new WeakMap<object, boolean>();
+  const rememberScope = (node: Node | undefined) => {
+    if (!node || !geometry?.isInFocusScope) return;
+    try {
+      focusScopes.set(machineIdentity(node.lifecycle), geometry.isInFocusScope(node.id));
+    } catch (error) {
+      trace('store', `announcement scope query threw: ${error}`);
+    }
+  };
+  const rememberCurrentScope = () => {
+    const id = store.truth.focusedId;
+    if (id !== null) rememberScope(store.truth.getNode(id));
+  };
+  rememberCurrentScope();
   const offChanges = watchStoreChanges(store, {
     changed(change) {
       const { name, payload } = change;
+      if (name === 'node.transitioned' && payload.machine === 'focus' && payload.to === 'focused')
+        rememberScope(store.truth.getNode(payload.id));
       if (
         name !== 'container.strategyChanged' &&
         name !== 'container.configChanged' &&
@@ -194,13 +210,13 @@ export function bindAnnouncer(
     moved.delete(id);
     draining?.moves.delete(id);
   });
-  let spokenDepartures: Set<object> | undefined;
-  const offSuccessor = store.events.on('focus.successor', (event) => {
+  let departures: Map<object, StoreEvents['focus.successor']> | undefined;
+  const announceDeparture = (event: StoreEvents['focus.successor']) => {
     const { from, to, reason, refused } = event;
     const departure = departureOf(event);
     if (!departure) return;
     const identity = machineIdentity(departure.lifecycle);
-    if (spokenDepartures?.has(identity)) return;
+    if (focusScopes.get(identity) === false) return;
     let live = store.truth.getNode(from);
     if (!live || machineIdentity(live.lifecycle) !== identity) {
       live = undefined;
@@ -219,11 +235,16 @@ export function bindAnnouncer(
           .some(({ lifecycle }) => lifecycle.state === 'hidden' || lifecycle.state === 'destroyed'))
     )
       return;
-    spokenDepartures?.add(identity);
     const what = `${departure.name} ${DEPARTURE[survives ? 'hidden' : 'destroyed']}`;
     // `to` is what the close itself found. Its operation may have focused another pane since.
     const emptied = to === null && !refused && store.truth.focusedId === null;
     say(emptied ? `${what}. Nothing left to focus` : what);
+  };
+  const offSuccessor = store.events.on('focus.successor', (event) => {
+    const departure = departureOf(event);
+    if (!departure) return;
+    if (departures) departures.set(machineIdentity(departure.lifecycle), event);
+    else guarded(() => announceDeparture(event));
   });
 
   const speaksForFocus = () => {
@@ -387,7 +408,7 @@ export function bindAnnouncer(
   };
   const offReorderBegin = store.events.on('transaction.begin', (event) => {
     reorders = new Map();
-    spokenDepartures = new Set();
+    departures = new Map();
     const operation = historyOperationOf(event);
     transactionChanges = operation ? changesFor(operation) : createUndrawnChanges();
   });
@@ -396,7 +417,9 @@ export function bindAnnouncer(
     const changes = transactionChanges;
     transactionChanges = undefined;
     reorders = undefined;
-    spokenDepartures = undefined;
+    const left = departures;
+    departures = undefined;
+    if (left) for (const event of left.values()) guarded(() => announceDeparture(event));
     if (ready) for (const event of ready.values()) guarded(() => announceReorder(event, changes));
   });
   const offReordered = store.events.on('node.reordered', (event) => {
@@ -422,6 +445,7 @@ export function bindAnnouncer(
     bound = false;
     moved.clear();
     reorders?.clear();
+    departures?.clear();
     offReorderBegin();
     offReorderEnd();
     offStrategy();

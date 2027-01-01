@@ -139,11 +139,20 @@ function Tab({
   onPick: () => void;
   tabRef: RefCallback<HTMLButtonElement>;
 }) {
-  const drag = useDragHandle(id);
+  const { ref: gripRef, ...drag } = useDragHandle(id);
+  const bindTab: RefCallback<HTMLButtonElement> = (element) => {
+    const unbindTab = tabRef(element);
+    const unbindGrip = gripRef?.(element);
+    return () => {
+      if (typeof unbindTab === 'function') unbindTab();
+      else tabRef(null);
+      unbindGrip?.();
+    };
+  };
   return (
     <button
       type="button"
-      ref={tabRef}
+      ref={bindTab}
       role="tab"
       id={tabId}
       aria-controls={panelId}

@@ -52,7 +52,7 @@ export interface LayoutInfo {
   /** CSS paint depth when placed panes share a strategy depth. */
   placedDepth?: ReadonlyMap<NodeId, number>;
   /** A prospective split shade that paints beside one of this host's panes. */
-  splitShade?: { id: NodeId; style: CSSProperties };
+  splitShade?: { id?: NodeId; style: CSSProperties };
   /** Keep pane wrappers mounted as this preset changes layout mode. */
   preserveChildBoxes?: boolean;
 }

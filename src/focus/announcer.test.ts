@@ -2329,7 +2329,7 @@ it('continues announcing deferred moves after a scope query throws', async () =>
   store.setMeta(id('target'), { title: 'Target' });
   store.focusNode(id('editor'));
   const adapter = spyAdapter();
-  let first = true;
+  let first = false;
   bindAnnouncer(store, adapter, {
     rectOf: () => BOX,
     isInFocusScope: () => {
@@ -2340,6 +2340,7 @@ it('continues announcing deferred moves after a scope query throws', async () =>
       return true;
     },
   });
+  first = true;
   store.moveNode(id('group'), id('middle'));
   store.moveNode(id('editor'), id('target'));
   await Promise.resolve();
@@ -2546,3 +2547,31 @@ it.each([false, true])(
     expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
   },
 );
+
+it('announces the final departure outcome when a focused pane leaves twice', () => {
+  const store = row('source', ['editor', 'notes']);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.focusNode(id('editor'));
+  store.transact(() => {
+    store.hideNode(id('editor'));
+    store.showNode(id('editor'));
+    store.focusNode(id('editor'));
+    store.hideNode(id('notes'));
+    store.hideNode(id('editor'));
+  });
+  expect(adapter.spoken).toEqual(['Editor hidden. Nothing left to focus']);
+});
+
+it('keeps departures outside the announcer focus scope silent', () => {
+  const store = row('source', ['editor', 'notes']);
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => null,
+    isInFocusScope: (id) => id !== 'editor',
+  });
+  store.focusNode(id('editor'));
+  store.hideNode(id('editor'));
+  expect(adapter.spoken).toEqual([]);
+});

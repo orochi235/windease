@@ -1,6 +1,5 @@
 import { type CSSProperties, useCallback, useContext, useLayoutEffect, useRef } from 'react';
 import { readDropConfig } from '../../../container-config.js';
-import { listenForGripTouch } from '../../../dnd/touchHold-dom.js';
 import { accessibleName } from '../../../index.js';
 import { declaresNoStrategy } from '../../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
@@ -18,6 +17,7 @@ import {
 import { MeasuredContent } from '../../measure.js';
 import { ChildRegistryScope, ParentScope, useParentId } from '../../ParentContext.js';
 import { useStore } from '../../Provider.js';
+import { watchComputedStyle } from '../../stylesheet-watch.js';
 import { useSiblingOrder } from '../sibling-order.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
 import type { PresetShellProps } from './types.js';
@@ -157,7 +157,7 @@ export function PresetShell({
     (parent) => parent.container !== undefined,
   );
   const waitingForParent =
-    parentId !== undefined && lifecycle === undefined && !node && parentHostsChildren === false;
+    parentId !== undefined && lifecycle === undefined && !node && parentHostsChildren !== true;
   const hidden = waitingForParent || removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
   const reorderSource = useReorderSources(parentId, id)(id);
   const holdRef = grip ? grip.ref : reorderSource.ref;
@@ -168,15 +168,13 @@ export function PresetShell({
       if (!element) return;
       const unbind = holdRef?.(element);
       const unbindRegistry = registry.bind(element);
-      const unbindTouch = claimsTouch ? listenForGripTouch(element) : undefined;
       return () => {
-        unbindTouch?.();
         unbindRegistry();
         unbind?.();
         wrapperRef.current = null;
       };
     },
-    [claimsTouch, holdRef, registry, wrapperRef],
+    [holdRef, registry, wrapperRef],
   );
   const clickRaise = clickRaiseHandler(store, parentId, id);
 
@@ -237,7 +235,6 @@ export function PresetShell({
           ...(depth === undefined
             ? {}
             : {
-                position: base?.position ?? 'relative',
                 zIndex: base?.zIndex ?? style?.zIndex ?? depth,
               }),
         };
@@ -245,6 +242,32 @@ export function PresetShell({
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
   const gripStyle = claimsTouch ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
   const frameStyle = frameOwnsBox ? flowStyle(frame.style) : frame?.style;
+  const ranked = depth !== undefined;
+  const authoredPosition = frameOwnsBox ? frame.style.position : style?.position;
+  useLayoutEffect(() => {
+    if (!ranked || authoredPosition) return;
+    const el = frameOwnsBox ? wrapperRef.current?.parentElement : wrapperRef.current;
+    const view = el?.ownerDocument.defaultView;
+    if (!el || !view) return;
+    let generated = false;
+    const clearPosition = () => {
+      if (generated && el.style.position === 'relative') el.style.removeProperty('position');
+      generated = false;
+    };
+    const refresh = () => {
+      clearPosition();
+      const position = view.getComputedStyle(el).position;
+      if (position && position !== 'static') return;
+      el.style.position = 'relative';
+      generated = true;
+    };
+    const watch = watchComputedStyle(el, refresh, { ownStyle: false });
+    refresh();
+    return () => {
+      watch.stop();
+      clearPosition();
+    };
+  }, [authoredPosition, ranked, frameOwnsBox, wrapperRef]);
 
   const inner = (
     <ChildRegistryScope registry={registry} ownerId={id}>
