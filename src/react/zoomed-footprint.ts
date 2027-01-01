@@ -31,6 +31,14 @@ const FOOTPRINT_TRANSITION =
   /^(?:all|margin(?:-.+)?|flex(?:-(?:grow|shrink|basis))?|width|height|inline-size|block-size)$/;
 const HELD_PROPERTIES = FOOTPRINT_PROPERTIES.join(', ');
 
+function declarationGroup(property: string): RegExp | null {
+  return /^(width|height|inline-size|block-size)$/.test(property)
+    ? /^(width|height|inline-size|block-size)$/
+    : property.startsWith('margin-')
+      ? /^margin(?:-|$)/
+      : null;
+}
+
 /**
  * Inline declarations laid over the ones React writes. Each is `!important`,
  * which React never writes, so a declaration React has since replaced is
@@ -59,11 +67,7 @@ class StyleOverlay {
       value: style.getPropertyValue(under),
       priority: style.getPropertyPriority(under),
     };
-    const group = /^(width|height|inline-size|block-size)$/.test(property)
-      ? /^(width|height|inline-size|block-size)$/
-      : property.startsWith('margin-')
-        ? /^margin(?:-|$)/
-        : null;
+    const group = declarationGroup(property);
     const followers: string[] = [];
     if (group && prior.value) {
       let follows = false;
@@ -96,6 +100,17 @@ class StyleOverlay {
       const { property, value, under, followers } = entry;
       if (style.getPropertyPriority(property) !== 'important') continue;
       if (style.getPropertyValue(property) !== value) continue;
+      const group = under.value && declarationGroup(property);
+      const liveFollowers: string[] = [];
+      if (group) {
+        let follows = false;
+        for (let index = 0; index < style.length; index++) {
+          const name = style.item(index);
+          if (name === property) follows = true;
+          else if (group.test(name) && (follows || followers.includes(name)))
+            liveFollowers.push(name);
+        }
+      }
       style.removeProperty(property);
       if (!under.value) continue;
       if (under.property === property) {
@@ -121,7 +136,7 @@ class StyleOverlay {
         for (const entry of preserved)
           style.setProperty(entry.property, entry.value, entry.priority);
       }
-      for (const name of followers) {
+      for (const name of liveFollowers) {
         const value = style.getPropertyValue(name);
         if (!value) continue;
         const priority = style.getPropertyPriority(name);

@@ -166,3 +166,19 @@ it('keeps the inline box width measured before installing its grid track', () =>
   rerender({ scale: 1 });
   expect(box.style.width).toBe('50%');
 });
+
+it.each(['ltr', 'rtl'])(
+  'restores authored margin order after a logical margin is added in %s',
+  (direction) => {
+    const { row, box, ref } = fixture('flex');
+    row.dir = direction;
+    const physical = direction === 'ltr' ? 'margin-right' : 'margin-left';
+    box.style.setProperty(physical, '20px');
+    const { rerender } = zoom(ref);
+    box.style.setProperty('margin-inline-end', '40px');
+    rerender({ scale: 1 });
+    expect(box.style.getPropertyValue(physical)).toBe('20px');
+    const declarations = Array.from(box.style);
+    expect(declarations.indexOf(physical)).toBeLessThan(declarations.indexOf('margin-inline-end'));
+  },
+);
