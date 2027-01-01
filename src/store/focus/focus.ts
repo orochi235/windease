@@ -123,7 +123,8 @@ function planRaise(
   } else {
     ranking = { desktops };
     const preferred = focusHost(store, parent.id);
-    let desktopMode: DesktopRanking['mode'];
+    let preferredMode: DesktopRanking['mode'];
+    let fallbackMode: DesktopRanking['mode'];
     const hosts = focusHosts(store, parent.id);
     for (const host of hosts.length ? hosts : [undefined]) {
       const desktop = desktopStacking(
@@ -136,9 +137,11 @@ function planRaise(
       );
       const inputs = desktop?.inputs ?? focusLayoutInputs(store, parent, undefined, host);
       if (inputs.includeChild?.(child) === false) continue;
+      const viewMode = desktop?.mode ?? mode;
+      fallbackMode = viewMode ?? fallbackMode;
+      if (host === preferred) preferredMode = viewMode;
       if (desktop) {
         desktops.push(desktop);
-        if (host === preferred) desktopMode = desktop.mode;
       } else {
         const float = inputs.strategy?.float;
         orderViews.push({
@@ -150,7 +153,7 @@ function planRaise(
         });
       }
     }
-    mode = desktopMode ?? desktops.at(-1)?.mode ?? mode;
+    mode = preferredMode ?? fallbackMode ?? mode;
   }
   if (trigger !== 'explicit' && mode !== 'click' && (trigger !== 'focus' || mode !== 'focus'))
     return undefined;
