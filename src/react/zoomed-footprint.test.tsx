@@ -182,3 +182,20 @@ it.each(['ltr', 'rtl'])(
     expect(declarations.indexOf(physical)).toBeLessThan(declarations.indexOf('margin-inline-end'));
   },
 );
+
+it('observes the available area of a scroll parent for scrollbar changes', () => {
+  const { row, box, ref } = fixture();
+  const observed = new Map<Element, ResizeObserverBoxOptions | undefined>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(element: Element, options: ResizeObserverOptions) {
+        observed.set(element, options.box);
+      }
+      disconnect() {}
+    },
+  );
+  zoom(ref);
+  expect(observed.get(row)).toBe('content-box');
+  expect(observed.get(box)).toBe('border-box');
+});

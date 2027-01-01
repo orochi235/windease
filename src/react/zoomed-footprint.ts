@@ -461,6 +461,7 @@ class Footprint {
 
   private watch(parent: Element | null, item: boolean): void {
     if (parent === this.parent && item === this.item && !this.topologyDirty) return;
+    const previousParent = this.parent;
     this.parent = parent;
     this.item = item;
     this.topologyDirty = false;
@@ -505,8 +506,8 @@ class Footprint {
         this.siblingStyles.observe(box, { attributeFilter: ['style'] });
         this.siblingFootprints.set(box, []);
       }
-      if (this.observedBoxes.has(box)) continue;
-      this.sizes?.observe(box, { box: 'border-box' });
+      if (this.observedBoxes.has(box) && (box === parent) === (box === previousParent)) continue;
+      this.sizes?.observe(box, { box: box === parent ? 'content-box' : 'border-box' });
       this.observedBoxes.add(box);
     }
   }
