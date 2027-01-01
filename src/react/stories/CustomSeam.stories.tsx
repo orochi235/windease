@@ -349,6 +349,7 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
     session.capture(e.currentTarget);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     if (pointer.current === null && (e.key === 'Home' || e.key === 'End')) {
       e.preventDefault();
       if (key.current !== e.key) {

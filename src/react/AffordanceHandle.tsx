@@ -992,7 +992,7 @@ export function AffordanceHandle({
     });
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (e.defaultPrevented || pointer.current) return;
+      if (e.defaultPrevented || pointer.current || e.altKey || e.ctrlKey || e.metaKey) return;
       // A gesture already under way ends below, with its reason.
       if (!keyboardPress.current && !isLive()) return;
       if (!revalidateKeyboardPress() && e.key === 'Enter') {
