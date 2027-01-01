@@ -323,6 +323,54 @@
    "at": "2026-12-29T17:45:52.304Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5562155,
+   "minutes": 3.3461333333333334,
+   "at": "2027-01-01T00:45:06.117Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/30-claude.md",
+   "costUsd": 1.4275038,
+   "minutes": 4.2795,
+   "at": "2027-01-01T00:49:27.624Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 31,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/31-claude.md",
+   "costUsd": 1.2064298999999998,
+   "minutes": 3.4368000000000003,
+   "at": "2027-01-01T00:52:55.475Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 32,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/32-claude.md",
+   "costUsd": 1.3301946000000002,
+   "minutes": 4.69035,
+   "at": "2027-01-01T00:57:38.105Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -2270,11 +2318,13 @@
    "confidence": "sure",
    "firstOccasion": 18,
    "sightings": [
-    18
+    18,
+    29
    ],
    "sources": {
     "codex": [
-     18
+     18,
+     29
     ]
    }
   },
@@ -2438,11 +2488,13 @@
    "confidence": "sure",
    "firstOccasion": 22,
    "sightings": [
-    22
+    22,
+    29
    ],
    "sources": {
     "codex": [
-     22
+     22,
+     29
     ]
    }
   },
@@ -2855,12 +2907,166 @@
      28
     ]
    }
+  },
+  {
+   "id": "D110",
+   "claim": "Strip trial forwarding can select a different flowed page from the actual resize",
+   "where": "src/layout/forward.ts:299 (forwardInner)",
+   "severity": "low",
+   "scenario": "Use a custom strip that varies its unplaced prefix with the layout pointer inside a flowed pager, and wrap the pager in Warp with a cross-axis swell. When Warp corrects seam travel, the real dispatch passes its transformed event.layoutPointer to the pager's item selector. The trial selector sees the untransformed input pointer instead, and a second forwarding wrapper would drop that pointer altogether. If those points give different page breaks, the correction samples a different set of panes or fails to find the seam.",
+   "fix": [
+    "src/layout/geometry-hooks.ts"
+   ],
+   "size": "function",
+   "cause": "trial and dispatch build different wrapper contexts",
+   "confidence": "likely",
+   "recurs": "D109",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "A resize-locked float in `snap: 'fill'` drifts away from the pointer after hitting a container edge",
+   "where": "src/layout/floating.ts:355 (dragFill)",
+   "severity": "low",
+   "scenario": "`floatingStrategy(grid)` with `snap: 'fill'` and a float with `lock.resize`. Drag it 100px past the right edge, then 50px back. The locked branch adds per-move `dx`/`dy` to the clamped `shown` rect, so the outward travel is discarded and the float leaves the edge at once, while the pointer is still outside. It stays offset from the grab point for the rest of the drag. The unlocked fill path (`point`/`grabRatio`, lines 370-377) and the corner-mode path (`pointer - grabRatio * size`) both stay under the pointer.",
+   "size": "function",
+   "cause": "locked branch returns before the pointer-anchored position is computed",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    32
+   ],
+   "sources": {
+    "claude": [
+     30,
+     31,
+     32
+    ]
+   },
+   "fix": [
+    "src/layout/floating.ts"
+   ]
+  },
+  {
+   "id": "D112",
+   "claim": "Departure release ignores `snapToPanes` / `snap`, so a float jumps when a pane leaves after the option was turned off",
+   "where": "src/layout/floating.ts:534-590 (floatingStrategy detach)",
+   "severity": "low",
+   "scenario": "Snap a float to a pane corner with `snapToPanes: true`, then set it to false. `compose` now passes no panes, so the float is drawn at `anchoredAt`; resize the container or change the tiling so that this differs from the pane's corner. Remove that pane: `detach` runs `inner.layout` regardless of the option and resolves the corner against the pane rect, so the float jumps there. Likewise, a `lock.resize` float that still holds `fill` after `snap` is changed to `'corner'` is drawn at its free position, but when that pane leaves, `displayedTileRect(..., filled = true)` moves it to the pane's rect and stores the pane's size as `detachedSize`.",
+   "size": "function",
+   "cause": "detach reads the saved `fill`/`anchorTo` without the config gates `compose` applies",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "claude": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D113",
+   "claim": "Switching `snap` from `'corner'` to `'fill'` drops every snapped float's anchor",
+   "where": "src/layout/floating.ts:260-265 (rectOf)",
+   "severity": "low",
+   "scenario": "A float snapped to the container's bottom-right corner (`anchor` set, `anchoredAt` set), after which the container is resized, so the drawn position differs from stored `x`/`y`. Set `config.snap: 'fill'`: any anchor other than the untouched seed is ignored and the float is drawn at the stale `x`/`y`, away from the corner it was resting on, although it was not dragged.",
+   "size": "function",
+   "cause": "fill mode treats stored `x`/`y` as current for anchored placements",
+   "confidence": "likely",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "claude": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A wrapped strategy's state reset on rename reaches it as `undefined` instead of being re-seeded",
+   "where": "src/layout/floating.ts:634 (compose)",
+   "severity": "low",
+   "scenario": "A custom inner strategy whose state requires `initialState` returns `{ state: undefined }` from `renameChild` (the reset that forward.ts:494 documents). Under `floatingStrategy` the stored state becomes `{ at, inner: undefined }`, which is not `undefined`, so neither the host nor `compose` calls the inner `initialState`. `inner.layout`, `reduce` and `command` receive `undefined` and can throw. The same strategy unwrapped is re-seeded from `initialState`. No built-in inner strategy resets on rename.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/layout/forward.ts"
+   ],
+   "size": "function",
+   "cause": "seeding checks the wrapper's whole state, not the nested inner slot",
+   "confidence": "likely",
+   "firstOccasion": 30,
+   "sightings": [
+    30
+   ],
+   "sources": {
+    "claude": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A float filling a pane with no extent is drawn 0px wide, with a 0px drag handle",
+   "where": "src/layout/floating.ts:261 (rectOf)",
+   "severity": "low",
+   "scenario": "`floatingStrategy(stripStrategy)` with `snap: 'fill'`. A float fills tile A, then A is dragged to nothing with its seam, or A is an empty container that a `collapsePolicy` shuts to 0. `rectOf` returns A's rect unchanged, so the float has `w: 0`, and its `drag-xy` handle is that same rect. The panel disappears and cannot be dragged out until the tile regains extent. `compose` checks `usableSize` only on the float's own size, before the filled rect replaces it, although it withholds other 0x0 floats because they look vanished.",
+   "fix": [
+    "src/layout/floating.ts"
+   ],
+   "size": "line",
+   "cause": "filled rect not checked for usable size",
+   "confidence": "likely",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "claude": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "Adding filled floats to a seam's `affects` forces the seam's deferred bounds on every layout",
+   "where": "src/layout/floating.ts:717 (compose)",
+   "severity": "low",
+   "scenario": "`floatingStrategy(stripStrategy)` with `snap: 'fill'` and a float filling a tile. Strip seams that cannot bury come from `withLazyBounds`, which defines an enumerable getter so that reach is measured only when read. `affordances[i] = { ...aff, affects }` spreads the seam, which runs the getter, so each seam beside a filled tile measures its reach during every layout pass, including each pointermove's. `copyWithLazyBounds` in frame-fields.ts exists to copy such an affordance without doing this.",
+   "fix": [
+    "src/layout/floating.ts"
+   ],
+   "size": "line",
+   "cause": "object spread evaluates the lazy getter",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "claude": [
+     32
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1298,
- "reviewAt": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
+ "reviewAt": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
  "fixMoves": [
   {
    "run": 21,
@@ -2923,6 +3129,13 @@
    "after": 27,
    "from": "4f980ec456e416b969eb108d8b8aaf904c83ede6",
    "to": "7359363b2d43a5838125c7fe1375d454c4a93d41",
+   "changed": true
+  },
+  {
+   "run": 584,
+   "after": 28,
+   "from": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
+   "to": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
    "changed": true
   }
  ],
@@ -3009,6 +3222,12 @@
    "to": "02a596b9816ef1ec2b2514b1ec554e4c69d5fc87",
    "kept": 0.927,
    "gained": 1
+  },
+  {
+   "after": 28,
+   "from": "7a9bde9c03a7ba5a92dafffb31ada71284550aba",
+   "to": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
+   "kept": 0.983
   }
  ]
 }

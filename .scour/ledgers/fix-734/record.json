@@ -1,0 +1,117 @@
+{
+ "run": 734,
+ "areas": [
+  {
+   "area": "layout.floating-gridcells",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "bced5a8613a04c2b5bf6d9d37f0585522790a88a",
+     "defects": [
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D112",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts",
+        "src/layout/forward.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/layout/geometry-hooks.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] Collapsed fill pane hides the float and its handle (scour) | fixed 28f2ecca4",
+       "sha": "28f2ecca4"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Resize-locked fill drag loses its grab at the container edge (scour) | fixed 64a751434",
+       "sha": "64a751434"
+      },
+      {
+       "id": "D112",
+       "verdict": "fixed",
+       "line": "[D112] Disabled pane attachment jumps on departure (scour) | fixed 388b11dcd",
+       "sha": "388b11dcd"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Wrapped rename reset leaves inner state unseeded (scour) | fixed 13a2e7b57. Resource-cost: Until state is written, reads of an unset inner slot can rerun a custom initializer whose work grows with its input row.",
+       "sha": "13a2e7b57"
+      },
+      {
+       "id": "D116",
+       "verdict": "fixed",
+       "line": "[D116] Fill dependency updates force deferred seam bounds (scour) | fixed c752426fb",
+       "sha": "c752426fb"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Warped bury trial can select the wrong flowed page (scour) | fixed 512cdd178",
+       "sha": "512cdd178"
+      }
+     ],
+     "commits": 7,
+     "branch": "scour734-layout.floating-gridcells-b1",
+     "verify": {
+      "ok": true,
+      "files": 8,
+      "testFiles": {
+       "failed": 0,
+       "passed": 283,
+       "total": 283
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.6346498,
+     "minutes": 10.456883333333334
+    }
+   ]
+  }
+ ],
+ "commit": "bced5a8613a04c2b5bf6d9d37f0585522790a88a",
+ "on": "main",
+ "started": "2027-01-01T20:18:30.675Z"
+}
