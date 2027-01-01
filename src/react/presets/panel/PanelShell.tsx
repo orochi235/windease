@@ -59,7 +59,8 @@ export function PanelShell(props: PanelShellProps) {
   const registry = useOptionalStrategyRegistry();
   const initialStrategy = props.container?.strategyId;
   const live = store.truth.getNode(props.id);
-  const ownsChildren = props.container !== undefined || live?.container !== undefined;
+  const container = store.published.getNode(props.id)?.container ?? live?.container;
+  const ownsChildren = props.container !== undefined || container !== undefined;
   const isFlow = useFlowHint(props.id, props.hints);
   const hostsLayout =
     !isFlow &&

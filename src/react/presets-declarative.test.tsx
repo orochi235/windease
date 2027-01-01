@@ -22,7 +22,7 @@ import {
   useGeometrySource,
 } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
-import { LayoutScope } from './LayoutContext.js';
+import { LayoutScope, useLayoutContext } from './LayoutContext.js';
 import { Context, Provider } from './Provider.js';
 import { registerPlacementHost } from './placement-hosts.js';
 import { dropBag } from './presets/drop-bag.js';
@@ -1101,6 +1101,73 @@ describe('declarative presets', () => {
       expect(getByRole('textbox', { name: 'Waiting pane' })).toBeTruthy();
     },
   );
+
+  it('keeps the published child scope until an imperative Panel demotion publishes', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          this.callback(
+            [{ target, contentRect: { width: 80, height: 90 } } as ResizeObserverEntry],
+            this as never,
+          );
+        }
+        disconnect() {}
+      },
+    );
+    const store = new Store({ throttle: { notifyMs: 100 } });
+    const root = asNodeId('demotion-root');
+    const panel = asNodeId('demotion-host');
+    const child = asNodeId('published-child');
+    const strategy: typeof stripStrategy = {
+      ...stripStrategy,
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, w: 80, h: 45, z: 3 }])),
+        sticky: new Map(items.map(({ id }) => [id, { y: 0 }])),
+        affordances: [],
+      }),
+    };
+    function Probe() {
+      const layout = useLayoutContext();
+      return (
+        <span data-testid="demotion-probe">
+          {JSON.stringify([
+            layout.sticky?.get(child),
+            layout.placedDepth?.get(child),
+            layout.settleMs,
+          ])}
+        </span>
+      );
+    }
+    const view = (title: string) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ sample: strategy as never }}>
+          <Zone id={root} hints={{ render: 'flow' }}>
+            <Panel id={panel} title={title} settleMs={71} renderImperative={() => <Probe />} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(view('before'));
+    act(() => {
+      store.ensureContainer(panel, 'sample', {});
+      store.registerNode(createNode({ id: child, parentId: panel }));
+      store.showNode(child);
+      store.flushNow();
+    });
+    const before = getByTestId('demotion-probe').textContent;
+    expect(before).toContain('"y":0');
+    act(() => {
+      store.transact(() => {
+        store.moveNode(child, root);
+        store.removeContainer(panel);
+      });
+      rerender(view('after'));
+    });
+    expect(store.published.getNode(panel)?.container).toBeDefined();
+    expect(getByTestId('demotion-probe').textContent).toBe(before);
+  });
 
   it('demotes a Panel after its declared children unmount', () => {
     const store = new Store();
