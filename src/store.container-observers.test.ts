@@ -106,7 +106,7 @@ it.each(['register', 'ensure'] as const)('merges a first plain config patch afte
   store.registerNode(
     createNode({
       id: parent,
-      ...(how === 'register' ? { container: { strategyId: 'strip' } } : {}),
+      ...(how === 'register' ? { container: { strategyId: 'strip', config: undefined } } : {}),
     }),
   );
   if (how === 'ensure') store.ensureContainer(parent, 'strip', undefined);
