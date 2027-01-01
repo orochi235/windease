@@ -54,18 +54,25 @@ export function usePresetFlowLayout(
   const mixedOrder =
     firstImperative >= 0 &&
     children.some((child, index) => index > firstImperative && registry.entry(child.id));
+  let lockedChildren = 0;
   const managesOrder =
     isFlow &&
-    (arrangeLocked ||
-      declaresSort ||
+    (declaresSort ||
       mixedOrder ||
       ranked ||
-      children.some(
-        (child) =>
-          registry.entry(child.id)?.order !== undefined ||
-          child.membership?.placement.pinned === true,
-      ) ||
-      readReorderConfig(config) !== undefined);
+      readReorderConfig(config) !== undefined ||
+      children.some((child) => {
+        if (registry.entry(child.id)?.order !== undefined || child.membership?.placement.pinned)
+          return true;
+        if (
+          arrangeLocked &&
+          child.lifecycle.state === 'visible' &&
+          (imperative?.has(child.id) || registry.drawsHere(child.id))
+        ) {
+          lockedChildren++;
+        }
+        return lockedChildren >= 2;
+      }));
   return useMemo(() => {
     if (!managesOrder) return {};
     const flowOrder = new Map(children.map((child, index) => [child.id, index]));
