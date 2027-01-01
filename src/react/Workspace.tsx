@@ -221,16 +221,16 @@ function shapedBy(footprint: Footprint | null, root: FootprintRoot & { id: NodeI
   return held !== undefined && held.el === root.el && held.identity === root.identity;
 }
 
-/** Whether `el` is laid out at all. Only one without a size is walked for the reason. */
-function isLaidOut(el: HTMLElement, { w, h }: Size): boolean {
-  if (w > 0 || h > 0) return true;
-  if (!el.isConnected) return false;
+/** A declared size is independent of whether the wrapper generates a box. */
+function workspaceBox(el: HTMLElement): 'box' | 'contents' | 'hidden' {
+  if (!el.isConnected) return 'hidden';
   const view = el.ownerDocument.defaultView;
   for (let at: Element | null = el; at; at = composedParent(at)) {
     const display = view?.getComputedStyle(at).display;
-    if (display === 'none' || (at === el && display === 'contents')) return false;
+    if (display === 'none') return 'hidden';
+    if (at === el && display === 'contents') return 'contents';
   }
-  return true;
+  return 'box';
 }
 
 let nextWorkspaceBinding = 0;
@@ -275,6 +275,7 @@ export function Workspace({
   const dragging = draggingOwner === owner.key;
   const [finalResize, setFinalResize] = useState<FinalResize>({ store, revision: 0, affected: [] });
   const resizePaintPending = useResizePaintPending(null, finalResize);
+  const [boxState, setBoxState] = useState<ReturnType<typeof workspaceBox>>();
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
@@ -355,7 +356,10 @@ export function Workspace({
   // A root shown straight into zoom has no measured footprint yet, so one commit
   // lays it out in the flow before it leaves. A workspace with no box of its own
   // cannot measure one, and waits in the flow until it has.
-  const pendingZoom = zoomRoot && !shapedBy(unzoomedSize.current, zoomRoot) ? zoomRoot : undefined;
+  const pendingZoom =
+    zoomRoot && (boxState === 'contents' || !shapedBy(unzoomedSize.current, zoomRoot))
+      ? zoomRoot
+      : undefined;
   const measuring = pendingZoom !== undefined;
   const layout = measuring ? arrangeWorkspace({ ...input, zoom: null }) : arranged;
   // Events use the last committed options while a transition renders.
@@ -375,8 +379,10 @@ export function Workspace({
   const remeasure = useCallback(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
-    const box = zoomed ? undefined : borderBoxSize(wrapper);
-    if (box && isLaidOut(wrapper, box)) {
+    const currentBox = workspaceBox(wrapper);
+    setBoxState(currentBox);
+    if (!zoomed && currentBox === 'box') {
+      const box = borderBoxSize(wrapper);
       const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
       const { w, h } = box;
       const live = latest.current;
