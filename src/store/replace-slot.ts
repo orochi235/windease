@@ -192,7 +192,10 @@ export function captureSlot(
     hints: request
       ? {
           ...hints,
-          preferredSize: { ...(size ?? hints?.preferredSize ?? { w: 0, h: 0 }), [request.key]: request.extent },
+          preferredSize: {
+            ...(size ?? hints?.preferredSize ?? { w: 0, h: 0 }),
+            [request.key]: request.extent,
+          },
           reservePreferredSize: request.key,
         }
       : size

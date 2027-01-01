@@ -817,6 +817,24 @@ describe('config fallback', () => {
   });
 
   describe("'recent'", () => {
+    it('records the previous tab when metadata changes host admission', () => {
+      const stack = id('z');
+      const store = seeded({ activeId: 'a', fallback: 'recent' }, ['c', 'a', 'b'], 'stack');
+      store.showNode(stack);
+      store.setMeta(id('c'), { enabled: false });
+      const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+        includeChild: (child) => child.meta?.enabled !== false,
+      });
+      host.setViewport({ w: 500, h: 400 });
+      store.setMeta(id('a'), { enabled: false });
+      store.setMeta(id('a'), { enabled: true });
+      store.setMeta(id('c'), { enabled: true });
+      store.hideNode(id('a'));
+
+      expect(activeOf(store, stack)).toBe('b');
+      host.destroy();
+    });
+
     const visited = (...tabs: string[]) => {
       const s = stackSeeded({ fallback: 'recent' });
       for (const tab of tabs) s.setActiveChild(id('st'), id(tab));

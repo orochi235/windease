@@ -9,6 +9,7 @@ import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type ContainerCap, type NodeId } from './node.js';
+import { RESPONSE_LIMIT } from './response-limit.js';
 import { serialize } from './snapshot/index.js';
 import { parentBeforeRemoval } from './store/events.js';
 import { Store } from './store/index.js';
@@ -82,6 +83,41 @@ const moves = [
 ] as const;
 
 describe('moves whose hooks change the tree', () => {
+  it('rolls back a repeated landing redirect and accepts another move', () => {
+    const store = new Store();
+    for (const name of ['src', 'dst', 'staging']) box(store, name);
+    pane(store, 'a', 'src');
+    let redirects = 0;
+    const host = new ContainerHost(
+      store,
+      id('dst'),
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            land({ state }: { state: unknown }) {
+              if (++redirects <= RESPONSE_LIMIT + 2) {
+                store.moveNode(id('a'), id('staging'));
+                store.moveNode(id('a'), id('dst'));
+              }
+              return state;
+            },
+          } as AnyStrategy,
+        ],
+      ]),
+    );
+    const events = recordEvents(store, 'node.moved');
+    const before = serialize(store);
+
+    expect(() => store.moveNode(id('a'), id('dst'))).toThrow(/landing hooks.*kept responding/);
+    expect(serialize(store)).toEqual(before);
+    expect(events.log).toEqual([]);
+    host.destroy();
+    store.moveNode(id('a'), id('dst'));
+    expect(parentOf(store, 'a')).toBe('dst');
+  });
+
   it.each(moves)(
     'keeps an emptied auto-prune group in an arrange-locked parent after %s',
     (_name, move) => {
@@ -344,6 +380,60 @@ describe('a cascade whose departure hook changes what is left in the branch', ()
 });
 
 describe.each(moves)('a %s whose departure hook changes the tree', (_name, move) => {
+  it('falls back from the tab drawn before a hook hides a sibling', () => {
+    const store = new Store();
+    box(store, 'stack', undefined, {
+      strategyId: 'stack',
+      config: { activeId: 'a', fallback: 'next' },
+    });
+    box(store, 'away');
+    for (const name of ['b', 'c', 'a', 'd']) pane(store, name, 'stack');
+    onDepart(store, 'stack', 'a', () => store.hideNode(id('b')), stackStrategy);
+
+    move(store, 'a', 'away');
+
+    expect(activeOf(store, 'stack')).toBe('d');
+  });
+
+  it.each([false, true])(
+    'selects deferred landings in order (explicit selection: %s)',
+    (explicit) => {
+      const store = new Store();
+      box(store, 'stack', undefined, {
+        strategyId: 'stack',
+        config: { activeId: 'a', show: 'dropped' },
+      });
+      box(store, 'away');
+      for (const name of ['a', 'out']) pane(store, name, 'stack');
+      for (const name of ['b', 'c']) pane(store, name, 'away');
+      store.setMeta(id('a'), { ready: true });
+      store.setMeta(id('out'), { ready: true });
+      store.setContainerState(id('stack'), {});
+      const strategy = {
+        ...stackStrategy,
+        depart(_child: NodeId, state: unknown) {
+          move(store, 'b', 'stack');
+          move(store, 'c', 'stack');
+          if (explicit) store.setActiveChild(id('stack'), id('a'));
+          return state;
+        },
+        land({ ids, state }: { ids: NodeId[]; state: unknown }) {
+          for (const child of ids) store.setMeta(child, { ready: true });
+          return state;
+        },
+      } as AnyStrategy;
+      const host = new ContainerHost(store, id('stack'), new Map([['stack', strategy]]), {
+        includeChild: (child) => child.meta?.ready === true,
+      });
+      host.setViewport({ w: 500, h: 400 });
+
+      move(store, 'out', 'away');
+
+      expect(activeOf(store, 'stack')).toBe(explicit ? 'a' : 'c');
+      host.destroy();
+    },
+  );
+
   it('keeps the tab selected when the hook puts it back', () => {
     const store = new Store();
     for (const name of ['main', 'away']) box(store, name);
