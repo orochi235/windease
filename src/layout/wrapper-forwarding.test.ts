@@ -19,7 +19,7 @@ import { type GeometryHooks, STRIP_PROPOSALS } from './geometry-hooks.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
-import { type Pass, tilt, warp } from './warp.js';
+import { type Pass, swell, tilt, warp } from './warp.js';
 
 it('passes the same projected hidden slots to a floating tiler layout and dispatch', () => {
   const affordance = { id: 'test', kind: 'click', rect: { x: 0, y: 0, w: 10, h: 10, z: 0 } };
@@ -964,3 +964,81 @@ it('reports the filled windows affected by a tile resize handle', () => {
   const resize = affordances.find(({ kind }) => kind === 'resize-x');
   expect(resize?.affects).toEqual(expect.arrayContaining(['left', 'float']));
 });
+
+it('measures warped bury travel with the children on the drawn flowed page', () => {
+  const seen: string[][] = [];
+  const inner: typeof stripStrategy = {
+    ...stripStrategy,
+    layout(input) {
+      const allowed = (input.pointer?.x ?? 0) > 220 ? 2 : 1;
+      return {
+        ...stripStrategy.layout({ ...input, items: input.items.slice(0, allowed) }),
+        unplaced: input.items.slice(allowed).map(({ id }) => id),
+      };
+    },
+    [STRIP_PROPOSALS]({ items }) {
+      seen.push(items.map(({ id }) => id));
+    },
+  };
+  const strategy = warp(pageStrategy(inner), [swell({ axis: 'y', gain: 3, lift: 40 })]);
+  const items = ['a', 'b', 'c'].map((id) => ({ id, placement: { size: { w: 200 } } }));
+  const options = {
+    mode: 'flowed',
+    bar: 0,
+    inner: { axis: 'x', resizeMode: 'neighbor', overshoot: 'hide', gap: 0 },
+  };
+  const drawn = strategy.layout({
+    items,
+    options,
+    state: strategy.initialState!(items, options),
+    container: { w: 400, h: 400 },
+    pointer: { x: 200, y: 100 },
+  });
+  expect([...drawn.placements.keys()]).toEqual(['a', 'b']);
+  expect(seen.length).toBeGreaterThan(0);
+  for (const ids of seen) expect(ids).toEqual(['a', 'b']);
+});
+
+it.each(['floating', 'page', 'desktop'] as const)(
+  're-seeds a renamed child under %s',
+  (wrapper) => {
+    const seen: string[][] = [];
+    const inner: LayoutStrategy<string[], string> = {
+      name: 'rename-reset',
+      initialState: (items) => items.map(({ id }) => id),
+      renameChild: () => ({ state: undefined }),
+      layout({ state }) {
+        seen.push(state);
+        return { placements: new Map(), affordances: [] };
+      },
+      reduce(state) {
+        seen.push(state);
+        return state;
+      },
+    };
+    const strategy = (wrapper === 'floating'
+      ? floatingStrategy(inner)
+      : wrapper === 'page'
+        ? pageStrategy(inner)
+        : desktopStrategy(inner)) as unknown as LayoutStrategy<unknown, string>;
+    const before = [{ id: 'old', placement: { icon: true } }];
+    const options = {};
+    const container = { w: 400, h: 300 };
+    const initial = strategy.initialState!(before, options);
+    const { state } = strategy.renameChild!({
+      from: 'old',
+      to: 'new',
+      items: before,
+      options,
+      state: initial,
+    });
+    const items = [{ ...before[0]!, id: 'new' }];
+    strategy.layout({ items, container, options, state });
+    strategy.reduce!(
+      state,
+      { kind: 'click', affordanceId: 'inner-control', payload: {} },
+      { items, container, options },
+    );
+    expect(seen).toEqual([['new'], ['new']]);
+  },
+);

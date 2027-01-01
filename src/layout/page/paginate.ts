@@ -10,7 +10,7 @@ import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { readCount } from '../capacity.js';
 import { isPlainObject } from '../config-check.js';
-import { innerHidden, type LayoutInput } from '../forward.js';
+import { innerHidden, innerStateFor, type LayoutInput } from '../forward.js';
 import { innerConfig, wrappedStrategy } from '../inner-config.js';
 import { packRuleOf } from '../pack.js';
 import { placementOf } from '../placement-of.js';
@@ -222,6 +222,7 @@ export function paginate<TInner>(
 ): Paged<TInner> {
   const cfg = options as PageConfig;
   const innerOpts = innerOptions(options, inner);
+  const seeded = innerStateFor(inner, state.inner, items, innerOpts);
   if (cfg.mode === 'flowed') {
     const pages: LayoutItem[][] = [];
     const trials: (LayoutResult<string> | undefined)[] = [];
@@ -237,7 +238,7 @@ export function paginate<TInner>(
       const result = inner.layout({
         items: prefix,
         container: size,
-        state: state.inner,
+        state: seeded,
         options: innerOpts,
         ...(pointer ? { pointer } : {}),
       });
@@ -285,7 +286,7 @@ export function paginate<TInner>(
     const flowInput = {
       items: onPage,
       container: size,
-      state: state.inner,
+      state: seeded,
       options: innerOpts,
       ...(pointer ? { pointer } : {}),
       ...(localHidden?.length ? { hidden: localHidden } : {}),
@@ -319,7 +320,7 @@ export function paginate<TInner>(
   const input = {
     items: onPage,
     container: size,
-    state: state.inner,
+    state: seeded,
     options: innerOpts,
     ...(pointer ? { pointer } : {}),
     ...(localHidden?.length ? { hidden: localHidden } : {}),

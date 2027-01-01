@@ -12,7 +12,13 @@ import type { LayoutPoint } from '../../space.js';
 import { trace } from '../../trace.js';
 import { optionBagSpec } from '../config-check.js';
 import { FLOAT_DRAWN_SIZE, type SizedFloatHook } from '../floating.js';
-import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from '../forward.js';
+import {
+  forwardInner,
+  innerHidden,
+  innerStateFor,
+  type LayoutInput,
+  scopedAffordance,
+} from '../forward.js';
 import { carryPoint, carryResult, inward, outward } from '../frame-fields.js';
 import { type GeometryHooks, GRID_CELLS } from '../geometry-hooks.js';
 import { innerConfig, innerConfigPatch, nestedConfigConflicts } from '../inner-config.js';
@@ -65,22 +71,21 @@ function pageFloat<TInner>(
         items || incumbent
           ? clampPage(state.page, assignedPageCount(items ?? [], cfg, incumbent))
           : state.page;
+      const localOptions = innerOptions(options, inner);
+      const shown =
+        items &&
+        (cfg.mode === 'flowed' ? items : items.filter((item) => assignedPage(item) === page));
       const r = hook.place({
         id,
         at: { x: at.x, y: at.y - dy },
         ...(pointer ? { pointer: { x: pointer.x, y: pointer.y - dy } } : {}),
         ...(size ? { size } : {}),
-        state: state.inner,
-        options: innerOptions(options, inner),
+        state: items ? innerStateFor(inner, state.inner, items, localOptions) : state.inner,
+        options: localOptions,
         ...(area ? { container: area.size } : {}),
         ...(incumbent ? { incumbent } : {}),
         ...(incoming ? { incoming } : {}),
-        ...(items
-          ? {
-              items:
-                cfg.mode === 'flowed' ? items : items.filter((item) => assignedPage(item) === page),
-            }
-          : {}),
+        ...(shown ? { items: shown } : {}),
       });
       const placement = cfg.mode === 'flowed' ? r.placement : { ...r.placement, page };
       return r.state === undefined
@@ -321,7 +326,7 @@ export function pageStrategy<TInner>(
               trial = inner.layout({
                 items: page,
                 container: size,
-                state: safe.inner,
+                state: shownInput.state,
                 options: shownInput.options,
               });
             }
@@ -390,10 +395,11 @@ export function pageStrategy<TInner>(
         ? (paged.pages[paged.shown] ?? [])
         : shownWithSource(items, cfg, safe.page, undefined);
       const localHidden = hidden && pageHidden(hidden, items, shown, options, safe.page);
+      const localOptions = innerOptions(options, inner);
       const query = {
         items: shown,
-        state: safe.inner,
-        options: innerOptions(options, inner),
+        state: paged ? paged.input.state : innerStateFor(inner, safe.inner, items, localOptions),
+        options: localOptions,
         ...(localPointer ? { pointer: localPointer } : {}),
         ...(localHidden?.length ? { hidden: localHidden } : {}),
       };
@@ -472,13 +478,16 @@ export function pageStrategy<TInner>(
               context?.sourceId,
               context?.reorder,
             );
+            const localOptions = innerOptions(options, inner);
             const ok =
               inner.canAccept?.call(
                 inner,
                 onPage,
-                innerOptions(options, inner),
+                localOptions,
                 context && {
-                  ...(context.state ? { state: context.state.inner } : {}),
+                  ...(context.state
+                    ? { state: innerStateFor(inner, context.state.inner, items, localOptions) }
+                    : {}),
                   ...(context?.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
                   ...(context?.reorder !== undefined ? { reorder: context.reorder } : {}),
                 },
@@ -515,6 +524,7 @@ export function pageStrategy<TInner>(
             const shown = shownWithSource(items, cfg, state?.page, undefined);
             const incumbent = items.find((item) => item.id === sourceId);
             if (incumbent && !shown.includes(incumbent)) return undefined;
+            const localOptions = innerOptions(options, inner);
             return inner.cellAt?.call(inner, {
               ...context,
               items: shown,
@@ -522,12 +532,12 @@ export function pageStrategy<TInner>(
                 ? { hidden: pageHidden(hidden, items, shown, options, state?.page ?? 0) }
                 : {}),
               container: size,
-              options: innerOptions(options, inner),
+              options: localOptions,
               point: { x: point.x, y },
               ...(sourceId !== undefined ? { sourceId } : {}),
               ...(insertItem ? { insertItem } : {}),
               ...(pointer ? { pointer: { x: pointer.x, y: pointer.y - dy } } : {}),
-              state: state?.inner,
+              state: innerStateFor(inner, state?.inner, items, localOptions),
             });
           },
         }
@@ -544,10 +554,12 @@ export function pageStrategy<TInner>(
         pointer && container ? carryPoint(pointer, inward(pageFrame(cfg, container))) : pointer;
       const pageState = state ?? initialState(items, options);
       let onPage: LayoutItem[] | undefined;
+      const localOptions = innerOptions(options, inner);
+      let localState: TInner;
       const page = assignedPage(from);
       if (cfg.mode === 'flowed') {
         if (!size) return undefined;
-        const { pages } = paginate(
+        const { pages, input: shownInput } = paginate(
           inner,
           items,
           size,
@@ -558,8 +570,10 @@ export function pageStrategy<TInner>(
           hidden,
         );
         onPage = pages.find((page) => page.includes(from));
+        localState = shownInput.state;
       } else {
         onPage = items.filter((item) => assignedPage(item) === page);
+        localState = innerStateFor(inner, pageState.inner, items, localOptions);
       }
       if (!onPage) return undefined;
       const localHidden =
@@ -572,10 +586,10 @@ export function pageStrategy<TInner>(
         from: id,
         ...(localHidden?.length ? { hidden: localHidden } : {}),
         items: onPage,
-        options: innerOptions(options, inner),
+        options: localOptions,
         ...(size ? { container: size } : {}),
         ...(localPointer ? { pointer: localPointer } : {}),
-        state: pageState.inner,
+        state: localState,
       });
     },
   };

@@ -495,3 +495,118 @@ it.each([false, true])('releases a filled float when resize lock is %s', (locked
       : { x: 40, y: 50, anchor: null },
   );
 });
+
+it.each([undefined, 'left'])(
+  'keeps a locked drag at the edge while the pointer remains outside (%s)',
+  (target) => {
+    const row = [...zones, { ...win, lock: { resize: true } }];
+    const start = state({ x: 0, y: 0, anchor: null, ...(target ? { fill: target } : {}) });
+    const move = (st: FloatingState<void | undefined>, dx: number, x: number) =>
+      s.reduce!(
+        st,
+        {
+          ...drag(dx, 0),
+          payload: { dx, dy: 0, point: { x, y: 30 }, grabRatio: { x: 0.1, y: 0.1 } },
+        },
+        { items: row, container, options: fill },
+      );
+    const outside = move(start, 480, 500);
+    expect(move(outside, -50, 450).at.win?.x).toBe(target ? 200 : 300);
+    expect(move(outside, -250, 250).at.win?.x).toBe(target ? 200 : 240);
+  },
+);
+
+it('uses free geometry while a filled pane is collapsed', () => {
+  const floating = floatingStrategy<undefined>({
+    name: 'collapsible',
+    layout: ({ container }) => ({
+      placements: new Map([
+        ['left', { x: 0, y: 0, w: container.w === 400 ? 0 : 200, h: 100, z: 0 }],
+      ]),
+      sticky: new Map([['left', { y: 0 }]]),
+      affordances: [
+        { id: 'seam', kind: 'drag-x', rect: { x: 0, y: 0, w: 8, h: 100, z: 0 }, affects: ['left'] },
+      ],
+    }),
+  });
+  const row = [zones[0]!, { ...win, lock: { resize: true } }];
+  const start = state({ x: 40, y: 50, anchor: null, fill: 'left' });
+  const context = { items: row, container, options: fill };
+  const result = floating.layout({ ...context, state: start });
+  expect(result.placements.get('win')).toMatchObject({ x: 40, y: 50, w: 100, h: 80 });
+  expect(result.affordances.find(({ childId }) => childId === 'win')?.rect.w).toBe(100);
+  expect(result.sticky?.has('win')).toBe(false);
+  expect(result.affordances[0]?.affects).toEqual(['left', 'win']);
+  expect(floating.reduce!(start, drag(20, 0), context).at.win).toEqual({
+    x: 60,
+    y: 50,
+    anchor: null,
+  });
+  expect(floating.depart!('left', start, context).at.win).toEqual({ x: 40, y: 50, anchor: null });
+  expect(
+    floating
+      .layout({ ...context, container: { w: 500, h: 300 }, state: start })
+      .placements.get('win')?.w,
+  ).toBe(200);
+});
+
+it.each([
+  [
+    { snapToPanes: false },
+    { anchor: 'bottom-right', anchorTo: 'right', anchoredAt: { x: 40, y: 50 } },
+  ],
+  [{ snap: 'corner' }, { anchor: null, fill: 'right' }],
+  [{ snap: 'fill' }, { anchor: 'bottom-right', anchorTo: 'right', anchoredAt: { x: 40, y: 50 } }],
+] as const)(
+  'releases a disabled pane attachment at its drawn position (%j)',
+  (options, placement) => {
+    const row = [...zones, { ...win, lock: { resize: true } }];
+    const before = state({ x: 40, y: 50, ...placement });
+    const context = { items: row, container, options };
+    const after = s.depart!('right', before, context);
+    expect(after.at.win?.detachedSize).toBeUndefined();
+    expect(s.layout({ ...context, state: after }).placements.get('win')).toEqual(
+      s.layout({ ...context, state: before }).placements.get('win'),
+    );
+  },
+);
+
+it('defers seam bounds through scoping and fill dependency updates', () => {
+  let reads = 0;
+  const bounds = {
+    orientation: 'horizontal' as const,
+    valueNow: 200,
+    valueMin: 0,
+    valueMax: 400,
+    atMin: false,
+    atMax: false,
+  };
+  const floating = floatingStrategy<undefined>({
+    name: 'lazy-seam',
+    layout: (input) => ({
+      ...halves.layout(input),
+      affordances: [
+        {
+          id: 'floating:drag:inner',
+          kind: 'drag-x',
+          rect: { x: 200, y: 0, w: 8, h: 300, z: 0 },
+          affects: ['left'],
+          get bounds() {
+            reads++;
+            return bounds;
+          },
+        },
+      ],
+    }),
+  });
+  const result = floating.layout({
+    items,
+    container,
+    state: state({ x: 0, y: 0, anchor: null, fill: 'left' }),
+    options: fill,
+  });
+  expect(reads).toBe(0);
+  expect(result.affordances[0]?.affects).toEqual(['left', 'win']);
+  expect(result.affordances[0]?.bounds).toEqual(bounds);
+  expect(reads).toBe(1);
+});

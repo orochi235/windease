@@ -8,6 +8,7 @@ import {
 } from '../desktop-controls.js';
 import {
   innerHidden,
+  innerStateFor,
   type LayoutInput,
   scopedAffordance,
   unscopedAffordanceId,
@@ -78,11 +79,12 @@ export function desktopGeometry<TInner>(
   const into = inward(frame);
   const icon = (item: LayoutItem) => isIcon(item.placement, cfg, hasInner);
   const localHidden = hidden && innerHidden(hidden, items, icons, icon);
+  const localOptions = desktopInnerOptions(options);
   const innerInput = {
     items: icons,
     container,
-    state: state.inner as TInner,
-    options: desktopInnerOptions(options),
+    state: innerStateFor(inner, state.inner, icons, localOptions),
+    options: localOptions,
     ...(localHidden?.length ? { hidden: localHidden } : {}),
     ...(pointer ? { pointer: carryPoint(pointer, into) } : {}),
   };
