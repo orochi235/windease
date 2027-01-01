@@ -668,6 +668,7 @@ it.each(['x', 'y'] as const)(
       withGeometry(
         {
           view: store.truth,
+          strategies,
           drag: { ids: [id('dragging')], accepts: () => true },
           geometry: {
             isCurrent: () => true,
@@ -678,7 +679,7 @@ it.each(['x', 'y'] as const)(
         tree,
       );
     for (const tree of ['open', 'unknown'] as const) {
-      expect(ask(tree, 16)).toBe('small');
+      expect(ask(tree, 0.5)).toBe('small');
       expect(ask(tree, 100)).toBe('open');
     }
   },
