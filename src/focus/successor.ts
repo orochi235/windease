@@ -196,7 +196,11 @@ export function captureSuccessorPlace(view: TruthView, node: Node, departing = n
     const parent = view.getParent(child.id);
     const order = parent?.container?.childOrder ?? view.rootIds;
     const index = order.indexOf(child.id);
-    const predecessors = order.slice(0, Math.max(0, index)).flatMap((id) => view.getNode(id) ?? []);
+    const predecessors: Node[] = [];
+    for (let i = 0; i < index; i++) {
+      const sibling = view.getNode(order[i]!);
+      if (sibling) predecessors.push(sibling);
+    }
     slots.push({ parent, child, predecessors });
     if (!parent) break;
     child = parent;
@@ -236,11 +240,13 @@ export function chooseSettledSuccessor(
     const order = live ? (live.container?.childOrder ?? []) : view.rootIds;
     const index = same(child) ? order.indexOf(child.id) : -1;
     const stillInSlot = index >= 0;
-    const at = stillInSlot
-      ? index
-      : predecessors.filter(
-          (sibling) => same(sibling) && view.getParent(sibling.id)?.id === parent?.id,
-        ).length;
+    let at = index;
+    if (!stillInSlot) {
+      at = 0;
+      for (const sibling of predecessors) {
+        if (same(sibling) && view.getParent(sibling.id)?.id === parent?.id) at++;
+      }
+    }
     const neighbors = [...order.slice(at + (stillInSlot ? 1 : 0)), ...order.slice(0, at).reverse()];
     const sibling =
       neighbors.find(usable) ?? firstLeafDepthFirst(view, neighbors, undefined, usable);
