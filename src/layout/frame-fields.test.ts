@@ -70,6 +70,7 @@ const result: Required<LayoutResult> = {
   affordances: [seam],
   unplaced: ['c'],
   pageMembers: new Set(['pane']),
+  gridFlow: { preferred: 'x', tracks: 2, gap: 4, cells: new Map([['a', { col: 0, row: 1 }]]) },
   withheld: new Set(['c']),
   unplacedMeasureWidths: new Map([['c', 50]]),
   overflow: { w: 60, h: 70, left: 80, top: 90 },

@@ -1776,12 +1776,12 @@ it.each([false, true])(
     element.style.columnGap = '0px';
     const tall: DropChild = {
       id: HEADER,
-      rect: { x: reverse ? 0 : 100, y: 0, w: 100, h: 100, z: 0 },
+      rect: { x: reverse ? 0 : 100, y: 0, w: 100, h: 100, z: 0 } as DropChild['rect'],
       flowInline: false,
     };
     const short: DropChild = {
       id: BODY,
-      rect: { x: reverse ? 100 : 0, y: 0, w: 100, h: 30, z: 0 },
+      rect: { x: reverse ? 100 : 0, y: 0, w: 100, h: 30, z: 0 } as DropChild['rect'],
       flowInline: false,
     };
     const shortElement = document.createElement('div');
