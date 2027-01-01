@@ -112,7 +112,7 @@ export function writePlacement(
     | undefined;
   const deferred = delivery?.[DEFER_PLACEMENT_OWNERS];
   const control = controlFor(s, id);
-  if (!control) {
+  if (!control || coreOf(s.store).trial) {
     s.store.patchPlacement(id, patch, opts);
     return;
   }
@@ -251,6 +251,10 @@ export function applyPlacements(
       }
       const next = patchedPlacement(membership.placement, patch);
       if (placementEqual(membership.placement, next)) continue;
+      if (coreOf(s.store).trial) {
+        s.store.patchPlacement(id, patch, locked ? { force: true } : undefined);
+        continue;
+      }
       const handoff = log && handOff(s.store, { id, lifecycle, membership }, patch, log, control);
       const acknowledge = handoff?.acknowledge;
       control.commit(next, {

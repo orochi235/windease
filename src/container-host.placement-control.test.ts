@@ -16,7 +16,7 @@ import { asNodeId, type NodeId } from './node.js';
 import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
-import { captureTrialInputs, trialInputsCurrent } from './store/trial.js';
+import { captureTrialInputs, runTrial, trialInputsCurrent } from './store/trial.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
@@ -1881,3 +1881,18 @@ it.each(['lock', 'replace', 'lock only'] as const)(
     }
   },
 );
+
+it('projects controlled writes in a trial without calling the owner', () => {
+  const store = build();
+  const h = host(store);
+  const commit = vi.fn();
+  h.registerPlacementControl(P1, commit);
+  try {
+    const trial = runTrial(store, () => h.writePlacement(P1, { size: { h: 125 } }, 'trial'));
+    expect(trial.reader.getPlacement(P1).size).toEqual({ h: 125 });
+    expect(sizeOf(store, P1)).toBeUndefined();
+    expect(commit).not.toHaveBeenCalled();
+  } finally {
+    h.destroy();
+  }
+});
