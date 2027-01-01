@@ -174,11 +174,11 @@ export interface LayoutItem {
   lock?: LockSet;
   /**
    * Set when this item is an empty container the store's `collapsePolicy`
-   * chose an extent for. A strategy that honors it gives the item exactly
-   * `extent` main-axis pixels, over `placement.size`, `share` and both size
-   * hints, and leaves all of those as it found them. `stripStrategy` honors
-   * it, and `gridStrategy` holds a track at it when every child in the track
-   * is collapsed; the others ignore it, as they ignore `turn`.
+   * chose an extent for. Strip uses exactly `extent` on its main axis.
+   * Grid resolves the extent through shared tracks. A fully collapsed track
+   * uses the largest collapsed contribution, so an item can draw larger
+   * than its requested extent. Collapse leaves placement and size hints
+   * intact. Other built-in strategies ignore it, as they ignore `turn`.
    */
   collapse?: { extent: number };
 }
