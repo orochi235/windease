@@ -501,7 +501,7 @@ it.each([undefined, 'left'])(
   (target) => {
     const row = [...zones, { ...win, lock: { resize: true } }];
     const start = state({ x: 0, y: 0, anchor: null, ...(target ? { fill: target } : {}) });
-    const move = (st: typeof start, dx: number, x: number) =>
+    const move = (st: FloatingState<void | undefined>, dx: number, x: number) =>
       s.reduce!(
         st,
         {
@@ -573,7 +573,14 @@ it.each([
 
 it('defers seam bounds through scoping and fill dependency updates', () => {
   let reads = 0;
-  const bounds = { orientation: 'horizontal' as const, valueNow: 200, valueMin: 0, valueMax: 400 };
+  const bounds = {
+    orientation: 'horizontal' as const,
+    valueNow: 200,
+    valueMin: 0,
+    valueMax: 400,
+    atMin: false,
+    atMax: false,
+  };
   const floating = floatingStrategy<undefined>({
     name: 'lazy-seam',
     layout: (input) => ({
