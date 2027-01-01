@@ -43,6 +43,35 @@ export function frontRecentTab(
   return undefined;
 }
 
+export function settledRecentTabs(
+  recent: readonly NodeId[] | undefined,
+  from: NodeId | undefined,
+  to: NodeId | undefined,
+  order: readonly NodeId[],
+): readonly NodeId[] | undefined {
+  const former = from !== undefined && order.includes(from) ? from : undefined;
+  return from === to || (former === undefined && recent === undefined)
+    ? recent
+    : recentAfter(recent, former, to);
+}
+
+/** Settle the visit between two records of the same stack. */
+export function projectedRecentTabs(
+  before: StoreView,
+  prior: Node,
+  after: StoreView,
+  next: Node,
+): readonly NodeId[] | undefined {
+  const stack = recentStack(after, next);
+  if (!stack || !next.container) return undefined;
+  return settledRecentTabs(
+    next.container.recentIds,
+    frontRecentTab(before, prior),
+    frontRecentTab(after, next, stack.host, stack),
+    next.container.childOrder,
+  );
+}
+
 /** Remember the live display before the first write to this stack in an operation. */
 export function captureRecentTab(
   c: StoreCore,
@@ -91,10 +120,8 @@ export function recordRecentTabChanges<T>(c: StoreCore, fn: () => T): T {
         continue;
       }
       const to = frontRecentTab(view, parent, host, stack);
-      const former = from && childOrder.includes(from) ? from : undefined;
-      if (from === to || (former === undefined && recentIds === undefined)) continue;
-      const next = recentAfter(recentIds, former, to);
-      replaceContainer(c, id, (cap) => ({ ...cap, recentIds: next }));
+      const next = settledRecentTabs(recentIds, from, to, childOrder);
+      if (next !== recentIds) replaceContainer(c, id, (cap) => ({ ...cap, recentIds: next }));
     }
     return result;
   } finally {

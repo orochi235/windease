@@ -5,11 +5,10 @@ import type { LayoutStrategy } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
 import { strategyOptions } from './same-config.js';
-import { recentAfter } from './store/fallback.js';
 import type { Store } from './store/index.js';
 import { captureStandings, departureSelection } from './store/move/settle.js';
 import { projectedDepartures } from './store/participants.js';
-import { frontRecentTab } from './store/recent-tabs.js';
+import { projectedRecentTabs } from './store/recent-tabs.js';
 import { type CapturedRow, captureRow } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
 import { runTrial } from './store/trial.js';
@@ -246,18 +245,12 @@ function projectCollapseNodes(
           child === replacement.group.id ? replacement.survivor.id : child,
         );
       }
-      if (recentIds?.length) {
-        const prior = node;
-        const before = new ProjectedView(view, (key) => (key === id ? prior : read(key)));
-        const next = { ...node, container: { ...departed, config, state, childOrder } };
-        const after = new ProjectedView(view, (key) =>
-          key === id ? next : key === replacement.survivor.id ? replacement.survivor : read(key),
-        );
-        const from = frontRecentTab(before, prior);
-        const to = frontRecentTab(after, next);
-        const former = from && childOrder.includes(from) ? from : undefined;
-        if (from !== to) recentIds = recentAfter(recentIds, former, to);
-      }
+      const before = new ProjectedView(view, (key) => (key === id ? node : read(key)));
+      const next = { ...node, container: { ...departed, config, state, childOrder, recentIds } };
+      const after = new ProjectedView(view, (key) =>
+        key === id ? next : key === replacement.survivor.id ? replacement.survivor : read(key),
+      );
+      recentIds = projectedRecentTabs(before, node, after, next);
     }
     const projected =
       childOrder === container.childOrder &&
@@ -371,21 +364,12 @@ export function projectContainerDeparture(
     ? mergeConfigRecord(strategyOptions(container.config), selected.patch)
     : container.config;
   if (recentIds?.some(leaves)) recentIds = recentIds.filter((id) => !leaves(id));
-  const next = { ...container, childOrder, config, state, ...(recentIds ? { recentIds } : {}) };
-  if (recentIds?.length) {
-    const projected = { ...node, container: next };
-    const after = new ProjectedView(view, (id) =>
-      id === node.id ? projected : leaves(id) ? undefined : read(id),
-    );
-    const from = frontRecentTab(before, node);
-    const to = frontRecentTab(after, projected);
-    if (from !== to)
-      next.recentIds = recentAfter(
-        recentIds,
-        from && childOrder.includes(from) ? from : undefined,
-        to,
-      );
-  }
+  const next = { ...container, childOrder, config, state, recentIds };
+  const projected = { ...node, container: next };
+  const after = new ProjectedView(view, (id) =>
+    id === node.id ? projected : leaves(id) ? undefined : read(id),
+  );
+  next.recentIds = projectedRecentTabs(before, node, after, projected);
   return next;
 }
 
