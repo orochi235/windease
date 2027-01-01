@@ -145,18 +145,21 @@ export function holdsRenderedSize(
   patch: Readonly<Record<string, unknown>>,
   rendered: PlacedRect | undefined,
 ): boolean {
-  if (!rendered || Object.keys(patch).length !== 1) return false;
+  if (!rendered || !Object.hasOwn(patch, 'size')) return false;
   const nextSize = patch.size;
   if (!nextSize || typeof nextSize !== 'object') return false;
+  for (const key in patch) {
+    if (key !== 'size' && Object.hasOwn(patch, key)) return false;
+  }
   const previous = current.size as Partial<Record<'w' | 'h', unknown>> | undefined;
   const next = nextSize as Partial<Record<'w' | 'h', unknown>>;
-  return (['w', 'h'] as const).every((axis) => {
-    const asked = next[axis];
-    return (
-      asked === previous?.[axis] ||
-      (typeof asked === 'number' && Math.abs(asked - rendered[axis]) <= 1e-6)
-    );
-  });
+  return (
+    holdsExtent(next.w, previous?.w, rendered.w) && holdsExtent(next.h, previous?.h, rendered.h)
+  );
+}
+
+function holdsExtent(asked: unknown, previous: unknown, rendered: number): boolean {
+  return asked === previous || (typeof asked === 'number' && Math.abs(asked - rendered) <= 1e-6);
 }
 
 const PLACEMENTS_REFUSED = Symbol('placements refused');
