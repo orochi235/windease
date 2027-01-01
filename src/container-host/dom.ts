@@ -70,6 +70,42 @@ function hasTransitionTime(list: string): boolean {
   return list !== '0s' && list.split(',').some((time) => Number.parseFloat(time) > 0);
 }
 
+/** Keep both descendant and enclosing scroll positions across the forced layout. */
+function preserveProbeScroll(el: Element): (() => void) | undefined {
+  let offsets: Map<Element, { left: number; top: number }> | undefined;
+  const capture = (box: Element) => {
+    const { scrollLeft: left, scrollTop: top } = box;
+    if (!left && !top) return;
+    offsets ??= new Map();
+    offsets.set(box, { left, top });
+  };
+  const visit = (box: Element) => {
+    capture(box);
+    if (box.shadowRoot) {
+      for (const child of box.shadowRoot.children) visit(child);
+    }
+    if (box.localName === 'slot' && 'assignedElements' in box) {
+      for (const child of (box as HTMLSlotElement).assignedElements()) visit(child);
+    }
+    for (const child of box.children) visit(child);
+  };
+  visit(el);
+  for (let parent = composedParent(el); parent; parent = composedParent(parent)) capture(parent);
+  const page = el.ownerDocument.scrollingElement;
+  if (page && !offsets?.has(page)) capture(page);
+  if (!offsets) return;
+  return () => {
+    for (const [box, { left, top }] of offsets!) {
+      if (left === box.scrollLeft && top === box.scrollTop) continue;
+      if (box.scrollTo) box.scrollTo({ left, top, behavior: 'instant' });
+      else {
+        box.scrollLeft = left;
+        box.scrollTop = top;
+      }
+    }
+  };
+}
+
 /** Probe an intrinsic axis, then restore the drawn box before paint. */
 function intrinsicExtent(
   el: Element,
@@ -88,6 +124,7 @@ function intrinsicExtent(
   const vertical = /^(vertical|sideways)-/.test(writing);
   const logical = vertical === (axis === 'width') ? 'block-size' : 'inline-size';
   const prior = box.getAttribute('style');
+  const restoreScroll = preserveProbeScroll(box);
   for (const [observer, queue] of maxContentObservers) {
     if (observer.takeRecords().length) queue();
   }
@@ -113,6 +150,7 @@ function intrinsicExtent(
       void view.getComputedStyle(box)[axis];
       restoreInlineStyle(box, prior);
     }
+    restoreScroll?.();
     for (const observer of maxContentObservers.keys()) observer.takeRecords();
   }
 }
