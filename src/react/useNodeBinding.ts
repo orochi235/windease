@@ -17,7 +17,7 @@ import {
   REHOME_NESTED_BINDINGS,
 } from '../store/options.js';
 import { rehomeKeepsTarget } from '../store/reads.js';
-import { mutate } from '../store/transaction.js';
+import { mutate, whenTransactionSettles } from '../store/transaction.js';
 import { useNodeSelector } from './hooks.js';
 import { useChildRegistryFromContext, useDeferInitialHide, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
@@ -361,6 +361,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     let departed: typeof latest.current | undefined;
     const declared = () => departed ?? latest.current;
     const owns = (node: Node | undefined): node is Node => ownsAs(node, registered);
+    const releaseClaim = () => {
+      if (mounted.current === store) mounted.current = null;
+      if (mountedLifecycle.current === registered) mountedLifecycle.current = null;
+      if (scope.mounted.get(id)?.owner === ownerToken) scope.mounted.delete(id);
+      registered = null;
+    };
     const attempt = (recovery: boolean): void => {
       cancelWait?.();
       cancelWait = undefined;
@@ -451,16 +457,17 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             rehome: () => declared().opts.rehome,
             recover: () => attempt(true),
           });
+          const claimed = registered;
+          whenTransactionSettles(store, (stood) => {
+            if (stood || !live || registered !== claimed || owns(store.truth.getNode(id))) return;
+            releaseClaim();
+            writeDuringRender(() => attempt(true));
+          });
           // Arrange locks must be in place before any declared child reconciles.
           current.reconcile?.(store, id);
         });
       } catch (error) {
-        if (registered && !owns(store.truth.getNode(id))) {
-          if (mounted.current === store) mounted.current = null;
-          if (mountedLifecycle.current === registered) mountedLifecycle.current = null;
-          if (scope.mounted.get(id)?.owner === ownerToken) scope.mounted.delete(id);
-          registered = null;
-        }
+        if (registered && !owns(store.truth.getNode(id))) releaseClaim();
         registrationError.current = { error };
         return;
       }
@@ -581,6 +588,9 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           }
           if (to !== undefined) rememberRoute(id, to);
           store.unregisterNode(id, removal);
+          whenTransactionSettles(store, (stood) => {
+            if (!stood && owns(store.truth.getNode(id))) teardown();
+          });
           for (const child of recovering.reverse()) {
             if (!store.truth.getNode(child)) scope.mounted.get(child)?.recover();
           }

@@ -1208,3 +1208,33 @@ it('notifies the host when a drawn child disconnects its registration', () => {
     off();
   }
 });
+
+it.each([true, false])(
+  'reconciles a React commit after store rollback (mount: %s)',
+  async (mount) => {
+    const store = setupStore();
+    const zone = asNodeId('rollback-zone');
+    const pane = asNodeId('rollback-pane');
+    const tree = (shown: boolean) => (
+      <Provider store={store}>
+        {shown && (
+          <Zone id={zone} parentId={asNodeId('root')} strategyId="strip">
+            <Panel id={pane} pinned="start" />
+          </Zone>
+        )}
+      </Provider>
+    );
+    const { rerender } = render(tree(!mount));
+    await act(async () => {
+      expect(() =>
+        store.transact(() => {
+          flushSync(() => rerender(tree(mount)));
+          expect(store.truth.getNode(pane) !== undefined).toBe(mount);
+          throw new Error('rollback');
+        }),
+      ).toThrow('rollback');
+    });
+    expect(store.truth.getNode(zone) !== undefined).toBe(mount);
+    expect(store.truth.getNode(pane)?.membership?.parentId).toBe(mount ? zone : undefined);
+  },
+);
