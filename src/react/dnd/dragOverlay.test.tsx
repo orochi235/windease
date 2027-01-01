@@ -80,6 +80,33 @@ describe('DragProvider overlay', () => {
     expect(chip.style.maxHeight).toContain('--windease-visible-bottom');
   });
 
+  it('restores the mouse cursor style when the document head changes', async () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    render(
+      <Provider store={store}>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              controller = value;
+            }}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    act(() => expect(controller.tryBegin(source, { pointerType: 'mouse' })).toBe(true));
+    const head = document.head;
+    const replacement = document.createElement('head');
+    head.replaceWith(replacement);
+    try {
+      await waitFor(() =>
+        expect(replacement.querySelector('style')?.textContent).toContain('cursor: grabbing'),
+      );
+    } finally {
+      replacement.replaceWith(head);
+    }
+  });
+
   it('refreshes a stationary split preview when creation defaults change', async () => {
     const { store, source, parent } = dragScene();
     const onto = asNodeId('onto');

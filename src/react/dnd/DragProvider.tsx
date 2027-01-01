@@ -145,14 +145,33 @@ function DragOverlayPortal({
   const pointerType = controller.dragPointerType;
   const target = documentForDrag(controller) ?? (typeof document === 'undefined' ? null : document);
   useLayoutEffect(() => {
-    if (render !== defaultDragOverlay || pointerType === 'touch' || !target?.head) return;
+    if (render !== defaultDragOverlay || pointerType === 'touch' || !target) return;
     const style = () => {
       const element = target.createElement('style');
       const selector = pointerType === 'pen' ? '*' : ':is(*, #windease-mouse-drag)';
       element.textContent = `${selector} { cursor: ${rejected ? 'not-allowed' : 'grabbing'} !important; }`;
       return element;
     };
-    const cursor = target.head.appendChild(style());
+    const cursor = style();
+    const attachCursor = () => {
+      if (target.head && cursor.parentNode !== target.head) target.head.appendChild(cursor);
+    };
+    attachCursor();
+    const Observer = target.defaultView?.MutationObserver;
+    const observer =
+      Observer &&
+      new Observer(() => {
+        if (html !== target.documentElement) watchHead();
+        attachCursor();
+      });
+    let html: Element | null;
+    const watchHead = () => {
+      html = target.documentElement;
+      observer?.disconnect();
+      observer?.observe(target, { childList: true });
+      if (html) observer?.observe(html, { childList: true });
+    };
+    watchHead();
     const styles = new Map<ShadowRoot, HTMLStyleElement>();
     const unwatch = controller.watchDragShadows((root, present) => {
       if (present && !styles.has(root)) styles.set(root, root.appendChild(style()));
@@ -163,6 +182,7 @@ function DragOverlayPortal({
     });
     return () => {
       unwatch();
+      observer?.disconnect();
       cursor.remove();
       for (const element of styles.values()) element.remove();
     };
