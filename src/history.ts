@@ -126,7 +126,9 @@ const bufferDetached = slot(ArrayBuffer.prototype, 'detached');
 const dataViewBuffer = dataViewSlots[2]!;
 const typedArrayName = slot(typedArray, Symbol.toStringTag)!;
 const typedArrayValues = Uint8Array.prototype.values;
-const resizeBuffer = ArrayBuffer.prototype.resize;
+const resizeBuffer = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resize')?.value as
+  | ((this: ArrayBuffer, byteLength: number) => void)
+  | undefined;
 
 function elementBytes(view: ArrayBufferView, dataView: boolean): number {
   if (dataView) return 1;
@@ -165,6 +167,7 @@ function resizeViewState(
     return end + step > current && end + step <= max ? [view] : undefined;
   }
   if (!resizable || bufferDetached?.call(buffer)) return undefined;
+  if (!resizeBuffer) return [view];
 
   const original = arrayBufferSlots[0]!.call(buffer) as number;
   const max = arrayBufferSlots[2]!.call(buffer) as number;
