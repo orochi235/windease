@@ -10,7 +10,7 @@ import {
 } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
-export type ArrangementChanges = Pick<UndrawnChanges, 'frames' | 'records'>;
+export type ArrangementChanges = UndrawnChanges;
 
 export interface PreviousFrame {
   parent: Node;
@@ -20,8 +20,13 @@ export interface PreviousFrame {
 /** `parent` as it was before `changes`, and what else to project its children with. */
 export function previousArrangement(
   parent: Node,
-  { frames, records }: ArrangementChanges,
-): { parent: Node; projection: Pick<VisibilityProjection, 'records' | 'retired'> } {
+  { frames, records, lifecycle }: ArrangementChanges,
+): {
+  parent: Node;
+  projection: Pick<VisibilityProjection, 'records' | 'retired'> & {
+    lifecycle: ReadonlyMap<object, string>;
+  };
+} {
   const frame = frames.get(parent.id);
   const before = records.get(parent.id) ?? frame?.parent;
   return {
@@ -29,7 +34,7 @@ export function previousArrangement(
       before?.container && parent.container
         ? { ...before, container: { ...before.container, childOrder: parent.container.childOrder } }
         : parent,
-    projection: { records, retired: frame?.layouts },
+    projection: { records, lifecycle, retired: frame?.layouts },
   };
 }
 
@@ -67,18 +72,21 @@ export function carryUndrawnChanges(earlier: UndrawnChanges, later: UndrawnChang
 }
 
 /** The tree the stale geometry describes, including records since removed. */
-class DrawnView extends ProjectedView {
+export class DrawnView extends ProjectedView {
   constructor(
     store: Store,
-    readonly changes: UndrawnChanges,
+    readonly changes: {
+      records?: ReadonlyMap<NodeId, Node | undefined> | undefined;
+      lifecycle?: ReadonlyMap<object, string>;
+    },
   ) {
     super(store.truth, (id) =>
-      changes.records.has(id) ? changes.records.get(id) : store.truth.getNode(id),
+      changes.records?.has(id) ? changes.records.get(id) : store.truth.getNode(id),
     );
   }
 
   override stateOf<S extends string>(machine: { readonly state: S }): S {
-    return (this.changes.lifecycle.get(machine) as S | undefined) ?? super.stateOf(machine);
+    return (this.changes.lifecycle?.get(machine) as S | undefined) ?? super.stateOf(machine);
   }
 }
 /**

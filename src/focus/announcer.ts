@@ -107,35 +107,30 @@ export function bindAnnouncer(
     changes.set(id, from);
     scheduleExpiry();
   };
-  const operationRecords = new WeakMap<object, Map<NodeId, Node | undefined>>();
-  const recordsFor = (operation: object) => {
-    let records = operationRecords.get(operation);
-    if (!records) {
-      records = new Map();
-      operationRecords.set(operation, records);
+  const operations = new WeakMap<object, ArrangementChanges>();
+  const changesFor = (operation: object) => {
+    let changes = operations.get(operation);
+    if (!changes) {
+      changes = createUndrawnChanges();
+      operations.set(operation, changes);
     }
-    return records;
+    return changes;
   };
   const offHistory = watchCommittedHistory(store, (records, states, operation) => {
-    const baseline = operation && recordsFor(operation);
+    const baseline = operation && changesFor(operation);
     if (baseline || geometry) {
       for (const [id, node] of records) {
-        if (baseline && !baseline.has(id)) baseline.set(id, node);
+        if (baseline && !baseline.records.has(id)) baseline.records.set(id, node);
         if (geometry) noteChange(undrawn.records, id, node);
       }
-    }
-    if (geometry) {
       for (const [machine, state] of states) {
-        if (!undrawn.lifecycle.has(machine)) {
+        if (baseline && !baseline.lifecycle.has(machine)) baseline.lifecycle.set(machine, state);
+        if (geometry && !undrawn.lifecycle.has(machine)) {
           undrawn.lifecycle.set(machine, state);
           scheduleExpiry();
         }
       }
     }
-  });
-  const arrangementChanges = (): ArrangementChanges => ({
-    frames: new Map(),
-    records: new Map(),
   });
   interface PendingMove {
     parent: NodeId | null;
@@ -325,7 +320,7 @@ export function bindAnnouncer(
           ? previousOrderOfReorder(reorder)
           : undefined;
       const fromTransaction = earlier !== undefined && transactionChanges !== undefined;
-      const changes = fromTransaction ? transactionChanges! : arrangementChanges();
+      const changes = transactionChanges ?? createUndrawnChanges();
       moved.set(id, {
         changes,
         fromTransaction,
@@ -393,9 +388,8 @@ export function bindAnnouncer(
   const offReorderBegin = store.events.on('transaction.begin', (event) => {
     reorders = new Map();
     spokenDepartures = new Set();
-    transactionChanges = arrangementChanges();
     const operation = historyOperationOf(event);
-    if (operation) transactionChanges.records = recordsFor(operation);
+    transactionChanges = operation ? changesFor(operation) : createUndrawnChanges();
   });
   const offReorderEnd = store.events.on('transaction.end', () => {
     const ready = reorders;
