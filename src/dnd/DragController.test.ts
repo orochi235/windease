@@ -1085,8 +1085,11 @@ describe('DragController', () => {
     Object.assign(mask, { offsetWidth: 100, offsetHeight: 100 });
     const document = {
       defaultView: {
-        getComputedStyle: (element: Element) =>
-          element === mask ? { clipPath: 'inset(0 0 60% 0)' } : {},
+        getComputedStyle: (element: Element) => ({
+          width: 'auto',
+          height: 'auto',
+          clipPath: element === mask ? 'inset(0 0 60% 0)' : 'none',
+        }),
       },
     };
     Object.assign(parent, { ownerDocument: document });
