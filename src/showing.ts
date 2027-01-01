@@ -923,7 +923,8 @@ export function withGeometry(
     return measuredCollapsed(geometry, id) === true ? 'collapsed' : 'open';
   }
   if (tree !== 'open' && tree !== 'unknown') return tree;
-  const stale = geometry.isCurrent?.(id, view) === false;
+  const current = geometry.isCurrent?.(id, view);
+  const stale = current === false;
   if (stale && tree === 'open') return tree;
   if (!stale && measuredUnplaced(geometry, id)) return 'unplaced';
   const rect = stale ? null : geometry.rectOf(id);
@@ -936,7 +937,20 @@ export function withGeometry(
     (active) => resolveCollapse(view, { id, ...(active ? { drag: active } : {}) }),
     layoutDrag(view.store, parent, drag),
   );
-  if (opened) return stale ? tree : 'open';
+  if (opened) {
+    if (stale) return tree;
+    if (current && rect && parent) {
+      const { strategy } = focusLayoutInputs(view.store, parent, strategies);
+      const row = arrangementOf(view, parent, parent.container?.config, strategy);
+      // The held extent is current along the row. Only trust the measured cross axis here.
+      if (
+        row?.arranges === 'row' &&
+        (row.options.axis === 'y' ? rect.w : rect.h) < MIN_NAVIGABLE_PX
+      )
+        return collapsed ? 'collapsed' : 'small';
+    }
+    return 'open';
+  }
   if (collapsed) return 'collapsed';
   if (held === null) return sized();
   if (!rect && !stale) return 'collapsed';

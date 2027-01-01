@@ -647,3 +647,39 @@ it('selects the drawn tab in the projected registry beside a floater', () => {
   const drawnBy = new Map([['float-tabs', floatingStrategy(stackStrategy) as never]]);
   expect(chosenChild(store.truth, store.truth.getNode(ROOT)!, { drawnBy })).toBe(id('front'));
 });
+
+it.each(['x', 'y'] as const)(
+  'checks current cross-axis geometry of a drag-opened %s row',
+  (axis) => {
+    const store = container(
+      'strip',
+      { axis },
+      [],
+      new Store({
+        collapsePolicy: collapse({ dragTo: 40 }),
+      }),
+    );
+    const pane = id('empty');
+    store.registerNode(
+      createNode({ id: pane, parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(pane);
+    const ask = (tree: Showing, cross: number) =>
+      withGeometry(
+        {
+          view: store.truth,
+          drag: { ids: [id('dragging')], accepts: () => true },
+          geometry: {
+            isCurrent: () => true,
+            rectOf: () => ({ ...BOX, w: axis === 'x' ? 0 : cross, h: axis === 'y' ? 0 : cross }),
+          },
+        },
+        pane,
+        tree,
+      );
+    for (const tree of ['open', 'unknown'] as const) {
+      expect(ask(tree, 16)).toBe('small');
+      expect(ask(tree, 100)).toBe('open');
+    }
+  },
+);
