@@ -746,7 +746,7 @@ describe('DragProvider overlay', () => {
       define(document, 'elementFromPoint', { value: () => hit });
       const { begin, mount, move } = dragging();
       begin();
-      expect(mount()).toBe(document.body);
+      expect(mount()).toBe(layers[1]);
       for (const [index, layer] of layers.entries()) {
         hit = layer;
         act(() => move(20 * (index + 1)));
@@ -792,6 +792,70 @@ describe('DragProvider overlay', () => {
         });
         openedPopover(popover);
         expect(mount(parent)).toBe(popover);
+      },
+    );
+
+    it('seeds the fallback with an open popover in a watched root', () => {
+      const { begin, mount, register } = dragging();
+      const root = attach(document.body, document.createElement('div')).attachShadow({
+        mode: 'closed',
+      });
+      const layer = attach(root, document.createElement('div'));
+      layer.setAttribute('popover', 'manual');
+      const matches = layer.matches.bind(layer);
+      vi.spyOn(layer, 'matches').mockImplementation(
+        (selector) => selector === ':popover-open' || matches(selector),
+      );
+      undo.push(register(layer));
+      begin();
+      expect(mount(root)).toBe(layer);
+    });
+
+    it('keeps the source modal above a later sibling after a background edit', async () => {
+      const { begin, mount } = dragging();
+      const source = modalDialog(document.body);
+      const background = modalDialog(document.body);
+      source.open = background.open = true;
+      begin(attach(source, document.createElement('button')));
+      expect(mount()).toBe(source);
+      await act(async () => {
+        attach(background, document.createElement('span'));
+      });
+      expect(mount()).toBe(source);
+    });
+
+    it.each([false, true])(
+      'orders a reentrant popover before its outer opening, canceled: %s',
+      (cancel) => {
+        const { begin, mount } = dragging();
+        begin();
+        const layer = () => {
+          const element = attach(document.body, document.createElement('div'));
+          element.setAttribute('popover', 'manual');
+          const matches = element.matches.bind(element);
+          let open = false;
+          vi.spyOn(element, 'matches').mockImplementation((selector) =>
+            selector === ':popover-open' ? open : matches(selector),
+          );
+          return {
+            element,
+            show() {
+              const event = new Event('beforetoggle', { cancelable: true });
+              Object.defineProperty(event, 'newState', { value: 'open' });
+              open = element.dispatchEvent(event);
+            },
+          };
+        };
+        const outer = layer();
+        const inner = layer();
+        outer.element.addEventListener('beforetoggle', (event) => {
+          inner.show();
+          if (cancel) event.preventDefault();
+        });
+        outer.show();
+        openedPopover(inner.element);
+        if (!cancel) openedPopover(outer.element);
+        expect(mount()).toBe(cancel ? inner.element : outer.element);
       },
     );
 
