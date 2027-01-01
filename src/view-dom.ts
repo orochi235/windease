@@ -678,6 +678,8 @@ function motionFrame(
     motionProbes.set(doc, sample);
   }
   const { host, wrapper, probe, base, baseX, baseY, origin, xAxis, yAxis } = sample;
+  const oldWidth = wrapper.style.width;
+  const oldHeight = wrapper.style.height;
   if (container) {
     const style = doc.defaultView!.getComputedStyle(container);
     copyProperties(wrapper.style, style, BOX_DECORATION);
@@ -695,6 +697,7 @@ function motionFrame(
   probe.style.height = `${rect.h}px`;
   copyProperties(probe.style, css, BOX_DECORATION);
   copyProperties(probe.style, css, OFFSET_PROPERTIES);
+  let samplePath = path;
   const reference = /url\(/i.test(css.getPropertyValue('offset-path'))
     ? /^path\("([^"]+)"\)(.*)$/.exec(path)
     : null;
@@ -715,10 +718,12 @@ function motionFrame(
       track.getBoundingClientRect();
     }
     // A URL and an equivalent path string can have different positioning origins.
-    probe.style.setProperty('offset-path', `url("#motion-reference")${reference[2]}`);
-  } else {
-    probe.style.setProperty('offset-path', path);
+    samplePath = `url("#motion-reference")${reference[2]}`;
   }
+  const resized = oldWidth !== wrapper.style.width || oldHeight !== wrapper.style.height;
+  const rebuild = resized && probe.style.getPropertyValue('offset-path') === samplePath;
+  if (rebuild) probe.style.display = 'none';
+  else probe.style.setProperty('offset-path', samplePath);
   if (placement) {
     copyProperties(probe.style, css, ['translate', 'rotate', 'scale', 'transform-box']);
   } else {
@@ -750,6 +755,8 @@ function motionFrame(
     };
   };
   const baseFrame = frame(base, baseX, baseY);
+  // A changed reference box must rebuild the browser's cached shape geometry.
+  if (rebuild) probe.style.display = 'block';
   const inverse = inverseFrame(baseFrame);
   if (!inverse) return { ...IDENTITY_MATRIX, x: 0, y: 0 };
   const moved = frame(origin, xAxis, yAxis);
