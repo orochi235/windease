@@ -545,14 +545,51 @@ function limitedItem(
   read: ItemReaders,
   scale?: LimitScale,
 ): LayoutItem {
-  const item = nodeToLayoutItem(child);
-  if (item.lock && coreOf(tree.store).locksSuspended !== 0) delete item.lock;
-  const derived = derivedLimits(tree, child, inside, read);
-  if (derived) {
-    const hints = withDerivedLimits(item.hints, derived, child.hints?.turn, scale);
-    if (hints) item.hints = hints;
-  }
+  const item = unlockedItem(tree, child);
+  applyDerivedLimits(item, child, derivedLimits(tree, child, inside, read), scale);
   return item;
+}
+
+function unlockedItem(tree: StoreView, node: Node): LayoutItem {
+  const item = nodeToLayoutItem(node);
+  if (item.lock && coreOf(tree.store).locksSuspended !== 0) delete item.lock;
+  return item;
+}
+
+function applyDerivedLimits(
+  item: LayoutItem,
+  node: Node,
+  derived: LayoutLimits | undefined,
+  scale?: LimitScale,
+): void {
+  if (!derived) return;
+  const hints = withDerivedLimits(item.hints, derived, node.hints?.turn, scale);
+  if (hints) item.hints = hints;
+}
+
+function limitFrame(
+  tree: StoreView,
+  node: Node,
+  around: Inside,
+  read: ItemReaders,
+  parentItem?: LayoutItem,
+) {
+  if (!node.container || node.hints?.render === 'flow') return undefined;
+  const { strategy, includeChild, inside } = entering(tree.store, node, around);
+  if (!strategy?.limits) return undefined;
+  return {
+    node,
+    container: node.container,
+    inside,
+    strategy,
+    limits: strategy.limits,
+    includeChild,
+    children: tree.getChildren(node.id),
+    index: 0,
+    items: [] as LayoutItem[],
+    admitted: includeChild && read.recordNestedAdmission ? ([] as NodeId[]) : undefined,
+    parentItem,
+  };
 }
 
 function derivedLimits(
@@ -561,22 +598,41 @@ function derivedLimits(
   around: Inside,
   read: ItemReaders,
 ): LayoutLimits | undefined {
-  if (!node.container || node.hints?.render === 'flow') return undefined;
-  const { strategy, includeChild, inside } = entering(tree.store, node, around);
-  if (!strategy?.limits) return undefined;
-  const items: LayoutItem[] = [];
-  const admitted = includeChild && read.recordNestedAdmission ? ([] as NodeId[]) : undefined;
-  for (const child of tree.getChildren(node.id)) {
-    if (includeChild?.(child) === false || tree.stateOf(child.lifecycle) !== 'visible') continue;
-    admitted?.push(child.id);
-    items.push(projectedItem(tree, child, node.id, inside, read));
-  }
-  if (includeChild && admitted) read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
-  try {
-    return strategy.limits({ items, options: strategyOptions(node.container.config) });
-  } catch (error) {
-    trace('layout', `${strategy.name}.limits threw for ${node.id}: ${error}`);
-    return undefined;
+  const root = limitFrame(tree, node, around, read);
+  if (!root) return undefined;
+  const pending = [root];
+  while (pending.length) {
+    const frame = pending[pending.length - 1]!;
+    if (frame.index < frame.children.length) {
+      const child = frame.children[frame.index++]!;
+      if (frame.includeChild?.(child) === false || tree.stateOf(child.lifecycle) !== 'visible')
+        continue;
+      frame.admitted?.push(child.id);
+      const item = unlockedItem(tree, child);
+      const nested = limitFrame(tree, child, frame.inside, read, item);
+      if (nested) pending.push(nested);
+      else
+        frame.items.push(projectItemGeometry(tree, child, frame.node.id, frame.inside, read, item));
+      continue;
+    }
+    if (frame.includeChild && frame.admitted)
+      read.recordNestedAdmission?.(tree, frame.node.id, frame.includeChild, frame.admitted);
+    let derived: LayoutLimits | undefined;
+    try {
+      derived = frame.limits.call(frame.strategy, {
+        items: frame.items,
+        options: strategyOptions(frame.container.config),
+      });
+    } catch (error) {
+      trace('layout', `${frame.strategy.name}.limits threw for ${frame.node.id}: ${error}`);
+    }
+    pending.pop();
+    const parent = pending[pending.length - 1];
+    if (!parent || !frame.parentItem) return derived;
+    applyDerivedLimits(frame.parentItem, frame.node, derived);
+    parent.items.push(
+      projectItemGeometry(tree, frame.node, parent.node.id, parent.inside, read, frame.parentItem),
+    );
   }
 }
 

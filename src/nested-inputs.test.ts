@@ -117,6 +117,17 @@ describe('what a nested container is asked with', () => {
     expect(reach(outer)).toBeNull();
   });
 
+  it('propagates a leaf minimum through several nested strips', () => {
+    const store = tree([
+      root,
+      { id: GROUP, in: ROOT, as: 'strip' },
+      { id: INNER, in: GROUP, as: 'strip' },
+      { id: A, in: INNER, as: 'strip' },
+      { id: B, in: A, hints: { minSize: { w: 120, h: 10 } } },
+    ]);
+    expect(childToLayoutItem(store.truth, store.truth.getNode(GROUP)!).hints?.minSize?.w).toBe(120);
+  });
+
   it('hands `limits` the sizes measured for the panes it asks about', () => {
     const measuring: AnyStrategy = {
       ...strip,
