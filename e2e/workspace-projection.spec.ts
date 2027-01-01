@@ -67,7 +67,7 @@ test('skewed workspace wrapping settles below the stored extent after a cap chan
   expect(settled).toBeGreaterThan(150);
   const cap = await page.addStyleTag({ content: '.ws-side { max-width: 110px; }' });
   await expect.poll(projected).toBeLessThan(settled);
-  await cap.evaluate((el) => el.remove());
+  await cap.evaluate((el) => el.parentNode?.removeChild(el));
   await expect.poll(projected).toBeCloseTo(settled);
   await expect(readout).toHaveText('w 208');
   expect(errors).toEqual([]);
