@@ -104,7 +104,7 @@ function wouldRaise(
   departure?: FocusDeparture,
 ): boolean {
   return ranking
-    ? raisedRank(c, order, id, ranking, departure?.departing) !== null
+    ? raisedRank(c, order, id, ranking, departure) !== null
     : raisedOrder(c, order, id, departure?.removeSlot ? departure.departing : undefined) !== null;
 }
 
@@ -153,7 +153,7 @@ function raisedRank(
   order: readonly NodeId[],
   id: NodeId,
   ranking: Ranking,
-  departing?: NodeId,
+  departure?: Partial<FocusDeparture>,
 ): number | null {
   const source = c.nodes.get(id);
   if (source?.lifecycle.state !== 'visible') return null;
@@ -166,11 +166,11 @@ function raisedRank(
   };
   if ('flow' in ranking) {
     for (const admits of ranking.flow) {
-      if (admits(source)) consider(rankLayer(c, order, source, departing, undefined, admits));
+      if (admits(source)) consider(rankLayer(c, order, source, departure, undefined, admits));
     }
   } else {
     for (const desktop of ranking.desktops)
-      consider(rankLayer(c, order, source, departing, desktop));
+      consider(rankLayer(c, order, source, departure, desktop));
   }
   return needsRaise ? highest + 1 : null;
 }
@@ -179,7 +179,7 @@ function rankLayer(
   c: StoreCore,
   order: readonly NodeId[],
   source: Node,
-  departing?: NodeId,
+  departure?: Partial<FocusDeparture>,
   desktop?: DesktopRanking,
   admits?: (child: Node) => boolean,
 ) {
@@ -219,14 +219,18 @@ function rankLayer(
   let top: NodeId | undefined;
   for (const child of order) {
     const node = c.nodes.get(child);
-    if (child === departing || !node || node.lifecycle.state === 'destroyed' || !isPeer(node))
+    const departing = child === departure?.departing;
+    if (
+      (departing && departure?.removeSlot) ||
+      !node ||
+      node.lifecycle.state === 'destroyed' ||
+      admits?.(node) === false ||
+      !isPeer(node)
+    )
       continue;
     const rank = paintRankOf(node);
-    const visible = node.lifecycle.state === 'visible';
-    const admitted = admits?.(node) !== false;
-    // Hidden siblings can return at their held ranks.
-    if (admitted || !visible) highest = Math.max(highest, rank);
-    if (visible && admitted && rank >= topRank) {
+    highest = Math.max(highest, rank);
+    if (!departing && node.lifecycle.state === 'visible' && rank >= topRank) {
       top = child;
       topRank = rank;
     }
@@ -291,7 +295,7 @@ function raiseIn(
   if (!parent || !order?.includes(id)) return;
   const ranking = resolved ?? rankingFor(c, parent, id, focusProjection?.departing);
   if (ranking) {
-    const rank = raisedRank(c, order, id, ranking, focusProjection?.departing);
+    const rank = raisedRank(c, order, id, ranking, focusProjection);
     if (rank === null) return;
     applyPlacementPatch(c, id, { rank });
     trace('store', `raise: ${id} in ${parentId} rank → ${rank} (keeps childOrder)`);

@@ -719,3 +719,15 @@ it('raises a pane that enters the desktop when it receives focus', () => {
   expect(rankOf(store, 'a')).toBe(1);
   host.destroy();
 });
+
+it('raises the successor above the held rank of the pane being hidden', () => {
+  const store = seeded({ raise: 'focus' });
+  store.patchPlacement(id('a'), { rank: 10 });
+  store.patchPlacement(id('c'), { rank: 1 });
+  store.focusNode(id('a'));
+
+  store.hideNode(id('a'));
+
+  expect(store.truth.focusedId).toBe('b');
+  expect(rankOf(store, 'b')).toBe(11);
+});
