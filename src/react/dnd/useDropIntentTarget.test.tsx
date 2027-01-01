@@ -2271,68 +2271,81 @@ it('keeps a drop in the middle of a nested stack, however near the outer split b
   expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: outer });
 });
 
-it.each([30, 100, 150])('finds both ends of a placed strip turned %s degrees', async (angle) => {
-  const store = storeWithNodes();
-  store.updateContainerConfig(Z, { axis: 'x' });
-  let controller!: DragController;
-  const size = { w: 300, h: 100 };
-  const base: ContainerLayout = {
-    placements: new Map([
-      [HEADER, { x: 50, y: 0, w: 70, h: 100, z: 0 }],
-      [BODY, { x: 180, y: 0, w: 70, h: 100, z: 0 }],
-    ]),
-    affordances: [],
-    unplaced: [],
-    isPreview: false,
-    mode: 'placed',
-    viewport: size,
-    visible: { ...size, x: 0, y: 0 },
-    view: IDENTITY_VIEW,
-  };
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(value) => {
-            controller = value;
-          }}
-          preview={false}
-          retarget={false}
-          observe={() => {}}
-          strategyId="strip"
-          readBaseLayout={() => base}
-          stickyAxis={false}
-          useBuiltin
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  target.style.rotate = `${angle}deg`;
-  const radians = (angle * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(radians));
-  const sin = Math.abs(Math.sin(radians));
-  const w = size.w * cos + size.h * sin;
-  const h = size.w * sin + size.h * cos;
-  bounds(target, 0, w, h);
-  bounds(getByTestId('inner'), 0, w, h);
-  Object.defineProperties(target, {
-    offsetWidth: { value: size.w },
-    offsetHeight: { value: size.h },
-    clientWidth: { value: size.w },
-    clientHeight: { value: size.h },
-  });
-  const frame = elementFrame(target);
-  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-  for (const [x, index] of [
-    [10, 0],
-    [290, 2],
-  ] as const) {
-    const at = frame.toScreen({ x, y: 50, z: 0, w: 0, h: 0 });
-    await sample(controller, at.x, at.y);
-    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
-  }
-});
+it.each([30, 100, 150])(
+  'finds ends and split bands on a placed strip turned %s degrees',
+  async (angle) => {
+    const store = storeWithNodes();
+    store.updateContainerConfig(Z, { axis: 'x' });
+    let controller!: DragController;
+    const size = { w: 300, h: 100 };
+    const base: ContainerLayout = {
+      placements: new Map([
+        [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+        [BODY, { x: 180, y: 0, w: 70, h: 100, z: 0 }],
+      ]),
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: size,
+      visible: { ...size, x: 0, y: 0 },
+      view: IDENTITY_VIEW,
+    };
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            strategyId="strip"
+            readBaseLayout={() => base}
+            stickyAxis={false}
+            useBuiltin
+            splitOnDrop
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    target.style.rotate = `${angle}deg`;
+    const radians = (angle * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(radians));
+    const sin = Math.abs(Math.sin(radians));
+    const w = size.w * cos + size.h * sin;
+    const h = size.w * sin + size.h * cos;
+    bounds(target, 0, w, h);
+    bounds(getByTestId('inner'), 0, w, h);
+    Object.defineProperties(target, {
+      offsetWidth: { value: size.w },
+      offsetHeight: { value: size.h },
+      clientWidth: { value: size.w },
+      clientHeight: { value: size.h },
+    });
+    const frame = elementFrame(target);
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    for (const [x, index] of [
+      [0, 0],
+      [290, 2],
+    ] as const) {
+      const at = frame.toScreen({ x, y: 50, z: 0, w: 0, h: 0 });
+      await sample(controller, at.x, at.y);
+      expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+    }
+    const edge = frame.toScreen({ x: 30, y: 95, z: 0, w: 0, h: 0 });
+    await sample(controller, edge.x, edge.y);
+    expect(controller.state()?.hover?.intent).toEqual({
+      kind: 'split',
+      ontoId: HEADER,
+      axis: 'y',
+      edge: 'end',
+      [SPLIT_PREVIEW]: 'layout',
+    });
+  },
+);
 
 it.each([30, 100, 150].flatMap((angle) => ['flex', 'grid'].map((layout) => ({ angle, layout }))))(
   'uses the local midpoint of a $layout pane turned $angle degrees',

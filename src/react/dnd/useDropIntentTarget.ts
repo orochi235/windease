@@ -188,6 +188,9 @@ function previewDisplaces(el: Element): boolean {
  * others it is the deepest `z`, where a sticky pane is over those that scroll beneath it.
  * A sticky `source` is returned where it is on top, for the caller to read as its own track.
  */
+const LOCAL_SPLIT = Symbol('layout coordinate split');
+type SplitIntent = Extract<DropIntent, { kind: 'split' }> & { [LOCAL_SPLIT]?: true };
+
 function frontPane(
   children: readonly DropChild[],
   elements: ReadonlyMap<string, Element>,
@@ -195,9 +198,14 @@ function frontPane(
   previewed: boolean,
   sticky?: ReadonlyMap<string, StickyInset>,
   source?: NodeId,
+  localPoint?: LayoutPoint,
 ): DropChild | undefined {
   const hits = children.filter(
-    ({ id, rect }) => (id !== source || sticky?.has(id)) && containsPoint(rect, point),
+    ({ id, rect, layoutRect }) =>
+      (id !== source || sticky?.has(id)) &&
+      (localPoint && layoutRect
+        ? containsPoint(layoutRect, localPoint)
+        : containsPoint(rect, point)),
   );
   const atRest = ({ id, rect }: DropChild) => {
     const element = elements.get(id);
@@ -385,10 +393,22 @@ export function useDropIntentTarget(
         const stack = arrangement();
         if (!el || latest.current.isFlow || stack?.arranges !== 'stack') return false;
         const source = controller?.state()?.draggingId;
-        const { visible, elements, previewed, children } = samplePanes(el, source);
+        const { visible, elements, previewed, children, frame, oblique, base } = samplePanes(
+          el,
+          source,
+        );
         const members = stack.members(visible);
         const shown = children.filter(({ id }) => id !== source);
-        const front = frontPane(shown, elements, point, previewed);
+        const localPoint = base && oblique ? frame.toLayout(point) : undefined;
+        const front = frontPane(
+          shown,
+          elements,
+          point,
+          previewed,
+          undefined,
+          undefined,
+          localPoint,
+        );
         if (front === undefined || !members.has(front.id)) return false;
         const edge = nearOwnEdge(el, point);
         traceKept(
@@ -488,7 +508,7 @@ export function useDropIntentTarget(
         const sign = (screenAxis: 'x' | 'y') => frameAxis(frame, screenAxis, quarter);
         const reflected = sign(axis) < 0;
         const mapped = [...filtered];
-        const rowPoint = isRow && base && oblique ? frame.toLayout(point) : undefined;
+        const localPoint = base && oblique ? frame.toLayout(point) : undefined;
         // Strip children keep their DOM order through a raise, while layout
         // places them in the new order. Midpoint scanning needs that order.
         if (
@@ -496,7 +516,7 @@ export function useDropIntentTarget(
           !isFlow &&
           !mapped.some(({ id }) => sticky?.get(id as NodeId)?.[layoutAxis] !== undefined)
         ) {
-          if (rowPoint)
+          if (localPoint)
             mapped.sort((a, b) => a.layoutRect![layoutAxis] - b.layoutRect![layoutAxis]);
           else mapped.sort((a, b) => (a.rect[axis] - b.rect[axis]) * (reflected ? -1 : 1));
         }
@@ -529,7 +549,15 @@ export function useDropIntentTarget(
         };
         const custom = dropIntent !== undefined && sourceId !== undefined;
         const heldPanes = !isFlow && sticky?.size ? sticky : undefined;
-        const hit = frontPane(children, elements, point, previewed, heldPanes, sourceId);
+        const hit = frontPane(
+          children,
+          elements,
+          point,
+          previewed,
+          heldPanes,
+          sourceId,
+          localPoint,
+        );
         const front = hit?.id === sourceId ? undefined : hit;
         const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const gutter =
@@ -546,12 +574,16 @@ export function useDropIntentTarget(
                 stickyGap * Math.abs(sign('y')),
               ));
         const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
-        const atSeam = ({ id, rect, flowInline }: DropChild) =>
+        const atSeam = ({ id, rect, layoutRect, flowInline }: DropChild) =>
           (!isFlow || flowInline !== undefined) &&
           (!tiled || tiled.has(id)) &&
           (onSticky
             ? id === front?.id
-            : !front || !heldPanes?.has(id as NodeId) || !containsPoint(rect, point));
+            : !front ||
+              !heldPanes?.has(id as NodeId) ||
+              !(localPoint && layoutRect
+                ? containsPoint(layoutRect, localPoint)
+                : containsPoint(rect, point)));
         const scoped = isFlow || tiled || (heldPanes && front);
         const targetRects = scoped ? mapped.filter(atSeam) : mapped;
         const heldAcross = otherAxis(layoutAxis);
@@ -576,7 +608,7 @@ export function useDropIntentTarget(
           flow && oblique
             ? flowDirection(el, css, placedGap, layoutAxis, layoutAxis, () => 1, grid)
             : undefined;
-        const localFlowPoint = localFlow ? frame.toLayout(point) : undefined;
+        const localFlowPoint = localFlow ? (localPoint ?? frame.toLayout(point)) : undefined;
         const lines =
           flow && css && flexPanes && flexStyles
             ? flexLines(
@@ -620,14 +652,22 @@ export function useDropIntentTarget(
           const band =
             front && (tuning.stack || tuning.split || tuning.wrapInsert)
               ? intentInPane(
-                  front,
-                  point,
-                  axis,
-                  { ...tuning, descending: flow?.descending ?? reflected },
+                  localPoint && front.layoutRect ? { id: front.id, rect: front.layoutRect } : front,
+                  localPoint ?? point,
+                  localPoint ? layoutAxis : axis,
+                  {
+                    ...tuning,
+                    descending: localPoint
+                      ? (localFlow?.descending ?? false)
+                      : (flow?.descending ?? reflected),
+                  },
                   0,
                 )
               : undefined;
-          if (band?.kind === 'split' || band?.kind === 'stack') return band;
+          if (band?.kind === 'split' || band?.kind === 'stack') {
+            if (localPoint && band.kind === 'split') (band as SplitIntent)[LOCAL_SPLIT] = true;
+            return band;
+          }
           let seam: number;
           if (flow && !onSticky) {
             const under = front && layer.includes(front) ? front : undefined;
@@ -649,11 +689,12 @@ export function useDropIntentTarget(
                       : seamInLines(layer, under, point, axis, flow, undefined, lines, gridLine),
                   )
                 : seamAmongMapped(targetRects, targetRects.length);
-          } else if (rowPoint) {
+          } else if (localPoint) {
             const slot = targetRects.findIndex(({ layoutRect }) => {
               const rect = layoutRect!;
               return (
-                rowPoint[layoutAxis] < rect[layoutAxis] + (layoutAxis === 'x' ? rect.w : rect.h) / 2
+                localPoint[layoutAxis] <
+                rect[layoutAxis] + (layoutAxis === 'x' ? rect.w : rect.h) / 2
               );
             });
             seam = seamAmongMapped(targetRects, slot < 0 ? targetRects.length : slot);
@@ -686,11 +727,15 @@ export function useDropIntentTarget(
             })
           : resolve();
         if (intent?.kind !== 'split') return intent;
-        const { [SPLIT_PREVIEW]: _mode, ...split } = intent;
+        const {
+          [SPLIT_PREVIEW]: _mode,
+          [LOCAL_SPLIT]: localSplit,
+          ...split
+        } = intent as SplitIntent;
         return {
           ...split,
-          axis: quarter ? otherAxis(intent.axis) : intent.axis,
-          edge: sign(intent.axis) < 0 ? opposite(intent.edge) : intent.edge,
+          axis: !localSplit && quarter ? otherAxis(intent.axis) : intent.axis,
+          edge: !localSplit && sign(intent.axis) < 0 ? opposite(intent.edge) : intent.edge,
           [SPLIT_PREVIEW]: splitPreview ?? 'layout',
         };
       },
