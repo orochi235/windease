@@ -355,7 +355,7 @@ export function useReorderSources(
         {
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           modalGrip: mode === 'handle' ? handle : target,
-          ...(refresh ? { claimTouch: true } : {}),
+          ...(refresh ? { lateTouchGrip: handle } : {}),
           canBegin: () => {
             const child = store.truth.getNode(childId);
             const current = currentGripPath(path, grip);

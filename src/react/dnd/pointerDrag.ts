@@ -55,7 +55,7 @@ export interface TrackPressOptions {
   modalGrip?: Element;
   /** Claim the touch even where CSS would: the browser read `touch-action` before a newly
    *  discovered grip received its policy. */
-  claimTouch?: boolean;
+  lateTouchGrip?: Element;
   onStop?: () => void;
 }
 
@@ -66,13 +66,15 @@ const TOUCH_CLICK_DELAY_MS = 500;
  * that sets it has no box: ordinary inline, or `display: contents`. A scroller reached first
  * keeps its touches, as it does under CSS.
  */
-function boxlessTouchClaim(path: readonly Element[], grip: Element): boolean {
+function boxlessTouchClaim(path: readonly Element[], grip: Element, lateGrip?: Element): boolean {
   for (const element of [...path, grip]) {
     const style = element.ownerDocument.defaultView?.getComputedStyle(element);
     if (!style) return false;
     const boxless = style.display === 'contents' || isOrdinaryInline(element, style);
-    if (style.touchAction === 'none') return boxless;
+    if (element === lateGrip) return true;
+    if (!lateGrip && style.touchAction === 'none') return boxless;
     if (!boxless && /auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) return false;
+    if (style.touchAction === 'none' && boxless) return true;
   }
   return false;
 }
@@ -644,7 +646,8 @@ export function trackPress(
     touchId = touch.identifier;
     if (
       !options?.touchHold &&
-      (options?.claimTouch || (grip && boxlessTouchClaim(start.path ?? [], grip)))
+      grip &&
+      boxlessTouchClaim(start.path ?? [], grip, options?.lateTouchGrip)
     ) {
       trace('dnd', `press on ${nodeId} claims touch ${touchId} from scrolling`);
       releaseClaim = claimTouchMovesFor(targetWindow, touchId);
