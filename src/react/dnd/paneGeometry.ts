@@ -151,7 +151,8 @@ export function cellProbePoint(
   order: readonly NodeId[],
   scroller: Element,
   source: NodeId,
-  gap: number,
+  gapX: number,
+  gapY: number,
 ): LayoutPoint {
   if (!layout.sticky?.size) return point;
   const { placements, sticky } = layout;
@@ -160,7 +161,7 @@ export function cellProbePoint(
     const rect = shownRect(live, id);
     return rect ? [{ id, rect }] : [];
   });
-  const layer = paneLayerAt(panes, layout.sticky, point, gap, source);
+  const layer = paneLayerAt(panes, layout.sticky, point, gapX, source, false, gapY);
   // The strategy counts a gutter as part of the cell before it, so the point moves with that pane.
   const held = layer && ('pane' in layer ? layer.pane : layer.before);
   return held === undefined ? point : restingPoint(live, held, point);

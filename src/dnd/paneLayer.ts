@@ -29,6 +29,7 @@ export function paneLayerAt(
   gap: number,
   source?: string,
   quarter = false,
+  gapY = gap,
 ): PaneLayer | undefined {
   let front: { id: string; z: number; stuck: boolean } | undefined;
   for (const { id, rect } of panes) {
@@ -43,7 +44,7 @@ export function paneLayerAt(
     if (front.id !== source) return { pane: front.id };
     return stickySlot(sticky, front.id);
   }
-  return stickyGutterAt(panes, sticky, point, quarter, gap);
+  return stickyGutterAt(panes, sticky, point, quarter, gap, gapY);
 }
 
 /** The track held by the pane itself, with the frozen row taking precedence. */
