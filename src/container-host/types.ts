@@ -23,6 +23,8 @@ export interface ContainerLayout {
   unplacedMeasureWidths?: ReadonlyMap<NodeId, number>;
   /** @internal Children admitted to the innermost pager’s shown page. */
   pageMembers?: ReadonlySet<NodeId>;
+  /** @internal Resolved grid flow from the strategy result. */
+  gridFlow?: NonNullable<LayoutResult['gridFlow']>;
   viewport: { w: number; h: number } | null;
   /** True when these placements came from a `preview` input. */
   isPreview: boolean;

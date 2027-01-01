@@ -21,7 +21,6 @@ import { dropRect, type ElementFrame, elementFrame, screenRectOf } from '../../e
 import { arrangementOf } from '../../focus/arrangement.js';
 import { strategyNamed } from '../../focus/strategy-visibility.js';
 import type { ContainerLayout, NodeId, StickyInset } from '../../index.js';
-import { placedGridFlow } from '../../layout/grid/layout.js';
 import type { LayoutDropCell } from '../../layout-types.js';
 import type { LayoutPoint, ScreenPoint, ScreenRect } from '../../space.js';
 import { traceChanges } from '../../trace.js';
@@ -466,7 +465,7 @@ export function useDropIntentTarget(
                   rect: { ...rect, x: rect.y, y: rect.x, w: rect.h, h: rect.w },
                 }))
               : flowChildren;
-        const placedFlow = isPlacedGrid && base ? placedGridFlow.get(base.placements) : undefined;
+        const placedFlow = isPlacedGrid ? base?.gridFlow : undefined;
         const grid = placedFlow ?? gridFlow(css);
         const placedGap = isPlacedGrid
           ? (placedFlow?.gap ?? Number(arranged.options.gap ?? 0))

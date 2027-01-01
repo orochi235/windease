@@ -3734,7 +3734,8 @@ it.each([
       container: size,
     });
     const base: ContainerLayout = {
-      placements: result.placements as ContainerLayout['placements'],
+      placements: new Map(result.placements) as ContainerLayout['placements'],
+      ...(result.gridFlow ? { gridFlow: result.gridFlow } : {}),
       affordances: [],
       unplaced: [],
       isPreview: false,
@@ -3802,6 +3803,7 @@ it.each(['CSS', 'placed'])(
     });
     const base: ContainerLayout = {
       placements: result.placements as ContainerLayout['placements'],
+      ...(result.gridFlow ? { gridFlow: result.gridFlow } : {}),
       affordances: [],
       unplaced: [],
       isPreview: false,
