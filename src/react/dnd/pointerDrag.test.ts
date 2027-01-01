@@ -1268,3 +1268,20 @@ it('follows an assigned button to a closed slot used as the grip', () => {
     host.remove();
   }
 });
+
+it('leaves mouse selection inside a grip alone while a pen press is pending', () => {
+  const grip = document.body.appendChild(document.createElement('div'));
+  const title = grip.appendChild(document.createElement('span'));
+  const editor = grip.appendChild(document.createElement('div'));
+  editor.setAttribute('contenteditable', 'true');
+  const pen = { ...start, pointerType: 'pen', buttons: 1 };
+  try {
+    trackPress(controller(), A, { ...pen, currentTarget: grip, target: title, path: [title] }, 4);
+    fireEvent.pointerDown(editor, { ...start, pointerId: 2, buttons: 1 });
+    expect(editor.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }))).toBe(
+      true,
+    );
+  } finally {
+    grip.remove();
+  }
+});

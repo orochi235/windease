@@ -555,14 +555,7 @@ export function trackPress(
       : source;
   };
   const anotherPointer = (target: EventTarget | null) => {
-    if (
-      !grip ||
-      !isElement(target) ||
-      target === grip ||
-      start.path?.includes(target) ||
-      composedContains(grip, target)
-    )
-      return false;
+    if (!grip || !isElement(target)) return false;
     const paths = activePointers.get(targetWindow)?.paths;
     if (paths) {
       for (const [id, path] of paths) {
