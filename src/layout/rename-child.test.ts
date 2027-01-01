@@ -161,6 +161,16 @@ describe('renameChild, floating positions', () => {
     });
   });
 
+  it.each([
+    ['strip', stripStrategy],
+    ['stack', stackStrategy],
+  ] as const)('keeps inner %s zoom dormant when replacing a floating child', (_name, inner) => {
+    const wrapped = floatingStrategy(inner as Any) as Any;
+    const result = rename(wrapped, items, { zoom: 'f' }, 'f', { at });
+    expect(result?.options).toBeUndefined();
+    expect(result?.state).toMatchObject({ at: { w: at.f } });
+  });
+
   it('renames in the inner strategy and in its own positions at once', () => {
     const r = rename(strategy, items, { zoom: 'b' }, 'b', { at });
     expect(r?.options).toEqual({ zoom: 'w' });
