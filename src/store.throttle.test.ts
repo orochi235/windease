@@ -2755,12 +2755,29 @@ describe('a container publishes with the child its layout has chosen', () => {
     expect(store.published.getNode(a)?.membership?.placement.priority).toBe(4);
   });
 
+  it('reports a pending focus handoff as forced when restoring the original selection', () => {
+    const { store, choose } = shown(layouts[0], { notifyMs: 10, dwell: { focus: 100 } });
+    const snapshot = serialize(store);
+    const forced = new Set<NodeId>();
+    store.events.on('throttle.published', (episode) => {
+      if (episode.forced) forced.add(episode.id);
+    });
+    store.updateContainerConfig(region, choose(a));
+    store.focusNode(a);
+
+    deserialize(store, snapshot);
+
+    expect(forced).toEqual(new Set([a, b]));
+    expect(store.published.focusedId).toBe(b);
+  });
+
   it('releases the old layout link inputs when resetting publication', () => {
     const { store, choose } = shown(layouts[0], { notifyMs: 10, dwell: { focus: 100 } });
     const snapshot = serialize(store);
     store.updateContainerConfig(region, choose(a));
     store.focusNode(a);
     store.getPending(a);
+    // biome-ignore lint/complexity/useLiteralKeys: Inspect cache lifetime without exposing publisher internals.
     const state = coreOf(store).publisher['state'];
     expect(state.links?.layouts.length).toBeGreaterThan(0);
 

@@ -96,7 +96,9 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
 
   const restore = () => {
     const core = coreOf(store);
-    const settled = target && core.publisher.captureResetDwells();
+    // The replacement repopulates truth and bypasses dwell. Keep the old
+    // episodes' gates in this transaction before any of its hooks can run.
+    if (target) resetPublished(core, core.publisher.captureResetDwells());
     const previous = new Map<NodeId, RestoreLineage>();
     let omitted = omittedByStore.get(store);
     if (target) {
@@ -104,7 +106,6 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
         omitted = new Map();
         omittedByStore.set(store, omitted);
       }
-      const core = coreOf(store);
       for (const node of target.truth.nodes.values()) {
         const identity = machineIdentity(node.lifecycle);
         let lineage = lineages.get(identity);
@@ -147,10 +148,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       if (store.truth.getNode(id)?.focus) store.restoreFocus(id);
     }
 
-    // Hydration is a wholesale replacement, not an incremental change — the
-    // published view must match immediately and any in-flight timers from the
-    // pre-hydrate store are meaningless.
-    resetPublished(core, settled);
+    if (!target) resetPublished(core);
   };
   if (target) target.transact(restore, 'deserialize');
   else restore();

@@ -684,8 +684,9 @@ export function flushNow(c: StoreCore): void {
 
 export function resetPublished(c: StoreCore, settled?: ReadonlyMap<DirtyEntry, number>): void {
   assertMayChange(c);
-  if (c.transaction) c.transaction.reset ||= settled ?? true;
-  else c.publisher.reset(settled);
+  const tx = c.transaction;
+  if (!tx) c.publisher.reset(settled);
+  else if (!tx.reset || tx.reset === true) tx.reset = settled ?? true;
 }
 
 /** @internal Whether a live registration can still be rolled back. */
