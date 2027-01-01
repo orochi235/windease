@@ -640,3 +640,10 @@ it('keeps lifecycle and filter answers when a host has no drawing strategy', () 
   });
   host.destroy();
 });
+
+it('selects the drawn tab in the projected registry beside a floater', () => {
+  const store = container('float-tabs', {}, ['front', 'back', 'floater']);
+  store.patchPlacement(id('floater'), { floating: true, size: { w: 60, h: 60 } });
+  const drawnBy = new Map([['float-tabs', floatingStrategy(stackStrategy) as never]]);
+  expect(chosenChild(store.truth, store.truth.getNode(ROOT)!, { drawnBy })).toBe(id('front'));
+});

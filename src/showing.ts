@@ -767,7 +767,12 @@ export function chosenChild(
   if (!leavesOut) return undefined;
   if (drawn.length <= 1) return drawn[0];
   // A wrapper can draw some children outside the arrangement that chooses.
-  const arrangement = arrangementOf(view, parent);
+  const layout = projection && hostLayouts(view.store, parent, projection)[0];
+  const strategy = layout && drawingStrategy(projection!, layout);
+  const arrangement = layout
+    ? strategy &&
+      arrangementOf(view, parent, strategyOptions(parent.container?.config), strategy, layout.host)
+    : arrangementOf(view, parent);
   if (!arrangement) return undefined;
   const visible: Node[] = [];
   for (const id of parent.container?.childOrder ?? []) {
