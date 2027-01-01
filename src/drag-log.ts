@@ -15,9 +15,10 @@ import { trace } from './trace.js';
 /** A placement one owner was asked for, and what it put in the store in answer. */
 interface Handoff {
   readonly patch: Readonly<Record<string, unknown>>;
-  answer?: Readonly<Record<string, unknown>>;
+  answer?: Record<string, unknown>;
   /** Equivalent repeated proposals share one slot per written key. */
   repeated?: Map<string, { answer?: { value: unknown } }>;
+  inferAnswer?: (before: PlacementValue, after: PlacementValue) => void;
   acknowledge?: (placement: Readonly<Record<string, unknown>>) => void;
 }
 
@@ -208,19 +209,6 @@ function answerToScope(scope: HandoffScope, id: NodeId, placement: PlacementValu
   return answer;
 }
 
-/** An owner may snap a proposal. Only a change to a part it offered is an answer. */
-export function answersPlacementOffer(
-  patch: Readonly<Record<string, unknown>>,
-  before: Readonly<Record<string, unknown>>,
-  after: Readonly<Record<string, unknown>>,
-): boolean {
-  for (const key in patch) {
-    if (placementAnswer(own(before, key), patch[key], own(before, key), own(after, key)))
-      return true;
-  }
-  return false;
-}
-
 /** The original and current sizes differ on a part this resize owned. */
 export function resizePartsChanged(
   log: DragLog,
@@ -388,14 +376,29 @@ export function handOff(
 }
 
 function proposalHandoff(patch: Handoff['patch'], scope: HandoffScope['live']): Handoff {
+  let explicit = false;
   const handoff: Handoff = {
     patch,
+    inferAnswer(before, after) {
+      if (!scope.active || explicit) return;
+      for (const key in patch) {
+        if (placementAnswer(own(before, key), patch[key], own(before, key), own(after, key))) {
+          record(key, after[key]);
+        }
+      }
+    },
     acknowledge(placement) {
-      if (!scope.active || handoff.answer) return;
-      handoff.answer = Object.fromEntries(Object.keys(patch).map((key) => [key, placement[key]]));
-      for (const [key, slot] of handoff.repeated ?? []) slot.answer = { value: placement[key] };
+      if (!scope.active || explicit) return;
+      explicit = true;
+      for (const key in patch) record(key, placement[key]);
     },
   };
+  function record(key: string, value: unknown): void {
+    handoff.answer ??= Object.create(null);
+    handoff.answer![key] = value;
+    const slot = handoff.repeated?.get(key);
+    if (slot) slot.answer = { value };
+  }
   return handoff;
 }
 
@@ -583,7 +586,7 @@ function chain(seen: Written | undefined, key: string, next: Written): Written {
     handoffs = handoffs ? [...handoffs] : [];
     const offset = (latest?.last ?? -1) + 1;
     for (const { handoff, first, last } of next.handoffs) {
-      const duplicate = handoff.answer
+      const duplicate = answerFor(handoff, key)
         ? -1
         : handoffs.findIndex(
             (offer) =>

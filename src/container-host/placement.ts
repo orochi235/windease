@@ -1,5 +1,4 @@
 import {
-  answersPlacementOffer,
   type DragLog,
   dragResized,
   handOff,
@@ -251,9 +250,9 @@ export function applyPlacements(
         parentId: s.parentId,
         ...(acknowledge ? { acknowledge } : {}),
       });
-      if (handoff && acknowledge && !handoff.answer) {
+      if (handoff) {
         const after = currentMembership(id, lifecycle)?.placement;
-        if (after && answersPlacementOffer(patch, membership.placement, after)) acknowledge(after);
+        if (after) handoff.inferAnswer?.(membership.placement, after);
       }
       if (hold) held?.add(id);
       else if (resizing) {

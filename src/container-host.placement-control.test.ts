@@ -1933,3 +1933,46 @@ it.each([false, true])(
     }
   },
 );
+
+it.each([false, true])(
+  'cancels a partly synchronous offer after explicit acknowledgement (repeat: %s)',
+  (repeat) => {
+    const store = build();
+    store.patchPlacement(P1, { x: 0, size: { h: 100 } });
+    const strategy: LayoutStrategy = {
+      name: 'split answer',
+      layout: () => ({
+        placements: new Map(),
+        affordances: [{ id: 'resize', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+      }),
+      dispatchAffordance: () => [{ id: P1, patch: { x: 20, size: { h: 125 } } }],
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const log = createDragLog();
+    const offers: PlacementChange[] = [];
+    h.registerPlacementControl(P1, (patch, offer) => {
+      offers.push(offer);
+      if (offers.length === 1) store.patchPlacement(P1, { x: patch.x });
+    });
+    const step = () =>
+      h.dispatchAffordance(
+        { affordanceId: 'resize', kind: 'click', payload: {} },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        log,
+      );
+    try {
+      step();
+      if (repeat) step();
+      store.patchPlacement(P1, { x: 25, size: { h: 115 } });
+      offers.at(-1)!.acknowledge?.(store.getPlacement(P1));
+      undoDrag(store, Z, log);
+      expect(store.getPlacement(P1)).toMatchObject({ x: 0, size: { h: 100 } });
+    } finally {
+      h.destroy();
+    }
+  },
+);
