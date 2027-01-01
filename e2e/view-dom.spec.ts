@@ -259,3 +259,38 @@ test('reads a resized custom pane in its original selector position', async ({ p
   }, source);
   expect(result).toEqual({ shift: 100, connections: 1, width: 100 });
 });
+
+test('remeasures a stepped translation across a fractional size boundary', async ({ page }) => {
+  await page.goto('/');
+  const shift = await page.evaluate(async (source) => {
+    const view: typeof import('../src/view-dom.js') = await import(source);
+    const slot = document.body.appendChild(document.createElement('div'));
+    slot.style.cssText = 'width:99.75px;height:30px;transform:translateX(round(down, 50%, 10px))';
+    return view.placementTransform(slot, getComputedStyle(slot), {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 100,
+      h: 30,
+    })?.x;
+  }, source);
+  expect(shift).toBe(50);
+});
+
+test('keeps a motion probe on the correct side of a fractional corner', async ({ page }) => {
+  await page.goto('/');
+  const turn = await page.evaluate(async (source) => {
+    const view: typeof import('../src/view-dom.js') = await import(source);
+    const frame = document.body.appendChild(document.createElement('div'));
+    frame.style.cssText = 'position:relative;width:100.4px;height:100px';
+    const slot = frame.appendChild(document.createElement('div'));
+    slot.style.cssText =
+      'position:absolute;left:0;top:0;width:10px;height:10px;offset-path:polygon(0 0, 100% 0, 100% 100%);offset-distance:100.2px;offset-rotate:auto';
+    if (!CSS.supports('offset-path', 'polygon(0 0, 100% 0, 100% 100%)')) return null;
+    const { a, b } = view.linearTransform(slot);
+    return [a, b];
+  }, source);
+  test.skip(turn === null, 'CSS polygon motion paths are unavailable');
+  expect(turn?.[0]).toBeCloseTo(1);
+  expect(turn?.[1]).toBeCloseTo(0);
+});

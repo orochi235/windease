@@ -250,11 +250,13 @@ export function svgBounds(el: Element): DOMRect | undefined {
 }
 
 /** The untransformed border box at CSS precision where the DOM exposes it. */
-export function borderBoxSize(box: Element): { w: number; h: number } {
+export function borderBoxSize(
+  box: Element,
+  style = box.ownerDocument?.defaultView?.getComputedStyle(box),
+): { w: number; h: number } {
   const html = box as HTMLElement;
   let w = html.offsetWidth || 0;
   let h = html.offsetHeight || 0;
-  const style = box.ownerDocument?.defaultView?.getComputedStyle(box);
   if (!style || isOrdinaryInline(box, style)) return { w, h };
   if (
     box.namespaceURI === SVG_NS &&
@@ -545,8 +547,9 @@ function motionFrame(
   if (container) {
     const style = doc.defaultView!.getComputedStyle(container);
     copyProperties(wrapper.style, style, BOX_DECORATION);
-    wrapper.style.width = `${container.clientWidth + (pixels(style.borderLeftWidth) || 0) + (pixels(style.borderRightWidth) || 0)}px`;
-    wrapper.style.height = `${container.clientHeight + (pixels(style.borderTopWidth) || 0) + (pixels(style.borderBottomWidth) || 0)}px`;
+    const { w, h } = clientArea(container, style);
+    wrapper.style.width = `${w + sumPixels([style.borderLeftWidth, style.borderRightWidth])}px`;
+    wrapper.style.height = `${h + sumPixels([style.borderTopWidth, style.borderBottomWidth])}px`;
   } else {
     for (const name of BOX_DECORATION) wrapper.style.setProperty(name, '0px');
     wrapper.style.width = `${doc.documentElement.clientWidth}px`;
@@ -650,9 +653,10 @@ function motionRotation(el: Element, css: CSSStyleDeclaration, path: string): Li
       const boxSizeMatters = !simplePath;
       const box = boxSizeMatters ? motionContainer(el, css) : null;
       const viewport = boxSizeMatters ? (box ?? el.ownerDocument.documentElement) : undefined;
-      const width = viewport?.clientWidth ?? 0;
-      const height = viewport?.clientHeight ?? 0;
-      const reference = box && el.ownerDocument.defaultView!.getComputedStyle(box);
+      const reference = box ? el.ownerDocument.defaultView!.getComputedStyle(box) : undefined;
+      const { w: width, h: height } = box
+        ? clientArea(box, reference)
+        : { w: viewport?.clientWidth ?? 0, h: viewport?.clientHeight ?? 0 };
       const decoration = reference
         ? reference.padding + reference.borderWidth + reference.borderRadius
         : '';
@@ -874,13 +878,9 @@ function resizedStyle(
       };
   }
   const view = el.ownerDocument.defaultView;
-  if (
-    !view ||
-    !html.animate ||
-    !el.isConnected ||
-    (html.offsetWidth === w && html.offsetHeight === h)
-  )
-    return current;
+  if (!view || !html.animate || !el.isConnected) return current;
+  const drawn = borderBoxSize(el, css);
+  if (drawn.w === w && drawn.h === h) return current;
 
   const borderBox = css.boxSizing === 'border-box';
   const width = `${Math.max(0, w - (borderBox ? 0 : sumPixels([css.paddingLeft, css.paddingRight, css.borderLeftWidth, css.borderRightWidth])))}px`;
@@ -1031,14 +1031,13 @@ export function placementTransform(
 export function drawnBoxTransform(el: HTMLElement): ElementTransform | undefined {
   const win = el.ownerDocument.defaultView;
   if (!win?.DOMMatrixReadOnly) return undefined;
+  const css = win.getComputedStyle(el);
   return (
-    placementTransform(el, win.getComputedStyle(el), {
+    placementTransform(el, css, { x: 0, y: 0, z: 0, ...borderBoxSize(el, css) }) ?? {
+      ...IDENTITY_MATRIX,
       x: 0,
       y: 0,
-      z: 0,
-      w: el.offsetWidth,
-      h: el.offsetHeight,
-    }) ?? { ...IDENTITY_MATRIX, x: 0, y: 0 }
+    }
   );
 }
 
@@ -1221,9 +1220,11 @@ export function cssBoxTransform(
  * The box inside the border and scrollbars, from the border box's own corner. The DOM rounds its
  * client metrics to whole pixels, so CSS lengths replace all of them but the scrollbars.
  */
-export function clientArea(el: Element): { x: number; y: number; w: number; h: number } {
+export function clientArea(
+  el: Element,
+  css = el.ownerDocument?.defaultView?.getComputedStyle(el),
+): { x: number; y: number; w: number; h: number } {
   const { clientLeft = 0, clientTop = 0, clientWidth = 0, clientHeight = 0 } = el;
-  const css = el.ownerDocument?.defaultView?.getComputedStyle(el);
   const inset = (client: number, width: string) => {
     const border = pixels(width);
     // clientLeft can include a scrollbar on the left in right-to-left layouts.
