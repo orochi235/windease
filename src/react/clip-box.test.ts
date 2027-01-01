@@ -185,3 +185,15 @@ it('uses the pane’s inherited visibility and permits an explicit override', ()
   hit.pane.style.visibility = 'visible';
   expect(hit(25, 25)).toBe(true);
 });
+
+it.each(['ellipse(0px 40px at 25px 25px)', 'polygon(0 0, 0 0, 100% 100%, 100% 100%)'])(
+  'keeps %s empty in local and turned frames',
+  (shape) => {
+    const hit = clipped(`clip-path: ${shape}`, { deg: 45 });
+    expect(hit(25, 25)).toBe(false);
+    const reference = () => ({ x: 0, y: 0, w: 100, h: 100 });
+    const q = Math.SQRT1_2;
+    for (const matrix of [undefined, { a: q, b: q, c: -q, d: q }])
+      expect(clipPathBounds(shape, reference, matrix)).toMatchObject({ w: 0, h: 0 });
+  },
+);
