@@ -189,9 +189,12 @@ export function useFlowGeometry(
             scrollX: selfOrigin.x - (outer?.x ?? self.x - shiftX),
             scrollY: selfOrigin.y - (outer?.y ?? self.y - shiftY),
           };
-    const current = new Map<string, { rect: PageRect; element: Element }>();
+    const current = new Map<string, { rect: PageRect; element: Element }[]>();
     for (const { id, box, element } of panes) {
-      current.set(id, { rect: markFlowRect(toPage(box, page)), element });
+      const copies = current.get(id);
+      const measurement = { rect: markFlowRect(toPage(box, page)), element };
+      if (copies) copies.push(measurement);
+      else current.set(id, [measurement]);
     }
     records.write(renderer, {
       parent: nodeId,
