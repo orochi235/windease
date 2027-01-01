@@ -413,7 +413,9 @@ export function usePublishGeometry(
         };
       }
       const scrolled = frame?.scroll ?? { x: 0, y: 0 };
-      const visible = nativeScroll ? { ...layout.visible, ...scrolled } : layout.visible;
+      const visible = nativeScroll
+        ? { ...layout.visible, x: scrolled.x, y: scrolled.y }
+        : layout.visible;
       // The frame takes off the element's own scroll. The layout's can be another
       // element's, or a host's that has none. That scroller sits outside the view,
       // so its offset still has the pan in it.
