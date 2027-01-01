@@ -138,11 +138,7 @@ export function lifecycleFor(hidden: boolean | undefined) {
           if (pendingInitialHides.get(lifecycle) !== ticket) return;
           pendingInitialHides.delete(lifecycle);
           const current = store.truth.getNode(id);
-          if (
-            current?.lifecycle === lifecycle &&
-            current.membership?.parentId === membership.parentId &&
-            lifecycle.state === 'visible'
-          )
+          if (current?.lifecycle === lifecycle && lifecycle.state === 'visible')
             store.hideNode(id, { force: true });
         });
         return;

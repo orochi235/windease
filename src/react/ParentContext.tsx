@@ -19,40 +19,13 @@ import { ResizeGestureContext } from './resize-gesture.js';
 
 export const ParentContext = createContext<NodeId | null>(null);
 
-type DeferInitialHide = (hide: () => void) => void;
-const InitialHideContext = createContext<DeferInitialHide | undefined>(undefined);
-
-export function useDeferInitialHide(): DeferInitialHide | undefined {
-  return useContext(InitialHideContext);
-}
-
 /**
  * Push `parentId` into context for the subtree. Use inside container presets.
  *
  * @group Components
  */
 export function ParentScope({ parentId, children }: { parentId: NodeId; children: ReactNode }) {
-  const visibility = useMemo(() => {
-    const pending = new Set<() => void>();
-    const flush = () => {
-      const batch = [...pending];
-      pending.clear();
-      for (const hide of batch) hide();
-    };
-    return {
-      flush,
-      defer(hide: () => void) {
-        if (pending.size === 0) queueMicrotask(flush);
-        pending.add(hide);
-      },
-    };
-  }, []);
-  useLayoutEffect(visibility.flush);
-  return (
-    <ParentContext.Provider value={parentId}>
-      <InitialHideContext.Provider value={visibility.defer}>{children}</InitialHideContext.Provider>
-    </ParentContext.Provider>
-  );
+  return <ParentContext.Provider value={parentId}>{children}</ParentContext.Provider>;
 }
 
 /** A child's committed sort key and its identity in the parent's JSX. */

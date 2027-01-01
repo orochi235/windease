@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
-import { memo, Suspense, startTransition, useState } from 'react';
+import { memo, Suspense, startTransition, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -36,6 +36,60 @@ afterEach(() => {
 });
 
 describe('declarative presets', () => {
+  it.each([false, true])(
+    'batches explicitly parented first hides by store parent (nested: %s)',
+    (nested) => {
+      const store = new Store();
+      const stack = asNodeId('explicit-stack');
+      const tabs = ['tab-a', 'tab-b', 'tab-c'].map(asNodeId);
+      const panes = tabs.map((id, index) => (
+        <Panel key={id} id={id} parentId={stack} hidden={index === 1} />
+      ));
+      render(
+        <Provider store={store}>
+          <Zone id={stack} strategyId="stack" config={{ activeId: tabs[1], fallback: 'next' }} />
+          {nested ? <Zone strategyId="grid">{panes}</Zone> : panes}
+        </Provider>,
+      );
+      expect(store.truth.getNode(stack)?.container?.config).toMatchObject({ activeId: tabs[2] });
+    },
+  );
+
+  it('commits a first hide even when showing the pane moves it to another parent', () => {
+    const store = new Store();
+    const destination = asNodeId('hide-destination');
+    const pane = asNodeId('moving-hidden-pane');
+    const observe = vi.fn();
+    function InitialLayout() {
+      useLayoutEffect(() => {
+        const node = store.truth.getNode(pane);
+        observe(node?.membership?.parentId, node?.lifecycle.state);
+      }, []);
+      return (
+        <>
+          <Zone id={destination} strategyId="grid" />
+          <Zone strategyId="grid">
+            <Panel id={pane} hidden />
+          </Zone>
+        </>
+      );
+    }
+    store.events.on('node.transitioned', ({ id, to }) => {
+      if (
+        id === pane &&
+        to === 'visible' &&
+        store.truth.getNode(id)?.membership?.parentId !== destination
+      )
+        store.moveNode(id, destination);
+    });
+    render(
+      <Provider store={store}>
+        <InitialLayout />
+      </Provider>,
+    );
+    expect(observe).toHaveBeenCalledWith(destination, 'hidden');
+  });
+
   it('rejects a placement on a root Zone', () => {
     expect(() =>
       render(
