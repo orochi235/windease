@@ -64,7 +64,8 @@ export function flowInline(el: Element, css: CSSStyleDeclaration | undefined): b
   if (css?.display !== 'contents') {
     if (css?.position === 'absolute' || css?.position === 'fixed' || css?.display === 'none')
       return undefined;
-    return css?.display.startsWith('inline') ?? false;
+    // A bare ruby display has an inline outer role.
+    return css?.display === 'ruby' || (css?.display.startsWith('inline') ?? false);
   }
   let inline: boolean | undefined;
   const view = el.ownerDocument.defaultView;
