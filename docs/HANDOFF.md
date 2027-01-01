@@ -19,37 +19,17 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
   the build fix and the 2026-12-30 push, not the ledger commits that keep arriving: read `git log --oneline @{u}..HEAD` and ask
   before pushing. A batch cut before 30dcd009 (the TS4076 fix) fails to build until it merges `main`.
 
-## In flight: the Sonnet delve trial and skulkr's CLI (2026-12-31, evening)
+## The Sonnet delve trial, done (2026-12-31)
 
-`$T` below is `/private/tmp/claude-501/s/226701317078/scratchpad`. Copy what matters out of it: a reboot can clear it.
-
-### 1. The Sonnet delve trial
-
-Mike, about 19:15: "can we try running 10 areas' worth of delves using sonnet?"; then "make sure we get cost figures too; i want to see
-how this stacks up with gpt sol". He chose three passes an area, on the PW account.
-
-- **The number:** dollars per new defect, Sonnet against `gpt-6.2-sol`, on the same areas. Each ledger's `occasions` hold `model`, `costUsd`, `minutes`
-  and `findings`; a defect's `firstOccasion` says which pass found it first. Ledgers:
-  `~/.local/state/skulkr/windease/scour/<area>/ledger.json`. Copies from before the trial:
-  `~/.local/state/skulkr/windease/sonnet-trial-before/<area>.json`.
-- Areas: dnd_1, dnd_2, drag-engine_1, drag-engine_2, container-host_1, store_1, react.container, core.part2_2, core.part2_3,
-  layout.floating-gridcells. Tagged `sonnet-vs-sol-2026-12-31`; the tag's `fromPass` is the first Sonnet pass.
-- Three detached lanes run `$T/sonnet-delves.zsh`, one area after another. Progress: `$T/delves/done.txt` and `$T/delves/<area>.log`. Ten lines in
-  `done.txt` is the end; an exit code other than 0 means that area needs another look.
-- Sonnet comes from a private agents file, `SKULKR_TENANT_AGENTS=$T/agents`, so the shared table still says Codex.
-- **Compare fairly.** Later passes find fewer new defects, so set Sonnet's three against Sol's last three on the same area, not Sol's
-  average. Ledgers keep old passes with no `model`; count only those marked `gpt-6.2-sol`. drag-engine_1 and _2 have no passes of their own, so they
-  have no Sol figure. Say how many of Sonnet's findings were already known, and whether the new ones hold up when read.
-- **Quota.** PW is held at 90% of its week (Mike's own setting). He was told 80% and that it was already held, which was wrong, and said
-  "lift the hold" on that footing. If it reaches 90%, ask him again before `skulkr quota resume PW`. Never `--metered`.
-- Triage is automatic for windease, so finished areas may queue Opus triage jobs on PW as well.
-
-### 2. skulkr's CLI and dashboard
-
-Built on branch `cli-delve-models` in `~/src/skulkr/.worktrees/cli-delve-models`: `--sources claude:sonnet`, `--passes` over several
-areas, `--at-once`, `--now --dry`, `experiment show models`, and the dashboard pill naming the model. Not on skulkr's `main`:
-live runs import that checkout as they go, so ask Mike before landing it, and restart its drains after. Until then the comparison is
-`node ~/src/skulkr/.worktrees/cli-delve-models/bin/skulkr.mjs experiment show models --config .scour/config.mjs`.
+- **Result:** Sonnet cost $0.91 per new defect and `gpt-6.2-sol` $0.35, over the eight areas where both have passes. Sonnet's were mostly
+  low severity (4 medium of 34; Sol 30 of 45). Twelve of the 34 were read against the code, every medium among them, and all held up.
+  Sonnet went second, which counts against it by an amount the trial can't show. The table: `node $S experiment show models --config .scour/config.mjs`.
+- **Its 34 new defects await triage.** Ledgers from before the trial: `~/.local/state/skulkr/windease/sonnet-trial-before/`.
+- **Quota.** PW is held at 90% of its week (Mike's own setting) and stood at 88% after the trial. If it reaches 90%, ask him before
+  `skulkr quota resume PW`. Never `--metered`.
+- **skulkr's CLI work is on its local `main`** (8a1ac533), unpushed: `--sources claude:sonnet`, `--at-once`, `--now --dry`, `experiment show models`.
+  Mike okayed the landing, not a push. Windease's delve drain predates it: restart that drain, once its running delve ends, before queueing a
+  source that names a model.
 
 ## Releasing
 
