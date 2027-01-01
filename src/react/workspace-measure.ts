@@ -1,3 +1,4 @@
+import { restoreInlineStyle } from '../inline-style.js';
 import {
   clippingBorderSize,
   clippingBoxes,
@@ -217,8 +218,7 @@ function solveSingleDrive(
     }
     return { key, extent, local };
   } finally {
-    if (authored === null) el.removeAttribute('style');
-    else el.setAttribute('style', authored);
+    restoreInlineStyle(el, authored);
   }
 }
 

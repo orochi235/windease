@@ -1,3 +1,4 @@
+import { restoreInlineStyle } from '../inline-style.js';
 import { pointInVisibleBox } from '../clip-box.js';
 import { watchStylesheets } from '../dom-stylesheets.js';
 import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
@@ -64,10 +65,6 @@ function contentExtent(
   return Math.max(0, size - border - padding - gutter);
 }
 
-function restoreInlineStyle(el: Element, original: string | null): void {
-  if (original === null) el.removeAttribute('style');
-  else el.setAttribute('style', original);
-}
 
 function hasTransitionTime(list: string): boolean {
   return list !== '0s' && list.split(',').some((time) => Number.parseFloat(time) > 0);
