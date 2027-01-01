@@ -36,14 +36,13 @@ export function presetSplitShade(
   const incoming = laidOut
     ? undrawnPreviewDepth(layout.placements, drawn, state.sourceId)
     : undefined;
-  if (!id || !pane) {
-    if (incoming === undefined) return undefined;
-    if (!paint) return { style: { ...style, zIndex: Math.round(incoming) } };
-  } else if (!paint || incoming === undefined || incoming === pane.z) {
+  if (id && pane && (!paint || incoming === undefined || incoming === pane.z)) {
     return { id, style: { ...style, zIndex: paint?.depths.get(id) ?? Math.round(pane.z) } };
   }
-  if (!paint || incoming === undefined) return undefined;
-  const zIndex = paint.paneDepth(incoming);
+  const depth = incoming ?? (id && layout.placements.get(id)?.z);
+  if (typeof depth !== 'number') return { style };
+  if (!paint) return { style: { ...style, zIndex: Math.round(depth) } };
+  const zIndex = paint.paneDepth(depth);
   // Panes at the shade's own layer are ordered by the DOM, so it follows the top one.
   let over = id;
   let top = -Infinity;
