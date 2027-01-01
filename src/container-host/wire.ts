@@ -19,6 +19,7 @@ import {
   inputsChanged,
   invalidate,
   payNotice,
+  subscribeListener,
 } from './state.js';
 import { depart, departureLayout, holdRaisedPlacement, land } from './strategy-calls.js';
 
@@ -94,10 +95,7 @@ export function wire(s: HostState, identity: object): boolean {
     },
     undone: () => markStale(() => invalidate(s)),
     inputs: () => s.inputs,
-    watchInputs: (listener) => {
-      s.inputListeners.add(listener);
-      return () => s.inputListeners.delete(listener);
-    },
+    watchInputs: (listener) => subscribeListener(s.inputListeners, listener),
   };
   s.stateWrites = {
     normal: { [STATE_DRAWING_HOST]: drawingHost },

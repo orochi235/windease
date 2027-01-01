@@ -108,8 +108,8 @@ export interface HostState {
     | Map<StoreView, Map<NodeId, Map<(node: Node) => boolean, readonly NodeId[]>>>
     | undefined;
   readonly includeChild: ((node: Node) => boolean) | undefined;
-  readonly listeners: Set<() => void>;
-  readonly inputListeners: Set<() => void>;
+  readonly listeners: HostListeners;
+  readonly inputListeners: HostListeners;
   /** Replaced by `inputsChanged`, so a reader outside the host can tell its copy is old. */
   inputs: object;
   unsubs: Array<() => void>;
@@ -165,8 +165,8 @@ export function createHostState(
     parentId,
     registry,
     includeChild: guardChildFilter(store, includeChild),
-    listeners: new Set(),
-    inputListeners: new Set(),
+    listeners: new Map(),
+    inputListeners: new Map(),
     inputs: {},
     unsubs: [],
     placementControls,
@@ -203,14 +203,24 @@ export function createHostState(
   };
 }
 
-export function notifyListeners(s: HostState, listeners: ReadonlySet<() => void>): void {
+type HostListeners = Map<() => void, { listener: () => void }>;
+
+export function subscribeListener(listeners: HostListeners, listener: () => void): () => void {
+  const registration = listeners.get(listener) ?? { listener };
+  listeners.set(listener, registration);
+  return () => {
+    if (listeners.get(listener) === registration) listeners.delete(listener);
+  };
+}
+
+export function notifyListeners(s: HostState, listeners: HostListeners): void {
   if (s.destroyed || listeners.size === 0) return;
   if (listeners.size === 1) {
-    listeners.values().next().value?.();
+    listeners.keys().next().value?.();
     return;
   }
-  for (const listener of [...listeners]) {
-    if (listeners.has(listener)) listener();
+  for (const registration of [...listeners.values()]) {
+    if (listeners.get(registration.listener) === registration) registration.listener();
   }
 }
 

@@ -43,6 +43,7 @@ import {
   invalidate,
   NO_SCROLL,
   notifyListeners,
+  subscribeListener,
 } from './state.js';
 import {
   cellAt,
@@ -288,10 +289,7 @@ export class ContainerHost {
    * "changed" to report before then.
    */
   subscribe = (fn: () => void): (() => void) => {
-    this.#s.listeners.add(fn);
-    return () => {
-      this.#s.listeners.delete(fn);
-    };
+    return subscribeListener(this.#s.listeners, fn);
   };
 
   /**

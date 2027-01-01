@@ -1484,3 +1484,29 @@ it('tells a layout subscriber to redraw an intermediate layout after rollback', 
     h.destroy();
   }
 });
+
+it('defers a listener registered again by another listener until the next notice', () => {
+  const h = host(build());
+  const calls: string[] = [];
+  const later = () => calls.push('later');
+  const first = h.subscribe(() => {
+    calls.push('first');
+    h.layout();
+    if (calls.length === 1) {
+      off();
+      off = h.subscribe(later);
+    }
+  });
+  let off = h.subscribe(later);
+  try {
+    h.layout();
+    h.setViewport({ w: 300, h: 400 });
+    expect(calls).toEqual(['first']);
+    h.setViewport({ w: 350, h: 400 });
+    expect(calls).toEqual(['first', 'first', 'later']);
+  } finally {
+    off();
+    first();
+    h.destroy();
+  }
+});
