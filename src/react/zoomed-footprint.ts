@@ -297,9 +297,11 @@ class Footprint {
       const mainIsInline = (outer.flexDirection || 'row').startsWith('row');
       const mainIsX = mainIsInline !== vertical;
       const needsAnchor = (value: string) => /(?:center|end|baseline|right|left)/.test(value);
+      const alignment =
+        !own.alignSelf || own.alignSelf === 'auto' ? outer.alignItems : own.alignSelf;
+      // The browser must keep flex baseline participants aligned with their peers.
       const anchorAlign =
-        item &&
-        needsAnchor(!own.alignSelf || own.alignSelf === 'auto' ? outer.alignItems : own.alignSelf);
+        item && needsAnchor(alignment) && !(flex && alignment.includes('baseline'));
       const anchorJustify =
         item &&
         !flex &&

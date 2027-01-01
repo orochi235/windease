@@ -229,3 +229,20 @@ it('updates layout sibling observations when a style edit precedes a view change
     style.remove();
   }
 });
+
+it.each([
+  ['baseline', 'wrap'],
+  ['first baseline', 'wrap-reverse'],
+  ['last baseline', 'wrap'],
+] as const)('keeps %s alignment in a flex baseline group with %s', async (alignment, wrap) => {
+  const { row, marker, box, ref } = fixture('flex');
+  row.style.alignItems = alignment;
+  row.style.flexWrap = wrap;
+  marker.style.alignSelf = 'flex-start';
+  zoom(ref);
+  expect(box.style.alignSelf).toBe('');
+  await act(async () => {
+    marker.style.alignSelf = alignment;
+  });
+  expect(box.style.alignSelf).toBe('');
+});
