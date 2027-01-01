@@ -21,19 +21,30 @@ interface Row {
   budget: number;
 }
 
+interface CeilingRow {
+  columns: GroupMember[][];
+  budget: number;
+  target: number;
+  held: number;
+}
+
 /** A column holds its widest member. Upper bounds can use a variable that
  *  bounds every member from above. For a lower bound, that variable is only
  *  a relaxation until a member actually supplies the width. Branch on the
  *  supplier only when that relaxation overstates an attainable ceiling. */
 export function fitCeilings(
-  groups: readonly {
-    columns: GroupMember[][];
-    budget: number;
-    target: number;
-    held: number;
-  }[],
+  groups: readonly CeilingRow[],
   roots: ReadonlyMap<NodeId, SizedRoot>,
   floored: Map<NodeId, number>,
+): Map<NodeId, number> {
+  return fit(groups, roots, floored, true);
+}
+
+function fit(
+  groups: readonly CeilingRow[],
+  roots: ReadonlyMap<NodeId, SizedRoot>,
+  floored: Map<NodeId, number>,
+  preserveLocks: boolean,
 ): Map<NodeId, number> {
   const geometry = new Map<NodeId, GroupMember>();
   const byPosition = (a: GroupMember, b: GroupMember) =>
@@ -248,6 +259,50 @@ export function fitCeilings(
     suppliers[index] = column.cap;
   };
   search();
+  if (
+    chosen &&
+    preserveLocks &&
+    targets.some(({ columns }) => columns.some(({ members }) => members.length > 1))
+  ) {
+    const locked = orderedRoots.filter(({ root }) => root.locked && root.max > root.min);
+    if (locked.some(({ id }) => Math.abs(best.get(id)! - floored.get(id)!) > EPSILON)) {
+      const coverage = (sizes: ReadonlyMap<NodeId, number>) =>
+        groups.reduce(
+          (sum, { columns, target }) =>
+            sum +
+            Math.min(
+              target,
+              columns.reduce(
+                (width, column) =>
+                  width +
+                  column.reduce(
+                    (extent, { id, measured, outside }) =>
+                      Math.max(extent, (sizes.get(id) ?? measured) + outside),
+                    0,
+                  ),
+                0,
+              ),
+            ),
+          0,
+        );
+      const held = new Map(roots);
+      const hold = (id: NodeId, root: SizedRoot) => {
+        const size = floored.get(id)!;
+        held.set(id, { ...root, min: size, max: size });
+      };
+      for (const { id, root } of locked) hold(id, root);
+      let candidate = fit(groups, held, floored, false);
+      if (coverage(candidate) >= score - EPSILON) return candidate;
+      for (const { id, root } of locked) held.set(id, root);
+      for (const { id, root } of locked) {
+        hold(id, root);
+        const next = fit(groups, held, floored, false);
+        if (coverage(next) >= score - EPSILON) candidate = next;
+        else held.set(id, root);
+      }
+      if (coverage(candidate) >= score - EPSILON) return candidate;
+    }
+  }
   if (chosen) {
     const stacked = targets.flatMap(({ columns, suppliers }, row) =>
       columns.flatMap(({ members }, index) => {

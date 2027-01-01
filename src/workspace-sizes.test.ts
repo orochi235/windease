@@ -253,3 +253,26 @@ it('keeps proportional sizing independent across a fixed shared sidebar', () => 
   sidebar.max = 200;
   expect(solveSizes(rows, roots).get(asNodeId('sidebar'))).toBeGreaterThan(100);
 });
+
+it('keeps a locked sidebar when the same unlocked supplier can serve both rows', () => {
+  const locked = asNodeId('locked');
+  const unlocked = asNodeId('unlocked');
+  const roots = saved({ locked: [100, 200], unlocked: [0, 200] });
+  roots.get(locked)!.locked = true;
+  const rows = Array.from({ length: 2 }, () => ({
+    columns: [[member('locked', 100), member('unlocked', 90)]],
+    held: 100,
+    target: 150,
+    budget: 150,
+  }));
+  const fit = fitCeilings(
+    rows,
+    roots,
+    new Map([
+      [locked, 100],
+      [unlocked, 90],
+    ]),
+  );
+  expect(fit.get(locked)).toBeCloseTo(100);
+  expect(fit.get(unlocked)).toBeCloseTo(150);
+});
