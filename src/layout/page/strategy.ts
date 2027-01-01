@@ -242,7 +242,7 @@ export function pageStrategy<TInner>(
       return compose({
         ...input,
         items: spliced,
-        preview: { ...preview, reorder: false },
+        preview,
         ...(hidden && {
           hidden: withPreviewHidden(hidden, items, spliced, preview),
         }),

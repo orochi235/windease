@@ -945,7 +945,7 @@ function landedPreview(
     cursor: preview.cursor,
     insertIndex: at,
     landed: true,
-    ...(from !== undefined ? { reorder: from === parentId } : {}),
+    reorder: from === parentId,
     ...(cell ? { cell } : {}),
   };
 }

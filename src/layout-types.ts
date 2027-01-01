@@ -451,8 +451,8 @@ export interface LayoutPreview {
    * on the prospective row instead.
    */
   insertItem?: LayoutItem;
-  /** Whether the child already belonged to this container before splicing. */
-  reorder?: boolean;
+  /** False for an arrival from elsewhere, even though it is already in the prospective row. */
+  reorder: boolean;
   cursor: LayoutPoint;
   /**
    * Cell targeted by a cell drop (`drop.cell`).

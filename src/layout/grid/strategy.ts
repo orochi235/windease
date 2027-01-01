@@ -70,8 +70,7 @@ function previewLayout(
   >,
 ) {
   const projected = projectGridDrop(items, preview);
-  const reorders = preview.reorder ?? items.some(({ id }) => id === preview.insertId);
-  const fits = reorders || fitsCapacity(cfg, projected, preview.insertId);
+  const fits = preview.reorder || fitsCapacity(cfg, projected, preview.insertId);
   if (fits) {
     const geometry = preview.cell ? gridGeometry(projected, container, cfg) : undefined;
     const arrival = geometry && projected.find(({ id }) => id === preview.insertId);

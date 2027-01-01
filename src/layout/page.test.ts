@@ -641,7 +641,7 @@ describe('page layout and preview use matching geometry', () => {
       container,
       options,
       state: strategy.initialState(items, options),
-      preview: { insertId: 'new', cursor: { x: 20, y: 10 } },
+      preview: { reorder: false, insertId: 'new', cursor: { x: 20, y: 10 } },
     });
     expect(preview.channels?.get('new')).toEqual({ page: 0, highlight: 20 });
   });
@@ -1029,7 +1029,7 @@ it('previews a direct arrival on its destination page even with a stale page pin
   const input = { items, container, options, state: strategy.initialState(items, options) };
   const preview = strategy.layout({
     ...input,
-    preview: { insertId: 'new', insertItem: win('new', 4), cursor: { x: 0, y: 0 } },
+    preview: { reorder: false, insertId: 'new', insertItem: win('new', 4), cursor: { x: 0, y: 0 } },
   });
   const committed = strategy.layout({ ...input, items: [...items, win('new', 0)] });
   expect(preview.channels).toEqual(committed.channels);

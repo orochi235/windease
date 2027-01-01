@@ -16,6 +16,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
+- Direct strategy previews require `reorder` to distinguish an arrival from a local reorder.
+
 - Split preview requests use `HostPreview`. Direct strategy layouts receive the prepared replacement row.
 
 - Strategy affordances declare either a resize range or free-travel axes. Bury actions require a range.

@@ -271,7 +271,7 @@ export function paginate<TInner>(
             insertId: preview.insertId,
             cursor: preview.cursor,
             insertIndex: localIndex,
-            ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
+            reorder: preview.reorder,
             ...(preview.landed ? { landed: preview.landed } : {}),
           }
         : undefined;
@@ -296,17 +296,13 @@ export function paginate<TInner>(
   // Arrivals preview on the page where `land` will pin them. Reordering an
   // incumbent changes order without writing its page.
   const ghost = preview?.insertId;
-  const reorder = preview?.reorder === true;
+  const reorder = preview?.reorder;
   const pages = assignedPages(
-    preview?.reorder === false ? items.filter((item) => item.id !== ghost) : items,
+    preview && !reorder ? items.filter((item) => item.id !== ghost) : items,
     cfg,
   );
   const shown = clampPage(state.page, pages.length);
-  if (ghost !== undefined && !reorder) {
-    const source = items.find((item) => item.id === ghost);
-    const former = source ? assignedPage(source) : shown;
-    if (former !== shown && preview?.reorder !== false)
-      pages[former] = (pages[former] ?? []).filter((item) => item.id !== ghost);
+  if (preview && !reorder) {
     const onPage = new Set(pages[shown]);
     pages[shown] = items.filter((i) => i.id === ghost || onPage.has(i));
   }

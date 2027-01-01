@@ -111,7 +111,7 @@ describe('stripStrategy — preview', () => {
         container: { w: 200, h: 100 },
         state: undefined,
         options,
-        preview: { insertId: 'ghost', insertIndex: 2, cursor: { x: 180, y: 50 } },
+        preview: { reorder: false, insertId: 'ghost', insertIndex: 2, cursor: { x: 180, y: 50 } },
       });
       expect(result.unplaced).toContain('ghost');
       expect(result.placements.has('ghost')).toBe(false);
@@ -125,7 +125,7 @@ describe('stripStrategy — preview', () => {
       container: { w: 300, h: 100 },
       state: undefined,
       options: { fill: true },
-      preview: { insertId: 'ghost', insertIndex: 1, cursor: { x: 150, y: 50 } },
+      preview: { reorder: false, insertId: 'ghost', insertIndex: 1, cursor: { x: 150, y: 50 } },
     });
     expect(result.isPreview).toBe(true);
     const a = result.placements.get('a')!;
@@ -141,7 +141,7 @@ describe('stripStrategy — preview', () => {
       container: { w: 100, h: 200 },
       state: undefined,
       options: { axis: 'y', fill: true },
-      preview: { insertId: 'ghost', insertIndex: 1, cursor: { x: 50, y: 150 } },
+      preview: { reorder: false, insertId: 'ghost', insertIndex: 1, cursor: { x: 50, y: 150 } },
     });
     const a = result.placements.get('a')!;
     const ghost = result.placements.get('ghost')!;
@@ -647,7 +647,7 @@ describe('stripStrategy — axis y preview (from stack)', () => {
       container: { w: 100, h: 300 },
       state: undefined,
       options: { axis: 'y', fill: true },
-      preview: { insertId: 'ghost', insertIndex: 1, cursor: { x: 50, y: 100 } },
+      preview: { reorder: false, insertId: 'ghost', insertIndex: 1, cursor: { x: 50, y: 100 } },
     });
     expect(result.isPreview).toBe(true);
     expect(result.placements.has('ghost')).toBe(true);
@@ -659,7 +659,7 @@ describe('stripStrategy — axis y preview (from stack)', () => {
       container: { w: 100, h: 300 },
       state: undefined,
       options: { axis: 'y', fill: true },
-      preview: { insertId: 'ghost', insertIndex: 1, cursor: { x: 50, y: 100 } },
+      preview: { reorder: false, insertId: 'ghost', insertIndex: 1, cursor: { x: 50, y: 100 } },
     });
     const a = result.placements.get('a')!;
     const ghost = result.placements.get('ghost')!;

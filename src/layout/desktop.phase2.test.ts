@@ -149,6 +149,7 @@ describe('desktop icon-layer routing', () => {
       container: CONTAINER,
       state: strategy.initialState(items, options),
       preview: {
+        reorder: false,
         insertId: 'b',
         insertItem: { id: 'b', placement: { icon: true } },
         cursor: { x: 300, y: 25 },
@@ -1205,7 +1206,12 @@ describe('projected desktop icons', () => {
       options,
       state,
       container: CONTAINER,
-      preview: { insertId: 'window', cell: { col: 1, row: 0 }, cursor: { x: 270, y: 20 } },
+      preview: {
+        reorder: true,
+        insertId: 'window',
+        cell: { col: 1, row: 0 },
+        cursor: { x: 270, y: 20 },
+      },
     });
     expect(preview.isPreview).toBeUndefined();
     expect(preview.placements.has('window')).toBe(true);
@@ -1237,7 +1243,7 @@ describe('projected desktop icons', () => {
       options: {},
       container: CONTAINER,
       state: strategy.initialState(items, {}),
-      preview: { insertId: 'b', insertIndex: 2, cursor: { x: 0, y: 0 } },
+      preview: { reorder: true, insertId: 'b', insertIndex: 2, cursor: { x: 0, y: 0 } },
     });
     expect(seen).toEqual([1]);
   });
@@ -1722,7 +1728,7 @@ describe('desktop iconFrom', () => {
         container: CONTAINER,
         state: s.initialState(items, options),
         options,
-        preview: { insertId: 'i1', cursor: { x: 390, y: 10 } },
+        preview: { reorder: true, insertId: 'i1', cursor: { x: 390, y: 10 } },
       });
       s.navigate?.({ items, from: 'i1', direction: 'left', options });
       s.navigate?.({ items, from: 'i1', direction: 'up', options });
@@ -2461,24 +2467,16 @@ it('restores the grip using content measured before zoom', () => {
   expect(result.placements.get(id)).toMatchObject({ y: 44, h: 48 });
 });
 
-it('previews a resident fallback shade with or without the reorder flag', () => {
+it('previews a resident fallback shade during a reorder', () => {
   const strategy = desktopStrategy(gridStrategy);
   const options = { minimize: 'icon', inner: { maxItems: 1 } };
   const icon = { id: 'icon', placement: { icon: true } };
   const open = { id: 'open', natural: { w: 100, h: 80 } };
   const shade = { ...open, id: 'shade', placement: { minimized: true } };
-  const preview = { insertId: shade.id, cursor: { x: 0, y: 0 }, insertIndex: 1 };
+  const preview = { reorder: true, insertId: shade.id, cursor: { x: 0, y: 0 }, insertIndex: 1 };
   const state = strategy.initialState([icon, open, shade], options);
   const input = { container: CONTAINER, options, state };
-  for (const reorder of [undefined, true] as const) {
-    expect(
-      strategy.layout({
-        ...input,
-        items: [icon, shade, open],
-        preview: { ...preview, ...(reorder === undefined ? {} : { reorder }) },
-      }).isPreview,
-    ).toBe(true);
-  }
+  expect(strategy.layout({ ...input, items: [icon, shade, open], preview }).isPreview).toBe(true);
 });
 
 it('accepts reordering a fallback shade and refuses arrival when the icon layer is full', () => {
@@ -2693,6 +2691,7 @@ it.each([desktopStrategy(), pageStrategy(desktopStrategy())] as const)(
       container: CONTAINER,
       state: strategy.initialState(items, options),
       preview: {
+        reorder: false,
         insertId: 'x',
         insertItem: { id: 'x', natural: { w: 100, h: 80 } },
         insertIndex: 0,
@@ -2860,6 +2859,7 @@ it.each([desktopStrategy, pageStrategy] as const)(
       state: strategy.initialState?.(items, options),
       hidden: [{ id: 'hidden', before: 1, placement: { icon: true } }],
       preview: {
+        reorder: false,
         insertId: 'x',
         insertItem: icon('x'),
         insertIndex: 0,

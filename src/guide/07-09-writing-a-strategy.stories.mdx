@@ -48,7 +48,8 @@ For inserts and reorders, the host passes `layout` the prospective `items`
 row with `preview.insertId` already in its destination slot. Lay out that row
 and use the ID to identify the dragged pane and set `result.isPreview` when
 shown. A direct caller must splice the pane into the row before calling
-`layout`. Some built-ins can use `preview.insertItem` as fallback data for a
+`layout` and set `preview.reorder` to false for an arrival, even though the
+pane is already in the row. Some built-ins can use `preview.insertItem` as fallback data for a
 missing arrival. A custom strategy can rely on the supplied row.
 
 For a hosted split, the parent's items include the new group in the target

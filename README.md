@@ -3307,6 +3307,12 @@ Handle an omitted `canAccept` context and an undefined state whenever the
 corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
 that hold strategies with different state and affordance metadata types.
 
+### Direct strategy previews state whether the pane is arriving
+
+Set `LayoutPreview.reorder` to false for an arrival from outside the container
+and to true for a pane already belonging to it. The preview row already
+contains the pane in either case.
+
 ### Split requests belong to host previews
 
 Supply `split` on a `HostPreview` passed to `ContainerHost.setPreview` or

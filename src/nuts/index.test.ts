@@ -65,7 +65,7 @@ describe('windease/nuts', () => {
       options: { gain: 2 },
       state: undefined,
       pointer: { x: 10, y: 20 },
-      preview: { insertId: 'c', insertIndex: 0, cursor: { x: 10, y: 20 } },
+      preview: { reorder: false, insertId: 'c', insertIndex: 0, cursor: { x: 10, y: 20 } },
     };
     runScenario({ name: 'recorder', layout }, input);
     expect(layout).toHaveBeenCalledWith(input);
