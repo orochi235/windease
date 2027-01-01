@@ -13,7 +13,7 @@ import {
   type RecordRef,
   type StoreCore,
 } from '../core.js';
-import { effectiveStackActive, stackFallback } from '../fallback.js';
+import { effectiveStackActive, recentAfter, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
 import type { StoreView } from '../view.js';
 import { writeIdentity } from '../write.js';
@@ -313,7 +313,9 @@ export function fallback(
       isSameRecord(c, departing, lifecycle) ? [departing] : [],
     ),
   );
-  const selection = departureSelection(c.store.truth, parent, departed, siblings, departing);
+  const captured = c.recentTabChanges?.get(parentId);
+  const priorTab = captured?.lifecycle === parent.lifecycle ? captured.tab : undefined;
+  const selection = departureSelection(c.store.truth, parent, departed, siblings, departing, priorTab);
   if (!selection) return;
   selectStackFallback(c, parentId, selection.patch, selection.from);
   trace(
@@ -331,6 +333,7 @@ export function departureSelection(
   { standings, tabs }: Departure,
   siblings: readonly NodeId[],
   departing: ReadonlySet<NodeId>,
+  priorTab?: NodeId,
 ) {
   const container = parent.container;
   if (!container) return undefined;
@@ -356,7 +359,11 @@ export function departureSelection(
     : named;
   if (from === undefined || !standings.has(from)) return undefined;
   const active = stack && from;
-  const selection = stackFallback(config, from, siblings, visible, active, container.recentIds);
+  const recent =
+    configKey(config, 'fallback') === 'recent' && priorTab !== undefined && visible.has(priorTab)
+      ? recentAfter(container.recentIds, priorTab, from)
+      : container.recentIds;
+  const selection = stackFallback(config, from, siblings, visible, active, recent);
   if (!selection) return undefined;
   const patch = { activeId: selection.activeId };
   return { ...selection, from, patch: stack?.patch(patch) ?? patch };
