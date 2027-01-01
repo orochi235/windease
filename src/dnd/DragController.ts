@@ -283,8 +283,19 @@ function behindTopLayer(box: Element, target: Element): boolean {
 }
 
 /** A sub-pixel step can round to zero while the scroller still has travel. */
-function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: number) {
-  if (delta === 0) return { pending: 0, continues: false };
+function scrollAxis(
+  element: Element,
+  axis: 'x' | 'y',
+  delta: number,
+  held: number,
+  style: CSSStyleDeclaration | undefined,
+  bodyStyle: CSSStyleDeclaration | undefined,
+) {
+  const overflow = overflowOf(style, axis);
+  const bodyOverflow = overflowOf(bodyStyle, axis);
+  if (delta === 0 || overflow === 'hidden' || overflow === 'clip' ||
+      bodyOverflow === 'hidden' || bodyOverflow === 'clip')
+    return { pending: 0, continues: false };
   const key = axis === 'x' ? 'scrollLeft' : 'scrollTop';
   const before = element[key];
   const amount = Math.sign(held) === Math.sign(delta) ? held + delta : delta;
@@ -295,7 +306,6 @@ function scrollAxis(element: Element, axis: 'x' | 'y', delta: number, held: numb
     axis === 'x'
       ? element.scrollWidth - element.clientWidth
       : element.scrollHeight - element.clientHeight;
-  const style = element.ownerDocument?.defaultView?.getComputedStyle(element);
   const flex = style?.display === 'flex' || style?.display === 'inline-flex';
   const writing = style?.writingMode ?? '';
   const vertical = /^(vertical|sideways)-/.test(writing);
@@ -750,8 +760,16 @@ export class DragController {
             registration.clearScroll();
             lastScroll = scroll;
           }
-          const x = scrollAxis(box, 'x', local.dx, heldX);
-          const y = scrollAxis(box, 'y', local.dy, heldY);
+          const document = box.ownerDocument;
+          const view = document?.defaultView;
+          const style = view?.getComputedStyle(box);
+          let bodyStyle: CSSStyleDeclaration | undefined;
+          if (view && box === document.scrollingElement && box !== document.body && document.body) {
+            const body = view.getComputedStyle(document.body);
+            if (!bodyClips(document.body, body, view)) bodyStyle = body;
+          }
+          const x = scrollAxis(box, 'x', local.dx, heldX, style, bodyStyle);
+          const y = scrollAxis(box, 'y', local.dy, heldY, style, bodyStyle);
           heldX = x.pending;
           heldY = y.pending;
           return x.continues || y.continues;
