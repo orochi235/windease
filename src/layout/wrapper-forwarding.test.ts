@@ -967,7 +967,7 @@ it('reports the filled windows affected by a tile resize handle', () => {
 
 it('measures warped bury travel with the children on the drawn flowed page', () => {
   const seen: string[][] = [];
-  const inner: typeof stripStrategy & GeometryHooks<undefined> = {
+  const inner: typeof stripStrategy = {
     ...stripStrategy,
     layout(input) {
       const allowed = (input.pointer?.x ?? 0) > 220 ? 2 : 1;
@@ -998,3 +998,47 @@ it('measures warped bury travel with the children on the drawn flowed page', () 
   expect(seen.length).toBeGreaterThan(0);
   for (const ids of seen) expect(ids).toEqual(['a', 'b']);
 });
+
+it.each(['floating', 'page', 'desktop'] as const)(
+  're-seeds a renamed child under %s',
+  (wrapper) => {
+    const seen: string[][] = [];
+    const inner: LayoutStrategy<string[], string> = {
+      name: 'rename-reset',
+      initialState: (items) => items.map(({ id }) => id),
+      renameChild: () => ({ state: undefined }),
+      layout({ state }) {
+        seen.push(state);
+        return { placements: new Map(), affordances: [] };
+      },
+      reduce(state) {
+        seen.push(state);
+        return state;
+      },
+    };
+    const strategy = (wrapper === 'floating'
+      ? floatingStrategy(inner)
+      : wrapper === 'page'
+        ? pageStrategy(inner)
+        : desktopStrategy(inner)) as unknown as LayoutStrategy<unknown, string>;
+    const before = [{ id: 'old', placement: { icon: true } }];
+    const options = {};
+    const container = { w: 400, h: 300 };
+    const initial = strategy.initialState!(before, options);
+    const { state } = strategy.renameChild!({
+      from: 'old',
+      to: 'new',
+      items: before,
+      options,
+      state: initial,
+    });
+    const items = [{ ...before[0]!, id: 'new' }];
+    strategy.layout({ items, container, options, state });
+    strategy.reduce!(
+      state,
+      { kind: 'click', affordanceId: 'inner-control', payload: {} },
+      { items, container, options },
+    );
+    expect(seen).toEqual([['new'], ['new']]);
+  },
+);

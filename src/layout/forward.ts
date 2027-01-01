@@ -212,6 +212,16 @@ export function innerHidden(
     .map((item) => ({ ...item, before: before[item.before] ?? shown.length }));
 }
 
+/** Read a nested state slot after a reset, using the current inner row. */
+export function innerStateFor<TInner>(
+  inner: Pick<LayoutStrategyHooks<TInner, string, unknown>, 'initialState'> | undefined,
+  state: TInner | undefined,
+  items: LayoutItem[],
+  options: Record<string, unknown>,
+): TInner {
+  return (state === undefined ? inner?.initialState?.(items, options) : state) as TInner;
+}
+
 /**
  * Every forwardable hook `inner` has, translated through `view`, except those in
  * `withhold`, and how `inner` arranges its children. A wrapper spreads the result and overrides the hooks it answers in
@@ -264,6 +274,14 @@ export function forwardInner<TState, TInner>(
     };
   };
   const unwrap = (s: TState) => (view.state ? view.state.inner(s) : (s as unknown as TInner));
+  const readState = (
+    state: TState | undefined,
+    shown: LayoutItem[],
+    localOptions: Record<string, unknown>,
+  ) => {
+    const saved = state === undefined ? undefined : unwrap(state);
+    return (view.state ? innerStateFor(inner, saved, shown, localOptions) : saved) as TInner;
+  };
   // A wrapper preserves its own state type when it carries an inner result out.
   const rewrap = (s: TState, next: TInner): StateResult<TState> =>
     (next === unwrap(s) ? s : view.state ? view.state.wrap(s, next) : next) as StateResult<TState>;
@@ -296,11 +314,13 @@ export function forwardInner<TState, TInner>(
   const cells = geometry[GRID_CELLS];
   if (cells) {
     out[GRID_CELLS] = (input) => {
+      const shown = items(input);
+      const localOptions = options(input.options);
       const local = cells.call(inner, {
-        items: items(input),
-        options: options(input.options),
+        items: shown,
+        options: localOptions,
         container: container(input.container, input.options),
-        state: input.state === undefined ? undefined : unwrap(input.state),
+        state: readState(input.state, shown, localOptions),
       });
       const to = view.frame && outward(view.frame(input.options, input.container));
       return local && to
@@ -315,13 +335,14 @@ export function forwardInner<TState, TInner>(
       const ctx = { ...input, pointer: input.event.layoutPointer };
       const shown = items(ctx);
       const hidden = input.hidden && (view.hidden?.(input.hidden, ctx, shown) ?? input.hidden);
+      const localOptions = options(input.options);
       const patch = trackProposal.call(inner, {
         affordance: inwardAffordance(input.affordance, ctx),
         event: event(originalEvent(input.event), ctx),
         items: shown,
-        options: options(input.options),
+        options: localOptions,
         container: container(input.container, input.options),
-        state: input.state === undefined ? undefined : unwrap(input.state),
+        state: readState(input.state, shown, localOptions),
         ...(hidden?.length ? { hidden } : {}),
       });
       if (patch)
@@ -343,14 +364,15 @@ export function forwardInner<TState, TInner>(
     };
     const affordance = inwardAffordance(input.affordance, ctx);
     const shown = items(ctx);
+    const localOptions = options(input.options);
     const hidden = input.hidden && (view.hidden?.(input.hidden, ctx, shown) ?? input.hidden);
     return {
       event: event(originalEvent(input.event), ctx),
       affordance,
       container: container(input.container, input.options),
-      options: options(input.options),
+      options: localOptions,
       items: shown,
-      state: state === undefined ? undefined : unwrap(state),
+      state: readState(state, shown, localOptions),
       ...(hidden?.length ? { hidden } : {}),
     };
   };
@@ -369,12 +391,13 @@ export function forwardInner<TState, TInner>(
       const shown = items(ctx);
       const hidden =
         context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
+      const localOptions = options(context.options);
       const affordance = context.affordance && inwardAffordance(context.affordance, ctx);
       return rewrap(
         state,
-        reduce.call(inner, unwrap(state), event(originalEvent(e), ctx), {
+        reduce.call(inner, readState(state, shown, localOptions), event(originalEvent(e), ctx), {
           container: container(context.container, context.options),
-          options: options(context.options),
+          options: localOptions,
           items: shown,
           ...(hidden?.length ? { hidden } : {}),
           ...(affordance ? { affordance } : {}),
@@ -403,11 +426,12 @@ export function forwardInner<TState, TInner>(
       const hidden =
         context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
       const pointer = hover(context.pointer, ctx);
+      const localOptions = options(context.options);
       return rewrap(
         state,
-        command.call(inner, unwrap(state), cmd, {
+        command.call(inner, readState(state, shown, localOptions), cmd, {
           container: container(context.container, context.options),
-          options: options(context.options),
+          options: localOptions,
           items: shown,
           ...(pointer ? { pointer } : {}),
           ...(hidden?.length ? { hidden } : {}),
@@ -427,14 +451,15 @@ export function forwardInner<TState, TInner>(
       const shown = items(ctx);
       const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
       const localPointer = hover(pointer, ctx);
+      const localOptions = options(lctx.options);
       return rewrap(
         lctx.state,
         land.call(inner, {
           ...input,
           store: forwardConfig(lctx.store, lctx.parentId, view),
-          state: unwrap(lctx.state),
+          state: readState(lctx.state, shown, localOptions),
           container: outerSize ? container(outerSize, lctx.options) : null,
-          options: options(lctx.options),
+          options: localOptions,
           items: shown,
           ...(localPointer ? { pointer: localPointer } : {}),
           ...(localHidden?.length ? { hidden: localHidden } : {}),
@@ -450,6 +475,7 @@ export function forwardInner<TState, TInner>(
       const hidden =
         context.hidden && (view.hidden?.(context.hidden, ctx, shown) ?? context.hidden);
       const pointer = hover(context.pointer, ctx);
+      const localOptions = options(context.options);
       const area = context.layoutViewport;
       const into = area && frame(ctx);
       const layoutViewport =
@@ -460,9 +486,9 @@ export function forwardInner<TState, TInner>(
             (view.point ? mapLayoutViewport(area, (p) => point(p, ctx)) : area)));
       return rewrap(
         state,
-        depart.call(inner, id, unwrap(state), {
+        depart.call(inner, id, readState(state, shown, localOptions), {
           items: shown,
-          options: options(context.options),
+          options: localOptions,
           container: container(context.container, context.options),
           ...(pointer ? { pointer } : {}),
           ...(layoutViewport ? { layoutViewport } : {}),
@@ -477,13 +503,14 @@ export function forwardInner<TState, TInner>(
       const ctx = { ...input, renaming: input.from };
       const shown = items(ctx);
       const localHidden = hidden && (view.hidden?.(hidden, ctx, shown) ?? hidden);
+      const localOptions = storedInner(view, input.options);
       const renamed = renameChild.call(inner, {
         ...rest,
         items: shown,
         ...(localHidden?.length ? { hidden: localHidden } : {}),
         // A rename answers with a config patch, so it reads what is stored.
-        options: storedInner(view, input.options),
-        state: unwrap(input.state),
+        options: localOptions,
+        state: readState(input.state, shown, localOptions),
       });
       const { options: patch, placement } = renamed;
       return {
@@ -499,12 +526,14 @@ export function forwardInner<TState, TInner>(
   if (canAccept && has('canAccept')) {
     out.canAccept = (all, o, context) => {
       const state = context?.state;
+      const shown = items({ items: all, options: o, state });
+      const localOptions = options(o);
       return canAccept.call(
         inner,
-        items({ items: all, options: o, state }),
-        options(o),
+        shown,
+        localOptions,
         context && {
-          ...(state !== undefined ? { state: unwrap(state) } : {}),
+          ...(state !== undefined ? { state: readState(state, shown, localOptions) } : {}),
           ...(context.sourceId !== undefined ? { sourceId: context.sourceId } : {}),
           ...(context.reorder !== undefined ? { reorder: context.reorder } : {}),
         },
@@ -517,15 +546,16 @@ export function forwardInner<TState, TInner>(
       const shown = items(input);
       const localHidden = hidden && (view.hidden?.(hidden, input, shown) ?? hidden);
       const pointer = hover(outerPointer, input);
+      const localOptions = options(input.options);
       return navigate.call(inner, {
         ...rest,
         items: shown,
         ...(localHidden?.length ? { hidden: localHidden } : {}),
-        options: options(input.options),
+        options: localOptions,
         direction: view.direction?.(input.direction, input.options) ?? input.direction,
         ...(input.container ? { container: container(input.container, input.options) } : {}),
         ...(pointer ? { pointer } : {}),
-        state: input.state === undefined ? undefined : unwrap(input.state),
+        state: readState(input.state, shown, localOptions),
       });
     };
   }
@@ -535,15 +565,16 @@ export function forwardInner<TState, TInner>(
       const shown = items(input);
       const localHidden = hidden && (view.hidden?.(hidden, input, shown) ?? hidden);
       const pointer = hover(outerPointer, input);
+      const localOptions = forwardDropConfig(input.options, options(input.options));
       return cellAt.call(inner, {
         ...rest,
         items: shown,
         ...(localHidden?.length ? { hidden: localHidden } : {}),
-        options: forwardDropConfig(input.options, options(input.options)),
+        options: localOptions,
         container: container(input.container, input.options),
         point: point(input.point, input),
         ...(pointer ? { pointer } : {}),
-        state: input.state === undefined ? undefined : unwrap(input.state),
+        state: readState(input.state, shown, localOptions),
       });
     };
   }

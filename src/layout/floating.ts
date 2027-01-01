@@ -17,7 +17,13 @@ import { drawnResizeLock } from '../layout-types.js';
 import { RAISE_MODES } from '../policies.js';
 import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
-import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
+import {
+  forwardInner,
+  innerHidden,
+  innerStateFor,
+  type LayoutInput,
+  scopedAffordance,
+} from './forward.js';
 import { copyWithLazyBounds } from './frame-fields.js';
 import {
   compositeSpec,
@@ -560,12 +566,13 @@ export function floatingStrategy<TInner>(
         if (usesPaneGeometry(cfg) && inner && !layout) {
           const tiled = tiledItems(context.items);
           const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
+          const localOptions = innerOptions(context.options);
           layout = inner.layout({
             container: context.container,
             ...(context.pointer ? { pointer: context.pointer } : {}),
             items: tiled,
-            options: innerOptions(context.options),
-            state: state.inner as TInner,
+            options: localOptions,
+            state: innerStateFor(inner, state.inner, tiled, localOptions),
             ...(hidden?.length ? { hidden } : {}),
           });
         }
@@ -626,11 +633,12 @@ export function floatingStrategy<TInner>(
     }
     const localHidden = hidden && tiledHidden(hidden, items, tiled);
 
+    const localOptions = innerOptions(options);
     const innerInput = {
       items: tiled,
       container,
-      state: state.inner as TInner,
-      options: innerOptions(options),
+      state: innerStateFor(inner, state.inner, tiled, localOptions),
+      options: localOptions,
       ...(pointer ? { pointer } : {}),
       ...(tiledPreview ? { preview: tiledPreview } : {}),
       ...(localHidden?.length ? { hidden: localHidden } : {}),
@@ -772,10 +780,11 @@ export function floatingStrategy<TInner>(
       const tiled = items.filter((item) => !floats(item));
       if (!inner || tiled.length === 0) return floatingIds;
       const localHidden = hidden && tiledHidden(hidden, items, tiled);
+      const localOptions = innerOptions(options);
       const shown = inner.shownChildren?.({
         items: tiled,
-        state: (state ?? initialState(items, options)).inner as TInner,
-        options: innerOptions(options),
+        state: innerStateFor(inner, state?.inner, tiled, localOptions),
+        options: localOptions,
         ...(container ? { container } : {}),
         ...(pointer ? { pointer } : {}),
         ...(localHidden?.length ? { hidden: localHidden } : {}),
@@ -866,13 +875,15 @@ export function floatingStrategy<TInner>(
       // produce — so ask it, at the cost of one layout pass per drag event.
       const tiled = (cfg.snapToPanes || fill) && inner ? tiledItems(context.items) : [];
       const hidden = context.hidden && tiledHidden(context.hidden, context.items, tiled);
+      const localOptions =
+        inner && usesPaneGeometry(cfg) ? innerOptions(context.options) : undefined;
       const innerLayout =
-        (cfg.snapToPanes || fill) && inner
+        inner && localOptions
           ? inner.layout({
               items: tiled,
               container: context.container,
-              state: state.inner as TInner,
-              options: innerOptions(context.options),
+              state: innerStateFor(inner, state.inner, tiled, localOptions),
+              options: localOptions,
               ...(event.layoutPointer ? { pointer: event.layoutPointer } : {}),
               ...(hidden?.length ? { hidden } : {}),
             })
