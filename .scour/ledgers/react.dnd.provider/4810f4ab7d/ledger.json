@@ -8,11 +8,7 @@
   "src/react/dnd/defaultDragOverlay.tsx",
   "src/react/dnd/flowSeams.ts",
   "src/react/dnd/nativeDrag.ts",
-  "src/react/dnd/overlayMount.ts",
-  "src/react/dnd/paneGeometry.ts",
-  "src/react/dnd/pointerDrag.ts",
-  "src/react/dnd/useDragHandle.ts",
-  "src/react/dnd/useDragState.ts"
+  "src/react/dnd/overlayMount.ts"
  ],
  "occasions": [
   {
@@ -833,6 +829,210 @@
    "at": "2026-12-31T02:14:30.957Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 72,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/72-codex.md",
+   "costUsd": 0.42865,
+   "minutes": 2.40015,
+   "at": "2027-01-01T17:52:41.564Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 73,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/73-codex.md",
+   "costUsd": 0.47848739999999995,
+   "minutes": 2.6612833333333334,
+   "at": "2027-01-01T17:55:30.003Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 74,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/74-codex.md",
+   "costUsd": 0.6366062,
+   "minutes": 4.3718,
+   "at": "2027-01-01T17:59:58.111Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 75,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/75-codex.md",
+   "costUsd": 0.5175979,
+   "minutes": 2.9290333333333334,
+   "at": "2027-01-01T18:03:00.154Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 76,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/76-codex.md",
+   "costUsd": 0.49113529999999994,
+   "minutes": 2.8735666666666666,
+   "at": "2027-01-01T18:05:55.593Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 77,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/77-codex.md",
+   "costUsd": 0.5501764,
+   "minutes": 3.569366666666667,
+   "at": "2027-01-01T18:09:32.097Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 78,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/78-codex.md",
+   "costUsd": 0.4587909,
+   "minutes": 2.4468,
+   "at": "2027-01-01T18:12:02.008Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 79,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/79-codex.md",
+   "costUsd": 0.4820744,
+   "minutes": 2.6660666666666666,
+   "at": "2027-01-01T18:14:45.308Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 80,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/80-codex.md",
+   "costUsd": 0.4976387,
+   "minutes": 2.9160666666666666,
+   "at": "2027-01-01T18:17:45.219Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 81,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/81-codex.md",
+   "costUsd": 0.5178289,
+   "minutes": 3.019616666666667,
+   "at": "2027-01-01T18:20:55.741Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 82,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/82-codex.md",
+   "costUsd": 0.5088976000000001,
+   "minutes": 2.8725833333333335,
+   "at": "2027-01-01T18:23:50.742Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 83,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/83-codex.md",
+   "costUsd": 0.5629855,
+   "minutes": 3.435566666666667,
+   "at": "2027-01-01T18:27:18.542Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -860,6 +1060,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D1"
    }
   },
   {
@@ -911,6 +1115,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D2"
    }
   },
   {
@@ -938,6 +1146,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D3"
    }
   },
   {
@@ -986,6 +1198,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D4"
    }
   },
   {
@@ -1010,6 +1226,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D5"
    }
   },
   {
@@ -1034,6 +1254,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D6"
    }
   },
   {
@@ -1060,6 +1284,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D7"
    }
   },
   {
@@ -1087,6 +1315,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D8"
    }
   },
   {
@@ -1112,6 +1344,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D9"
    }
   },
   {
@@ -1163,6 +1399,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D10"
    }
   },
   {
@@ -1209,6 +1449,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D11"
    }
   },
   {
@@ -1232,6 +1476,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D12"
    }
   },
   {
@@ -1274,6 +1522,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D13"
    }
   },
   {
@@ -1294,6 +1546,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D14"
    }
   },
   {
@@ -1314,6 +1570,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D15"
    }
   },
   {
@@ -1334,6 +1594,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D16"
    }
   },
   {
@@ -1357,6 +1621,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D17"
    }
   },
   {
@@ -1397,6 +1665,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D18"
    }
   },
   {
@@ -1422,6 +1694,10 @@
      7,
      8
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D19"
    }
   },
   {
@@ -1447,6 +1723,10 @@
      7,
      8
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D20"
    }
   },
   {
@@ -1475,6 +1755,10 @@
      7,
      8
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D21"
    }
   },
   {
@@ -1499,6 +1783,10 @@
      6,
      8
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D22"
    }
   },
   {
@@ -1524,6 +1812,10 @@
      6,
      8
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D23"
    }
   },
   {
@@ -1581,6 +1873,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D24"
    }
   },
   {
@@ -1622,6 +1918,10 @@
     "sightings": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D25"
    }
   },
   {
@@ -1642,6 +1942,10 @@
     "sightings": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D26"
    }
   },
   {
@@ -1662,6 +1966,10 @@
     "sightings": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D27"
    }
   },
   {
@@ -1686,6 +1994,10 @@
     "sightings": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D28"
    }
   },
   {
@@ -1709,6 +2021,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D29"
    }
   },
   {
@@ -1729,6 +2045,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D30"
    }
   },
   {
@@ -1750,6 +2070,10 @@
      12,
      13
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D31"
    }
   },
   {
@@ -1770,6 +2094,10 @@
     "sightings": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D32"
    }
   },
   {
@@ -1813,6 +2141,10 @@
     "sightings": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D33"
    }
   },
   {
@@ -1833,6 +2165,10 @@
     "sightings": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D34"
    }
   },
   {
@@ -1856,6 +2192,10 @@
     "sightings": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D35"
    }
   },
   {
@@ -1883,6 +2223,10 @@
      18,
      19
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D36"
    }
   },
   {
@@ -1956,6 +2300,10 @@
     "sightings": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D37"
    }
   },
   {
@@ -1976,6 +2324,10 @@
     "sightings": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D38"
    }
   },
   {
@@ -2058,7 +2410,11 @@
    },
    "fix": [
     "src/react/dnd/pointerDrag.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D39"
+   }
   },
   {
    "id": "D53",
@@ -2089,6 +2445,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D40"
    }
   },
   {
@@ -2115,7 +2475,11 @@
    },
    "fix": [
     "src/react/dnd/useDragHandle.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D41"
+   }
   },
   {
    "id": "D55",
@@ -2165,6 +2529,10 @@
      3,
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D42"
    }
   },
   {
@@ -2184,6 +2552,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D43"
    }
   },
   {
@@ -2203,6 +2575,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D44"
    }
   },
   {
@@ -2260,6 +2636,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D45"
    }
   },
   {
@@ -2281,6 +2661,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D46"
    }
   },
   {
@@ -2300,6 +2684,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D47"
    }
   },
   {
@@ -2322,6 +2710,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D48"
    }
   },
   {
@@ -2360,6 +2752,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D49"
    }
   },
   {
@@ -2403,6 +2799,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D50"
    }
   },
   {
@@ -2422,6 +2822,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D51"
    }
   },
   {
@@ -2441,6 +2845,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D52"
    }
   },
   {
@@ -2461,6 +2869,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D53"
    }
   },
   {
@@ -2488,6 +2900,10 @@
      11,
      13
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D54"
    }
   },
   {
@@ -2541,6 +2957,10 @@
      7,
      12
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D55"
    }
   },
   {
@@ -2560,6 +2980,10 @@
     "codex": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D56"
    }
   },
   {
@@ -2604,6 +3028,10 @@
      8,
      12
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D57"
    }
   },
   {
@@ -2669,6 +3097,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D58"
    }
   },
   {
@@ -2692,6 +3124,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D59"
    }
   },
   {
@@ -2711,6 +3147,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D60"
    }
   },
   {
@@ -2731,6 +3171,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D61"
    }
   },
   {
@@ -2776,6 +3220,10 @@
      11,
      12
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D62"
    }
   },
   {
@@ -2843,7 +3291,11 @@
    "fix": [
     "src/react/dnd/useDragHandle.ts",
     "src/react/dnd/useReorderSources.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D63"
+   }
   },
   {
    "id": "D89",
@@ -2865,6 +3317,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D64"
    }
   },
   {
@@ -2885,6 +3341,10 @@
     "codex": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D65"
    }
   },
   {
@@ -2906,6 +3366,10 @@
      12,
      13
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D66"
    }
   },
   {
@@ -2925,6 +3389,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D67"
    }
   },
   {
@@ -2944,6 +3412,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D68"
    }
   },
   {
@@ -3026,6 +3498,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D69"
    }
   },
   {
@@ -3045,6 +3521,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D70"
    }
   },
   {
@@ -3111,6 +3591,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D71"
    }
   },
   {
@@ -3232,6 +3716,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D72"
    }
   },
   {
@@ -3256,6 +3744,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D73"
    }
   },
   {
@@ -3305,6 +3797,10 @@
      18,
      19
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D74"
    }
   },
   {
@@ -3326,6 +3822,10 @@
      17,
      19
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D75"
    }
   },
   {
@@ -3510,6 +4010,10 @@
     "codex": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D76"
    }
   },
   {
@@ -3536,6 +4040,10 @@
      23,
      24
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D77"
    }
   },
   {
@@ -3628,6 +4136,10 @@
      22,
      24
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D78"
    }
   },
   {
@@ -3672,6 +4184,10 @@
      22,
      23
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D79"
    }
   },
   {
@@ -3738,6 +4254,10 @@
     "codex": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D80"
    }
   },
   {
@@ -3760,6 +4280,10 @@
     "codex": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D81"
    }
   },
   {
@@ -3780,6 +4304,10 @@
     "codex": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D82"
    }
   },
   {
@@ -3800,6 +4328,10 @@
     "codex": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D83"
    }
   },
   {
@@ -3820,6 +4352,10 @@
     "codex": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D84"
    }
   },
   {
@@ -3843,6 +4379,10 @@
     "codex": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D85"
    }
   },
   {
@@ -3915,6 +4455,10 @@
      27,
      32
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D86"
    }
   },
   {
@@ -3980,6 +4524,10 @@
     "codex": [
      29
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D87"
    }
   },
   {
@@ -4021,6 +4569,10 @@
     "codex": [
      31
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D88"
    }
   },
   {
@@ -4064,6 +4616,10 @@
     "codex": [
      32
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D89"
    }
   },
   {
@@ -4119,6 +4675,10 @@
      37,
      39
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D90"
    }
   },
   {
@@ -4223,6 +4783,10 @@
      39,
      40
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D91"
    }
   },
   {
@@ -4321,6 +4885,10 @@
     "codex": [
      37
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D92"
    }
   },
   {
@@ -4372,6 +4940,10 @@
      39,
      40
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D93"
    }
   },
   {
@@ -4395,6 +4967,10 @@
     "codex": [
      40
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D94"
    }
   },
   {
@@ -4557,6 +5133,10 @@
      42,
      47
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D95"
    }
   },
   {
@@ -4576,6 +5156,10 @@
     "codex": [
      43
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D96"
    }
   },
   {
@@ -4596,6 +5180,10 @@
     "codex": [
      43
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D97"
    }
   },
   {
@@ -4671,7 +5259,11 @@
    },
    "fix": [
     "src/react/dnd/nativeDrag.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D98"
+   }
   },
   {
    "id": "D169",
@@ -4691,6 +5283,10 @@
     "codex": [
      44
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D99"
    }
   },
   {
@@ -4711,6 +5307,10 @@
     "codex": [
      44
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D100"
    }
   },
   {
@@ -4736,6 +5336,10 @@
      45,
      46
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D101"
    }
   },
   {
@@ -4780,6 +5384,10 @@
     "codex": [
      46
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D102"
    }
   },
   {
@@ -4802,6 +5410,10 @@
      46,
      51
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D103"
    }
   },
   {
@@ -4824,6 +5436,10 @@
     "codex": [
      48
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D104"
    }
   },
   {
@@ -4846,6 +5462,10 @@
     "codex": [
      49
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D105"
    }
   },
   {
@@ -4875,6 +5495,10 @@
      51,
      52
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D106"
    }
   },
   {
@@ -4899,6 +5523,10 @@
      49,
      54
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D107"
    }
   },
   {
@@ -4975,6 +5603,10 @@
     "codex": [
      50
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D108"
    }
   },
   {
@@ -5032,6 +5664,10 @@
     "codex": [
      52
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D109"
    }
   },
   {
@@ -5054,6 +5690,10 @@
     "codex": [
      53
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D110"
    }
   },
   {
@@ -5073,6 +5713,10 @@
     "codex": [
      53
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D111"
    }
   },
   {
@@ -5234,6 +5878,10 @@
      60,
      61
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D112"
    }
   },
   {
@@ -5303,6 +5951,10 @@
     "codex": [
      58
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D113"
    }
   },
   {
@@ -5349,6 +6001,10 @@
     "codex": [
      59
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D114"
    }
   },
   {
@@ -5371,6 +6027,10 @@
     "codex": [
      59
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D115"
    }
   },
   {
@@ -5422,6 +6082,10 @@
      62,
      65
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D116"
    }
   },
   {
@@ -5443,6 +6107,10 @@
      62,
      64
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D117"
    }
   },
   {
@@ -5485,6 +6153,10 @@
      63,
      64
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D118"
    }
   },
   {
@@ -5580,6 +6252,10 @@
     "codex": [
      64
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D119"
    }
   },
   {
@@ -5634,11 +6310,13 @@
    "confidence": "sure",
    "firstOccasion": 66,
    "sightings": [
-    66
+    66,
+    75
    ],
    "sources": {
     "codex": [
-     66
+     66,
+     75
     ]
    }
   },
@@ -5660,6 +6338,10 @@
     "codex": [
      66
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D120"
    }
   },
   {
@@ -5688,7 +6370,11 @@
    },
    "fix": [
     "src/react/dnd/pointerDrag.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D121"
+   }
   },
   {
    "id": "D215",
@@ -5708,6 +6394,10 @@
     "codex": [
      67
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D122"
    }
   },
   {
@@ -5798,6 +6488,10 @@
     "codex": [
      67
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D123"
    }
   },
   {
@@ -5843,6 +6537,10 @@
     "codex": [
      68
     ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D124"
    }
   },
   {
@@ -5975,6 +6673,545 @@
    "sources": {
     "codex": [
      71
+    ]
+   },
+   "movedTo": {
+    "area": "react.dnd.handle",
+    "id": "D125"
+   }
+  },
+  {
+   "id": "D228",
+   "claim": "Empty space beside an aligned grid card can resolve to the wrong item",
+   "where": "src/react/dnd/flowSeams.ts:337 (seamInLines)",
+   "severity": "medium",
+   "scenario": "A two-column grid has a 120 px first row. A occupies x=0–150, y=0–30, while B occupies x=150–300, y=90–120 in that same row. C starts the next row. At (290, 10), the pointer is in B's column and on the after side of its midpoint. The same-line filter excludes B because its box does not overlap A vertically and inserts after A. The seam should be after B, the nearest pane on the grid row.",
+   "size": "function",
+   "cause": "track membership only used in the gutter branch",
+   "confidence": "sure",
+   "firstOccasion": 72,
+   "sightings": [
+    72
+   ],
+   "sources": {
+    "codex": [
+     72
+    ]
+   }
+  },
+  {
+   "id": "D229",
+   "claim": "Wrapped flex panes can be assigned to the same line across an intervening non-pane",
+   "where": "src/react/dnd/flowSeams.ts:144 (flexLines)",
+   "severity": "medium",
+   "scenario": "A 300 px wrapping flex row contains a 100 px pane A, a 250 px ordinary flex child, a 50 px pane B, and a 100 px pane C, all 50 px tall with no gap and no shrinking. A sits on line one, the ordinary child and B on line two, and C on line three. Only panes enter the line sample, so B's x=250 is compared to A's x=100 trailing edge and the two rows get one shared cross extent. In the blank space at (290, 25), the seam lands after B instead of after A.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/flowSeams.ts"
+   ],
+   "size": "design",
+   "cause": "line inference skips ordinary flex children",
+   "confidence": "sure",
+   "firstOccasion": 72,
+   "sightings": [
+    72,
+    73,
+    74,
+    80,
+    83
+   ],
+   "sources": {
+    "codex": [
+     72,
+     73,
+     74,
+     80,
+     83
+    ]
+   }
+  },
+  {
+   "id": "D230",
+   "claim": "Reentrant popover openings reverse the fallback layer order",
+   "where": "src/react/dnd/overlayMount.ts:332 (onBeforeToggle)",
+   "severity": "low",
+   "scenario": "When the ghost uses its fallback because its own showPopover call failed, the app opens manual popover A and A's beforetoggle handler opens overlapping manual popover B. B enters the browser's top layer first and A enters above it after its handler returns. The capture listener records A before B, and the delayed toggle handlers leave both entries in that order. The fallback mounts the ghost inside B, so A can cover the ghost at the overlap.",
+   "size": "design",
+   "cause": "beforetoggle dispatch order treated as top-layer entry order",
+   "confidence": "sure",
+   "firstOccasion": 72,
+   "sightings": [
+    72,
+    73,
+    76,
+    78
+   ],
+   "sources": {
+    "codex": [
+     72,
+     73,
+     76,
+     78
+    ]
+   },
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ]
+  },
+  {
+   "id": "D231",
+   "claim": "Fixed grid tracks aligned with stretch are misplaced in reverse writing flow",
+   "where": "src/react/dnd/flowSeams.ts:195 (cssGridLine)",
+   "severity": "medium",
+   "scenario": "A flow grid uses vertical-rl writing, align-content: stretch, three fixed 100px rows with 20px gaps, and 500px of width. The fixed rows start at the right edge, at x=400, 280, and 160. Put A at the top of row 1, B across rows 2 and 3 in the middle inline track, C in row 2 below B, and D at the top of row 3. At (390, 50) in the gutter before row 2, B is the first next-row candidate in DOM order. Its leading edge is x=380, outside all the modeled rows, because stretch takes the zero-offset branch. The fallback groups D with B by overlap and inserts before D in row 3, when the gutter should insert before B in row 2.",
+   "fix": [
+    "src/react/dnd/flowSeams.ts"
+   ],
+   "size": "line",
+   "cause": "explicit stretch omits its start-alignment fallback",
+   "confidence": "sure",
+   "firstOccasion": 73,
+   "sightings": [
+    73,
+    74,
+    75,
+    79
+   ],
+   "sources": {
+    "codex": [
+     73,
+     74,
+     75,
+     79
+    ]
+   }
+  },
+  {
+   "id": "D232",
+   "claim": "Collapsed auto-fit gutters shift the inferred grid rows",
+   "where": "src/react/dnd/flowSeams.ts:213 (cssGridLine)",
+   "severity": "low",
+   "scenario": "Use two CSS grid columns and five 30 px auto-fit rows with 20 px row gaps. Leave row 2 empty so it collapses. Put a pane in each of rows 1 and 3, a right-column pane spanning rows 4 and 5, and a left-column pane starting in row 5. In the gap before row 4, the spanning pane at y=80 should anchor the seam. The code allocates both gaps around the collapsed row, puts y=80 between its inferred tracks, and falls back to box overlap. That makes the left-column pane starting on row 5 win the seam.",
+   "size": "function",
+   "cause": "track reconstruction adds gaps around collapsed tracks",
+   "confidence": "likely",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D233",
+   "claim": "A background DOM update can move the fallback ghost behind the modal it started in",
+   "where": "src/react/dnd/overlayMount.ts:233 (resolveMount)",
+   "severity": "low",
+   "scenario": "With the fallback active, open two dialogs before dragging. The dialog earlier in DOM order opens last and is on top. Start the drag there, then move the captured pointer outside the viewport, where elementFromPoint returns null. If a background component inserts an element while the pointer is outside, the observer resolves the mount again and puts the ghost into the lower dialog because it is last in DOM order. The already identified top dialog is still open and should keep the ghost visible at the viewport edge.",
+   "size": "function",
+   "cause": "DOM-order guess takes precedence over the last confirmed layer",
+   "confidence": "sure",
+   "recurs": "D126",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D234",
+   "claim": "CSS grid gutter drops misidentify the first pane of a row when the grid is scrolled",
+   "where": "src/react/dnd/flowSeams.ts:211 (cssGridLine)",
+   "severity": "medium",
+   "scenario": "A flowed grid has 100px rows and 20px gaps and is scrolled down by 60px. The third row starts at viewport-relative y=180. Its right pane stretches from y=180, while its left pane is bottom-aligned and starts at y=240. A pointer in the gutter just above the right pane should insert before the left pane, the first pane of that row. The track test reads y=180 as being in row two and y=240 as being in row three, so it inserts before the right pane.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "pane edges are in scrolled coordinates while track boundaries are in unscrolled coordinates",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75
+   ],
+   "sources": {
+    "codex": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D235",
+   "claim": "A registered shadow drop target can lose overlay observation after a brief detach",
+   "where": "src/react/dnd/overlayMount.ts:341 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "While dragging from outside a registered shadow drop target, move the host through a detached staging node, letting the document mutation observer run before reattaching it within the same animation frame. Keep the drop registration alive. The overlay deletes the root and its listeners while detached. The controller's next shadow sample sees the original registration connected and emits no removal or addition, so a popover opened in that root can cover the ghost for the remainder of the drag.",
+   "size": "function",
+   "cause": "overlay observer pruning loses roots the controller still tracks",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75
+   ],
+   "sources": {
+    "codex": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D236",
+   "claim": "The default drag chip can extend offscreen in a vertical writing mode",
+   "where": "src/react/dnd/defaultDragOverlay.tsx:45 (defaultDragOverlay)",
+   "severity": "low",
+   "scenario": "Set `writing-mode: vertical-rl` on the document for a vertical reading interface and drag a pane with a long title on a phone. The portaled chip inherits the writing mode and its unwrapped label grows vertically. Only the physical width is bounded. A chip taller than the visible viewport cannot fit between the two vertical clamp limits and its bottom runs offscreen instead of truncating inside the viewport.",
+   "size": "line",
+   "cause": "the chip caps width while its inherited text axis can be vertical",
+   "confidence": "sure",
+   "firstOccasion": 75,
+   "sightings": [
+    75
+   ],
+   "sources": {
+    "codex": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D237",
+   "claim": "In a CSS-zoomed document, the popover-mounted drag ghost's cursor coordinates are scaled by the zoom, so the ghost is drawn away from the cursor",
+   "where": "src/react/dnd/overlayMount.ts:413 (useOverlayMount)",
+   "severity": "medium",
+   "scenario": "Set `html { zoom: 1.25 }` in a page with native popovers, then drag a pane around the middle of the viewport. The default chip uses the pointer's viewport coordinates as fixed CSS lengths inside the popover. Entering the top layer escapes ancestor transforms, but the descendants still use the inherited effective CSS zoom, so the chip is drawn at scaled coordinates and its edge limits are scaled too. The chip should follow the pointer in viewport pixels, as on the aligned fallback path.",
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ],
+   "size": "function",
+   "cause": "viewport alignment is applied only to the fallback host",
+   "confidence": "likely",
+   "firstOccasion": 76,
+   "sightings": [
+    76,
+    83
+   ],
+   "sources": {
+    "codex": [
+     76,
+     83
+    ]
+   }
+  },
+  {
+   "id": "D238",
+   "claim": "A relatively positioned offset on a pane can split a single wrapped flex line into two drop lines",
+   "where": "src/react/dnd/flowSeams.ts:145 (flexLines)",
+   "severity": "medium",
+   "scenario": "Use a wrapping flex row with a tall 100px-wide pane at x=0–100 and a short 100px-wide pane on the same line, shifted 20px left with `position: relative; left: -20px`. With top alignment, the short pane is painted at x=80–180, y=0–30, and the tall pane at y=0–100. A drop at (150, 70) should go after the short pane on the active line. The leftward shift makes its measured start precede the tall pane's edge, so it is assigned a separate line and the drop instead goes between the panes.",
+   "fix": [
+    "src/react/dnd/flowSeams.ts",
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "painted main-axis overlap is treated as a flex wrap",
+   "confidence": "sure",
+   "firstOccasion": 76,
+   "sightings": [
+    76,
+    77
+   ],
+   "sources": {
+    "codex": [
+     76,
+     77
+    ]
+   }
+  },
+  {
+   "id": "D239",
+   "claim": "A portal into an iframe misses presses that began before its first grip press",
+   "where": "src/react/dnd/DragProvider.tsx:127 (ReviveDragController)",
+   "severity": "low",
+   "scenario": "A provider renders its editor and drag handles into a same-origin iframe through a React portal. The user presses in the editor with the mouse, then presses a grip with a pen and keeps the pen still below the drag threshold. The provider had been tracking presses only in the parent window. Tracking in the iframe begins at the pen press, too late to record the mouse press. If the mouse then starts a text selection, the pending pen grip's selection guard cannot recognize it as a separate pointer and cancels it.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts",
+    "src/react/dnd/useReorderSources.ts",
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "design",
+   "cause": "press tracking is retained in the provider's global window instead of the mounted grips' windows",
+   "confidence": "sure",
+   "firstOccasion": 77,
+   "sightings": [
+    77,
+    82
+   ],
+   "sources": {
+    "codex": [
+     77,
+     82
+    ]
+   }
+  },
+  {
+   "id": "D240",
+   "claim": "Starting another drag in the same React batch retains the previous drag's shadow roots",
+   "where": "src/react/dnd/DragProvider.tsx:115 (DragProvider)",
+   "severity": "low",
+   "scenario": "An app using the imperative controller calls cancel() and tryBegin() for another pane in the same event handler. React can render the new non-null state directly, so the portal stays mounted and useOverlayMount retains its seen set and observers from the previous drag. A connected shadow root used only by the previous source can still raise or remount the new drag's ghost when a layer opens there. Repeating the handoff through different connected roots retains their listeners for the combined sequence.",
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ],
+   "size": "function",
+   "cause": "overlay effect lifetime follows the controller and document instead of the drag session",
+   "confidence": "sure",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D241",
+   "claim": "The fallback ghost can start behind an already open popover in a watched root",
+   "where": "src/react/dnd/overlayMount.ts:144 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "A document has one already open manual popover. The app cancels the ghost host's own popover opening, so it takes the supported fallback path. Start the drag on a handle just outside the popover's edge, close enough that the chip overlaps it. Discovery records the open popover, but the hit-test sees background content and likelyLayer only searches for modals and fullscreen. The ghost mounts in the body and the popover covers the overlapping part. With a stationary pointer, fallback frame sampling keeps that initial mount.",
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ],
+   "size": "function",
+   "cause": "discovered popovers are omitted from the fallback layer guess",
+   "confidence": "sure",
+   "recurs": "D195",
+   "firstOccasion": 77,
+   "sightings": [
+    77,
+    81
+   ],
+   "sources": {
+    "codex": [
+     77,
+     81
+    ]
+   }
+  },
+  {
+   "id": "D242",
+   "claim": "A lone ruby pane gets block-axis insertion seams instead of inline-axis ones",
+   "where": "src/react/dnd/flowSeams.ts:67 (flowInline)",
+   "severity": "low",
+   "scenario": "A horizontal CSS-flow drop target has one pane with `display: ruby` for annotated Japanese text. The computed display is `ruby`, so the pane is classified as block-level. `flowAxis` then splits insertion at the pane's vertical midpoint, so the left and right halves at the same height return the same index. Ruby is inline-level and the halves should give opposite insertion indexes.",
+   "size": "line",
+   "cause": "inline classification uses only a display prefix",
+   "confidence": "sure",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D243",
+   "claim": "A spanning pane makes a grid choose the wrong insertion seam where two gutters meet",
+   "where": "src/react/dnd/flowSeams.ts:321 (seamInLines)",
+   "severity": "medium",
+   "scenario": "In a left-to-right three-column grid with 100px tracks and 20px gaps, A spans the first column across both rows, B and C fill the upper row to its right, and D and E fill the lower row to its right. Drop at x=235, y=111, where the row gutter meets the gutter between columns two and three. A spans y=111, so the regular row-gap pass finds a line at the cursor. The spanning-gap pass excludes B through E because x=235 is between their boxes. The final search picks E and returns before E, although the aligned edges of B/C and D/E show a 20px row gutter whose seam is before D.",
+   "size": "function",
+   "cause": "spanning-gutter detection requires main-axis box containment",
+   "confidence": "sure",
+   "recurs": "D225",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D244",
+   "claim": "A boxless DragHandle's touch-scroll behavior depends on an unrelated hold grip",
+   "where": "src/react/dnd/DragHandle.tsx:57 (DragHandle)",
+   "severity": "low",
+   "scenario": "Give a DragHandle `style={{ display: 'contents' }}` and leave its touch policy at the default. The documented behavior is that a swipe scrolls. Mount an unrelated `touchScroll=\"hold\"` grip elsewhere in the same document. That grip retains a non-passive window touchmove listener, which sees the touch identifier claimed by the boxless handle's press and cancels the swipe even though the hold grip was never touched.",
+   "fix": [
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "boxless drag touches share the window guard's claims",
+   "confidence": "sure",
+   "firstOccasion": 79,
+   "sightings": [
+    79
+   ],
+   "sources": {
+    "codex": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D245",
+   "claim": "A single pane in a one-column CSS subgrid gets a horizontal drop seam",
+   "where": "src/react/dnd/flowSeams.ts:37 (gridFlow)",
+   "severity": "low",
+   "scenario": "Use a row-flow CSS grid drop target with `grid-template-columns: subgrid` spanning one column of its parent grid, and put one pane in it. A drop at the upper right of that pane should insert before it, as it does with a local one-column template. The computed subgrid template contains no pixel track sizes, so tracks is zero, flowAxis picks x for the lone pane, and the right half inserts after it. Adding a second pane in the next row flips the axis without changing the columns.",
+   "size": "function",
+   "cause": "subgrid serialization is treated as an unknown track count",
+   "confidence": "sure",
+   "firstOccasion": 79,
+   "sightings": [
+    79,
+    83
+   ],
+   "sources": {
+    "codex": [
+     79,
+     83
+    ]
+   }
+  },
+  {
+   "id": "D246",
+   "claim": "The fallback ghost can add scrollbars to the dialog hosting it",
+   "where": "src/react/dnd/overlayMount.ts:66 (alignFallback)",
+   "severity": "low",
+   "scenario": "Start a drag inside a 400×300 native modal styled with a transform and overflow:auto on a 1280×800 viewport. Use the fallback, for example on a browser with dialog support but without showPopover. The transform makes the dialog the fixed host's containing block. The fallback gives that host a 1280×800 box, so its untransformed bounds extend the dialog's scrollable overflow even after the host is counter-transformed. A dialog whose content fit can acquire scrollbars and lose client area during the drag. The stated clipping limit concerns where the ghost can paint. The ghost should leave the dialog's own scroll range alone.",
+   "size": "function",
+   "cause": "viewport-sized alignment box inside a scroll container",
+   "confidence": "likely",
+   "firstOccasion": 80,
+   "sightings": [
+    80
+   ],
+   "sources": {
+    "codex": [
+     80
+    ]
+   }
+  },
+  {
+   "id": "D247",
+   "claim": "A drop in a reversed flow's gutter can insert before the second pane of an overlapping line instead of the first",
+   "where": "src/react/dnd/flowSeams.ts:270 (seamInLines)",
+   "severity": "low",
+   "scenario": "In an RTL wrapping row with a real row gap, the next line starts with a wide card covering x=100–300 and then a narrower card covering x=150–200, pulled over the first by a negative inline-start margin. Both are on the same line and both boxes start after the pointer on the cross axis. Dropping in the row gap should select the seam before the wide card at the RTL start of the line. firstOnLine compares physical left edges even in descending flow, so it selects the narrow card instead.",
+   "fix": [
+    "src/react/dnd/flowSeams.ts"
+   ],
+   "size": "line",
+   "cause": "descending flow compares trailing edges when choosing the line leader",
+   "confidence": "sure",
+   "firstOccasion": 81,
+   "sightings": [
+    81
+   ],
+   "sources": {
+    "codex": [
+     81
+    ]
+   }
+  },
+  {
+   "id": "D248",
+   "claim": "A top-layer element hidden by CSS can be chosen as the fallback ghost's mount, hiding the ghost for the rest of the drag",
+   "where": "src/react/dnd/overlayMount.ts:248 (resolveMount)",
+   "severity": "low",
+   "scenario": "While a fallback drag is active, an app opens a manual popover, then sets visibility: hidden to hide it without closing it, for example while an exit animation completes. The opening moves the ghost into the popover. The portal host and default chip inherit visibility, so the chip disappears. The popover still matches :popover-open, and the fallback frame check therefore treats the mount as valid and never escapes it while it stays hidden. The ghost should remain visible while the drag continues.",
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ],
+   "size": "line",
+   "cause": "the fallback portal inherits visibility from its top-layer parent",
+   "confidence": "sure",
+   "firstOccasion": 81,
+   "sightings": [
+    81
+   ],
+   "sources": {
+    "codex": [
+     81
+    ]
+   }
+  },
+  {
+   "id": "D249",
+   "claim": "A percentage gap splits a single line of a wrapping flex column into several drop lines when the column's height is automatic",
+   "where": "src/react/dnd/flowSeams.ts:123 (flexLines)",
+   "severity": "low",
+   "scenario": "A 200px-wide auto-height flex column uses flex-wrap: wrap and row-gap: 10%. It contains a 40×50 pane aligned to the right followed by a 100×50 pane aligned to the left. CSS resolves the cyclic percentage gap to zero and puts both panes in one column. The seam code resolves it to 10px against the finished height and assigns each pane a different cross-axis line. At x=50, y=10 it picks the second pane's seam even though the first pane is closest along the column's main axis.",
+   "fix": [
+    "src/react/dnd/flowSeams.ts"
+   ],
+   "size": "function",
+   "cause": "percentage gap resolved against a cyclic size",
+   "confidence": "likely",
+   "firstOccasion": 82,
+   "sightings": [
+    82
+   ],
+   "sources": {
+    "codex": [
+     82
+    ]
+   }
+  },
+  {
+   "id": "D250",
+   "claim": "In fullscreen, the fallback ghost is mounted into SVG content that does not render it, so the ghost is invisible",
+   "where": "src/react/dnd/overlayMount.ts:248 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "An SVG workspace has its visible React panes inside a foreignObject. In a browser without showPopover, make the outer SVG fullscreen and drag one of those panes. The overlay puts its HTML div directly under the fullscreen svg, where HTML does not render. The panes and drop targets still render inside the foreignObject, which can also host a fallback ghost.",
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ],
+   "size": "function",
+   "cause": "fallback assumes the top-layer element renders HTML children",
+   "confidence": "sure",
+   "firstOccasion": 82,
+   "sightings": [
+    82
+   ],
+   "sources": {
+    "codex": [
+     82
+    ]
+   }
+  },
+  {
+   "id": "D251",
+   "claim": "Replacing the document head during a drag removes the drag cursor style, and it is not restored for the remainder of a steady hover",
+   "where": "src/react/dnd/DragProvider.tsx:155 (DragOverlayPortal)",
+   "severity": "low",
+   "scenario": "During a mouse drag with the default overlay, a document host replaces its head while applying a new theme. The ghost stays mounted, but the injected cursor style goes away with the old head. Pointer moves within the same accepted target keep the effect dependencies equal, so the new head never receives the grabbing style until the verdict changes or another drag starts.",
+   "size": "function",
+   "cause": "cursor stylesheet stays attached to the head captured at effect setup",
+   "confidence": "sure",
+   "firstOccasion": 83,
+   "sightings": [
+    83
+   ],
+   "sources": {
+    "codex": [
+     83
     ]
    }
   }
@@ -6210,7 +7447,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+ "reviewAt": "eb07ee20910f90d3ad9131651b70dac893f9fe98",
  "fixMoves": [
   {
    "run": 243,
@@ -6295,6 +7532,13 @@
    "from": "577e99609b53083443122057a8bb3bb7f4537381",
    "to": "71206b1d28a40f6d9846b244ac5555f037cfed21",
    "changed": true
+  },
+  {
+   "run": 689,
+   "after": 71,
+   "from": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+   "to": "b05056b2451c55305bb84b89afd37d0705a7db60",
+   "changed": true
   }
  ],
  "drifts": [
@@ -6364,6 +7608,13 @@
    "from": "71206b1d28a40f6d9846b244ac5555f037cfed21",
    "to": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
    "kept": 0.998
+  },
+  {
+   "after": 71,
+   "from": "b05056b2451c55305bb84b89afd37d0705a7db60",
+   "to": "eb07ee20910f90d3ad9131651b70dac893f9fe98",
+   "kept": 0.981,
+   "lost": 4
   }
  ],
  "spotFixes": [
@@ -6500,6 +7751,15 @@
    "after": 66,
    "from": "71206b1d28a40f6d9846b244ac5555f037cfed21",
    "to": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "changed": false
+  },
+  {
+   "id": "D216",
+   "run": null,
+   "verdict": "fixed",
+   "after": 71,
+   "from": "b05056b2451c55305bb84b89afd37d0705a7db60",
+   "to": "b05056b2451c55305bb84b89afd37d0705a7db60",
    "changed": false
   }
  ],

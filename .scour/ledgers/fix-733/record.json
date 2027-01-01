@@ -1,0 +1,488 @@
+{
+ "run": 733,
+ "areas": [
+  {
+   "area": "react.dnd.provider",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5b7983f6290beb60eecb14b89b4273fbce6e05fa",
+     "defects": [
+      {
+       "id": "D245",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D242",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D249",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D229",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D238",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts",
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D231",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D232",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D247",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D243",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D244",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D239",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts",
+        "src/react/dnd/useReorderSources.ts",
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D236",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/defaultDragOverlay.tsx"
+       ]
+      },
+      {
+       "id": "D251",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/DragProvider.tsx"
+       ]
+      },
+      {
+       "id": "D240",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D246",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D241",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D233",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D230",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D248",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D250",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D235",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      },
+      {
+       "id": "D237",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D245",
+       "verdict": "fixed",
+       "line": "[D245] Single-column subgrid axis (scour) | fixed eae94fe0f",
+       "sha": "eae94fe0f"
+      },
+      {
+       "id": "D242",
+       "verdict": "fixed",
+       "line": "[D242] Ruby pane inline seams (scour) | fixed 081fa7d3f",
+       "sha": "081fa7d3f"
+      },
+      {
+       "id": "D249",
+       "verdict": "not a defect",
+       "line": "[D249] Cyclic percentage gap in a wrapped column (scour) | not a defect (documented box-based seams). Panes aligned to opposite sides of a CSS line can have disjoint boxes, and the documented rule allows blank space to select either line.",
+       "sha": null
+      },
+      {
+       "id": "D229",
+       "verdict": "fixed",
+       "line": "[D229] Ordinary flex child separates pane rows (scour) | fixed 5239d7f22. Resource-cost: a box-based gutter probe may make a second linear pass over pane boxes.",
+       "sha": "5239d7f22"
+      },
+      {
+       "id": "D238",
+       "verdict": "fixed",
+       "line": "[D238] Relative offsets split a wrapped row (scour) | fixed 5239d7f22. Resource-cost: a box-based gutter probe may make a second linear pass over pane boxes.",
+       "sha": "5239d7f22"
+      },
+      {
+       "id": "D231",
+       "verdict": "fixed",
+       "line": "[D231] Reversed grid gutter selects a later row (scour) | fixed 5239d7f22. Resource-cost: a box-based gutter probe may make a second linear pass over pane boxes.",
+       "sha": "5239d7f22"
+      },
+      {
+       "id": "D234",
+       "verdict": "not a defect",
+       "line": "[D234] Scrolled grid gutter selects the wrong pane (scour) | not a defect (no longer applies). The frozen tree already accounts for scroll in the coordinate conversion, and the reproduction passed before the fix.",
+       "sha": null
+      },
+      {
+       "id": "D232",
+       "verdict": "not a defect",
+       "line": "[D232] Collapsed grid tracks leave a spanning pane alone on a row (scour) | not a defect (documented box-based seams). With no pane starting beside the span on that row, the documented rule allows the neighboring pane’s box to determine the seam.",
+       "sha": null
+      },
+      {
+       "id": "D247",
+       "verdict": "fixed",
+       "line": "[D247] Reversed gutter uses the wrong pane edge (scour) | fixed a8bccce42",
+       "sha": "a8bccce42"
+      },
+      {
+       "id": "D243",
+       "verdict": "fixed",
+       "line": "[D243] Intersecting grid gutters beside a spanning pane (scour) | fixed e91055286. Resource-cost: the existing spanning-gutter scan compares main-axis distances for nearby panes between columns.",
+       "sha": "e91055286"
+      },
+      {
+       "id": "D244",
+       "verdict": "fixed",
+       "line": "[D244] An unrelated hold grip cancels a contents grip’s swipe (scour) | fixed 5f3a0524a",
+       "sha": "5f3a0524a"
+      },
+      {
+       "id": "D239",
+       "verdict": "fixed",
+       "line": "[D239] Iframe grip misses a pointer already down (scour) | fixed 4ca5c06fe",
+       "sha": "4ca5c06fe"
+      },
+      {
+       "id": "D236",
+       "verdict": "fixed",
+       "line": "[D236] Vertical drag chip exceeds the viewport (scour) | fixed acbebf67b",
+       "sha": "acbebf67b"
+      },
+      {
+       "id": "D251",
+       "verdict": "fixed",
+       "line": "[D251] Replacing the head removes the drag cursor (scour) | fixed f393f0950",
+       "sha": "f393f0950"
+      },
+      {
+       "id": "D240",
+       "verdict": "fixed",
+       "line": "[D240] Batched drag handoff retains the old overlay host (scour) | fixed f74819629",
+       "sha": "f74819629"
+      },
+      {
+       "id": "D246",
+       "verdict": "fixed",
+       "line": "[D246] Fallback host expands modal overflow (scour) | fixed c71022731",
+       "sha": "c71022731"
+      },
+      {
+       "id": "D241",
+       "verdict": "fixed",
+       "line": "[D241] Fallback starts behind an open popover (scour) | fixed f01e9860b. Resource-cost: the fallback retains one entry per open layer and checks guessed order when the pointer moves.",
+       "sha": "f01e9860b"
+      },
+      {
+       "id": "D233",
+       "verdict": "fixed",
+       "line": "[D233] Background edits change the fallback mount (scour) | fixed f01e9860b. Resource-cost: the fallback retains one entry per open layer and checks guessed order when the pointer moves.",
+       "sha": "f01e9860b"
+      },
+      {
+       "id": "D230",
+       "verdict": "fixed",
+       "line": "[D230] Reentrant popovers reverse fallback order (scour) | fixed f01e9860b. Resource-cost: the fallback retains one entry per open layer and checks guessed order when the pointer moves.",
+       "sha": "f01e9860b"
+      },
+      {
+       "id": "D248",
+       "verdict": "fixed",
+       "line": "[D248] Hidden popover hides the fallback ghost (scour) | fixed 0f28ab9de",
+       "sha": "0f28ab9de"
+      },
+      {
+       "id": "D250",
+       "verdict": "fixed",
+       "line": "[D250] Fullscreen SVG fails to render the fallback ghost (scour) | fixed f72089048",
+       "sha": "f72089048"
+      },
+      {
+       "id": "D235",
+       "verdict": "fixed",
+       "line": "[D235] Brief detach loses shadow-root observation (scour) | fixed 917333203",
+       "sha": "917333203"
+      },
+      {
+       "id": "D237",
+       "verdict": "fixed",
+       "line": "[D237] Document zoom offsets the native popover ghost (scour) | fixed da838e73b",
+       "sha": "da838e73b"
+      }
+     ],
+     "commits": 20,
+     "branch": "scour733-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.6896756354838713,
+     "minutes": 17.902544623655913
+    }
+   ]
+  },
+  {
+   "area": "throttle.gate",
+   "ledgerCommit": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5b7983f6290beb60eecb14b89b4273fbce6e05fa",
+     "defects": [
+      {
+       "id": "D50",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/globals.ts"
+       ]
+      },
+      {
+       "id": "D47",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D48",
+       "recurrent": true,
+       "files": [
+        "src/showing.ts",
+        "src/throttle/publisher/globals.ts",
+        "src/store/store.ts"
+       ]
+      },
+      {
+       "id": "D46",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/globals.ts"
+       ]
+      },
+      {
+       "id": "D45",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts",
+        "src/showing.ts",
+        "src/throttle/publisher/state.ts"
+       ]
+      },
+      {
+       "id": "D52",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts",
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D51",
+       "recurrent": false,
+       "files": [
+        "src/store/store.ts",
+        "src/store/transaction.ts",
+        "src/throttle/publisher/globals.ts",
+        "src/throttle/publisher/state.ts"
+       ]
+      },
+      {
+       "id": "D49",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D50",
+       "verdict": "fixed",
+       "line": "[D50] Stack draws a tab whose hide is withheld (scour) | fixed 55ff1c59c. Resource-cost: a conflicting mixed layout can run child projections proportional to withheld siblings and scan sibling records in each projection.",
+       "sha": "55ff1c59c"
+      },
+      {
+       "id": "D47",
+       "verdict": "fixed",
+       "line": "[D47] Zoom publishes ahead of its sole visible target (scour) | fixed 55ff1c59c. Resource-cost: a conflicting mixed layout can run child projections proportional to withheld siblings and scan sibling records in each projection.",
+       "sha": "55ff1c59c"
+      },
+      {
+       "id": "D48",
+       "verdict": "fixed",
+       "line": "[D48] Stack publishes ahead of its sole visible tab (scour) | fixed 55ff1c59c. Resource-cost: a conflicting mixed layout can run child projections proportional to withheld siblings and scan sibling records in each projection.",
+       "sha": "55ff1c59c"
+      },
+      {
+       "id": "D46",
+       "verdict": "fixed",
+       "line": "[D46] Stack edit waits on a tab it already draws (scour) | fixed 55ff1c59c. Resource-cost: a conflicting mixed layout can run child projections proportional to withheld siblings and scan sibling records in each projection.",
+       "sha": "55ff1c59c"
+      },
+      {
+       "id": "D45",
+       "verdict": "fixed",
+       "line": "[D45] Page switch publishes ahead of the focus handoff (scour) | fixed 55ff1c59c. Resource-cost: a conflicting mixed layout can run child projections proportional to withheld siblings and scan sibling records in each projection.",
+       "sha": "55ff1c59c"
+      },
+      {
+       "id": "D52",
+       "verdict": "fixed",
+       "line": "[D52] Focus publishes ahead of a group’s move onto the visible page (scour) | fixed 55ff1c59c. Resource-cost: a conflicting mixed layout can run child projections proportional to withheld siblings and scan sibling records in each projection.",
+       "sha": "55ff1c59c"
+      },
+      {
+       "id": "D51",
+       "verdict": "fixed",
+       "line": "[D51] Tentative writes change pending deadlines (scour) | fixed 95e1e0e42. Resource-cost: a throttled transaction snapshots pending episodes before writing, so work and temporary memory grow with pending records and their publication dependencies.",
+       "sha": "95e1e0e42"
+      },
+      {
+       "id": "D49",
+       "verdict": "not a defect",
+       "line": "[D49] Earlier publication leaves the wave’s layout links stale (scour) | not a defect (no longer applies). Commit af99e3909 already refreshes the links when an earlier group changes a pending parent’s projection, and its regression test passed.",
+       "sha": null
+      }
+     ],
+     "commits": 20,
+     "branch": "scour733-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 24,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5877132645161292,
+     "minutes": 6.226972043010753
+    }
+   ]
+  }
+ ],
+ "commit": "5b7983f6290beb60eecb14b89b4273fbce6e05fa",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T19:53:58.727Z",
+ "landing": "main merged 4d92e3c6f3 by hand",
+ "finished": "2027-01-01T20:52:39.336Z",
+ "relanded": "2027-01-01T20:42:11.642Z",
+ "landedAt": "2027-01-01T20:55:49.000Z"
+}
