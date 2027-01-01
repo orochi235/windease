@@ -344,6 +344,7 @@ export function warp<TState, TMeta = unknown>(
             const seam = projectResize(input, original, drawn.id, {
               affordanceId: original.id,
               kind: 'drag',
+              ...(inner ? { layoutPointer: inner } : {}),
               payload: { [deltaKey]: delta },
             });
             return seam ? Math.abs(center(seam.rect) - center(drawn.rect)) : fallback;
@@ -400,8 +401,7 @@ export function warp<TState, TMeta = unknown>(
     const writes = geometry[STRIP_PROPOSALS]?.({
       ...input,
       affordance: original,
-      event:
-        input.pointer && !event.layoutPointer ? { ...event, layoutPointer: input.pointer } : event,
+      event,
     });
     if (!Array.isArray(writes) || !writes.length) return undefined;
     const patches = new Map<string, LayoutItem['placement']>(

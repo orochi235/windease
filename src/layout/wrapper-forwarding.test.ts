@@ -19,7 +19,7 @@ import { type GeometryHooks, STRIP_PROPOSALS } from './geometry-hooks.js';
 import { gridStrategy } from './grid/index.js';
 import { pageStrategy } from './page.js';
 import { stripStrategy } from './strip/index.js';
-import { type Pass, tilt, warp } from './warp.js';
+import { type Pass, swell, tilt, warp } from './warp.js';
 
 it('passes the same projected hidden slots to a floating tiler layout and dispatch', () => {
   const affordance = { id: 'test', kind: 'click', rect: { x: 0, y: 0, w: 10, h: 10, z: 0 } };
@@ -963,4 +963,38 @@ it('reports the filled windows affected by a tile resize handle', () => {
   const { affordances } = strategy.layout({ items, container: { w: 200, h: 100 }, options, state });
   const resize = affordances.find(({ kind }) => kind === 'resize-x');
   expect(resize?.affects).toEqual(expect.arrayContaining(['left', 'float']));
+});
+
+it('measures warped bury travel with the children on the drawn flowed page', () => {
+  const seen: string[][] = [];
+  const inner: typeof stripStrategy & GeometryHooks<undefined> = {
+    ...stripStrategy,
+    layout(input) {
+      const allowed = (input.pointer?.x ?? 0) > 220 ? 2 : 1;
+      return {
+        ...stripStrategy.layout({ ...input, items: input.items.slice(0, allowed) }),
+        unplaced: input.items.slice(allowed).map(({ id }) => id),
+      };
+    },
+    [STRIP_PROPOSALS]({ items }) {
+      seen.push(items.map(({ id }) => id));
+    },
+  };
+  const strategy = warp(pageStrategy(inner), [swell({ axis: 'y', gain: 3, lift: 40 })]);
+  const items = ['a', 'b', 'c'].map((id) => ({ id, placement: { size: { w: 200 } } }));
+  const options = {
+    mode: 'flowed',
+    bar: 0,
+    inner: { axis: 'x', resizeMode: 'neighbor', overshoot: 'hide', gap: 0 },
+  };
+  const drawn = strategy.layout({
+    items,
+    options,
+    state: strategy.initialState!(items, options),
+    container: { w: 400, h: 400 },
+    pointer: { x: 200, y: 100 },
+  });
+  expect([...drawn.placements.keys()]).toEqual(['a', 'b']);
+  expect(seen.length).toBeGreaterThan(0);
+  for (const ids of seen) expect(ids).toEqual(['a', 'b']);
 });
