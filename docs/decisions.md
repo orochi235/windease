@@ -204,3 +204,14 @@ Hover, preview, direct acceptance questions, and release settle by this rule.
 A split uses the default host when more than one view places its target. If the
 default host does not place it, the newest view that does supplies the split
 mode and strict geometry.
+
+## 2026-12-30 — A boxless grip claims its touch on press
+
+Browsers ignore `touch-action` on inline and `display: contents` elements. Windease used to force a box onto such a
+grip and watch everything that could change its display; about 40 scour defects came of it, and a rule added through the
+CSSOM still went unseen. Now the press reads the style once and cancels the touch's moves. Do not bring back forced
+boxes or display watchers.
+
+The non-passive listener is on the grip, or on the pane's wrapper under `reorder: 'handle'`, never on the window, where
+it would make every scroll of the page wait on script. The cost is that a `<DragHandle>`, `draggable` preset or
+`reorder: true` pane styled `display: contents` scrolls under a swipe; a scour defect asking for that is a dismissal.

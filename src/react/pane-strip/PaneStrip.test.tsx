@@ -192,6 +192,23 @@ describe('PaneStrip', () => {
     expect([width('files'), width('main'), width('notes')]).toEqual([348, 552, 300]);
   });
 
+  it.each([
+    ['closed', 0, 24],
+    ['without a size', undefined, 324],
+  ])('reports a share when a pane that starts %s is dragged', async (_, size, width) => {
+    const onSizesChange = vi.fn();
+    const panes: StripPane[] = [
+      { id: 'files', title: 'Files', content: 'files', ...(size === undefined ? {} : { size }) },
+      { id: 'main', title: 'Main', content: 'main', fill: true },
+    ];
+    const view = await show({ panes, unit: 'share', onSizesChange });
+    await key(view.seam('Files'), 'ArrowRight', 3);
+    expect([view.width('files'), view.width('main')]).toEqual([width, 600 - width]);
+    expect(onSizesChange.mock.calls[0]?.[0].files).toBeCloseTo(width / 600);
+    await view.update({ viewport: { w: 1200, h: 100 } });
+    expect(view.width('files')).toBe(width * 2);
+  });
+
   it('holds the panes a drag did not move, and lets them grow back as the strip does', async () => {
     const panes: StripPane[] = [
       { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },

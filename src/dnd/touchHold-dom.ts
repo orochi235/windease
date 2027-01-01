@@ -76,6 +76,21 @@ export function claimTouchMovesFor(targetWindow: Window, identifier?: number): (
   };
 }
 
+/**
+ * @internal Let a claimed touch on `grip` be canceled, without slowing scrolling elsewhere on
+ * the page. A `display: contents` grip has no box for the browser to find the listener by, so
+ * a touch on it still scrolls unless an ancestor listens.
+ */
+export function listenForGripTouch(grip: Element | null): (() => void) | undefined {
+  if (!grip) return;
+  const onTouchMove = (event: Event) => {
+    const view = grip.ownerDocument.defaultView;
+    if (view) guards.get(view)?.onTouchMove(event as TouchEvent);
+  };
+  grip.addEventListener('touchmove', onTouchMove, { passive: false });
+  return () => grip.removeEventListener('touchmove', onTouchMove);
+}
+
 /** @internal React ref cleanup retains each mounted grip's own touch guard. */
 export function retainGripTouchGuard(element: Element | null): (() => void) | undefined {
   const targetWindow = element?.ownerDocument.defaultView;

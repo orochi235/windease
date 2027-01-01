@@ -125,21 +125,28 @@ export function layoutStrip(
     const item = placedItems[i]!;
     const next = placedItems[i + 1]!;
     const neighbor = cfg.resizeMode === 'neighbor';
+    const pair = neighbor ? seamPair(placedItems, i, axis) : { lead: i, follow: i + 1 };
+    const before = placedItems[pair.lead]!;
+    const after = placedItems[pair.follow]!;
     // Justification and overlap can move the seam independently of the pane
     // before it. Keep its origin stable as the row gains or loses slack.
     const reportsOffset = cfg.overflowMode === 'overlap' || (cfg.justify ?? 'start') !== 'start';
-    const valueNow = reportsOffset ? at - padding : sizes[i]!;
+    const valueNow = reportsOffset ? at - padding : sizes[pair.lead]!;
     const reach = () =>
       seamBounds(
         items,
         cfg,
         axis,
         container,
-        { kind: axis === 'x' ? 'resize-x' : 'resize-y', childId: item.id, nextId: next.id },
+        {
+          kind: axis === 'x' ? 'resize-x' : 'resize-y',
+          childId: item.id,
+          beforeId: before.id,
+          afterId: after.id,
+        },
         valueNow,
       );
-    const pair = neighbor ? seamPair(placedItems, i, axis) : undefined;
-    let affects = pair ? [placedItems[pair.lead]!.id, placedItems[pair.follow]!.id] : [item.id];
+    let affects = neighbor ? [before.id, after.id] : [item.id];
     if (trailing) affects = [next.id];
     // A full end-aligned row opens leftward by trading size with panes after
     // the seam.
@@ -155,9 +162,10 @@ export function layoutStrip(
     };
     // Which pane a bury takes depends on where the seam stops, so a seam that
     // can bury measures its reach now. Any other measures it when read.
-    if (!neighbor || !buryFor(cfg, item, next)) return withLazyBounds(seam, () => reach().bounds);
+    if (!neighbor || !buryFor(cfg, before, after))
+      return withLazyBounds(seam, () => reach().bounds);
     const { bounds, floorBefore, floorAfter } = reach();
-    const bury = buryFor(cfg, floorBefore ? item : undefined, floorAfter ? next : undefined);
+    const bury = buryFor(cfg, floorBefore ? before : undefined, floorAfter ? after : undefined);
     if (bury?.action === 'hide' && bounds.atMin && bounds.atMax && floorBefore !== floorAfter) {
       bury.pushAtFixedExtent = true;
     }

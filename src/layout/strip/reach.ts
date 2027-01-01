@@ -169,7 +169,8 @@ function farthest(
 }
 
 /**
- * The seam after `item` at each end of its travel: its own drag sent all the
+ * The seam after `childId` at each end of its travel, and whether the panes it resizes, `beforeId`
+ * and `afterId`, reach their floors there: its own drag sent all the
  * way, and the row laid out again. A seam's limits are the places its drag
  * takes it, so they cannot disagree with that drag or with the layout, whatever
  * the resize mode, justification, overflow mode, step, locks, or limits.
@@ -182,7 +183,7 @@ export function seamBounds(
   cfg: StripConfig,
   axis: 'x' | 'y',
   container: Size,
-  seam: { kind: 'resize-x' | 'resize-y'; childId: string; nextId: string },
+  seam: { kind: 'resize-x' | 'resize-y'; childId: string; beforeId: string; afterId: string },
   valueNow: number,
 ): { bounds: Bounds; floorBefore: boolean; floorAfter: boolean } {
   const affordance: Affordance = {
@@ -215,7 +216,7 @@ export function seamBounds(
     );
   };
   const locked = items.some(
-    (it) => (it.id === seam.childId || it.id === seam.nextId) && it.lock?.resize === true,
+    (it) => (it.id === seam.beforeId || it.id === seam.afterId) && it.lock?.resize === true,
   );
   trace(
     'layout',
@@ -231,8 +232,8 @@ export function seamBounds(
       atMax: up.travel === 0,
       ...(step === undefined ? {} : { step }),
     },
-    floorBefore: !locked && atFloor(down.sizes, seam.childId),
-    floorAfter: !locked && atFloor(up.sizes, seam.nextId),
+    floorBefore: !locked && atFloor(down.sizes, seam.beforeId),
+    floorAfter: !locked && atFloor(up.sizes, seam.afterId),
   };
 }
 

@@ -1,32 +1,20 @@
 # Handoff
 
-For the next session in this repo. Branch: `main`; 3.0.0 is on npm (2026-12-23). Unpushed work:
+For the next session in this repo. Branch: `main`; 3.1.0 is on npm (2026-12-31). Unpushed work:
 `git log --oneline @{u}..HEAD`. Open work is in [`TODO.md`](TODO.md). `skulkr` is not on PATH
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
-`--config .skulkr/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
+`--config .scour/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## Next: 3.1.0 (2026-12-31)
+## Where things stand (2026-12-31)
 
-What the maintainer asked for, 2026-12-31: "pull and push. are we in a decent place to release 3.1?", "clean up the changelog. let's
-stop listing simple fixes there", "we're not releasing another fucking major", "don't pause the drain", "yes to making it faster",
-and "actually do all of those things" (split the engines workflow, run the three-engine suite on current `main`, and look into its
-`zoom-frame` and WebKit `desktop` failures).
+3.1.0 shipped with every engine green, and nothing from it is left over. The next change that needs a changelog line starts a new
+`## Unreleased` section.
 
-The number to move is failures in the three-engine suite, which `release.yml` waits on: 82 at defdc82fa (2026-12-31 nightly), 3 at
-1269c08b8. Read it with `gh run list --workflow e2e-engines.yml`, then `gh run view <id>`.
-
-- **The last 3 are fixed by the `release-test-fixes` merge** and pass on Linux runners: Firefox's two `content-sizing` specs, and WebKit's
-  `desktop-fit` one, a real bug where the browser has no `currentCSSZoom`. The branch also gives the `strip.seam-reach` sweeps a
-  longer limit, which failed CI at 1269c08b8, and holds a desktop still as a zoom comes off it.
-- **Next: a three-engine run and CI on the commit to be released,** both green. The maintainer okayed pushing `main` with that branch
-  merged (2026-12-31). A tag names one commit, so the drain can keep running. Tagging waits for the maintainer's word.
 - **To check one spec on a Linux runner,** push the branch and run the `E2E probe` workflow on it. It always reports success: read the
-  counts in its log. A Mac can pass what Linux fails, as WebKit's zoom did.
-- **Fix what turns up before the release** instead of putting it off; the maintainer wants a very good reason to defer a fix.
-- **Before tagging,** remove any plain fix lines that fix runs already under way added to the changelog's `Unreleased`.
+  counts in its log. A Mac can pass what Linux fails.
+- **Fix what turns up** instead of putting it off; the maintainer wants a very good reason to defer a fix.
 - **`npx playwright test --project webkit <files>` reads the files as projects.** Write `--project=webkit`. Browser runs go through
   `onto do --gui`, never on this machine, scripts included.
-
 - **`main` moves by itself.** A skulkr fix drain and triage drain run on this repo and commit to local `main`. The maintainer okayed pushing
   the build fix and the 2026-12-30 push, not the ledger commits that keep arriving: read `git log --oneline @{u}..HEAD` and ask
   before pushing. A batch cut before 30dcd009 (the TS4076 fix) fails to build until it merges `main`.
@@ -35,7 +23,9 @@ The number to move is failures in the three-engine suite, which `release.yml` wa
 
 - **Ask before tagging or publishing** the next one. To release: check `scripts/check-changelog.sh v<version>`, tag the
   tip, push the tag. `release.yml` waits for CI and a three-engine run at that commit; the tag push starts its own
-  three-engine run, which takes about an hour. If the job gives up waiting, `gh run rerun <id> --failed` once it is green.
+  three-engine run, which takes about 25 minutes. If the job gives up waiting, `gh run rerun <id> --failed` once it is green.
+- The tagged commit has to carry the version: `package.json`, `package-lock.json` (twice), `VERSION` in `src/index.ts`, and the
+  changelog heading. Edit them by hand, since `npm version` pushes. Remove plain fix lines from `Unreleased` first.
 - npm can take several minutes to serve a version after the publish step reports success.
 
 ## How to work here
@@ -62,14 +52,14 @@ The number to move is failures in the three-engine suite, which `release.yml` wa
 A `fix` ruling is only in the plan until a fix run takes it, and queueing one (`skulkr fix add <area>`) waits for the
 maintainer to ask.
 
-What awaits a ruling: `node $S question ls --config .skulkr/config.mjs`. Delves keep filing while they run, so each
+What awaits a ruling: `node $S question ls --config .scour/config.mjs`. Delves keep filing while they run, so each
 round rules what is listed when it starts. The live ledgers are `~/.local/state/skulkr/windease/scour/<area>/ledger.json`,
-not the repo's `.skulkr/scour/` copies.
+not the repo's `.scour/ledgers/` copies.
 
 Method: a background general-purpose agent per one to three areas gets "Read
 `scripts/scour-guided/ruling-brief.md` and follow it exactly. Your areas: …" and returns a table.
 Record each `fix`/`dismiss`/`fixed` line with `node $S defect rule <area> <ids…> <ruling> --why "…"`
-(ids as separate arguments; each call commits `.skulkr/scour/rulings.jsonl` on `main`). Bring
+(ids as separate arguments; each call commits `.scour/ledgers/rulings.jsonl` on `main`). Bring
 `question` lines to Mike with AskUserQuestion, recommendation first, and record his call as `fix`
 with a why that starts "Maintainer ruled (<date>):". When a defect repeats an earlier ruling's
 fix, say "batch with <area> Dn" in its why.

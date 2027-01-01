@@ -23,25 +23,10 @@ function changesAttribute(records: readonly MutationRecord[]): boolean {
   });
 }
 
-export const STYLE_INTERACTION_EVENTS = [
-  'focusin',
-  'focusout',
-  'pointerover',
-  'pointerout',
-] as const;
-export const STYLE_STATE_EVENTS = [
-  ...STYLE_INTERACTION_EVENTS,
-  'input',
-  'change',
-  'reset',
-  'toggle',
-];
-export const FRAME_ATTRIBUTES: ReadonlySet<string> = new Set([
-  'style',
-  'aria-valuenow',
-  'aria-valuetext',
-]);
-export const STYLE_PRESS_EVENTS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+const STYLE_INTERACTION_EVENTS = ['focusin', 'focusout', 'pointerover', 'pointerout'] as const;
+const STYLE_STATE_EVENTS = [...STYLE_INTERACTION_EVENTS, 'input', 'change', 'reset', 'toggle'];
+const FRAME_ATTRIBUTES: ReadonlySet<string> = new Set(['style', 'aria-valuenow', 'aria-valuetext']);
+const STYLE_PRESS_EVENTS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
 
 /** Watch style inputs in the document and in the shadow trees reached by the reader. */
 export function watchStyleInputs(

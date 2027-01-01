@@ -10,11 +10,24 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ## Unreleased
 
-- Add `<PaneStrip>` to `windease/react`: panes in a row or a stack that keep the sizes they are dragged to, one of them filling, any of them hidden or folded, with no store or registry to set up.
+### Breaking changes
 
-- Add `focusable` to `<Panel>`: `false` leaves a panel with no tab stop of its own and no `group` role.
+- A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` scrolls under a swipe
+  instead of dragging. See [the migration note](README.md#320--a-boxless-drag-source-scrolls-under-a-swipe).
 
-- Let a neighbor seam trade across a pane that its content sizes and `lock.resize` holds, such as one folded to its header. The seam used to stay put.
+### Added
+
+- `<PaneStrip>` in `windease/react`: panes in a row or a stack that keep the sizes they are dragged to, one of them
+  filling, any of them hidden or folded, with no store or registry to set up. See
+  [the README](README.md#a-strip-of-panes-that-remembers-its-sizes).
+- `focusable` on `<Panel>`: `false` leaves a panel with no tab stop of its own and no `group` role.
+
+### Changed
+
+- A `resizeMode: 'neighbor'` seam trades across a pane that its content sizes and `lock.resize` holds, such as one
+  folded to its header. The seam used to stay put.
+- An inline drag grip keeps its `display`. It used to be forced to `inline-block` so that a swipe could drag it; a swipe
+  now drags it as it is.
 
 ## 3.1.0
 

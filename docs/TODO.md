@@ -29,7 +29,7 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   counted before it was built; re-read once scour's areas have delved the merged code. Drop projection
   (`scripts/defect-patterns/drop-projection.py`, about 18% of library defects), one answer to whether a
   pane is showing (`scripts/defect-patterns/showing.py`, 371 of 4,228), and reentrancy in `src/store`
-  (159 of 312 undismissed, 2026-12-15, from `.skulkr/defects/` and
+  (159 of 312 undismissed, 2026-12-15, from `.scour/defects/` and
   `~/.local/state/skulkr/windease/categories.json`). By keyword over cause and claim: strategy wrappers
   (about 80; `mirror.ts`, `warp.ts`, `page.ts`, `strategyId`, sticky, `buryTravel`, `GRID_SEAM_BANDS`),
   one layout-input builder (about 60; `nodeToLayoutItem`, natural, measured, collapse, viewport),
@@ -84,6 +84,10 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   Closes when one table declares every gesture and key, and an app can replace an entry.
 
 ## Tests
+
+- **(P3) [maintainer] An inline drag grip has never been swiped on a real iPhone or Firefox for Android.** Such a grip
+  now claims its touch on press, and no tool here can send either browser a real swipe.
+  Closes when a swipe on an inline `<DragHandle>` drags on an iPhone, or the failure is fixed.
 
 - **(P3) [waiting] Firefox's `page.goto` threw `NS_ERROR_FAILURE` once.** Opening `grid--dock` in
   `openStory`, in a full fleet run at ad3e041 (2026-11-19); it passed on retry, and nothing says whether

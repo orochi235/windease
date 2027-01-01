@@ -74,14 +74,18 @@ export interface PaneStripProps {
   scrollRef?: ElementInput;
 }
 
-/** The size a proposed placement states along `side`, in whichever key the strip wrote it. */
+/** The size a proposed placement states along `side`, in `unit`. The strip writes pixels for a pane that has no share,
+ *  or a share of nothing, so those are counted against the strip's `length`. */
 function proposedSize(
   next: Readonly<Record<string, unknown>>,
   side: 'w' | 'h',
+  unit: 'px' | 'share',
+  length: number,
 ): number | undefined {
   const share = next.share as Partial<Record<'w' | 'h', number>> | number | undefined;
   const size = (next.size as Partial<Record<'w' | 'h', number>> | undefined)?.[side];
-  return size ?? (typeof share === 'number' ? share : share?.[side]);
+  if (size !== undefined) return unit === 'share' && length > 0 ? size / length : size;
+  return typeof share === 'number' ? share : share?.[side];
 }
 
 interface PaneProps {
@@ -91,7 +95,7 @@ interface PaneProps {
   side: 'w' | 'h';
   unit: 'px' | 'share';
   size: number | undefined;
-  onProposal: (size: number | undefined) => void;
+  onProposal: (next: Readonly<Record<string, unknown>>) => void;
   onExtent: (extent: number | undefined) => void;
 }
 
@@ -149,7 +153,7 @@ function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneP
       // The content is the app's own region, with its own tab stops and look.
       focusable={false}
       className={pane.className ? `windease-strip-pane ${pane.className}` : 'windease-strip-pane'}
-      onPlacementChange={(next) => onProposal(proposedSize(next, side))}
+      onPlacementChange={onProposal}
     >
       {content}
     </Panel>
@@ -288,7 +292,9 @@ export function PaneStrip({
               side={side}
               unit={unit}
               size={drawnSize(held, pane.id, chosenOf(pane))}
-              onProposal={(size) => propose(pane, size)}
+              onProposal={(next) =>
+                propose(pane, proposedSize(next, side, unit, now.current.length))
+              }
               onExtent={(extent) => {
                 if (extent === undefined) extents.current.delete(pane.id);
                 else extents.current.set(pane.id, extent);

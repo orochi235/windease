@@ -58,4 +58,25 @@ describe('a strip seam beside a pane only its content sizes', () => {
       wrote: {},
     });
   });
+
+  const seam = (after: string, options: object = {}) =>
+    stripStrategy
+      .layout({
+        items: row,
+        container: { w: 600, h: 50 },
+        state: undefined as void,
+        options: { axis: 'x', resizeMode: 'neighbor', ...options },
+      })
+      .affordances.find((a) => a.childId === after)!;
+
+  it('reports the size of the pane its drag resizes, on every seam of the run', () => {
+    for (const after of ['a', 'f', 'g'])
+      expect(seam(after).bounds).toMatchObject({ valueNow: 200, valueMin: 40, valueMax: 260 });
+  });
+
+  it('buries the pane pushed to its floor, never the folded one between', () => {
+    for (const after of ['a', 'f', 'g'])
+      for (const overshoot of ['hide', 'destroy'])
+        expect(seam(after, { overshoot }).bury).toMatchObject({ atMin: 'a', atMax: 'b' });
+  });
 });

@@ -132,48 +132,6 @@ test.describe("reorder: 'handle' — presets", () => {
     expect(await touchAction('row-inbox')).toBe('auto');
   });
 
-  test('an authored important inline grip still gets a touch box', async ({ page }) => {
-    await openStory(page, STORY);
-    await page.addStyleTag({
-      content: 'body [data-testid="grip-inbox"] { display: inline !important; }',
-    });
-    const grip = page.getByTestId('grip-inbox');
-    await expect(grip).toHaveCSS('display', 'inline-block');
-    await expect(grip).toHaveCSS('touch-action', 'none');
-  });
-
-  for (const release of ['over the grip', 'elsewhere', 'on cancel'] as const) {
-    test(`restores the grip display after its active style ends ${release}`, async ({ page }) => {
-      await openStory(page, STORY);
-      const styles = await page.addStyleTag({
-        content: `
-          body .ro-row [data-windease-handle][data-testid="grip-inbox"] { display: block; }
-          body .ro-row [data-windease-handle][data-testid="grip-inbox"]:active { display: inline; }
-        `,
-      });
-      const grip = page.getByTestId('grip-inbox');
-      const at = centerOf(await settledBox(grip));
-      await page.mouse.move(at.x, at.y);
-      await page.mouse.down();
-      await grip.dispatchEvent('pointerover', { bubbles: true });
-      await expect(grip).toHaveCSS('display', 'inline-block');
-      if (release === 'on cancel') {
-        // CSSOM edits miss the mutation observer, like a browser interaction state change.
-        await styles.evaluate((style) =>
-          ((style as HTMLStyleElement).sheet!.cssRules[1] as CSSStyleRule).style.setProperty(
-            'display',
-            'block',
-          ),
-        );
-        await grip.dispatchEvent('pointercancel', { bubbles: true });
-        await expect(grip).toHaveCSS('display', 'block');
-      }
-      if (release === 'elsewhere') await page.mouse.move(at.x + 150, at.y);
-      await page.mouse.up();
-      await expect(grip).toHaveCSS('display', 'block');
-    });
-  }
-
   for (const scene of ['clipped', 'closed host', 'closed modal', 'new modal'] as const) {
     test(`checks modal blocking from the visible part of a ${scene} grip`, async ({ page }) => {
       await openStory(page, STORY);
@@ -259,18 +217,6 @@ test.describe("reorder: 'handle' — presets", () => {
     expect(Math.abs(at.x - pointer.x)).toBeLessThan(1);
     expect(Math.abs(at.y - pointer.y)).toBeLessThan(1);
     await page.mouse.up();
-  });
-
-  test('a text-only contents grip has a box that claims touch drags', async ({ page }) => {
-    await openStory(page, STORY);
-    const grip = page.getByTestId('grip-inbox');
-    await grip.evaluate((element) => {
-      element.style.display = 'contents';
-    });
-    await expect(grip).toHaveAttribute('data-windease-inline-grip', '');
-    await expect(grip).not.toHaveCSS('display', 'contents');
-    await expect(grip).toHaveCSS('touch-action', 'none');
-    expect((await settledBox(grip)).w).toBeGreaterThan(0);
   });
 });
 

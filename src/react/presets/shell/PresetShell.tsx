@@ -1,10 +1,11 @@
 import { type CSSProperties, useCallback, useContext, useLayoutEffect, useRef } from 'react';
 import { readDropConfig } from '../../../container-config.js';
+import { listenForGripTouch } from '../../../dnd/touchHold-dom.js';
 import { accessibleName } from '../../../index.js';
 import { declaresNoStrategy } from '../../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
 import { useDropIntentTarget } from '../../dnd/useDropIntentTarget.js';
-import { bindGripDisplay, useReorderSources } from '../../dnd/useReorderSources.js';
+import { useReorderSources } from '../../dnd/useReorderSources.js';
 import { paneTabIndex, useFocusBinding, usePaneFocusScope } from '../../focus/FocusProvider.js';
 import { useFlowGeometry } from '../../focus/useFlowGeometry.js';
 import { useFocusedNode, useNodeSelector } from '../../hooks.js';
@@ -167,9 +168,9 @@ export function PresetShell({
       if (!element) return;
       const unbind = holdRef?.(element);
       const unbindRegistry = registry.bind(element);
-      const unbindDisplay = claimsTouch ? bindGripDisplay(element) : undefined;
+      const unbindTouch = claimsTouch ? listenForGripTouch(element) : undefined;
       return () => {
-        unbindDisplay?.();
+        unbindTouch?.();
         unbindRegistry();
         unbind?.();
         wrapperRef.current = null;

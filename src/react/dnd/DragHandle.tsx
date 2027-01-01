@@ -1,8 +1,8 @@
-import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
+import { listenForGripTouch } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
 import { useDragHandle } from './useDragHandle.js';
-import { bindGripDisplay } from './useReorderSources.js';
 
 /** Props for {@link DragHandle}. */
 export interface DragHandleProps {
@@ -16,7 +16,9 @@ export interface DragHandleProps {
    *  pane or surrounding DragHandle must also allow touch scrolling, since
    *  the browser intersects their touch actions with this handle's.
    *  A scrollable element inside the grip still scrolls by touch. Give
-   *  that element `touch-action: none` to make a swipe there drag. */
+   *  that element `touch-action: none` to make a swipe there drag. A handle
+   *  styled `display: contents` has no box to take touches, so a swipe on it
+   *  scrolls. */
   touchScroll?: boolean | TouchScrollMode;
   /** @internal Mark a preset's whole-pane grip as part of its container. */
   ownsChildren?: boolean;
@@ -42,16 +44,9 @@ export function DragHandle({
 }: DragHandleProps) {
   const handlers = useDragHandle(nodeId, { touchScroll, enabled });
   const claimsTouch = handlers.draggable === false && !touchScroll;
-  const grip = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = grip.current;
-    if (!element || !claimsTouch) return;
-    return bindGripDisplay(element);
-  }, [claimsTouch]);
   const gripStyle: CSSProperties = {
     touchAction: claimsTouch ? 'none' : undefined,
     ...style,
-    ...(claimsTouch && style?.display === 'inline' ? { display: 'inline-block' } : {}),
   };
   return (
     <div
@@ -59,7 +54,7 @@ export function DragHandle({
       style={enabled ? gripStyle : { display: 'contents', ...style }}
       data-node-container={ownsChildren ? nodeId : undefined}
       {...handlers}
-      ref={claimsTouch ? grip : handlers.ref}
+      ref={claimsTouch ? listenForGripTouch : handlers.ref}
     >
       {children}
     </div>
