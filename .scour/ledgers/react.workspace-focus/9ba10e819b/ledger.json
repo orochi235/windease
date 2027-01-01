@@ -634,6 +634,114 @@
    "at": "2026-12-30T17:06:08.224Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.7803449,
+   "minutes": 5.206266666666667,
+   "at": "2026-12-31T02:20:23.607Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.7525431,
+   "minutes": 4.928866666666666,
+   "at": "2026-12-31T02:25:29.285Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.8536733999999999,
+   "minutes": 7.389233333333333,
+   "at": "2026-12-31T02:33:08.342Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 0.6934325000000001,
+   "minutes": 4.2107,
+   "at": "2026-12-31T02:37:32.311Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.6631045,
+   "minutes": 3.9370333333333334,
+   "at": "2026-12-31T02:41:30.151Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.905695,
+   "minutes": 5.736066666666666,
+   "at": "2026-12-31T03:30:14.036Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.6788031999999999,
+   "minutes": 4.501316666666667,
+   "at": "2026-12-31T03:35:05.781Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.6177188,
+   "minutes": 3.6647166666666666,
+   "at": "2026-12-31T03:39:00.864Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.5785712000000001,
+   "minutes": 3.6770333333333336,
+   "at": "2026-12-31T03:43:06.405Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -4365,12 +4473,14 @@
    "firstOccasion": 41,
    "sightings": [
     41,
-    49
+    49,
+    61
    ],
    "sources": {
     "codex": [
      41,
-     49
+     49,
+     61
     ]
    }
   },
@@ -4722,12 +4832,14 @@
    "firstOccasion": 43,
    "sightings": [
     43,
-    52
+    52,
+    56
    ],
    "sources": {
     "codex": [
      43,
-     52
+     52,
+     56
     ]
    }
   },
@@ -5622,12 +5734,643 @@
      55
     ]
    }
+  },
+  {
+   "id": "D218",
+   "claim": "Removing a shadow-tree style subscriber drops pending changes in retained trees",
+   "where": "src/react/stylesheet-watch.ts:245 (watchStyleInputs.follow)",
+   "severity": "medium",
+   "scenario": "Two focus-style readers on one document follow separate shadow roots. Set an attribute that changes pane visibility in the second shadow root, then synchronously unmount the first reader before mutation observers deliver. The shared focus watcher calls follow from its remove method without a read, and disconnect discards the second tree's pending mutation. The remaining reader should still hear about the visibility change.",
+   "size": "function",
+   "cause": "follow assumes observers are reconfigured only as part of a fresh read",
+   "confidence": "sure",
+   "recurs": "D149",
+   "firstOccasion": 56,
+   "sightings": [
+    56,
+    57
+   ],
+   "sources": {
+    "codex": [
+     56,
+     57
+    ]
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "A reveal can reclaim the caret after a show listener deliberately blurs the button",
+   "where": "src/react/reveal-focus.ts:135 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Focus a workspace reveal button, then activate it with the keyboard. A `node.transitioned` listener calls `button.blur()` and makes a host-rendered root available for provisional focus before returning. The button is still connected and visible, but focusout only queues a check. The synchronous retry accepts `document.body` as unclaimed and focuses the provisional root. When the check runs, it accepts the newly focused fallback. The listener's deliberate blur should end the handoff.",
+   "size": "function",
+   "cause": "synchronous caret acquisition races deferred blur validation",
+   "confidence": "sure",
+   "recurs": "D208",
+   "firstOccasion": 56,
+   "sightings": [
+    56
+   ],
+   "sources": {
+    "codex": [
+     56
+    ]
+   }
+  },
+  {
+   "id": "D220",
+   "claim": "Two zoomed flex containers measure each other's reduced footprints as available layout space",
+   "where": "src/react/zoomed-footprint.ts:240 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "Put two `flex: 1 1 0` containers with `min-width: 0` in a 400px flex scroller, point both containers' `scrollRef` at that scroller, and zoom both from 1 to 0.5. They start with CSS widths of 200px each. The first binding can freeze its 200px width and reserve 100px. The second then measures while those overrides are active and sees 300px of remaining space, which it uses as its own supposed unzoomed width. Subsequent sibling resize observations can remeasure in the opposite direction, also while the sibling's overrides are active. Both boxes should keep the 200px CSS width the row gives them at its unzoomed footprint.",
+   "size": "design",
+   "cause": "each binding restores only its own styles for the unzoomed measurement",
+   "confidence": "sure",
+   "firstOccasion": 56,
+   "sightings": [
+    56
+   ],
+   "sources": {
+    "codex": [
+     56
+    ]
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "A rolled-back reveal can leave DOM focus on the pane it failed to show",
+   "where": "src/react/reveal-focus.ts:262 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Use the DOM setup in reveal-focus.test.tsx's revealRoot fixture, where the focusable reveal button and the root's DOM box are already mounted. Wrap revealAndFocus in a transaction on the unthrottled store and throw after it returns. The published lifecycle reads visible during the transaction, so the immediate retry moves DOM focus to the root. Rollback restores the lifecycle and cancels the handoff, but leaves DOM focus on the root instead of the reveal button.",
+   "size": "function",
+   "cause": "initial retry does not wait for transaction settlement",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    59,
+    61,
+    63,
+    64
+   ],
+   "sources": {
+    "codex": [
+     57,
+     59,
+     61,
+     63,
+     64
+    ]
+   },
+   "fix": [
+    "src/react/reveal-focus.ts"
+   ]
+  },
+  {
+   "id": "D222",
+   "claim": "Rolling back a store transaction can strand a newly mounted preset without a node",
+   "where": "src/react/useNodeBinding.ts:430 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Inside store.transact, a host uses React flushSync to mount a keyed Panel under an existing Zone, then a later store write fails and the transaction rolls back. React's insertion and layout effects have committed and the binding is marked mounted, but the outer journal removes the Panel's record. On a later render the registration effect's dependencies are unchanged and the layout effect returns when owns fails. The still-mounted Panel cannot register again without a remount.",
+   "size": "design",
+   "cause": "binding ownership outlives rolled-back registration",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    59,
+    60,
+    62
+   ],
+   "sources": {
+    "codex": [
+     57,
+     59,
+     60,
+     62
+    ]
+   },
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ]
+  },
+  {
+   "id": "D223",
+   "claim": "A reveal can steal focus back from a toolbar inside a closed shadow root",
+   "where": "src/react/reveal-focus.ts:168 (revealAndFocus)",
+   "severity": "low",
+   "scenario": "A custom element hosts an entire Workspace and a toolbar in its closed shadow tree. Activate a reveal button and let the shown root wait behind Suspense. The host programmatically focuses the toolbar while it loads. The button and toolbar retarget to the same host at the document, so document focus listeners do not hear the internal move, and this code never listens to the closed tree that contains the button. When the root appears, retry focuses it without checking the current caret first.",
+   "size": "function",
+   "cause": "caret ownership tracked only through open shadow trees",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "SVG viewport clipping for workspace seams is scaled by the viewBox twice",
+   "where": "src/react/workspace-measure.ts:162 (measure)",
+   "severity": "low",
+   "scenario": "An HTML workspace root is inside a foreignObject in an overflow-hidden SVG with a 200px-wide viewport and a viewBox of 0 0 100 100. Put the foreignObject across the viewport's right edge so the root continues into the workspace beyond the SVG's edge. The clip box is already measured in viewport pixels, but the code projects it with the 2× viewBox matrix, extending the clip to 400px. A seam can remain operable past the actual rectangular clip.",
+   "fix": [
+    "src/element-frame.ts"
+   ],
+   "size": "function",
+   "cause": "viewport bounds projected in viewBox coordinates",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D225",
+   "claim": "Reconnecting a suspended container drops suppression for an unpublished final resize",
+   "where": "src/react/useSettle.ts:88 (useResizePaintPending)",
+   "severity": "low",
+   "scenario": "Finish a resize on a throttled store while the affected pane still has a pending publication. After the container commits that waiting state, let Suspense hide and then reconnect it before the publication arrives. Layout cleanup clears the waiting flag while the committed final-resize revision survives. Reconnect sees the same revision, and when the final sizes publish the container can animate them using settleMs. The release sizes should still paint with resizing suppression.",
+   "size": "function",
+   "cause": "layout cleanup forgets a final resize still awaiting publication",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "A zoomed flex item keeps an outdated baseline when a sibling changes alignment",
+   "where": "src/react/zoomed-footprint.ts:144 (Footprint)",
+   "severity": "medium",
+   "scenario": "In a fixed-height flex row with align-items: baseline, zoom out a container beside a fixed-size sibling whose baseline is lower. Start the sibling with inline align-self: flex-start, then set its inline align-self to baseline. The zoom overlay changed the container to align-self: start with an offset from the old baseline. Neither box resizes, the sibling's existing style attribute only changes value, and the sibling observer compares only margins and position. The zoomed container stays at its old offset until another change triggers remeasurement.",
+   "size": "function",
+   "cause": "sibling style check omits baseline participation",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    64
+   ],
+   "sources": {
+    "codex": [
+     57,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D227",
+   "claim": "Resetting a form changes CSS state without notifying the style watcher, so a reorder grip can keep its old touch policy",
+   "where": "src/react/stylesheet-watch.ts:113 (STYLE_STATE_EVENTS)",
+   "severity": "medium",
+   "scenario": "Style an inline grip with `form:has(input:checked) [data-windease-handle] { display: block }` and give the form an initially unchecked checkbox. Check it, then activate the focused native reset button with the keyboard. The reorder watcher reads on capture of the reset event, while the box is still checked. Reset changes checkedness afterward without an input or change event or an attribute mutation, so the newly inline grip misses the box it needs to claim touches.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "pre-default style read on reset",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58,
+    61
+   ],
+   "sources": {
+    "codex": [
+     58,
+     61
+    ]
+   }
+  },
+  {
+   "id": "D228",
+   "claim": "Zooming a percentage-width inline container can change its CSS width",
+   "where": "src/react/zoomed-footprint.ts:346 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "Give a flow Container `display: inline-block; width: 50%; height: 100px` inside a 600px scroller, with content much narrower than 300px. At half scale the shim creates an inline grid with a max-content column, so the percentage starts resolving against that track instead of the 600px parent. The pullY branch then overwrites both original width readings with the narrowed width. The later size-preservation check has lost the original 300px to restore, so the container draws and lays its contents out at the wrong width.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "function",
+   "cause": "width baseline reread after the percentage containing block changes",
+   "confidence": "likely",
+   "firstOccasion": 58,
+   "sightings": [
+    58,
+    60
+   ],
+   "sources": {
+    "codex": [
+     58,
+     60
+    ]
+   }
+  },
+  {
+   "id": "D229",
+   "claim": "An image loading beside a zoomed block does not refresh the footprint, which can leave a horizontal scrollbar",
+   "where": "src/react/zoomed-footprint.ts:493 (Footprint.watch)",
+   "severity": "medium",
+   "scenario": "In a 200px block scroller with classic scrollbars and `overflow: auto`, zoom out a fixed 195px-wide container. It fits before a sibling image loads, so settle leaves the horizontal margin alone. A tall lazy image can later add a vertical scrollbar and reduce the client width to 185px without changing either the scroller's border box or the container's CSS size. The block path observes neither the image nor the scroller's content box, and the style watcher ignores the image load. The unscaled box can now keep a horizontal scrollbar even though its drawing fits.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "function",
+   "cause": "observed border boxes miss a client-width change",
+   "confidence": "likely",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D230",
+   "claim": "Workspace seams are cropped at the content edge when roots extend into visible padding",
+   "where": "src/react/workspace-measure.ts:220 (measure)",
+   "severity": "medium",
+   "scenario": "Give a Workspace 24px of top and bottom padding and position two adjacent roots absolutely with `top: 0; bottom: 0`, so their shared vertical edge spans the padding box. Both roots are drawn in the padding, but measurement cuts both their seam geometry and their permitted hit area back to the content box. The seam is missing from the first and last 24px of the actual visible edge, although no CSS clip hides either root there.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "content budget reused as an unconditional geometry clip",
+   "confidence": "sure",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D231",
+   "claim": "A zoomed flex item loses its authored flex basis when the footprint freezes a stretched cross axis",
+   "where": "src/react/zoomed-footprint.ts:364 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "A fixed-height column scroller contains a zoomed container with `width: auto` and a CSS flex basis. Pulling the right margin changes the stretched width. That cross-axis change also freezes the main axis, replacing the authored flex basis, grow and shrink with the initial measured height and fixed flex settings. A flexible sibling then gets the extra room while the zoomed container stops behaving as a flexible item along the column. The cross-axis width correction can hold the box without freezing main-axis flex sizing.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "function",
+   "cause": "cross-axis size change triggers the main-axis flex freeze",
+   "confidence": "likely",
+   "recurs": "D164",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D232",
+   "claim": "Adding a logical margin during zoom changes which authored margin wins after zoom ends",
+   "where": "src/react/zoomed-footprint.ts:119 (StyleOverlay.strip)",
+   "severity": "medium",
+   "scenario": "An LTR zoomed container starts with React style `marginRight: 20`. While zoomed, a React update adds `marginInlineEnd: 40` after it. Both address the right margin, so the newer logical declaration should win after the zoom overlay is stripped. Stripping removes the held physical entry and appends the saved physical value again. The original follower list predates the new logical declaration, leaving the restored 20px physical margin last and in force.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "function",
+   "cause": "restoring declarations uses a snapshot of the old cascade order",
+   "confidence": "sure",
+   "recurs": "D205",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D233",
+   "claim": "A zoomed container with an authored transform can overlap the next item",
+   "where": "src/react/zoomed-footprint.ts:359 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "A 400px-wide container in an LTR flex row has an authored `transform: translateX(100px)` and a view at scale 0.5 and x=0. The presented transform composes both values, so the container draws from x=100 to x=300 relative to its original start. The footprint reserves 200px using the view alone, so an adjacent item can start at x=200 and overlap the last 100px of the drawing.",
+   "fix": [
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "design",
+   "cause": "footprint ignores the authored part of the presented transform",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59,
+    63
+   ],
+   "sources": {
+    "codex": [
+     59,
+     63
+    ]
+   }
+  },
+  {
+   "id": "D234",
+   "claim": "Resolved auto margins are counted as fixed workspace space in browsers without Typed OM",
+   "where": "src/react/workspace-measure.ts:294 (measure)",
+   "severity": "medium",
+   "scenario": "In Firefox, a workspace with stacked sized sidebars uses a flex `margin-inline-end: auto` to absorb spare room in one row. Its resolved margin can be a positive used pixel value even though the margin shrinks when a sidebar grows. Without `computedStyleMap`, the adapter passes that value to the shared-track solver as required outside space. The solver can refuse growth into space the auto margin can give back. This path should count the fixed margins only.",
+   "fix": [
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "used auto margins are indistinguishable from fixed margins in the fallback",
+   "confidence": "likely",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D235",
+   "claim": "A stylesheet's media query can change the visible workspace seam without triggering a measurement",
+   "where": "src/react/stylesheet-watch.ts:46 (watchStylesheets)",
+   "severity": "low",
+   "scenario": "A host sets a workspace root's `clip-path` in a `prefers-color-scheme` media query. The user changes the OS theme while the workspace stays open. The rule changes which part of the seam is visible, but the stylesheet DOM, root border boxes, and viewport all stay the same. The watcher reports neither a mutation nor a load, so the workspace can retain a separator over the newly clipped area until an unrelated update.",
+   "fix": [
+    "src/react/stylesheet-watch.ts",
+    "src/react/Workspace.tsx"
+   ],
+   "size": "design",
+   "cause": "media-query changes are absent from stylesheet invalidation",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D236",
+   "claim": "A keyboard reveal cancels itself when the workspace is inside a closed shadow tree",
+   "where": "src/react/reveal-focus.ts:131 (revealAndFocus)",
+   "severity": "medium",
+   "scenario": "Mount a Workspace and its reveal button together inside a web component's closed shadow root. Reveal a root from the keyboard while its focusable pane is still loading. The workspace finds the provisional root and focuses it. The document capture listener sees the closed shadow host as the first composed-path entry, mistakes the handoff's own focus for an outside focus change, and cancels before the pane mounts. The reveal should keep waiting just as it does inside an open shadow tree.",
+   "size": "function",
+   "cause": "focus ownership checked against a retargeted document event",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D237",
+   "claim": "A removed provisional reveal root can retain its borrowed tabindex",
+   "where": "src/react/reveal-focus.ts:281 (takeCaret)",
+   "severity": "low",
+   "scenario": "While a revealed workspace root holds provisional focus, move the same DOM element to another parent using remove and append. In a browser that does not fire blur on removal, the element loses focus but retains the injected tabindex=\"-1\" and its one-shot listener even after the handoff ends. The host's reused element should get its original tabindex back when it stops holding the caret.",
+   "size": "function",
+   "cause": "temporary tabindex cleanup depends solely on blur",
+   "confidence": "likely",
+   "recurs": "D212",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D238",
+   "claim": "Workspace seams can stay active over content skipped by CSS",
+   "where": "src/react/workspace-measure.ts:276 (measure)",
+   "severity": "medium",
+   "scenario": "Give an intermediate, fixed-size frame around the two roots of a workspace seam content-visibility: hidden. On a browser that lays out skipped descendants for synchronous geometry reads, the roots still return their boxes. The ancestor is handled as paint containment with its ordinary clipping rectangle, so the overlay can still draw an operable seam even though the browser paints neither root. The skip should remove the root from seam eligibility while leaving its resize geometry available.",
+   "size": "function",
+   "cause": "skipped content treated as an ordinary rectangular paint clip",
+   "confidence": "likely",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    62,
+    64
+   ],
+   "sources": {
+    "codex": [
+     60,
+     62,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D239",
+   "claim": "A synchronous rerender can put a gesture's write outside its undo transaction",
+   "where": "src/react/useGesture.ts:42 (useGesture)",
+   "severity": "medium",
+   "scenario": "A custom gesture edits the active workspace store, with commit and undo.transact both closing over that store. As in the synchronous-rerender case in useGesture.test.tsx, have the undo label callback flush a render, but switch the active store in that render. Gesture.release has already captured store A's undo object. The forwarding commit calls the new render's callback for store B, so B changes outside the promised undo transaction and its change can survive A's rollback. The release should use a consistent commit and undo pair or revalidate and decline it.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "design",
+   "cause": "release snapshots the undo object but keeps live commit and settlement forwarding",
+   "confidence": "sure",
+   "recurs": "D136",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D240",
+   "claim": "Nested rehome can destroy an imperative replacement for a JSX pane",
+   "where": "src/react/useNodeBinding.ts:560 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "An outer Zone contains an inner Zone with rehome set to a surviving archive. Unregister the inner Zone's JSX Panel through the store and register an imperative pane under the same id inside the inner Zone, with the JSX still mounted. Unmount the outer Zone. The inner rehome's exclusion list follows the old Panel's JSX ancestry by id alone, so the cascade destroys the imperative replacement. It should follow the inner Zone's rehome into the archive.",
+   "size": "function",
+   "cause": "nested rehome checks JSX ancestry without verifying ownership of the current record",
+   "confidence": "sure",
+   "recurs": "D12",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
+  },
+  {
+   "id": "D241",
+   "claim": "Zoom makes the wrapper of a boxless container participate in layout",
+   "where": "src/react/zoomed-footprint.ts:253 (Footprint.settle)",
+   "severity": "low",
+   "scenario": "A flow Container using scrollRef has display: contents, with inline children that flow with the surrounding block. At a scale below 1 the footprint code creates a block grid on the Container's wrapper even though the Container has no box to transform. The children become grid items, and the wrapper breaks the surrounding inline flow. A boxless container should leave the footprint wrapper boxless.",
+   "size": "line",
+   "cause": "the in-flow box check admits display: contents",
+   "confidence": "sure",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
+  },
+  {
+   "id": "D242",
+   "claim": "Keyboard reveal can put focus on a zero-height workspace root",
+   "where": "src/react/reveal-focus.ts:115 (visibleRoot)",
+   "severity": "medium",
+   "scenario": "Reveal an auto-height WorkspaceRoot that mounts immediately but contains a pane behind Suspense with an empty fallback. Its CSS box has width but zero height. The provisional handoff focuses that invisible box as soon as it appears, although the pane search and the alternate focus-wrapper lookup both reject zero-area boxes. Wait for the workspace root to have a usable box before treating it as a focus holder.",
+   "size": "line",
+   "cause": "provisional workspace lookup omits the focus-box check",
+   "confidence": "sure",
+   "recurs": "D207",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D243",
+   "claim": "Hash navigation changes CSS state without notifying the style watcher, leaving computed layout styles stale",
+   "where": "src/react/stylesheet-watch.ts:234 (watchStyleInputs)",
+   "severity": "low",
+   "scenario": "In a fixed-width flex row, zoom out a flex-growing container beside a fixed-size sibling. The footprint freezes the container's width and flex growth after its negative margin redistributes the available space. Then follow a fragment link that changes the sibling's margin through a rule such as .row:has(:target) .neighbor { margin-inline-start: 40px }. The row and both items keep their border-box sizes, so there is no resize observation, and fragment navigation does not mutate the DOM. The zoomed container stays frozen at the width computed for the old margin.",
+   "size": "line",
+   "cause": "missing hashchange subscription",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D244",
+   "claim": "Zooming a flex item breaks the baseline alignment of its siblings",
+   "where": "src/react/zoomed-footprint.ts:373 (Footprint.settle)",
+   "severity": "medium",
+   "scenario": "Put a zoomable container with a large text baseline beside a small label in a flex row with align-items: baseline. Zoom the container below 1. The footprint sets its align-self to start then compensates only its own position with a margin. The label loses the shared baseline and jumps upward even though neither item's CSS font changed.",
+   "size": "function",
+   "cause": "removing the zoomed item from the baseline-sharing group",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D245",
+   "claim": "A display change made in the same commit can leave the zoom footprint's observers watching the wrong boxes",
+   "where": "src/react/zoomed-footprint.ts:405 (Footprint.settle)",
+   "severity": "low",
+   "scenario": "In a fixed-width flex scroller, update a zoomed, flexing Container's view and switch a sibling wrapper to display: contents via className in the same React commit. The view update settles before the mutation callback. watch() reuses its previous topology and settled() drains the class mutation. The old wrapper remains observed while its newly exposed flex item is absent from the sibling observers. A subsequent inline change to an existing margin on that item can leave the zoomed container at the wrong frozen width because the fixed parent and frozen container do not resize and the general watcher skips off-ancestor inline value edits.",
+   "fix": [
+    "src/react/stylesheet-watch.ts"
+   ],
+   "size": "function",
+   "cause": "pending style changes discarded without refreshing topology",
+   "confidence": "likely",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D246",
+   "claim": "New panels cannot follow a nested Zone's rehome when its outer preset unmounts",
+   "where": "src/react/useNodeBinding.ts:575 (useNodeBinding)",
+   "severity": "medium",
+   "scenario": "Remove an outer Zone containing an inner Zone with rehome={archive}, and in that same render mount a separate Panel with parentId={innerId}. The outer teardown unregisters the inner Zone by cascade and handles its nested rehome, but only records a route for the outer Zone itself. The new panel waits for the missing inner Zone and throws in layout. A new explicit panel already follows its departing parent's rehome when that parent is removed directly.",
+   "size": "function",
+   "cause": "nested rehome destinations are omitted from registration routing",
+   "confidence": "sure",
+   "recurs": "D209",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "bc7cee96c72a1159a3182426b277e5ab99a9de05",
+ "reviewAt": "6c8597155f102751cbdc2587e27e153d5cc4424b",
  "fixMoves": [
   {
    "run": 15,
@@ -5767,6 +6510,13 @@
    "after": 50,
    "from": "932ca36dea10688fe376e5f1cd9ec3a7ce339c49",
    "to": "ee0b92a4602b2eb285d1591d21ea6fb69506846d",
+   "changed": true
+  },
+  {
+   "run": 633,
+   "after": 55,
+   "from": "bc7cee96c72a1159a3182426b277e5ab99a9de05",
+   "to": "3f5c7852b721b4e4594ec55881011d10137b1d83",
    "changed": true
   }
  ],
@@ -5914,6 +6664,24 @@
    "from": "ee0b92a4602b2eb285d1591d21ea6fb69506846d",
    "to": "ee0b92a4602b2eb285d1591d21ea6fb69506846d",
    "changed": false
+  },
+  {
+   "id": "D203",
+   "run": null,
+   "verdict": "fixed",
+   "after": 55,
+   "from": "3f5c7852b721b4e4594ec55881011d10137b1d83",
+   "to": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "changed": false
+  },
+  {
+   "id": "D203",
+   "run": null,
+   "verdict": "fixed",
+   "after": 55,
+   "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "to": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5965,6 +6733,12 @@
    "from": "ee0b92a4602b2eb285d1591d21ea6fb69506846d",
    "to": "bc7cee96c72a1159a3182426b277e5ab99a9de05",
    "kept": 0.981
+  },
+  {
+   "after": 55,
+   "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "to": "6c8597155f102751cbdc2587e27e153d5cc4424b",
+   "kept": 0.999
   }
  ]
 }

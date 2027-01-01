@@ -1,0 +1,503 @@
+{
+ "run": 701,
+ "areas": [
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "85cd66c2774f6b9e34e9aa8c83f0e57c8b98ef49",
+     "defects": [
+      {
+       "id": "D232",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D244",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D241",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D228",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D231",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D229",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      },
+      {
+       "id": "D242",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D236",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D219",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D221",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D237",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D239",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D225",
+       "recurrent": false,
+       "files": [
+        "src/react/useSettle.ts"
+       ]
+      },
+      {
+       "id": "D235",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts",
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D227",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D243",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D218",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D245",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D224",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts"
+       ]
+      },
+      {
+       "id": "D238",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D230",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D240",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D246",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D232",
+       "verdict": "fixed",
+       "line": "[D232] Live margin cascade (scour) | fixed 4f767bace | Resource-cost: Scans live inline declarations when restoring a held margin or size.",
+       "sha": "4f767bace"
+      },
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "[D226] Baseline after sibling alignment changes (scour) | fixed 223eaf41a",
+       "sha": "223eaf41a"
+      },
+      {
+       "id": "D244",
+       "verdict": "fixed",
+       "line": "[D244] Baseline sharing during zoom (scour) | fixed 223eaf41a",
+       "sha": "223eaf41a"
+      },
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "[D220] Shared unzoomed layout measurement (scour) | fixed 7654a7579 | Resource-cost: Remeasuring one zoomed item settles every zoomed sibling in its flex or grid parent.",
+       "sha": "7654a7579"
+      },
+      {
+       "id": "D241",
+       "verdict": "fixed",
+       "line": "[D241] Boxless zoom wrappers (scour) | fixed 4efd74897",
+       "sha": "4efd74897"
+      },
+      {
+       "id": "D228",
+       "verdict": "fixed",
+       "line": "[D228] Percentage widths on inline containers (scour) | fixed 744530c9d",
+       "sha": "744530c9d"
+      },
+      {
+       "id": "D231",
+       "verdict": "fixed",
+       "line": "[D231] Flex basis during cross-axis correction (scour) | fixed b3898fd3a",
+       "sha": "b3898fd3a"
+      },
+      {
+       "id": "D229",
+       "verdict": "fixed",
+       "line": "[D229] Scrollbar-driven client width changes (scour) | fixed 9311c8fbc",
+       "sha": "9311c8fbc"
+      },
+      {
+       "id": "D242",
+       "verdict": "fixed",
+       "line": "[D242] Zero-height provisional focus roots (scour) | fixed a37c22e80",
+       "sha": "a37c22e80"
+      },
+      {
+       "id": "D236",
+       "verdict": "fixed",
+       "line": "[D236] Reveal focus retargeting in closed shadow trees (scour) | fixed c4ff33c8c",
+       "sha": "c4ff33c8c"
+      },
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "[D223] Toolbar focus inside a closed shadow tree (scour) | fixed c4ff33c8c",
+       "sha": "c4ff33c8c"
+      },
+      {
+       "id": "D219",
+       "verdict": "fixed",
+       "line": "[D219] Deliberate blur during reveal (scour) | fixed 0146ddb66",
+       "sha": "0146ddb66"
+      },
+      {
+       "id": "D221",
+       "verdict": "fixed",
+       "line": "[D221] DOM focus after reveal rollback (scour) | fixed 0146ddb66",
+       "sha": "0146ddb66"
+      },
+      {
+       "id": "D237",
+       "verdict": "fixed",
+       "line": "[D237] Borrowed tabindex after reparenting (scour) | fixed 9ed70f7ba",
+       "sha": "9ed70f7ba"
+      },
+      {
+       "id": "D239",
+       "verdict": "fixed",
+       "line": "[D239] Gesture callbacks across a synchronous render (scour) | fixed de43f97e8",
+       "sha": "de43f97e8"
+      },
+      {
+       "id": "D225",
+       "verdict": "fixed",
+       "line": "[D225] Final resize suppression across Suspense reconnect (scour) | fixed 478b23371",
+       "sha": "478b23371"
+      },
+      {
+       "id": "D235",
+       "verdict": "fixed",
+       "line": "[D235] Stylesheet media-query invalidation (scour) | fixed 5c4b8d381 | Resource-cost: Each style reader scans its followed sheets on stylesheet or tree changes and retains one listener per distinct media condition.",
+       "sha": "5c4b8d381"
+      },
+      {
+       "id": "D227",
+       "verdict": "not a defect",
+       "line": "[D227] Reorder touch policy after form reset (scour) | not a defect (no longer applies). The current reorder path uses a persistent policy marker and delegated touch handling, independent of computed display.",
+       "sha": null
+      },
+      {
+       "id": "D243",
+       "verdict": "fixed",
+       "line": "[D243] Fragment navigation invalidation (scour) | fixed b9b0f640f",
+       "sha": "b9b0f640f"
+      },
+      {
+       "id": "D218",
+       "verdict": "fixed",
+       "line": "[D218] Pending mutations in retained shadow trees (scour) | fixed e38e1f152",
+       "sha": "e38e1f152"
+      },
+      {
+       "id": "D245",
+       "verdict": "fixed",
+       "line": "[D245] Observer topology after concurrent style and view changes (scour) | fixed 40ba18c65 | Resource-cost: Classifies pending DOM records before synchronous settle and refreshes ancestry for accepted changes.",
+       "sha": "40ba18c65"
+      },
+      {
+       "id": "D224",
+       "verdict": "fixed",
+       "line": "[D224] SVG viewport clipping with a viewBox (scour) | fixed 05771fd82",
+       "sha": "05771fd82"
+      },
+      {
+       "id": "D238",
+       "verdict": "not a defect",
+       "line": "[D238] Workspace seams over skipped content (scour) | not a defect (no longer applies). The shared clipping traversal already gives roots under `content-visibility: hidden` an empty seam clip while retaining resize geometry.",
+       "sha": null
+      },
+      {
+       "id": "D230",
+       "verdict": "fixed",
+       "line": "[D230] Visible seams in workspace padding (scour) | fixed b4978f1b5",
+       "sha": "b4978f1b5"
+      },
+      {
+       "id": "D234",
+       "verdict": "question",
+       "line": "[D234] Auto margins in workspace budgets (scour) | question (fallback contract). The fallback exposes identical pixel values for fixed and resolved auto margins. Should hosts supply authored margin information when Typed OM is unavailable?",
+       "sha": null
+      },
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "[D222] Preset ownership and nested teardown after rollback (scour) | fixed 1dc84fcc2 | Resource-cost: Teardown inside an open transaction retains one binding reference per owned descendant until settlement.",
+       "sha": "1dc84fcc2"
+      },
+      {
+       "id": "D240",
+       "verdict": "fixed",
+       "line": "[D240] Imperative replacements during nested rehome (scour) | fixed c8d3ff841",
+       "sha": "c8d3ff841"
+      },
+      {
+       "id": "D246",
+       "verdict": "fixed",
+       "line": "[D246] Registration through a nested rehome route (scour) | fixed c8d3ff841",
+       "sha": "c8d3ff841"
+      }
+     ],
+     "commits": 31,
+     "branch": "scour701-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 297,
+       "total": 297
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 2.7945180000000005,
+     "minutes": 26.22414
+    }
+   ]
+  },
+  {
+   "area": "core.part1_3",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "85cd66c2774f6b9e34e9aa8c83f0e57c8b98ef49",
+     "defects": [
+      {
+       "id": "D401",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      },
+      {
+       "id": "D396",
+       "recurrent": false,
+       "files": [
+        "src/fsm.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D401",
+       "verdict": "fixed",
+       "line": "[D401] Reservation for unrelated entry hooks (scour) | fixed 9a01b9399",
+       "sha": "9a01b9399"
+      },
+      {
+       "id": "D396",
+       "verdict": "fixed",
+       "line": "[D396] Store ownership of queued machine notifications (scour) | fixed b0191d9ce",
+       "sha": "b0191d9ce"
+      }
+     ],
+     "commits": 31,
+     "branch": "scour701-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 297,
+       "total": 297
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.20700133333333337,
+     "minutes": 1.942528888888889
+    }
+   ]
+  },
+  {
+   "area": "core.part1_2",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "85cd66c2774f6b9e34e9aa8c83f0e57c8b98ef49",
+     "defects": [
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/react/css-length.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] CSS identifiers with font-like suffixes (scour) | fixed f551632aa",
+       "sha": "f551632aa"
+      }
+     ],
+     "commits": 31,
+     "branch": "scour701-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 25,
+      "testFiles": {
+       "failed": 0,
+       "passed": 297,
+       "total": 297
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.10350066666666669,
+     "minutes": 0.9712644444444445
+    }
+   ]
+  }
+ ],
+ "commit": "85cd66c2774f6b9e34e9aa8c83f0e57c8b98ef49",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T02:34:12.691Z"
+}

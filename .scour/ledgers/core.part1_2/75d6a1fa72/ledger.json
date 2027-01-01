@@ -2,11 +2,10 @@
  "area": "core.part1_2",
  "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
  "files": [
+  "src/css-length.ts",
+  "src/dom-stylesheets.ts",
   "src/drag-log.ts",
-  "src/drop-departure.ts",
-  "src/element-frame.ts",
-  "src/errors.ts",
-  "src/events.ts"
+  "src/drop-departure.ts"
  ],
  "occasions": [
   {
@@ -276,6 +275,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D405"
    }
   },
   {
@@ -302,6 +305,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D406"
    }
   },
   {
@@ -476,6 +483,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D407"
    }
   },
   {
@@ -528,6 +539,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D408"
    }
   },
   {
@@ -578,6 +593,10 @@
     "sightings": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D409"
    }
   },
   {
@@ -658,6 +677,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D410"
    }
   },
   {
@@ -681,6 +704,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D411"
    }
   },
   {
@@ -825,6 +852,10 @@
     "sightings": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D412"
    }
   },
   {
@@ -959,6 +990,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D413"
    }
   },
   {
@@ -983,6 +1018,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D414"
    }
   },
   {
@@ -1637,6 +1676,10 @@
     "sightings": [
      29
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D415"
    }
   },
   {
@@ -4509,7 +4552,11 @@
      }
     }
    },
-   "firstOccasion": 6
+   "firstOccasion": 6,
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D416"
+   }
   },
   {
    "id": "D138",
@@ -4554,6 +4601,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D417"
    }
   },
   {
@@ -4596,6 +4647,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_3",
+    "id": "D418"
    }
   },
   {
@@ -5616,6 +5671,50 @@
      15
     ]
    }
+  },
+  {
+   "id": "D180",
+   "claim": "Workspace clip lengths cannot resolve percentage math containing atan2",
+   "where": "src/react/css-length.ts:37 (evaluate)",
+   "severity": "low",
+   "scenario": "Use a CSS inset clip with a length such as calc(40px * sin(atan2(50%, 100px))) on a workspace pane. Its value depends on the clip reference box, so when the browser retains the math in the computed clip-path, the parser returns NaN for the angular functions. The measurement drops the clip instead of constraining the seam to the browser's inset.",
+   "size": "function",
+   "cause": "the computed CSS math evaluator omits angular functions",
+   "confidence": "likely",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D323",
+    "sightings": [
+     70
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "Fitted style rewriting changes font-like suffixes in non-ASCII CSS names",
+   "where": "src/react/css-length.ts:24 (replaceDimensions)",
+   "severity": "low",
+   "scenario": "Use a fitted container with an authored margin such as `anchor-size(--café2em width, 1em)` and an anchor named `--café2em`. The dimension rewriter used when the margin moves to the fitted frame stops its identifier match at é and treats 2em as a separate dimension. It changes the anchor name and the margin uses its fallback instead of the named anchor's width.",
+   "fix": [
+    "src/react/css-length.ts"
+   ],
+   "size": "function",
+   "cause": "the tokenizer recognizes only ASCII identifier characters",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "react.gesture-binding",
+    "commit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+    "id": "D368",
+    "sightings": [
+     82,
+     84
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6267,7 +6366,7 @@
   "lines": 1359
  },
  "lines": 1343,
- "reviewAt": "91ffa5877577972e133c32810493ea5e85a59ab7",
+ "reviewAt": "615b26db3795f4a7fef950aa374134ae3f69b428",
  "fixMoves": [
   {
    "run": 475,
@@ -6295,6 +6394,13 @@
    "after": 10,
    "from": "f6dae31718801ce37c53d273feea59bcbbfca240",
    "to": "91ffa5877577972e133c32810493ea5e85a59ab7",
+   "changed": true
+  },
+  {
+   "run": 687,
+   "after": 15,
+   "from": "91ffa5877577972e133c32810493ea5e85a59ab7",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
    "changed": true
   }
  ],
@@ -6324,6 +6430,15 @@
    "after": 10,
    "from": "f6dae31718801ce37c53d273feea59bcbbfca240",
    "to": "f6dae31718801ce37c53d273feea59bcbbfca240",
+   "changed": false
+  },
+  {
+   "id": "D167",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
    "changed": false
   }
  ]

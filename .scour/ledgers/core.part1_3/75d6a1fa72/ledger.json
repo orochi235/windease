@@ -334,6 +334,114 @@
    "at": "2026-12-30T17:10:37.090Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5020119000000001,
+   "minutes": 2.22135,
+   "at": "2026-12-31T05:07:55.507Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.5977581000000001,
+   "minutes": 3.3148166666666663,
+   "at": "2026-12-31T05:11:32.591Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.5757004,
+   "minutes": 2.8432666666666666,
+   "at": "2026-12-31T05:14:37.250Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.5511356000000001,
+   "minutes": 2.821816666666667,
+   "at": "2026-12-31T05:17:40.047Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.5028412,
+   "minutes": 2.03775,
+   "at": "2026-12-31T05:19:54.927Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.5634813,
+   "minutes": 2.8121,
+   "at": "2026-12-31T05:22:45.830Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.5808006000000001,
+   "minutes": 2.449933333333333,
+   "at": "2026-12-31T05:25:17.969Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.5411303999999999,
+   "minutes": 2.4137166666666667,
+   "at": "2026-12-31T05:27:51.763Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.6215548,
+   "minutes": 3.3118166666666666,
+   "at": "2026-12-31T05:31:16.090Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -428,6 +536,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D337"
    }
   },
   {
@@ -658,6 +770,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D338"
    }
   },
   {
@@ -1300,6 +1416,10 @@
     "sightings": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D339"
    }
   },
   {
@@ -4920,8 +5040,14 @@
    "size": "function",
    "cause": "cancellation finalizes the gesture while its commit is on the stack",
    "confidence": "sure",
-   "sightings": [],
-   "sources": {},
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   },
    "carried": {
     "area": "core.part1_2",
     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
@@ -4939,7 +5065,8 @@
    "movedTo": {
     "area": "core.part1_2",
     "id": "D121"
-   }
+   },
+   "firstOccasion": 28
   },
   {
    "id": "D162",
@@ -9908,6 +10035,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D349"
    }
   },
   {
@@ -9935,6 +10066,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D350"
    }
   },
   {
@@ -10000,6 +10135,10 @@
       5
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D351"
    }
   },
   {
@@ -10115,6 +10254,10 @@
       12
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D352"
    }
   },
   {
@@ -10350,6 +10493,10 @@
       38
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D353"
    }
   },
   {
@@ -10378,6 +10525,10 @@
       37
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D354"
    }
   },
   {
@@ -10556,6 +10707,10 @@
       56
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D355"
    }
   },
   {
@@ -10589,6 +10744,10 @@
       57
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D356"
    }
   },
   {
@@ -10655,6 +10814,10 @@
       57
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D357"
    }
   },
   {
@@ -10681,6 +10844,10 @@
       57
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D358"
    }
   },
   {
@@ -10708,6 +10875,10 @@
       58
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D359"
    }
   },
   {
@@ -10753,6 +10924,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D360"
    }
   },
   {
@@ -10799,6 +10974,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D361"
    }
   },
   {
@@ -10843,6 +11022,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D362"
    }
   },
   {
@@ -10884,6 +11067,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D363"
    }
   },
   {
@@ -10926,6 +11113,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D364"
    }
   },
   {
@@ -10965,6 +11156,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D365"
    }
   },
   {
@@ -11004,6 +11199,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D366"
    }
   },
   {
@@ -11042,6 +11241,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D367"
    }
   },
   {
@@ -11080,6 +11283,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D368"
    }
   },
   {
@@ -11125,6 +11332,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D369"
    }
   },
   {
@@ -11173,6 +11384,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D370"
    }
   },
   {
@@ -11211,6 +11426,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D371"
    }
   },
   {
@@ -11249,6 +11468,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D372"
    }
   },
   {
@@ -11290,6 +11513,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D373"
    }
   },
   {
@@ -11328,6 +11555,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D374"
    }
   },
   {
@@ -11373,6 +11604,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D375"
    }
   },
   {
@@ -11418,6 +11653,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D376"
    }
   },
   {
@@ -11456,6 +11695,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D377"
    }
   },
   {
@@ -11495,6 +11738,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D378"
    }
   },
   {
@@ -11578,6 +11825,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D379"
    }
   },
   {
@@ -11619,6 +11870,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D380"
    }
   },
   {
@@ -11657,6 +11912,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D381"
    }
   },
   {
@@ -11699,6 +11958,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D382"
    }
   },
   {
@@ -11741,6 +12004,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D383"
    }
   },
   {
@@ -11782,6 +12049,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D384"
    }
   },
   {
@@ -11820,6 +12091,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D385"
    }
   },
   {
@@ -11861,6 +12136,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D386"
    }
   },
   {
@@ -11903,6 +12182,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D387"
    }
   },
   {
@@ -11941,6 +12224,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D388"
    }
   },
   {
@@ -11979,6 +12266,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D389"
    }
   },
   {
@@ -12017,6 +12308,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D390"
    }
   },
   {
@@ -12056,6 +12351,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D391"
    }
   },
   {
@@ -12100,6 +12399,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D392"
    }
   },
   {
@@ -12138,6 +12441,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D393"
    }
   },
   {
@@ -12176,6 +12483,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D394"
    }
   },
   {
@@ -12215,6 +12526,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D395"
    }
   },
   {
@@ -12258,6 +12573,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D396"
    }
   },
   {
@@ -12299,6 +12618,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D397"
    }
   },
   {
@@ -12336,6 +12659,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D398"
    }
   },
   {
@@ -12369,6 +12696,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D399"
    }
   },
   {
@@ -12403,6 +12734,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D400"
    }
   },
   {
@@ -12435,6 +12770,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D401"
    }
   },
   {
@@ -12466,7 +12805,11 @@
    "fix": [
     "src/gesture-dom.test.ts",
     "src/gesture-dom.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D402"
+   }
   },
   {
    "id": "D370",
@@ -12487,6 +12830,10 @@
      16,
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D403"
    }
   },
   {
@@ -12506,6 +12853,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D404"
    }
   },
   {
@@ -12528,6 +12879,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D405"
    }
   },
   {
@@ -12549,6 +12904,10 @@
      17,
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D406"
    }
   },
   {
@@ -12592,6 +12951,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D407"
    }
   },
   {
@@ -12616,7 +12979,11 @@
    },
    "fix": [
     "src/gesture-dom.test.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D408"
+   }
   },
   {
    "id": "D377",
@@ -12658,6 +13025,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D409"
    }
   },
   {
@@ -12681,6 +13052,10 @@
     "codex": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D410"
    }
   },
   {
@@ -12703,6 +13078,10 @@
     "codex": [
      21
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D411"
    }
   },
   {
@@ -12782,7 +13161,11 @@
    },
    "fix": [
     "src/gesture-dom.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D412"
+   }
   },
   {
    "id": "D384",
@@ -12811,7 +13194,11 @@
    "fix": [
     "src/gesture-dom.ts",
     "src/dnd/DragController.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D413"
+   }
   },
   {
    "id": "D385",
@@ -12831,6 +13218,10 @@
     "codex": [
      22
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D414"
    }
   },
   {
@@ -12860,7 +13251,11 @@
    },
    "fix": [
     "src/gesture.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D415"
+   }
   },
   {
    "id": "D387",
@@ -12879,6 +13274,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D416"
    }
   },
   {
@@ -12898,6 +13297,10 @@
     "codex": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D417"
    }
   },
   {
@@ -12942,6 +13345,862 @@
     "codex": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D418"
+   }
+  },
+  {
+   "id": "D391",
+   "claim": "Failed pointer capture attempts leave native-event guards installed on unrelated shadow roots",
+   "where": "src/gesture-dom.ts:436 (startPointerSession.capture)",
+   "severity": "low",
+   "scenario": "A host hands off a drag by trying to capture to a replacement grip in another shadow root after capture has become unavailable. capture() returns false but installs dragstart and selectstart cancellation on the replacement root before trying capture. Native events local to that root remain blocked until the session ends even though neither the press nor successful capture occurred there.",
+   "fix": [
+    "src/gesture-dom.ts"
+   ],
+   "size": "line",
+   "cause": "capture origin guarded before capture succeeds",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28,
+    35
+   ],
+   "sources": {
+    "codex": [
+     28,
+     35
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D419"
+   }
+  },
+  {
+   "id": "D392",
+   "claim": "A registered machine's transition can stay queued after its store finishes delivery",
+   "where": "src/fsm.ts:321 (Machine.deliver)",
+   "severity": "medium",
+   "scenario": "A detached pane's focus subscriber registers the pane in a store and blurs it during the same callback. The owned blur joins the still-draining standalone delivery, so the store's deferred machine callback returns before telling the blur subscribers. The store can emit transaction.end before those subscribers hear the blur. If the original subscriber also unregisters the pane and registers a new pane that reuses its now-blurred focus machine in another store, that registration succeeds while the old store's blur notification is still queued. deliveringOwner was restored when the nested deliver returned.",
+   "fix": [
+    "src/fsm.ts",
+    "src/store/transaction.ts"
+   ],
+   "size": "design",
+   "cause": "nested delivery queues the transition beyond the owning store's delivery scope",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D393",
+   "claim": "An interruptible release can admit an offer whose commit data went stale",
+   "where": "src/gesture.ts:294 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A gesture compares targets by pane ID and commits a destination offset from the target. During the commit's final checks a host callback offers the same pane at offset 2 instead of offset 1. The replacement is accepted and appears in state, but admit() accepts the old target by pane ID, so the callback can write offset 1 and report a successful commit. Admission should reject the stale payload or give the callback the payload it is admitting.",
+   "fix": [
+    "src/gesture.test.ts"
+   ],
+   "size": "design",
+   "cause": "admission compares target identity without validating the captured payload",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D420"
+   }
+  },
+  {
+   "id": "D394",
+   "claim": "A begin request made during the refusal check re-enters the same check",
+   "where": "src/gesture.ts:146 (Gesture.begin)",
+   "severity": "low",
+   "scenario": "A host uses refuse to synchronize a tool with the state of its editing surface. The synchronization calls a synchronous listener that also tries to begin the same gesture. Both begin calls see an idle gesture, so the nested call repeats the refusal check and its listener until the stack overflows. The outstanding begin request should prevent another begin from entering the same check.",
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "size": "function",
+   "cause": "begin has no in-flight guard around the refusal callback",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    35
+   ],
+   "sources": {
+    "codex": [
+     29,
+     35
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D421"
+   }
+  },
+  {
+   "id": "D395",
+   "claim": "A wrapped native press loses its pointer identity and pressed button",
+   "where": "src/gesture-dom.ts:238 (startPointerSession)",
+   "severity": "medium",
+   "scenario": "A custom touch grip passes { nativeEvent: event } as its PointerPress. The event carries the initiating finger's pointer ID, but the session reads identity and button only from the outer object. Lifting another finger can therefore release the grip while its initiating finger is still down. Passing that same native event directly tracks the correct finger.",
+   "fix": [
+    "src/gesture-dom.ts"
+   ],
+   "size": "line",
+   "cause": "nativeEvent is used for shadow-root discovery only",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D422"
+   }
+  },
+  {
+   "id": "D396",
+   "claim": "A queued machine notification loses its store ownership before subscribers hear it",
+   "where": "src/fsm.ts:267 (Machine.reserve)",
+   "severity": "medium",
+   "scenario": "Show a pane's lifecycle before registration, then send `focus` to its standalone focus machine. In the focused subscriber, register that pane in store A and unregister it again. The resulting owned `blur` delivery joins the focus machine's existing subscriber drain. When the blurred subscriber runs, it can register a fresh pane using that same focus machine in store B, even though the machine is still delivering A's transition. A direct unregister rejects the same cross-store registration from the blurred subscriber with `machine-already-owned`.",
+   "fix": [
+    "src/fsm.ts"
+   ],
+   "size": "design",
+   "cause": "ownership guard follows the reservation invocation instead of the queued notification",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    32,
+    34,
+    36
+   ],
+   "sources": {
+    "codex": [
+     30,
+     32,
+     34,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D397",
+   "claim": "Moving a captured element into another document can hide its capture loss, so the pointer session misses it",
+   "where": "src/gesture-dom.ts:382 (startPointerSession onLostCapture)",
+   "severity": "low",
+   "scenario": "Capture a pointer on a grip and then move the grip from the page into a same-origin iframe while the button remains down. When the browser reports the removed capture on the original document, the listener on the original window sees that the grip no longer holds capture, but rejects the event because the grip's current ownerDocument is now the iframe's document. The session stays active instead of canceling at capture loss, and events inside the iframe do not reach the original window's release listeners.",
+   "fix": [
+    "src/gesture-dom.ts"
+   ],
+   "size": "function",
+   "cause": "capture loss is matched against the current document instead of the document at capture time",
+   "confidence": "likely",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31,
+    34
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31,
+     34
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D423"
+   }
+  },
+  {
+   "id": "D398",
+   "claim": "Release reports success after synchronous settlement has canceled the gesture",
+   "where": "src/gesture.ts:346 (Gesture.release)",
+   "severity": "low",
+   "scenario": "A host supplies a settlement hook that calls done(false) immediately and returns true after recognizing a rolled-back write. The gesture is already idle and has emitted onEnd('cancel') when release() returns true. The return is documented as provisional while settlement is still pending, so an already canceled release should return false.",
+   "size": "function",
+   "cause": "return value computed before settlement",
+   "confidence": "sure",
+   "recurs": "D353",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33,
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33,
+     35,
+     36
+    ]
+   },
+   "fix": [
+    "src/gesture.ts"
+   ],
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D424"
+   }
+  },
+  {
+   "id": "D399",
+   "claim": "Capture transfers keep every prior shadow tree alive for the rest of the press",
+   "where": "src/gesture-dom.ts:436 (PointerSession.capture)",
+   "severity": "low",
+   "scenario": "A drag host transfers capture to the current drop surface as the pointer crosses custom elements, including surfaces that virtualize and unmount behind it. Each capture adds the surface's shadow roots to nativeRoots before the browser even accepts the capture. The session keeps strong references and native-event listeners on every old root until the press ends. Even a failed attempt on a disconnected shadow tree keeps that tree. Capture guards should follow the original press path and the current successful capture path.",
+   "size": "function",
+   "cause": "capture roots accumulate in the press guard set",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D425"
+   }
+  },
+  {
+   "id": "D400",
+   "claim": "Reoffering the current arm cannot recover publication after a response loop",
+   "where": "src/gesture.ts:203 (Gesture.publishArm)",
+   "severity": "low",
+   "scenario": "One subscriber refreshes an armed candidate with a fresh equivalent object each time it hears an offer. A later subscriber never hears the arm because each refresh interrupts delivery. After catching event-loop and removing the refreshing subscriber, the host reads gesture.state().armed and offers that same candidate again. The offer returns true, but the later subscriber still never hears the arm and onArm remains suppressed. The final state was marked published and abandoned even though it had never been delivered.",
+   "size": "function",
+   "cause": "the response cap records an undelivered state as published",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D426"
+   }
+  },
+  {
+   "id": "D401",
+   "claim": "A hook for another state blocks moving a detached machine between stores",
+   "where": "src/fsm.ts:241 (Machine.advance)",
+   "severity": "low",
+   "scenario": "A node has a custom focus machine with an entry hook for focused and no machine subscribers. On unregister, its blur transition emits node.transitioned. A listener that puts the detached focus capability on a node in a second store gets machine-already-owned even though there is no blurred entry hook or subscriber left for the first store to deliver. Removing the unrelated focused hook makes the same handoff succeed. The ownership check should reserve delivery only for callbacks that exist for the transition.",
+   "size": "line",
+   "cause": "reservation tests the entire entry-hook table",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D402",
+   "claim": "An interruptible release reports a commit even though admission was denied",
+   "where": "src/gesture.ts:307 (Gesture.release)",
+   "severity": "medium",
+   "scenario": "A host uses an interruptible commit with `if (!admit()) return;` before its write. During the commit's checks another host callback calls `gesture.offer(null)` as the target disappears. The gesture stays active but disarmed and `admit()` answers false. The callback follows the instruction to write nothing, yet its void return makes `release()` return true and `onEnd` report commit. A release denied at admission should end as a cancellation.",
+   "size": "function",
+   "cause": "a void return counts as success even when the admission check refused",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D427"
+   }
+  },
+  {
+   "id": "D403",
+   "claim": "The first-tree demo's border shifts the panes inside the designed viewport",
+   "where": "src/guide/demos.css:2 (.gd-zone)",
+   "severity": "low",
+   "scenario": "FirstTree lays out a 420 by 160 zone with 8px strip padding. The preset makes the 420 by 160 CSS box border-box, and the demo adds a 1px border. Absolute child coordinates start inside the border, while the explicit viewport still gives the strip the whole 420 by 160. At scale 1 the 8px layout inset becomes 9px on the left and top and 7px on the right and bottom, so the rendered demo loses the equal spacing of the example it depicts.",
+   "size": "line",
+   "cause": "decorative border consumes space inside an explicit viewport",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D428"
+   }
+  },
+  {
+   "id": "D404",
+   "claim": "A permission check that reentrantly offers again recurses through offer without bound and can exhaust the stack before offer-loop detection runs",
+   "where": "src/gesture.ts:164 (Gesture.offer)",
+   "severity": "low",
+   "scenario": "A host's permits callback offers a fallback when a drop target refuses the item. Two targets each name the other as fallback, and both refuse the item. Offering either target recurses through permits without ever reaching publishArm's response limit. The host gets a stack overflow instead of the gesture's bounded event-loop error for self-refreshing offers.",
+   "size": "function",
+   "cause": "reentrant callbacks run before entering the guarded offer loop",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   },
+   "movedTo": {
+    "area": "core.part1_4",
+    "id": "D429"
+   }
+  },
+  {
+   "id": "D405",
+   "claim": "The emitter keeps an empty listener bucket for every event name after its last listener unsubscribes, so memory grows without bound",
+   "where": "src/events.ts:22 (TypedEmitter.on)",
+   "severity": "medium",
+   "scenario": "Use the default string-keyed emitter for per-document change events on a long-lived host. Open and close documents with distinct identifiers, unsubscribing when each closes. The emitter keeps each distinct event name and empty Set indefinitely. It should reclaim the bucket when its last listener leaves.",
+   "size": "function",
+   "cause": "unsubscribe removes the callback but keeps its map entry",
+   "confidence": "sure",
+   "fix": [
+    "src/events.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D3",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D4",
+     "sightings": [
+      2,
+      3,
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D406",
+   "claim": "Replacing a listener while an emission is running can call that listener more than once in the same emission",
+   "where": "src/events.ts:30 (TypedEmitter.emit)",
+   "severity": "medium",
+   "scenario": "A one-shot change callback unsubscribes itself and re-registers the same callback to wait for another change. The live Set iterator visits the re-added callback again during the same emit. Repeating that subscription pattern hangs dispatch. A subscription added during dispatch should wait for a later emission.",
+   "size": "function",
+   "cause": "dispatch iterates subscriptions as they are mutated",
+   "confidence": "sure",
+   "fix": [
+    "src/events.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D4",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D5",
+     "sightings": [
+      2,
+      3,
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D407",
+   "claim": "Calling one subscription's unsubscribe can remove a different event subscription",
+   "where": "src/events.ts:21 (TypedEmitter.on)",
+   "severity": "medium",
+   "scenario": "Two owners subscribe the same shared callback to an event. Disposing one owner deletes the Set entry, so the other owner stops receiving events despite still holding an active subscription. An old disposer can also delete that callback after it is subscribed again.",
+   "fix": [
+    "src/events.ts"
+   ],
+   "size": "design",
+   "cause": "registration lifetime is keyed by callback identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D9",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D13",
+     "sightings": [
+      3,
+      4,
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D408",
+   "claim": "InvariantViolationError's documentation classifies rejected caller input as an invariant violation",
+   "where": "src/errors.ts:220 (InvariantViolationError)",
+   "severity": "low",
+   "scenario": "A caller passes a placement patch containing pinned, which the public record type permits. patchPlacement rejects it with InvariantViolationError and code pinned-reserved before any invariant is broken. An error handler following this class's documentation would report a library fault for an invalid caller operation.",
+   "fix": [
+    "src/errors.ts"
+   ],
+   "size": "line",
+   "cause": "the class documentation describes only internal invariant failures",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D11",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D16",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D409",
+   "claim": "Capability errors tell hosts to recreate nodes that could be promoted in place",
+   "where": "src/errors.ts:87 (CapabilityMissingError)",
+   "severity": "low",
+   "scenario": "A host tries to attach children to an existing leaf and checks the public error documentation after the container capability check fails. The documentation says the capabilities are fixed at construction and directs the host to createNode. Store.ensureContainer supports promoting that existing node while preserving its ID and position.",
+   "fix": [
+    "src/errors.ts"
+   ],
+   "size": "line",
+   "cause": "the error documentation predates container promotion",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D13",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D18",
+     "sightings": [
+      4
+     ]
+    }
+   }
+  },
+  {
+   "id": "D410",
+   "claim": "CapabilityMissingError's documentation names the wrong error for a parent that is not a container",
+   "where": "src/errors.ts:85 (CapabilityMissingError)",
+   "severity": "low",
+   "scenario": "A host follows the exported class documentation and catches CapabilityMissingError when adding a child to an existing leaf. Store.registerNode throws InvariantViolationError with code \"parent-not-container\", so the host's documented catch misses the expected user error. The documented example and the thrown error should agree.",
+   "size": "line",
+   "cause": "class documentation names a path using another error class",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D16",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D21",
+     "sightings": [
+      5
+     ]
+    }
+   }
+  },
+  {
+   "id": "D411",
+   "claim": "The advertised catch for WindeaseError misses a grid configuration error",
+   "where": "src/errors.ts:43 (WindeaseError)",
+   "severity": "low",
+   "scenario": "A host catches WindeaseError around grid layout and supplies maxItems together with maxCols. The grid throws a plain Error, so the advertised base-class catch misses an ordinary library configuration error.",
+   "fix": [
+    "src/layout/grid/dims.ts"
+   ],
+   "size": "line",
+   "cause": "grid config validation constructs Error directly",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D17",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D22",
+     "sightings": [
+      6
+     ]
+    }
+   }
+  },
+  {
+   "id": "D412",
+   "claim": "DuplicateNodeError's documentation calls in-place hydration an ID collision",
+   "where": "src/errors.ts:71 (DuplicateNodeError)",
+   "severity": "low",
+   "scenario": "A host restores a valid earlier snapshot with deserialize(store, snap) into a populated store containing the same node IDs. The error documentation describes this as the usual collision, but hydrate discards the old tree first. A duplicate inside the snapshot or a colliding graft can raise this error instead.",
+   "size": "line",
+   "cause": "error documentation describes replacement hydration as additive registration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D23",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D35",
+     "sightings": [
+      7
+     ]
+    }
+   }
+  },
+  {
+   "id": "D413",
+   "claim": "A rejected async event listener escapes the emitter's error handling",
+   "where": "src/events.ts:34 (TypedEmitter.emit)",
+   "severity": "medium",
+   "scenario": "A store event listener is registered as an async callback to persist changes and awaits a save that rejects. The callback type accepts it, but emit discards the promise, so the documented logging never runs and the host receives an unhandled rejection. Other listeners can still be called synchronously while the failure is handled.",
+   "size": "function",
+   "cause": "listener error handling only observes synchronous throws",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D28",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D41",
+     "sightings": [
+      8,
+      9
+     ]
+    }
+   }
+  },
+  {
+   "id": "D414",
+   "claim": "StrategyRejectionError is documented for a refusal that never throws it",
+   "where": "src/errors.ts:125 (StrategyRejectionError)",
+   "severity": "low",
+   "scenario": "A host follows the error guide to catch StrategyRejectionError when a target grid's canAccept rejects a full drop. The drag acceptance path returns false and the class is never thrown anywhere in the library. The host's exception handler cannot observe the refusal and needs documentation for the actual rejection path.",
+   "fix": [
+    "src/guide/10-05-errors.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "error documentation describes an unused exception path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D29",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D42",
+     "sightings": [
+      8,
+      9
+     ]
+    }
+   }
+  },
+  {
+   "id": "D415",
+   "claim": "TypedEmitter.emit accepts a payload belonging to a different member of a union event name",
+   "where": "src/events.ts:29 (TypedEmitter.emit)",
+   "severity": "low",
+   "scenario": "With a map of `{ saved: { id: string }; failed: { error: Error } }`, select the event using a conditional and call `emit(ok ? 'saved' : 'failed', { id })`. The call typechecks. On failure the listener receives a payload without its required Error and can throw when reading its message. The signature should require the event and payload to match even when the caller chooses the event at runtime.",
+   "fix": [
+    "src/store/events.ts"
+   ],
+   "size": "design",
+   "cause": "generic key and indexed payload lose their correlation when the key is a union",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D52",
+    "sightings": [],
+    "from": {
+     "area": "core.events-history",
+     "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+     "id": "D109",
+     "sightings": [
+      29
+     ]
+    }
+   }
+  },
+  {
+   "id": "D416",
+   "claim": "Element-frame DOM reads live outside the adapter boundary",
+   "where": "src/element-frame.ts:96 (elementFrame)",
+   "severity": "medium",
+   "scenario": "The drag controller measures a registered target and this module reads its bounding client rect, client dimensions, scroll and computed styles directly. The audit's core boundary places these reads under src/react/ or in a *-dom.ts adapter. The same file reads DOM bounds in screenBox and walks computed styles in holdingAncestors.",
+   "fix": [
+    "src/dnd/DragController.ts",
+    "src/react/workspace-measure.ts",
+    "src/react/focus/placement-scroll.ts",
+    "src/react/dnd/overlayMount.ts",
+    "src/react/element-frame.test.ts",
+    "src/index.ts",
+    "src/container-host/dom.ts",
+    "src/view-dom.ts",
+    "src/element-frame-dom.ts",
+    "src/react/container/flow.tsx",
+    "src/clip-box.ts",
+    "src/react/AffordanceHandle.tsx",
+    "src/react/RevealHandle.tsx",
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/react/focus/useFlowGeometry.ts",
+    "src/react/focus/usePublishGeometry.ts",
+    "src/react/view-dom.test.ts",
+    "src/react/stories/ExoticBoard.stories.tsx",
+    "src/react/stories/Grid.stories.tsx",
+    "src/react/stories/map-insets.tsx"
+   ],
+   "size": "design",
+   "cause": "DOM adapter lives at a core path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D137",
+    "sightings": [
+     6
+    ],
+    "from": {
+     "area": "core.part1_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D76",
+     "sightings": [],
+     "from": {
+      "area": "core.part1_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D92",
+      "sightings": [],
+      "from": {
+       "area": "core.part1_1",
+       "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+       "id": "D50",
+       "sightings": [
+        1
+       ],
+       "from": {
+        "area": "core.containers",
+        "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+        "id": "D85",
+        "sightings": [
+         36,
+         37,
+         38,
+         39,
+         40
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D417",
+   "claim": "Rotated scrollports get the wrong client bounds",
+   "where": "src/element-frame.ts:82 (clientBox)",
+   "severity": "medium",
+   "scenario": "Rotate a 200-by-100 border box 90 degrees clockwise and give it a 20px left border only. The client bounds should span all 100 screen pixels across and begin 20px below the top. clientBox instead applies clientLeft as a horizontal inset and shrinks the horizontal extent. DragController uses this rectangle to clip drop targets, so it can discard an exposed part of a target.",
+   "fix": [
+    "src/react/element-frame.test.ts"
+   ],
+   "size": "function",
+   "cause": "client bounds discard the affine transform",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D138",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D77",
+     "sightings": [],
+     "from": {
+      "area": "core.part1_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D93",
+      "sightings": [],
+      "from": {
+       "area": "core.part1_1",
+       "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+       "id": "D51",
+       "sightings": [],
+       "from": {
+        "area": "core.containers",
+        "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+        "id": "D86",
+        "sightings": [
+         36,
+         37,
+         38,
+         39,
+         40
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D418",
+   "claim": "A wrapped inline inside a 45-degree rotated frame gets inflated layout bounds",
+   "where": "src/element-frame.ts:175 (elementFrame.rectOf)",
+   "severity": "low",
+   "scenario": "Measure an inline label that wraps across lines inside a rotated container. At 45 degrees, fragmentBoxSize cannot recover each fragment's aspect from its square screen bounds. The fallback inverse-transforms those bounding squares, making each fragment roughly the sum of its original width and height on both layout axes. A line of text therefore gains a large fictitious height in the measured layout rectangle.",
+   "size": "design",
+   "cause": "inverse transform applied to flattened fragment bounds",
+   "confidence": "sure",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "core.part1_2",
+    "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+    "id": "D139",
+    "sightings": [],
+    "from": {
+     "area": "core.part1_1",
+     "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+     "id": "D78",
+     "sightings": [],
+     "from": {
+      "area": "core.part1_2",
+      "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+      "id": "D94",
+      "sightings": [],
+      "from": {
+       "area": "core.part1_1",
+       "commit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+       "id": "D57",
+       "sightings": [],
+       "from": {
+        "area": "core.containers",
+        "commit": "33b40c8c2faccb76727fe8697f0217a5ef227412",
+        "id": "D92",
+        "sightings": [
+         38,
+         40
+        ]
+       }
+      }
+     }
+    }
    }
   }
  ],
@@ -13593,7 +14852,7 @@
   "after": 58,
   "lines": 1359
  },
- "reviewAt": "01d87d1171a1d01d6c718f11550f29031c223aac",
+ "reviewAt": "4b9c0dc49d41201a1c0597066121969fdcfd920d",
  "drifts": [
   {
    "after": 0,
@@ -13626,6 +14885,12 @@
    "from": "434891616c2cb0fc782e5af70774fc1ac86d0a94",
    "to": "11d1e783a8ea33b18ff50897feb8b121957793dd",
    "kept": 1
+  },
+  {
+   "after": 27,
+   "from": "01d87d1171a1d01d6c718f11550f29031c223aac",
+   "to": "4b9c0dc49d41201a1c0597066121969fdcfd920d",
+   "kept": 0.991
   }
  ],
  "lines": 1265,
@@ -13704,6 +14969,15 @@
    "from": "11d1e783a8ea33b18ff50897feb8b121957793dd",
    "to": "01d87d1171a1d01d6c718f11550f29031c223aac",
    "changed": true
+  },
+  {
+   "id": "D398",
+   "run": null,
+   "verdict": "moved",
+   "after": 36,
+   "from": "4b9c0dc49d41201a1c0597066121969fdcfd920d",
+   "to": "4b9c0dc49d41201a1c0597066121969fdcfd920d",
+   "changed": false
   }
  ]
 }
