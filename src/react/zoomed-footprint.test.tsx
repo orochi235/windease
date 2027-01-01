@@ -192,8 +192,8 @@ it('observes the available area of a scroll parent for scrollbar changes', () =>
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe(element: Element, options: ResizeObserverOptions) {
-        observed.set(element, options.box);
+      observe(element: Element, options?: ResizeObserverOptions) {
+        if (options?.box) observed.set(element, options.box);
       }
       disconnect() {}
     },
@@ -277,17 +277,19 @@ it.each([false, true])('measures zoomed flex siblings together (reverse mount: %
   const frame = row.appendChild(document.createElement('div'));
   frame.style.display = 'contents';
   const second = frame.appendChild(document.createElement('div'));
-  for (const box of [first, second]) box.style.cssText = 'height: 100px; flex: 1 1 0px';
+  for (const box of [first, second])
+    box.style.cssText = 'height: 100px; flex: 1 1 0px; margin: 0px';
   const computed = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
     const style = computed(element, pseudo);
-    if (element !== first && element !== second) return style;
+    const item = element === first ? first : element === second ? second : undefined;
+    if (!item) return style;
     return new Proxy(style, {
       get(target, key) {
         if (key === 'width') {
-          if (element.style.getPropertyPriority('width')) return element.style.width;
-          const peer = element === first ? second : first;
-          const own = Number.parseFloat(element.style.marginRight) || 0;
+          if (item.style.getPropertyPriority('width')) return item.style.width;
+          const peer = item === first ? second : first;
+          const own = Number.parseFloat(item.style.marginRight) || 0;
           const other = Number.parseFloat(peer.style.marginRight) || 0;
           if (peer.style.getPropertyPriority('width')) return `${200 - own - other}px`;
           return `${(400 - own - other) / 2}px`;
