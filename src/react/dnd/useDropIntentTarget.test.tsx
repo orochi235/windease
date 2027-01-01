@@ -3599,13 +3599,22 @@ it('keeps the inline insertion axis with one pane', async () => {
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
-it('uses placed paint order only while overlapping panes match their base rects', async () => {
+it.each([false, true])('uses paint order at rest (sticky source: %s)', async (stickySource) => {
   let controller!: DragController;
   const readBaseLayout = (): ContainerLayout => ({
     placements: new Map([
       [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
       [BODY, { x: 0, y: 0, w: 100, h: 100, z: 1 }],
     ]),
+    ...(stickySource
+      ? {
+          placements: new Map([
+            [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+            [SOURCE, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+          ]),
+          sticky: new Map([[SOURCE, { y: 0 }]]),
+        }
+      : {}),
     affordances: [],
     unplaced: [],
     isPreview: false,
@@ -3627,6 +3636,7 @@ it('uses placed paint order only while overlapping panes match their base rects'
           observe={() => {}}
           preview={false}
           retarget={false}
+          measureSource={stickySource}
           stackOnDrop
         />
       </DragProvider>
@@ -3636,15 +3646,23 @@ it('uses placed paint order only while overlapping panes match their base rects'
   const target = getByTestId('target');
   const header = getByTestId('header');
   const body = getByTestId('body');
+  const source = stickySource ? getByTestId('source') : body;
+  if (stickySource) bounds(source, 0, 100, 100);
   const old = Object.getOwnPropertyDescriptor(document, 'elementsFromPoint');
   Object.defineProperty(document, 'elementsFromPoint', {
     configurable: true,
-    value: () => [header, body, target],
+    value: () => [header, source, target],
   });
   try {
     act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
     await sample(controller, 50, 50);
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: HEADER });
+    if (stickySource) {
+      source.style.pointerEvents = 'none';
+      await sample(controller, 51, 50);
+      expect(controller.state()?.hover?.intent?.kind).toBe('insert');
+      return;
+    }
     target.setAttribute('data-preview', 'true');
     await sample(controller, 51, 50);
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });

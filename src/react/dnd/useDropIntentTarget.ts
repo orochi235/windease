@@ -214,8 +214,15 @@ function frontPane(
         : front,
     undefined,
   );
-  if (front?.id === source) return front;
   if (!previewed && hits.length > 1 && hits.every(atRest)) {
+    const sourceElement =
+      front?.id === source && source !== undefined ? elements.get(source) : undefined;
+    // Browser hit testing omits a pointer-transparent dragged pane.
+    if (
+      sourceElement?.ownerDocument.defaultView?.getComputedStyle(sourceElement).pointerEvents ===
+      'none'
+    )
+      return front;
     const ids = hits.map(({ id }) => id as NodeId);
     const top = topmostAt(ids, point.x, point.y, (id) => elements.get(id) ?? null);
     if (top !== undefined) return hits.find(({ id }) => id === top);
