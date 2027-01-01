@@ -269,7 +269,11 @@ describe('useGesture', () => {
   it('uses the undo transaction that selected the release label across a synchronous render', () => {
     const commit = vi.fn();
     const settle = vi.fn(() => false);
-    const next = { commit: vi.fn(), settle: vi.fn(() => false), undo: { transact: vi.fn() } };
+    const next = {
+      commit: vi.fn(),
+      settle: vi.fn(() => false),
+      undo: { transact: vi.fn(), label: () => undefined },
+    };
     const transact = vi.fn((apply: () => void): undefined => {
       expect(commit).not.toHaveBeenCalled();
       apply();

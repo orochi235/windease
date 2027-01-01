@@ -3,6 +3,7 @@ import {
   clippingBoxes,
   containsPaint,
   overflowClipAxes,
+  overflowOf,
   shapeClipBounds,
   visibleClips,
 } from '../clip-box.js';

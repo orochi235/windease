@@ -1219,7 +1219,7 @@ it.each([true, false])(
       <Provider store={store}>
         {shown && (
           <Zone id={zone} parentId={asNodeId('root')} strategyId="strip">
-            <Panel id={pane} pinned="start" />
+            <Panel id={pane} pinned={0} />
           </Zone>
         )}
       </Provider>
