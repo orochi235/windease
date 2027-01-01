@@ -136,7 +136,7 @@ function planRaise(
         host,
       );
       const inputs = desktop?.inputs ?? focusLayoutInputs(store, parent, undefined, host);
-      if (inputs.includeChild?.(child) === false) continue;
+      if (!admitsTo(inputs.includeChild, child)) continue;
       const viewMode = desktop?.mode ?? mode;
       fallbackMode = viewMode ?? fallbackMode;
       if (host === preferred) preferredMode = viewMode;
@@ -205,7 +205,8 @@ function raisedRank(
   };
   if ('flow' in ranking) {
     for (const admits of ranking.flow) {
-      if (admits(source)) consider(rankLayer(c, order, source, departure, undefined, admits));
+      if (admitsTo(admits, source))
+        consider(rankLayer(c, order, source, departure, undefined, admits));
     }
   } else {
     for (const desktop of ranking.desktops)
@@ -273,11 +274,22 @@ function rankLayer(
 
 /** A hidden sibling can return with its rank if this same view would admit it. */
 function admitsHeldRank(node: Node, include: ((node: Node) => boolean) | undefined): boolean {
-  if (!include || include(node)) return true;
+  if (admitsTo(include, node)) return true;
   return (
     node.lifecycle.state === 'hidden' &&
-    include({ ...node, lifecycle: viewOf(node.lifecycle, 'visible') })
+    admitsTo(include, { ...node, lifecycle: viewOf(node.lifecycle, 'visible') })
   );
+}
+
+/** Whether a view's filter takes the pane. One that throws counts as taking it, as in
+ *  `childrenShowing`, so an app's filter cannot stop a focus handoff or the close behind it. */
+function admitsTo(include: ((node: Node) => boolean) | undefined, node: Node): boolean {
+  try {
+    return include?.(node) !== false;
+  } catch (error) {
+    trace('store', `raise: includeChild threw for ${node.id}, taken as shown: ${error}`);
+    return true;
+  }
 }
 
 const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.length - 1 });
