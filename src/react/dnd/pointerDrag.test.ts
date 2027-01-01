@@ -1278,9 +1278,9 @@ it('leaves mouse selection inside a grip alone while a pen press is pending', ()
   try {
     trackPress(controller(), A, { ...pen, currentTarget: grip, target: title, path: [title] }, 4);
     fireEvent.pointerDown(editor, { ...start, pointerId: 2, buttons: 1 });
-    expect(editor.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }))).toBe(
-      true,
-    );
+    expect(
+      editor.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true })),
+    ).toBe(true);
   } finally {
     grip.remove();
   }
@@ -1307,3 +1307,52 @@ it('removes press guards when drag admission throws on release', () => {
     window.removeEventListener('error', report);
   }
 });
+
+it.each(['slotted front', 'sibling modal', 'sibling overlay'] as const)(
+  'checks modal inertness using the press hit stack: %s',
+  (scenario) => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = host.attachShadow({ mode: 'closed' });
+    const dialog = root.appendChild(document.createElement('dialog'));
+    dialog.appendChild(document.createElement('slot'));
+    const container = scenario === 'slotted front' ? host : document.body;
+    const grip = container.appendChild(document.createElement('button'));
+    const rear = document.body.appendChild(document.createElement('dialog'));
+    rear.open = scenario === 'slotted front';
+    const matches = rear.matches.bind(rear);
+    vi.spyOn(rear, 'matches').mockImplementation((selector) =>
+      selector === 'dialog:modal' ? rear.open : matches(selector),
+    );
+    const prior = ['elementFromPoint', 'elementsFromPoint'].map((key) =>
+      Object.getOwnPropertyDescriptor(document, key),
+    );
+    let covered = false;
+    const hit = (x: number, y: number) =>
+      covered ? host : x === 20 && y === 20 ? grip : document.body;
+    Object.defineProperty(document, 'elementFromPoint', { value: hit, configurable: true });
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: (x: number, y: number) =>
+        covered && scenario === 'sibling overlay' && x === 20 && y === 20
+          ? [host, grip]
+          : [hit(x, y)],
+    });
+    try {
+      const drag = controller();
+      trackPress(drag, A, { ...start, clientX: 20, clientY: 20, currentTarget: grip }, 4);
+      covered = scenario !== 'slotted front';
+      fireEvent.pointerMove(window, { ...start, clientX: 30, clientY: 20, buttons: 1 });
+      expect(drag.state()?.draggingId).toBe(scenario === 'sibling modal' ? undefined : A);
+      if (drag.state()) drag.cancel();
+    } finally {
+      for (const [i, key] of ['elementFromPoint', 'elementsFromPoint'].entries()) {
+        const descriptor = prior[i];
+        if (descriptor) Object.defineProperty(document, key, descriptor);
+        else Reflect.deleteProperty(document, key);
+      }
+      grip.remove();
+      rear.remove();
+      host.remove();
+    }
+  },
+);
