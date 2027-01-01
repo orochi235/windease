@@ -3307,6 +3307,12 @@ Handle an omitted `canAccept` context and an undefined state whenever the
 corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
 that hold strategies with different state and affordance metadata types.
 
+### Strategy placement patches reserve `pinned`
+
+Remove any explicit `pinned` field from patches returned by `renameChild`, float
+`place`, and affordance handlers. The store carries the pin during slot replacement
+and manages pin changes through `setPinned` and `unpin`.
+
 ### 3.1.0 — grid drop targets and stored cells
 
 Custom `cellAt` hooks return `LayoutDropCell`. A flow insertion supplies

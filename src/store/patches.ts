@@ -36,6 +36,15 @@ export function assertPlacementPatch(
   if (isResizePatch(patch)) {
     assertUnlocked(c, id, 'resize', 'patchPlacement', opts);
   }
+  assertUnpinnedPlacementPatch(id, patch);
+  return node.membership;
+}
+
+/** Reject writes to pin bookkeeping, including writes in trial projections. */
+export function assertUnpinnedPlacementPatch(
+  id: NodeId,
+  patch: Readonly<Record<string, unknown>>,
+): void {
   // Unlike `size`, a direct `pinned` write can't be lock-gated and allowed through:
   // it skips the bounds check and displacement routing, desyncing it from childOrder.
   if ('pinned' in patch) {
@@ -45,7 +54,6 @@ export function assertPlacementPatch(
       { id },
     );
   }
-  return node.membership;
 }
 
 function mergeFields(

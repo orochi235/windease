@@ -16,6 +16,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
+- Strategy placement patches reserve `pinned` for the store.
+
 - Flow targets in `LayoutDropCell` can omit `col` and `row`. Check `flowBefore` before using coordinates for a reservation.
 
 - A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` scrolls under a swipe

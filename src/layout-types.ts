@@ -9,10 +9,13 @@ import type { Store } from './store/index.js';
  *  over items that need not come from a store. */
 export type ItemId = string;
 
+/** A placement patch returned by a strategy. Pinning is owned by the store. */
+export type StrategyPlacementPatch = Readonly<Record<string, unknown>> & { pinned?: never };
+
 /** One child's placement patch proposed by a strategy's affordance handler. */
 export interface PlacementProposal {
   id: NodeId;
-  patch: Readonly<Record<string, unknown>>;
+  patch: StrategyPlacementPatch;
 }
 /** Position and extent, in the container's coordinate space. Origin is the
  *  container's top-left, not the viewport's.
@@ -864,7 +867,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Omit a field when nothing there changes: a `state` present but undefined
    * resets it, and `initialState` seeds the next layout. `items` is the row before the
    * replacement, with `from` in its slot even while it is hidden. Pure. A strategy that keeps child
-   * ids in its state, config, or placement needs this; without it they go stale.
+   * ids in its state, config, or placement needs this; without it they go stale. The store carries
+   * the pin separately from the returned placement patch.
    */
   renameChild?: (input: {
     from: ItemId;
@@ -880,7 +884,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
   }) => {
     state?: TState | undefined;
     options?: Record<string, unknown>;
-    placement?: Record<string, unknown>;
+    placement?: StrategyPlacementPatch;
   };
   /**
    * Optional hook used by DnD to reject drops the strategy can't lay out.
@@ -977,7 +981,7 @@ export interface FloatHook<TState = unknown> {
     incumbent?: LayoutItem;
     /** A transferring child, whose sizing is available before it joins this container. */
     incoming?: LayoutItem;
-  }) => { placement: Record<string, unknown>; state?: TState };
+  }) => { placement: StrategyPlacementPatch; state?: TState };
   /** The container's next state when child `id` stops floating there. Used for in-place
    *  docks and when the source strategy's hosted `depart` did not handle the move. Pure. */
   release?: (input: { id: string; state: TState }) => TState;
