@@ -6,6 +6,17 @@ import { deserialize, type SerializedStore, Store, serialize } from './index.js'
 import { asNodeId } from './node.js';
 
 describe('HistoryController', () => {
+  it('undoes a change to the enumeration order of a record', () => {
+    const history = new HistoryController();
+    const before = { columns: { title: true, date: true } };
+    const after = { columns: { date: true, title: true } };
+    history.push(before);
+    history.beginTransaction();
+    history.endTransaction(after);
+    expect(history.undo()).toBe(before);
+    expect(history.redo()).toBe(after);
+  });
+
   it.each([true, false])('keeps redo after a no-op with aliased size data (%s)', (sharedFirst) => {
     const size = { width: 10 };
     const shared = { min: size, max: size };
