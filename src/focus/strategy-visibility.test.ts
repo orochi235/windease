@@ -357,7 +357,7 @@ it.each(['filter', 'state', 'registry'] as const)(
         store,
         parent,
         { w: 200, h: 100 },
-        stackStrategy,
+        stackStrategy as LayoutStrategy,
         state,
         undefined,
         undefined,
