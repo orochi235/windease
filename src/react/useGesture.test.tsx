@@ -268,6 +268,8 @@ describe('useGesture', () => {
 
   it('uses the undo transaction that selected the release label across a synchronous render', () => {
     const commit = vi.fn();
+    const settle = vi.fn(() => false);
+    const next = { commit: vi.fn(), settle: vi.fn(() => false), undo: { transact: vi.fn() } };
     const transact = vi.fn((apply: () => void): undefined => {
       expect(commit).not.toHaveBeenCalled();
       apply();
@@ -275,10 +277,11 @@ describe('useGesture', () => {
     });
     const initial = options({
       commit,
+      settle,
       undo: {
         transact,
         label: () => {
-          flushSync(() => rerender(options({ commit })));
+          flushSync(() => rerender(options(next)));
           return 'close pane';
         },
       },
@@ -293,6 +296,10 @@ describe('useGesture', () => {
       expect(gesture.release()).toBe(true);
     });
     expect(transact).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 'close pane');
+    expect(settle).toHaveBeenCalledOnce();
+    expect(next.commit).not.toHaveBeenCalled();
+    expect(next.settle).not.toHaveBeenCalled();
+    expect(next.undo.transact).not.toHaveBeenCalled();
   });
 
   it('refuses a reentrant begin during teardown and through the retained handle', () => {
