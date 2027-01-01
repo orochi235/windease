@@ -3414,8 +3414,9 @@ A click affordance can set `action` to a stable identifier so its wording can ch
 The built-in strategies implement it, and the wrappers pass it on. Custom strategies should follow these rules:
 
 - One that keeps child IDs in state, config, or placement should add `renameChild`. The outgoing
-  placement is on the `from` item. A placement patch carries the position even without a viewport
-  and takes precedence over repositioning with `float.place`. With only `float.place` and no
+  placement is on the `from` item. A placement patch that writes a key declared by the float hook
+  carries the position even without a viewport and takes precedence over `float.place`. With only
+  `float.place` and no
   measured viewport, the store carries the original placement as-is.
 - One whose `float` hook had `replace` moves it, since `FloatHook.replace` is gone:
 

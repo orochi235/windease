@@ -4,6 +4,7 @@ import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
+  arrivalVisit,
   arrived,
   assertParentStays,
   assertUnlocked,
@@ -96,23 +97,30 @@ function moveOne(
       const parent = c.nodes.get(newParentId);
       const child = c.nodes.get(id);
       const stack = parent && effectiveStack(c.store.truth, parent);
-      if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id]);
-      if (keepsSelection() && isLiveResident(c, node, newParent)) {
-        showArrival(c, newParentId, id, 'moved', true);
-      }
+      const visit = arrivalVisit(node.lifecycle);
+      const select = (deferred: boolean) => {
+        if (
+          keepsSelection(deferred) &&
+          isLiveResident(c, node, newParent) &&
+          arrivalVisit(node.lifecycle) === visit
+        )
+          showArrival(c, newParentId, id, 'moved', true);
+      };
+      if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id], undefined, select);
+      else select(false);
     }
     return;
   }
   const containedFocus =
     c.focusedId !== null && (c.focusedId === id || isDescendantOf(c, c.focusedId, id));
   const { transit } = node.membership;
-  release(transit);
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
   const peers = containedFocus ? peerRecords(c.nodes, sourceOrder) : undefined;
   const departed = captureStandings(c.store.truth, source, [node]);
   const beforeDeparture = captureDeparture(c, fromParentId);
+  release(transit);
   // While the slot it reports is still the one it held.
   if (opts?.[RELEASE_INHERITED_PIN] || !newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
@@ -138,8 +146,7 @@ function moveOne(
       containedFocus,
     },
   );
-  const departedBy = departFrom(c, fromParentId, id, beforeDeparture);
-  if (departedBy) opts?.[DEPARTED]?.(id, fromParentId, departedBy);
+  departFrom(c, fromParentId, id, beforeDeparture, opts?.[DEPARTED]);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 
@@ -149,13 +156,18 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  if (!isLiveResident(c, node, newParent)) return;
+  if (!arrived(c, node, newParent, visit)) return;
   opts?.[PLACE_ARRIVAL]?.(id);
   if (!arrived(c, node, newParent, visit)) return;
-  landOn(c, newParentId, [id]);
-  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection() && arrived(c, node, newParent, visit)) {
-    showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
-  }
+  landOn(c, newParentId, [id], undefined, (deferred) => {
+    if (
+      opts?.[STACK_ARRIVAL] !== false &&
+      keepsSelection(deferred) &&
+      arrived(c, node, newParent, visit)
+    ) {
+      showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
+    }
+  });
 }
 
 /** Match the destination requirements of child registration and rehome. */

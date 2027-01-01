@@ -6,6 +6,44 @@ import { deserialize, type SerializedStore, Store, serialize } from './index.js'
 import { asNodeId } from './node.js';
 
 describe('HistoryController', () => {
+  it.each(['typed array', 'data view'])('preserves changes to a resizable %s window', (kind) => {
+    for (const maxByteLength of [8, 16]) {
+      const buffer = Reflect.construct(ArrayBuffer, [8, { maxByteLength }]);
+      const fixed =
+        kind === 'data view' ? new DataView(buffer, 0, 8) : new Uint16Array(buffer, 0, 4);
+      const tracking = kind === 'data view' ? new DataView(buffer) : new Uint16Array(buffer);
+      for (const [before, after] of [
+        [fixed, tracking],
+        [tracking, fixed],
+      ]) {
+        const history = new HistoryController();
+        history.push(before);
+        history.beginTransaction();
+        history.endTransaction(after);
+        expect(history.undo()).toBe(before);
+        expect(history.redo()).toBe(after);
+      }
+      const history = new HistoryController();
+      history.push(tracking);
+      history.push('redo');
+      history.undo();
+      history.beginTransaction();
+      history.endTransaction(structuredClone(tracking));
+      expect(history.redo()).toBe('redo');
+    }
+  });
+
+  it('undoes a change to the enumeration order of a record', () => {
+    const history = new HistoryController();
+    const before = { columns: { title: true, date: true } };
+    const after = { columns: { date: true, title: true } };
+    history.push(before);
+    history.beginTransaction();
+    history.endTransaction(after);
+    expect(history.undo()).toBe(before);
+    expect(history.redo()).toBe(after);
+  });
+
   it.each([true, false])('keeps redo after a no-op with aliased size data (%s)', (sharedFirst) => {
     const size = { width: 10 };
     const shared = { min: size, max: size };

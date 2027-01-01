@@ -5,7 +5,7 @@ import { coreOf } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { captureContainerStrategy } from '../store/installation.js';
 import type { DepartureAnswer } from '../store/options.js';
-import { mayDepart } from '../store/participants.js';
+import { afterPendingDeparture, mayDepart } from '../store/participants.js';
 import { writeIdentity } from '../store/write.js';
 import { trace } from '../trace.js';
 import { containerStateFor } from './hosts.js';
@@ -50,6 +50,7 @@ export function prepareRelease(
     },
     release() {
       if (handled || !isCurrent()) return;
+      if (afterPendingDeparture(coreOf(store), source, id, () => this.release())) return;
       const current = store.truth.getNode(id);
       if (
         current?.membership?.parentId === source &&

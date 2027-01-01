@@ -150,7 +150,8 @@ export class Store {
             if (node?.lifecycle === (machine as object))
               c.captureParentRecentTab(node.membership?.parentId);
             noteMachine(c, machine);
-            if (next === 'destroyed') lifecycle.withLifecycleDeparture(c, id, machine, advance);
+            if (next === 'destroyed' || next === 'hidden')
+              lifecycle.withLifecycleDeparture(c, id, machine, advance, next === 'destroyed');
             else advance();
           }),
         defer: (deliver, dropped) =>

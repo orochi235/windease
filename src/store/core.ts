@@ -68,7 +68,7 @@ export interface StoreCore {
   /** Subtrees currently being removed, which cannot regain focus. */
   readonly focusDepartures: (FocusDeparture & { lifecycle: LifecycleCap })[];
   /** Groups being pruned or unsplit now, each with the parent whose slot it gives up. */
-  readonly coalescing: Map<NodeId, 'dissolving' | 'slot'>;
+  readonly coalescing: Map<LifecycleCap, 'dissolving' | 'slot'>;
   readonly subscribers: Set<() => void>;
   readonly publisher: Publisher;
   scheduledPublicationResponses: number;
@@ -196,7 +196,6 @@ export function replaceContainer(
   const next = fn(prev.container);
   if (prev.container.config !== next.config || prev.container.state !== next.state) {
     c.captureRecentTab(prev);
-    c.captureParentRecentTab(prev.membership?.parentId);
   }
   writeNode(c, id, { ...prev, container: { ...next, childOrder } });
   markDirty(c, id, opts);
@@ -211,8 +210,6 @@ export function replaceMembership(
   const prev = c.nodes.get(id);
   if (!prev?.membership) return;
   const membership = fn(prev.membership);
-  if (membership.placement !== prev.membership.placement)
-    c.captureParentRecentTab(prev.membership.parentId);
   if (membership.parentId !== prev.membership.parentId) dropPendingArrival(c, prev.lifecycle);
   writeNode(c, id, { ...prev, membership });
   markDirty(c, id, opts);

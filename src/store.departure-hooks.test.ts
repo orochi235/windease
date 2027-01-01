@@ -9,6 +9,7 @@ import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type ContainerCap, type NodeId } from './node.js';
+import { RESPONSE_LIMIT } from './response-limit.js';
 import { serialize } from './snapshot/index.js';
 import { parentBeforeRemoval } from './store/events.js';
 import { Store } from './store/index.js';
@@ -82,6 +83,128 @@ const moves = [
 ] as const;
 
 describe('moves whose hooks change the tree', () => {
+  it.each(['moveNode', 'moveNodes', 'unregister'] as const)(
+    'applies nested %s departures after their enclosing hook state',
+    (operation) => {
+      const store = new Store();
+      for (const name of ['src', 'dst']) box(store, name);
+      for (const name of ['a', 'b']) pane(store, name, 'src');
+      const state = { held: [id('a'), id('b')] };
+      store.setContainerState(id('src'), state);
+      const host = new ContainerHost(
+        store,
+        id('src'),
+        new Map([
+          [
+            'strip',
+            {
+              ...stripStrategy,
+              depart(child: NodeId, before: typeof state) {
+                if (child === id('a')) {
+                  if (operation === 'unregister') store.unregisterNode(id('b'));
+                  else if (operation === 'moveNodes') store.moveNodes([id('b')], id('dst'));
+                  else store.moveNode(id('b'), id('dst'));
+                }
+                return { held: before.held.filter((member) => member !== child) };
+              },
+            } as unknown as AnyStrategy,
+          ],
+        ]),
+      );
+      store.moveNode(id('a'), id('dst'));
+
+      expect(store.truth.getContainerState(id('src'))).toEqual({ held: [] });
+      host.destroy();
+    },
+  );
+
+  it('tells the source of a nested departure before its pane ID is reused there', () => {
+    const store = new Store();
+    for (const name of ['src', 'dst']) box(store, name);
+    for (const name of ['a', 'b']) pane(store, name, 'src');
+    type Held = { held: NodeId[] };
+    store.setContainerState(id('src'), { held: [id('a'), id('b')] });
+    const host = new ContainerHost(
+      store,
+      id('src'),
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            depart(child: NodeId, state: Held) {
+              if (child === id('a')) {
+                store.moveNode(id('b'), id('dst'));
+                store.unregisterNode(id('b'));
+                pane(store, 'b', 'src');
+                store.setContainerState(id('src'), { held: [id('b')] });
+                return state;
+              }
+              return { held: state.held.filter((member) => member !== child) };
+            },
+          } as unknown as AnyStrategy,
+        ],
+      ]),
+    );
+    store.moveNode(id('a'), id('dst'));
+
+    expect(store.truth.getContainerState(id('src'))).toEqual({ held: [id('b')] });
+    host.destroy();
+  });
+
+  it('rolls back a repeated landing redirect and accepts another move', () => {
+    const store = new Store();
+    for (const name of ['src', 'dst', 'staging']) box(store, name);
+    pane(store, 'a', 'src');
+    let redirects = 0;
+    const host = new ContainerHost(
+      store,
+      id('dst'),
+      new Map([
+        [
+          'strip',
+          {
+            ...stripStrategy,
+            land({ state }: { state: unknown }) {
+              if (++redirects <= RESPONSE_LIMIT + 2) {
+                store.moveNode(id('a'), id('staging'));
+                store.moveNode(id('a'), id('dst'));
+              }
+              return state;
+            },
+          } as AnyStrategy,
+        ],
+      ]),
+    );
+    const events = recordEvents(store, 'node.moved');
+    const before = serialize(store);
+
+    expect(() => store.moveNode(id('a'), id('dst'))).toThrow(/container hooks.*kept responding/);
+    expect(serialize(store)).toEqual(before);
+    expect(events.log).toEqual([]);
+    host.destroy();
+    store.moveNode(id('a'), id('dst'));
+    expect(parentOf(store, 'a')).toBe('dst');
+  });
+
+  it.each(moves)(
+    'keeps an emptied auto-prune group in an arrange-locked parent after %s',
+    (_name, move) => {
+      const store = new Store();
+      box(store, 'root');
+      box(store, 'src', 'root', { autoPrune: true });
+      box(store, 'dst');
+      pane(store, 'a', 'src');
+      store.setLock(id('root'), { arrange: true });
+
+      move(store, 'a', 'dst');
+
+      expect(childrenOf(store, 'root')).toEqual([id('src')]);
+      expect(childrenOf(store, 'src')).toEqual([]);
+      expect(parentOf(store, 'a')).toBe('dst');
+    },
+  );
+
   it.each(moves)('lands only the current visit after a round trip through %s', (_name, move) => {
     const store = new Store();
     for (const name of ['src', 'dst', 'other']) box(store, name);
@@ -326,6 +449,60 @@ describe('a cascade whose departure hook changes what is left in the branch', ()
 });
 
 describe.each(moves)('a %s whose departure hook changes the tree', (_name, move) => {
+  it('falls back from the tab drawn before a hook hides a sibling', () => {
+    const store = new Store();
+    box(store, 'stack', undefined, {
+      strategyId: 'stack',
+      config: { activeId: 'a', fallback: 'next' },
+    });
+    box(store, 'away');
+    for (const name of ['b', 'c', 'a', 'd']) pane(store, name, 'stack');
+    onDepart(store, 'stack', 'a', () => store.hideNode(id('b')), stackStrategy);
+
+    move(store, 'a', 'away');
+
+    expect(activeOf(store, 'stack')).toBe('d');
+  });
+
+  it.each([false, true])(
+    'selects deferred landings in order (explicit selection: %s)',
+    (explicit) => {
+      const store = new Store();
+      box(store, 'stack', undefined, {
+        strategyId: 'stack',
+        config: { activeId: 'a', show: 'dropped' },
+      });
+      box(store, 'away');
+      for (const name of ['a', 'out']) pane(store, name, 'stack');
+      for (const name of ['b', 'c']) pane(store, name, 'away');
+      store.setMeta(id('a'), { ready: true });
+      store.setMeta(id('out'), { ready: true });
+      store.setContainerState(id('stack'), {});
+      const strategy = {
+        ...stackStrategy,
+        depart(_child: NodeId, state: unknown) {
+          move(store, 'b', 'stack');
+          move(store, 'c', 'stack');
+          if (explicit) store.setActiveChild(id('stack'), id('a'));
+          return state;
+        },
+        land({ ids, state }: { ids: NodeId[]; state: unknown }) {
+          for (const child of ids) store.setMeta(child, { ready: true });
+          return state;
+        },
+      } as AnyStrategy;
+      const host = new ContainerHost(store, id('stack'), new Map([['stack', strategy]]), {
+        includeChild: (child) => child.meta?.ready === true,
+      });
+      host.setViewport({ w: 500, h: 400 });
+
+      move(store, 'out', 'away');
+
+      expect(activeOf(store, 'stack')).toBe(explicit ? 'a' : 'c');
+      host.destroy();
+    },
+  );
+
   it('keeps the tab selected when the hook puts it back', () => {
     const store = new Store();
     for (const name of ['main', 'away']) box(store, name);

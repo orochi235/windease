@@ -91,7 +91,6 @@ export function moveNodes(
       releasing.sort((a, b) => order.indexOf(a) - order.indexOf(b));
     }
     const departed = new Map(releasing.map((id) => [id, c.nodes.get(id)!]));
-    for (const node of departed.values()) release(node.membership!.transit);
     const keepsSelection = captureArrivalSelection(c, toParentId);
 
     const sourceRecords = new Map<NodeId, Node>();
@@ -138,6 +137,7 @@ export function moveNodes(
     const insertAt = clampIndex(at, c.nodes.get(toParentId)?.container?.childOrder.length ?? 0);
     const from = [...sources].filter((p) => p !== toParentId);
     const beforeDeparture = new Map(from.map((parent) => [parent, captureDeparture(c, parent)]));
+    for (const node of departed.values()) release(node.membership!.transit);
     // While the slots they report are still the ones they held.
     if (!c.nodes.get(toParentId)?.container?.allowsPinning) {
       for (const id of crossing) releasePin(c, id);
@@ -225,8 +225,15 @@ export function moveNodes(
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
     const currentVisit = (id: NodeId) => arrived(c, departed.get(id)!, target, visits.get(id)!);
-    landOn(c, toParentId, crossing.filter(currentVisit), promote ? first : undefined);
-    if (!promote && keepsSelection())
-      crossing.some((id) => currentVisit(id) && showArrival(c, toParentId, id));
+    landOn(
+      c,
+      toParentId,
+      crossing.filter(currentVisit),
+      promote ? first : undefined,
+      (deferred) => {
+        if (!promote && keepsSelection(deferred))
+          crossing.some((id) => currentVisit(id) && showArrival(c, toParentId, id));
+      },
+    );
   }, 'moveNodes');
 }

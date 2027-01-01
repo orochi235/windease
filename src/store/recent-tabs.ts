@@ -30,7 +30,7 @@ export function frontRecentTab(
   view: StoreView,
   parent: Node,
   host?: AttachedHost,
-  stack = recentStack(view, parent, host),
+  stack: Pick<Stack, 'host' | 'includes'> | undefined = recentStack(view, parent, host),
 ): NodeId | undefined {
   if (!stack) return undefined;
   const drawing = stack.host ?? host;
@@ -57,7 +57,9 @@ export function captureRecentTab(
   const drawing = stack?.host ?? host;
   const tab = stack && frontRecentTab(view, parent, drawing, stack);
   c.recentTabChanges ??= new Map();
-  c.recentTabChanges.set(parent.id, {
+  const changes = c.recentTabChanges;
+  c.journal.note(changes, parent.id, () => changes.delete(parent.id));
+  changes.set(parent.id, {
     lifecycle: parent.lifecycle,
     tab,
     host: drawing,

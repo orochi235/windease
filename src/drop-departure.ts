@@ -43,6 +43,7 @@ export function departureNodes(view: StoreView, source: NodeId, destination?: No
     }
     if (multiple) break;
     if (soleChild === undefined && group.container.autoPrune) {
+      if (view.getNode(group.membership.parentId)?.lock?.arrange) break;
       removed.add(parentId);
       parentId = group.membership.parentId;
       continue;
@@ -153,6 +154,8 @@ function projectPromotion(
   const renamed = row?.rename();
   const slot = floatSlotIn(row, group, survivor.id, renamed);
   const placement = promotedSlotPlacement(group, survivor, slot?.size, true);
+  if (renamed?.placement && !renamed.carriesPosition)
+    applySlotPlacement([], placement, renamed.placement);
   const size = slot?.record?.record.wrote && slot.size;
   const promoted = {
     ...survivor,
@@ -165,7 +168,7 @@ function projectPromotion(
   };
   let placed = slot?.placed;
   // A renamed placement is the position, so nothing is left to restore after the row settles.
-  const held = renamed?.placement
+  const held = renamed?.carriesPosition
     ? undefined
     : slot?.slot?.renamed
       ? slot.slot.position
@@ -204,7 +207,7 @@ function projectPromotion(
     if (keptSlotPosition(row, input, survivor.id, held)) placed = undefined;
     else if (slot?.slot?.renamed) placed = slot.slot.place(survivor.id, input.state, true);
   } else if (placed?.implicitAt) placed = undefined;
-  const patch = renamed?.placement ?? placed?.placement;
+  const patch = renamed?.carriesPosition ? renamed.placement : placed?.placement;
   if (patch) applySlotPlacement(row?.float?.hook.keys ?? [], placement, patch);
   return {
     group,

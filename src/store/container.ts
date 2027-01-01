@@ -31,9 +31,16 @@ import { clearChildPins } from './pins.js';
 import { linkChanges, markDirty } from './transaction.js';
 import { writeIdentity, writeNode, writePopulating } from './write.js';
 
-const activeSelectionWrites = new WeakMap<LifecycleCap, object>();
+type SelectionWrite =
+  { kind: 'explicit' } | { kind: 'arrival'; explicit: SelectionWrite | undefined };
 
-export function selectionWrite(lifecycle: LifecycleCap): object | undefined {
+const activeSelectionWrites = new WeakMap<LifecycleCap, SelectionWrite>();
+
+function explicitSelectionWrite(selection: SelectionWrite | undefined): SelectionWrite | undefined {
+  return selection?.kind === 'arrival' ? selection.explicit : selection;
+}
+
+export function selectionWrite(lifecycle: LifecycleCap): SelectionWrite | undefined {
   return activeSelectionWrites.get(lifecycle);
 }
 
@@ -69,11 +76,13 @@ function writeContainerConfig(
   {
     departing,
     automatic = departing !== undefined,
+    arrival = false,
     host,
   }: {
     /** The tab an automatic fallback replaces, which is no selection of the user's. */
     departing?: NodeId;
     automatic?: boolean;
+    arrival?: boolean;
     host?: AttachedHost | undefined;
   } = {},
 ): void {
@@ -112,7 +121,12 @@ function writeContainerConfig(
   const activeChanged = configKey(activeFrom, 'activeId') !== configKey(activeNext, 'activeId');
   if (activeChanged || writesActiveId) {
     writePopulating(c, id, false);
-    if (!automatic) writeIdentity(c, activeSelectionWrites, node.lifecycle, {});
+    if (!automatic) {
+      const write: SelectionWrite = arrival
+        ? { kind: 'arrival', explicit: explicitSelectionWrite(selectionWrite(node.lifecycle)) }
+        : { kind: 'explicit' };
+      writeIdentity(c, activeSelectionWrites, node.lifecycle, write);
+    }
   }
   // Hosts may recompute config without changing its value.
   if (sameConfig(next, from)) return;
@@ -133,22 +147,28 @@ export function markPopulating(c: StoreCore, id: NodeId): void {
 }
 
 /** Whether the arrival's stack and its selection are as they were: a host's hooks may write either. */
-export function captureArrivalSelection(c: StoreCore, parentId: NodeId): () => boolean {
+export function captureArrivalSelection(
+  c: StoreCore,
+  parentId: NodeId,
+): (deferred?: boolean) => boolean {
   const parent = c.nodes.get(parentId);
   if (!parent?.container) return () => false;
   const { lifecycle } = parent;
   const selection = selectionWrite(lifecycle);
   const installation = containerInstallations.get(lifecycle);
   const strategy = strategyInstallations.get(lifecycle);
-  return () => {
+  return (deferred = false) => {
     const current = c.nodes.get(parentId);
+    const currentSelection = selectionWrite(lifecycle);
     return (
       current?.lifecycle === lifecycle &&
       lifecycle.state !== 'destroyed' &&
       current.container !== undefined &&
       containerInstallations.get(lifecycle) === installation &&
       strategyInstallations.get(lifecycle) === strategy &&
-      selectionWrite(lifecycle) === selection
+      (deferred
+        ? explicitSelectionWrite(currentSelection) === explicitSelectionWrite(selection)
+        : currentSelection === selection)
     );
   };
 }
@@ -225,6 +245,7 @@ export function selectArrival(
     { force: true },
     {
       host: drawing.host ?? undefined,
+      arrival: true,
     },
   );
   trace('store', `show: ${id} in ${parentId} (dropped)`);

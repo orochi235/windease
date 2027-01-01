@@ -15,7 +15,7 @@ import { limitHints } from './layout-node-adapter.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
-import { serialize } from './snapshot/index.js';
+import { deserialize, serialize } from './snapshot/index.js';
 import { screenPoint } from './space.js';
 import { assertSplitFits, strictBefore } from './split/fit.js';
 import { columnsShortfall, gridShortfall, placementShortfall, rowShortfall } from './split-fit.js';
@@ -3086,15 +3086,19 @@ it.each([false, true])(
     s.patchPlacement(id('a'), { size: { w: 100 } });
     s.setHints(id('b'), { preferredSize: { w: 160, h: 80 }, turn: 90 });
     s.split(id('b'), { direction: 'y', groupId: id('g'), newIds: [id('n')] });
-    expect(s.getPlacement(id('g')).size).toEqual({ w: 80 });
-    if (edited) s.patchPlacement(id('g'), { size: { w: 120 } });
+    expect(s.getPlacement(id('g')).size).toBeUndefined();
+    expect(s.truth.getNode(id('g'))?.hints?.preferredSize?.w).toBe(80);
+    if (edited) s.patchPlacement(id('g'), { size: { w: 80 } });
     s.showNode(id('n'));
     s.setAutoUnsplit(id('g'), true);
+    s.setHints(id('b'), { turn: 0 });
 
-    const projected = projectDeparture(s.truth, id('n')).replacement?.survivor;
-    s.unregisterNode(id('n'));
-    const live = s.getPlacement(id('b'));
-    expect(live.size).toEqual(edited ? { w: 120 } : undefined);
+    const restored = new Store();
+    deserialize(restored, JSON.parse(JSON.stringify(serialize(s))));
+    const projected = projectDeparture(restored.truth, id('n')).replacement?.survivor;
+    restored.unregisterNode(id('n'));
+    const live = restored.getPlacement(id('b'));
+    expect(live.size).toEqual(edited ? { w: 80 } : undefined);
     expect(projected?.membership?.placement).toEqual(live);
   },
 );

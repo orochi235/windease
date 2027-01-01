@@ -116,6 +116,8 @@ export interface LayoutItem {
     /** Ceiling honored by `stripStrategy` along its main axis. */
     maxSize?: Size;
     preferredSize?: Size;
+    /** @internal Axis of an inherited intrinsic footprint in a mixed strip. */
+    reservePreferredSize?: keyof Size;
     /** Width ÷ height to keep when scaled. See `NodeHints`. */
     aspect?: number;
     /** Degrees the child is rotated about its center, which a strategy that

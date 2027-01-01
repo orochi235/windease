@@ -37,6 +37,8 @@ export interface NodeHints {
   /** Ceiling for strategy clamping and resize-drag. */
   maxSize?: { w: number; h: number };
   preferredSize?: { w: number; h: number };
+  /** @internal Axis of an inherited intrinsic footprint in a mixed strip. */
+  reservePreferredSize?: 'w' | 'h';
   /**
    * Width ÷ height to keep when a strategy scales this node.
    * `justifiedStrategy` reads it before measured or preferred size. A strip

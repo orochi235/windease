@@ -181,8 +181,9 @@ rectangle, its root follows the spatial entries in traversal order.
 ### 2026-12-30 — Placement when a child takes over a slot
 
 A strategy can return a placement patch from its pure `renameChild` hook.
-The patch carries the slot through a split, stack, or unsplit without a
-viewport and takes precedence over repositioning with `float.place`.
+A patch that writes a key declared by the float hook carries the position
+through a split, stack, or unsplit without a viewport and takes precedence
+over repositioning with `float.place`.
 Unsplit projections apply the same patch to the survivor.
 
 ### Child order after late shadow attachment

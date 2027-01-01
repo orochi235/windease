@@ -825,3 +825,26 @@ it('keeps the default tab selected when a move observer replaces the destination
   expect(s.getContainerView(stack)?.config).toEqual({ show: 'dropped' });
   expect(order(s, stack)[0]).toBe(first);
 });
+
+describe('a selected child hidden outside a known stack', () => {
+  const selecting = (strategies?: ConstructorParameters<typeof Store>[0]) => {
+    const s = new Store(strategies);
+    const config = { activeId: id('b'), fallback: 'next' };
+    s.registerNode(createNode({ id: id('z'), container: { strategyId: 'custom', config } }));
+    for (const child of ['a', 'b', 'c']) {
+      s.registerNode(createNode({ id: id(child), parentId: id('z') }));
+      s.showNode(id(child));
+    }
+    s.hideNode(id('b'));
+    return s.getContainerView(id('z'))?.config;
+  };
+
+  it('moves the selection while only the renderer can name the strategy', () => {
+    expect(selecting()).toMatchObject({ activeId: id('c') });
+  });
+
+  it('leaves the config of a strategy known not to be a stack alone', () => {
+    const custom = { ...stripStrategy, name: 'custom' };
+    expect(selecting({ strategies: { custom } as never })).toMatchObject({ activeId: id('b') });
+  });
+});

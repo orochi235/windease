@@ -106,7 +106,7 @@ export function registerSnapshotNode(
   deferOrder = false,
 ): void {
   let node = withLiveMachines(input);
-  if (node.membership) departOwed(c, node.membership.parentId, node.id);
+  if (node.membership) departOwed(c, node.membership.parentId, node.id, true);
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
   }
@@ -209,6 +209,7 @@ function readDeparture(
   c: StoreCore,
   node: Node,
   replacedSlotTabs?: DepartureStanding,
+  captureLayouts = true,
 ): DepartureRecord | undefined {
   const parent = node.membership && c.nodes.get(node.membership.parentId);
   if (!parent?.container) return undefined;
@@ -218,23 +219,24 @@ function readDeparture(
       replacedSlotTabs && isSameRecord(c, parent.id, replacedSlotTabs.parent.lifecycle)
         ? replacedSlotTabs
         : captureRemovalTabs(c, parent, node),
-    layouts: captureDeparture(c, parent.id),
+    layouts: captureLayouts ? captureDeparture(c, parent.id) : undefined,
   };
 }
 
-/** Take a raw destroy's row before the transition removes the child from layout. */
+/** Capture the displayed tab before a lifecycle transition removes a child from layout. */
 export function withLifecycleDeparture(
   c: StoreCore,
   id: NodeId,
   machine: object,
   advance: () => void,
+  captureLayouts: boolean,
 ): void {
   const node = c.nodes.get(id);
   if (!node || node.lifecycle !== machine || departureRecords.has(node.lifecycle)) {
     advance();
     return;
   }
-  const departure = readDeparture(c, node);
+  const departure = readDeparture(c, node, undefined, captureLayouts);
   if (departure) departureRecords.set(node.lifecycle, departure);
   try {
     advance();
@@ -408,7 +410,7 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     if (!wasIn || !isSameRecord(c, wasIn.id, wasIn.lifecycle)) return;
     const defer = opts?.[DEFER_PARENT_COALESCENCE];
     if (!defer) {
-      coalesceParent(c, wasIn.id, { departed: id });
+      coalesceParent(c, wasIn.id, { departed: node.lifecycle });
       return;
     }
     const order = c.nodes.get(wasIn.id)?.container?.childOrder;
@@ -531,15 +533,19 @@ function unregisterSubtree(
   opts?: BindingRehomeOptions,
 ): Removal | undefined {
   const tabLosses: DepartureStanding[] = [];
+  const stackLosses = new Map<LifecycleCap, DepartureStanding['standings']>();
   const settledParents = new Map<LifecycleCap, RecordRef>();
   const fallbackAfter = ({ parent, siblings, standings }: DepartureStanding) => {
     fallback(c, parent, standings, siblings, 'unregistered');
   };
   const deferredProjection = () => {
     if (!opts?.[DEFER_PARENT_COALESCENCE]) return undefined;
-    const parentId = c.nodes.get(id)?.membership?.parentId;
+    const current = c.nodes.get(id);
+    const parentId = current?.membership?.parentId;
+    const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
     const coalescing =
-      c.coalescing.has(id) || (parentId !== undefined && c.coalescing.has(parentId));
+      (current && c.coalescing.has(current.lifecycle)) ||
+      (parent && c.coalescing.has(parent.lifecycle));
     return {
       departing: coalescing ? id : focusDepartureScope(c.store.truth, id),
       removeSlot: true,
@@ -564,7 +570,14 @@ function unregisterSubtree(
     if (!removal) continue;
     settled += 1;
     descendantIds.push(child.id);
-    if (removal.departure) tabLosses.push(removal.departure);
+    if (removal.departure) {
+      const loss = removal.departure;
+      const prior = stackLosses.get(loss.parent.lifecycle);
+      const captured =
+        prior && prior.selection === loss.standings.selection ? prior : loss.standings;
+      stackLosses.set(loss.parent.lifecycle, captured);
+      tabLosses.push({ ...loss, standings: { ...loss.standings, from: captured.from } });
+    }
     if (removal.parent) settledParents.set(removal.parent.lifecycle, removal.parent);
     emitUnregistered(c.store.events, child.id, removal.parent?.id);
   }

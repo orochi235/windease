@@ -1,4 +1,5 @@
 import { changeStands, runSynchronous, WindeaseError } from './errors.js';
+import { HostURL } from './optional-url.js';
 import type { SynchronousCallback } from './store/core.js';
 import { trace } from './trace.js';
 
@@ -73,7 +74,7 @@ function sameSnapshotData(first: unknown, second: unknown, pairs: SnapshotPairs)
   if (prototype !== Object.getPrototypeOf(second)) return false;
   const a = snapshotSlots(first, prototype);
   const b = snapshotSlots(second, prototype);
-  if (a?.kind !== b?.kind) return false;
+  if (a?.kind !== b?.kind || a?.viewIdentity !== b?.viewIdentity) return false;
   if (!a || !b) return first === second;
   if (!sameSnapshotSlots(first, second, a, b, pairs)) return false;
   return sameSnapshotProperties(first, second, pairs, a.ignored);
@@ -84,7 +85,8 @@ function slot(prototype: object, key: PropertyKey): ((this: object) => unknown) 
   return Object.getOwnPropertyDescriptor(prototype, key)?.get;
 }
 
-const urlHref = slot(URL.prototype, 'href')!;
+const urlPrototype = HostURL?.prototype;
+const urlHref = urlPrototype && slot(urlPrototype, 'href');
 const regexpSource = slot(RegExp.prototype, 'source')!;
 const regexpFlags = [
   'hasIndices',
@@ -117,10 +119,107 @@ interface SnapshotSlots {
   kind: string;
   values?: unknown[];
   ignored?: (key: PropertyKey) => boolean;
+  viewIdentity?: object;
 }
 
 const bufferDetached = slot(ArrayBuffer.prototype, 'detached');
 const dataViewBuffer = dataViewSlots[2]!;
+const typedArrayName = slot(typedArray, Symbol.toStringTag)!;
+const typedArrayValues = Uint8Array.prototype.values;
+const resizeBuffer = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resize')?.value as
+  | ((this: ArrayBuffer, byteLength: number) => void)
+  | undefined;
+
+function elementBytes(view: ArrayBufferView, dataView: boolean): number {
+  if (dataView) return 1;
+  const name = typedArrayName.call(view) as string;
+  if (name.includes('64')) return 8;
+  if (name.includes('32')) return 4;
+  return name.includes('16') ? 2 : 1;
+}
+
+/** Try the window accessors while the buffer has the given byte length. */
+function viewWindow(view: ArrayBufferView, dataView: boolean): [number, number] | undefined {
+  const reads = dataView ? dataViewSlots : typedViewSlots;
+  try {
+    if (!dataView) typedArrayValues.call(view as Uint8Array);
+    return [reads[0]!.call(view) as number, reads[1]!.call(view) as number];
+  } catch {
+    return undefined;
+  }
+}
+
+function resizeViewState(
+  view: ArrayBufferView,
+  buffer: ArrayBufferLike,
+  dataView: boolean,
+): unknown[] | undefined {
+  let resizable: boolean;
+  try {
+    resizable = arrayBufferSlots[1]?.call(buffer) === true;
+  } catch {
+    if (sharedBufferSlots[1]?.call(buffer) !== true) return undefined;
+    const current = sharedBufferSlots[0]!.call(buffer) as number;
+    const max = sharedBufferSlots[2]!.call(buffer) as number;
+    const [offset, size] = viewWindow(view, dataView)!;
+    const end = offset + size;
+    const step = elementBytes(view, dataView);
+    return end + step > current && end + step <= max ? [view] : undefined;
+  }
+  if (!resizable || bufferDetached?.call(buffer)) return undefined;
+  if (!resizeBuffer) return [view];
+
+  const original = arrayBufferSlots[0]!.call(buffer) as number;
+  const max = arrayBufferSlots[2]!.call(buffer) as number;
+  const current = viewWindow(view, dataView);
+  const step = elementBytes(view, dataView);
+  if (current) {
+    const [offset, size] = current;
+    if (size === 0 && offset + step > max) return undefined;
+    if (offset + size + step <= original) return [false];
+    if (typeof structuredClone !== 'function') return [view];
+    try {
+      const cloned = structuredClone(view);
+      const cloneBuffer = (dataView ? dataViewBuffer : typedViewSlots[2]!).call(
+        cloned,
+      ) as ArrayBuffer;
+      // Shrinking below a nonempty window's end makes only a fixed view go out of bounds.
+      const probe = size > 0 ? offset + size - 1 : offset + step;
+      resizeBuffer.call(cloneBuffer, probe);
+      const changed = viewWindow(cloned, dataView);
+      return [size > 0 ? changed !== undefined : changed?.[1] === step];
+    } catch {
+      return [view];
+    }
+  }
+
+  // An out-of-bounds view cannot be cloned. Grow until its window becomes readable.
+  // Only bytes added by the probe may be discarded while restoring its buffer.
+  const mutable = buffer as ArrayBuffer;
+  let length = original;
+  try {
+    while (length < max) {
+      length = Math.min(max, Math.max(length + 1, length * 2));
+      resizeBuffer.call(mutable, length);
+      const window = viewWindow(view, dataView);
+      if (!window) continue;
+      const [offset, size] = window;
+      if (size > 0 && offset + size + step > length) {
+        resizeBuffer.call(mutable, offset + size - 1);
+        return [offset, undefined, viewWindow(view, dataView) ? true : size];
+      }
+      if (offset + size + step <= length) return [offset, undefined, size];
+      if (offset + step > max) return [offset, undefined, 0];
+      resizeBuffer.call(mutable, offset + step);
+      return [offset, undefined, viewWindow(view, dataView)?.[1] ? true : 0];
+    }
+    return undefined;
+  } catch {
+    return [view];
+  } finally {
+    if (length !== original) resizeBuffer.call(mutable, original);
+  }
+}
 const isNativeError = (Error as ErrorConstructor & { isError?: (value: unknown) => boolean })
   .isError;
 
@@ -131,7 +230,7 @@ function nativePrototypeName(prototype: object): string | undefined {
     Object.getOwnPropertyDescriptor(factory, 'prototype')?.value !== prototype
   )
     return;
-  return /^function (\w+)\(\) \{ \[native code\] \}$/.exec(
+  return /^function\s+(\w+)\s*\(\s*\)\s*\{\s*\[native code\]\s*\}$/.exec(
     Function.prototype.toString.call(factory),
   )?.[1];
 }
@@ -145,24 +244,35 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
     try {
       buffer = dataViewBuffer.call(value);
     } catch {
+      const typedBuffer = typedViewSlots[2]!.call(value) as ArrayBufferLike;
+      const mode = resizeViewState(value, typedBuffer, false);
       return {
+        ...(mode?.[0] === value ? { viewIdentity: value } : {}),
         kind: 'typed array',
-        values: typedViewSlots.map((read) => read.call(value)),
+        values: [...typedViewSlots.map((read) => read.call(value)), ...(mode ?? [])],
         ignored: isTypedArrayIndex,
       };
     }
+    const mode = resizeViewState(value, buffer as ArrayBufferLike, true);
+    const identity = mode?.[0] === value ? { viewIdentity: value } : {};
     try {
       return {
+        ...identity,
         kind: 'data view',
-        values: [buffer, dataViewSlots[0]!.call(value), dataViewSlots[1]!.call(value)],
+        values: [
+          buffer,
+          dataViewSlots[0]!.call(value),
+          dataViewSlots[1]!.call(value),
+          ...(mode ?? []),
+        ],
       };
     } catch {
-      return { kind: 'data view', values: [buffer] };
+      return { ...identity, kind: 'data view', values: [buffer, ...(mode ?? [])] };
     }
   }
   if (isNativeError?.(value)) return { kind: 'error', ignored: isErrorValueKey };
   for (let parent: object | null = prototype; parent; parent = Object.getPrototypeOf(parent)) {
-    const name = parent === URL.prototype ? 'URL' : nativePrototypeName(parent);
+    const name = parent === urlPrototype ? 'URL' : nativePrototypeName(parent);
     try {
       switch (name) {
         case 'Object':
@@ -172,7 +282,7 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
         case 'Date':
           return { kind: 'date', values: [Date.prototype.getTime.call(value)] };
         case 'URL':
-          return { kind: 'url', values: [urlHref.call(value)] };
+          return { kind: 'url', values: [urlHref!.call(value)] };
         case 'RegExp':
           return {
             kind: 'regexp',
@@ -308,17 +418,13 @@ function sameSnapshotProperties(
   pairs: SnapshotPairs,
   ignored?: (key: PropertyKey) => boolean,
 ): boolean {
-  const keys = Reflect.ownKeys(first);
+  const firstKeys = Reflect.ownKeys(first);
   const secondKeys = Reflect.ownKeys(second);
-  if (ignored) {
-    if (
-      keys.filter((key) => !ignored(key)).length !==
-      secondKeys.filter((key) => !ignored(key)).length
-    )
-      return false;
-  } else if (keys.length !== secondKeys.length) return false;
-  return keys.every((key) => {
-    if (ignored?.(key)) return true;
+  const aKeys = ignored ? firstKeys.filter((key) => !ignored(key)) : firstKeys;
+  const bKeys = ignored ? secondKeys.filter((key) => !ignored(key)) : secondKeys;
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every((key, index) => {
+    if (key !== bKeys[index]) return false;
     const a = Object.getOwnPropertyDescriptor(first, key);
     const b = Object.getOwnPropertyDescriptor(second, key);
     if (!a || !b || a.enumerable !== b.enumerable) return false;
