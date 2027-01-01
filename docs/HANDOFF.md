@@ -28,8 +28,8 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 - **Its 34 new defects await triage.** Ledgers from before the trial: `~/.local/state/skulkr/windease/sonnet-trial-before/`.
 - **Quota.** PW is held at 95% of its week (Mike raised it from 90% that evening, at 90% used). If it reaches 95%, ask him before
   `skulkr quota resume PW`. Never `--metered`.
-- **skulkr's CLI work is on its local `main`** (8a1ac533), unpushed: `--sources claude:sonnet`, `--at-once`, `--now --dry`, `experiment show models`.
-  Mike okayed the landing, not a push. Windease's delve drain predates it: restart that drain, once its running delve ends, before queueing a
+- **skulkr's CLI work is on its `main`** (8a1ac533), pushed: `--sources claude:sonnet`, `--at-once`, `--now --dry`, `experiment show models`.
+  Windease's delve drain predates it: restart that drain, once its running delve ends, before queueing a
   source that names a model.
 
 ## Releasing
