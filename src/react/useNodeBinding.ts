@@ -160,6 +160,22 @@ function belongsToJSXParent(scope: BindingScope, id: NodeId, parent: NodeId): bo
   return false;
 }
 
+function bindingRehome(
+  store: Store,
+  scope: BindingScope,
+  node: Node,
+  departing: NodeId,
+  target: Parameters<typeof rehomeTarget>[2],
+) {
+  const to = rehomeTarget(store, node.id, target);
+  if (to === undefined) return undefined;
+  const owned = (node.container?.childOrder ?? []).filter((id) => {
+    const binding = scope.mounted.get(id);
+    return binding?.owns(store.truth.getNode(id)) && belongsToJSXParent(scope, id, departing);
+  });
+  return { to, owned };
+}
+
 function ownedDescendants(store: Store, scope: BindingScope, node: Node): Node[] {
   const owned: Node[] = [];
   const parents = [node];
@@ -517,22 +533,13 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             if (!node) ready(scope.owners, id);
             return;
           }
-          const to = rehomeTarget(store, id, declared().opts.rehome);
+          const route = bindingRehome(store, scope, node, id, declared().opts.rehome);
+          const to = route?.to;
           const descendants = ownedDescendants(store, scope, node);
           const removal: BindingRehomeOptions = { force: true };
-          if (to !== undefined) {
-            removal.rehome = to;
-            // Only the bindings rendered under this JSX parent are going away.
-            removal[DESTROY_BEFORE_REHOME] = (node.container?.childOrder ?? []).filter(
-              (childId) => {
-                const binding = scope.mounted.get(childId);
-                return (
-                  binding !== undefined &&
-                  store.truth.getNode(childId)?.meta?.[JSX_OWNER_META_KEY] === binding.owner &&
-                  belongsToJSXParent(scope, childId, id)
-                );
-              },
-            );
+          if (route) {
+            removal.rehome = route.to;
+            removal[DESTROY_BEFORE_REHOME] = route.owned;
           }
           const binding = parent !== undefined ? scope.mounted.get(parent) : undefined;
           if (parent !== undefined && !departsJSXParent && binding?.rehome() !== undefined) {
@@ -555,13 +562,14 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
               continue;
             }
             if (!child.container) continue;
-            const destination = rehomeTarget(store, child.id, childBinding?.rehome());
-            if (destination === undefined) continue;
-            const owned = new Set(
-              child.container.childOrder.filter((member) => belongsToJSXParent(scope, member, id)),
-            );
-            nested.set(child.id, { to: destination, owned });
+            const childRoute = bindingRehome(store, scope, child, id, childBinding?.rehome());
+            if (childRoute)
+              nested.set(child.id, { to: childRoute.to, owned: new Set(childRoute.owned) });
           }
+          const rememberRoute = (from: NodeId, destination: NodeId) => {
+            if (scope.rehomedParents.size === 0) queueMicrotask(() => finishTeardowns(scope));
+            scope.rehomedParents.set(from, destination);
+          };
           if (nested.size > 0) {
             const surviving = new Map(
               [...nested].filter(([, { to: destination }]) =>
@@ -569,11 +577,9 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
               ),
             );
             if (surviving.size > 0) removal[REHOME_NESTED_BINDINGS] = surviving;
+            for (const [from, { to: destination }] of surviving) rememberRoute(from, destination);
           }
-          if (to !== undefined) {
-            if (scope.rehomedParents.size === 0) queueMicrotask(() => finishTeardowns(scope));
-            scope.rehomedParents.set(id, to);
-          }
+          if (to !== undefined) rememberRoute(id, to);
           store.unregisterNode(id, removal);
           for (const child of recovering.reverse()) {
             if (!store.truth.getNode(child)) scope.mounted.get(child)?.recover();
