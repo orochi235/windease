@@ -727,6 +727,40 @@ export class DragController {
       const parent = this.store.truth.getNode(pane)?.membership?.parentId;
       return parent === undefined ? undefined : this.containingView(parent, el);
     };
+    const scroll: NonNullable<DropTarget['scroll']> = {
+        bounds: () => {
+          const box = scrollingLayer()?.box;
+          return box ? clientViewport(box) : null;
+        },
+        within: () => {
+          const box = scrollingLayer()?.box;
+          return box && paneHolding(box);
+        },
+        withinView: (pane) => {
+          const box = scrollingLayer()?.box;
+          return box ? viewOf(pane, box) : undefined;
+        },
+        // The rate is in screen pixels; the scroller moves in layout pixels.
+        by: (dx, dy) => {
+          const scroll = scrollingLayer();
+          if (!scroll) return false;
+          const { layer, box } = scroll;
+          const local = elementFrame(box).toLayoutDelta(onScreenDelta(dx, dy));
+          if (layer !== lastScroll?.layer || box !== lastScroll.box) {
+            registration.clearScroll();
+            lastScroll = scroll;
+          }
+          const x = scrollAxis(box, 'x', local.dx, heldX);
+          const y = scrollAxis(box, 'y', local.dy, heldY);
+          heldX = x.pending;
+          heldY = y.pending;
+          return x.continues || y.continues;
+        },
+        reset: () => registration.clearScroll(),
+        get options() {
+          return scrollingLayer()?.layer.edgeScroll;
+        },
+      };
     const target = (): DropTarget => ({
       present: () => registration.element() !== null,
       mayContain: ({ x, y }) => {
@@ -811,40 +845,7 @@ export class DragController {
       },
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
-      scroll: {
-        bounds: () => {
-          const box = scrollingLayer()?.box;
-          return box ? clientViewport(box) : null;
-        },
-        within: () => {
-          const box = scrollingLayer()?.box;
-          return box && paneHolding(box);
-        },
-        withinView: (pane) => {
-          const box = scrollingLayer()?.box;
-          return box ? viewOf(pane, box) : undefined;
-        },
-        // The rate is in screen pixels; the scroller moves in layout pixels.
-        by: (dx, dy) => {
-          const scroll = scrollingLayer();
-          if (!scroll) return false;
-          const { layer, box } = scroll;
-          const local = elementFrame(box).toLayoutDelta(onScreenDelta(dx, dy));
-          if (layer !== lastScroll?.layer || box !== lastScroll.box) {
-            registration.clearScroll();
-            lastScroll = scroll;
-          }
-          const x = scrollAxis(box, 'x', local.dx, heldX);
-          const y = scrollAxis(box, 'y', local.dy, heldY);
-          heldX = x.pending;
-          heldY = y.pending;
-          return x.continues || y.continues;
-        },
-        reset: () => registration.clearScroll(),
-        get options() {
-          return scrollingLayer()?.layer.edgeScroll;
-        },
-      },
+      scroll,
     });
     registration.target = target();
     const off = this.engine.addDropTarget(id, registration.target);
