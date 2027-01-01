@@ -477,6 +477,24 @@ describe('canceling a resize drag', () => {
     expect(heard).toEqual([]);
   });
 
+  it('keeps host shortcuts and follows screen arrows on a reflected move handle', async () => {
+    const { container, store } = mount('floating', { snapThreshold: 0 }, [
+      ['a', { floating: true }, { hints: { preferredSize: { w: 100, h: 80 } } }],
+    ]);
+    const handle = container.querySelector<HTMLElement>('[data-affordance-hit="floating:drag:a"]')!;
+    handle.style.scale = '-1 1';
+    const before = { at: { a: { x: 100, y: 40, anchor: null } } };
+    await act(async () => store.setContainerState(Z, before));
+    const record = store.truth.getContainerState(Z);
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      expect(fireEvent.keyDown(handle, { key: 'ArrowRight', [modifier]: true })).toBe(true);
+    }
+    expect(store.truth.getContainerState(Z)).toBe(record);
+    await act(async () => fireEvent.keyDown(handle, { key: 'ArrowRight' }));
+    await act(async () => fireEvent.keyUp(handle, { key: 'ArrowRight' }));
+    expect(store.truth.getContainerState(Z)).toMatchObject({ at: { a: { x: 92, y: 40 } } });
+  });
+
   it('announces the floating position written by a key and ignores a later app move', async () => {
     const { container, store } = mount('floating', { snapThreshold: 0 }, [
       ['a', { floating: true }, { hints: { preferredSize: { w: 100, h: 80 } } }],

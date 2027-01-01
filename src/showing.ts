@@ -18,6 +18,7 @@ import {
   focusOrderAfterRemoval,
   hasCurrentFocusLayout,
   layoutDrag,
+  nestedLayoutRevision,
   projectedFocusPromotion,
   retiredLayout,
   type VisibilityProjection,
@@ -103,6 +104,7 @@ function lifecycleAnswers(
   children: ReadonlyMap<NodeId, Node>,
   includeChild: LayoutInputs['includeChild'],
   departing: NodeId | undefined,
+  visible: 'unknown' | 'unplaced' = 'unknown',
 ): Map<NodeId, Showing> {
   const answers = new Map<NodeId, Showing>();
   const refuses = (child: Node) => {
@@ -116,7 +118,7 @@ function lifecycleAnswers(
   for (const [id, child] of children) {
     const state = view.stateOf(child.lifecycle);
     if (refuses(child)) answers.set(id, 'filtered');
-    else if (state === 'visible') answers.set(id, id === departing ? 'hidden' : 'unknown');
+    else if (state === 'visible') answers.set(id, id === departing ? 'hidden' : visible);
     else answers.set(id, state === 'mounted' ? 'mounted' : 'hidden');
   }
   return answers;
@@ -262,8 +264,14 @@ function askHost(
   }
   const unarranged = () => lifecycleAnswers(view, projectedNodes, includeChild, departing);
   if (parent.hints?.render === 'flow') return unarranged();
-  if (host && !strategy) return new Map(projected.map((id) => [id, 'unplaced']));
-  if (!strategy) return unarranged();
+  if (!strategy)
+    return lifecycleAnswers(
+      view,
+      projectedNodes,
+      includeChild,
+      departing,
+      host ? 'unplaced' : 'unknown',
+    );
   try {
     const navigation = projection.navigation;
     const drag = navigation && (navigation.drag === undefined ? layout.drag : navigation.drag);
@@ -645,6 +653,7 @@ function layoutAnswerInputs(
     // Suspended locks are off the items a strategy reads.
     locksSuspended !== 0,
     naturalSizeRevision(store),
+    nestedLayoutRevision(parent),
     navigation !== undefined,
     ...layouts.flatMap((layout) => [
       layout.host,
@@ -760,7 +769,12 @@ export function chosenChild(
   if (!leavesOut) return undefined;
   if (drawn.length <= 1) return drawn[0];
   // A wrapper can draw some children outside the arrangement that chooses.
-  const arrangement = arrangementOf(view, parent);
+  const layout = projection && hostLayouts(view.store, parent, projection)[0];
+  const strategy = layout && drawingStrategy(projection!, layout);
+  const arrangement = layout
+    ? strategy &&
+      arrangementOf(view, parent, strategyOptions(parent.container?.config), strategy, layout.host)
+    : arrangementOf(view, parent);
   if (!arrangement) return undefined;
   const visible: Node[] = [];
   for (const id of parent.container?.childOrder ?? []) {
@@ -911,7 +925,8 @@ export function withGeometry(
     return measuredCollapsed(geometry, id) === true ? 'collapsed' : 'open';
   }
   if (tree !== 'open' && tree !== 'unknown') return tree;
-  const stale = geometry.isCurrent?.(id, view) === false;
+  const current = geometry.isCurrent?.(id, view);
+  const stale = current === false;
   if (stale && tree === 'open') return tree;
   if (!stale && measuredUnplaced(geometry, id)) return 'unplaced';
   const rect = stale ? null : geometry.rectOf(id);
@@ -924,7 +939,20 @@ export function withGeometry(
     (active) => resolveCollapse(view, { id, ...(active ? { drag: active } : {}) }),
     layoutDrag(view.store, parent, drag),
   );
-  if (opened) return stale ? tree : 'open';
+  if (opened) {
+    if (stale) return tree;
+    if (current && rect && parent) {
+      const { strategy } = focusLayoutInputs(view.store, parent, strategies);
+      const row = arrangementOf(view, parent, parent.container?.config, strategy);
+      // The held extent is current along the row. Only trust the measured cross axis here.
+      if (
+        row?.arranges === 'row' &&
+        (row.options.axis === 'y' ? rect.w : rect.h) < MIN_NAVIGABLE_PX
+      )
+        return collapsed ? 'collapsed' : 'small';
+    }
+    return 'open';
+  }
   if (collapsed) return 'collapsed';
   if (held === null) return sized();
   if (!rect && !stale) return 'collapsed';

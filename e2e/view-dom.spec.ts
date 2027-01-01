@@ -18,6 +18,8 @@ const placements = [
     'content box',
     'padding:20px;border:2px solid;transform-box:content-box;translate:50% 0;rotate:20deg',
   ],
+  ['SVG path', 'offset-path:url(#track-path);offset-distance:50%;offset-rotate:auto'],
+  ['SVG rect', 'offset-path:url(#track-rect);offset-distance:40%;offset-rotate:auto'],
   ['path', 'offset-path:path("M 0 0 L 0 100");offset-distance:50%;offset-rotate:auto'],
   [
     'before a corner',
@@ -46,6 +48,15 @@ for (const [name, declarations] of placements) {
     const result = await page.evaluate(
       async ({ source, declarations, noTypedOM }) => {
         const view: typeof import('../src/view-dom.js') = await import(source);
+        if (declarations.includes('url(')) {
+          if (!CSS.supports('offset-path', 'url(#track-path)')) return null;
+          document.body.insertAdjacentHTML(
+            'beforeend',
+            '<svg width="0" height="0" style="position:absolute"><path id="track-path" d="M0 0 V120"/><rect id="track-rect" x="10" y="20" width="60" height="100"/></svg>',
+          );
+          // Lay out the SVG resources before a CSS URL first refers to them.
+          document.getElementById('track-rect')!.getBoundingClientRect();
+        }
         const frame = document.body.appendChild(document.createElement('div'));
         frame.style.cssText =
           'position:relative;width:300px;height:240px;border:8px solid;padding:12px';
@@ -80,6 +91,8 @@ for (const [name, declarations] of placements) {
       },
       { source, declarations, noTypedOM: name === 'origin without Typed OM' },
     );
+    test.skip(result === null, 'SVG references in CSS motion paths are unavailable');
+    if (!result) return;
     for (const [index, value] of result.linear.entries())
       expect(value).toBeCloseTo(result.measured[index]!, 3);
     for (const [index, value] of result.projected.entries())
@@ -200,4 +213,101 @@ test('SVG hit clipping agrees with rendered view boxes and nested graphic bounds
       { browser: false, library: false },
     ],
   ]);
+});
+
+test('samples motion paths locally without mutating the observed document', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (source) => {
+    const view: typeof import('../src/view-dom.js') = await import(source);
+    document.documentElement.style.transform = 'rotate(90deg)';
+    const slot = document.body.appendChild(document.createElement('div'));
+    slot.style.cssText =
+      'position:absolute;width:40px;height:40px;offset-path:path("M 0 0 L 120 0");offset-distance:50%';
+    const matrix = view.linearTransform(slot);
+    view.drawnBoxTransform(slot);
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+    });
+    for (let i = 0; i < 3; i++) view.drawnBoxTransform(slot);
+    const mutations = observer.takeRecords().length;
+    observer.disconnect();
+    return { a: matrix.a, b: matrix.b, mutations };
+  }, source);
+  expect(result.a).toBeCloseTo(0);
+  expect(result.b).toBeCloseTo(1);
+  expect(result.mutations).toBe(0);
+});
+
+test('reads a resized custom pane in its original selector position', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (source) => {
+    const view: typeof import('../src/view-dom.js') = await import(source);
+    let connections = 0;
+    customElements.define(
+      'resize-probe-pane',
+      class extends HTMLElement {
+        connectedCallback() {
+          connections++;
+        }
+      },
+    );
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = 'resize-probe-pane:last-child { transform: translateX(50%); }';
+    const row = document.body.appendChild(document.createElement('div'));
+    row.style.display = 'flex';
+    const slot = row.appendChild(document.createElement('resize-probe-pane'));
+    slot.style.cssText = 'width:100px;height:30px;box-sizing:border-box';
+    Object.defineProperty(slot, 'computedStyleMap', { value: undefined });
+    const transform = view.placementTransform(slot, getComputedStyle(slot), {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 200,
+      h: 30,
+    });
+    return { shift: transform?.x, connections, width: slot.getBoundingClientRect().width };
+  }, source);
+  expect(result).toEqual({ shift: 100, connections: 1, width: 100 });
+});
+
+test('remeasures a stepped translation across a fractional size boundary', async ({ page }) => {
+  await page.goto('/');
+  const shift = await page.evaluate(async (source) => {
+    const view: typeof import('../src/view-dom.js') = await import(source);
+    const slot = document.body.appendChild(document.createElement('div'));
+    slot.style.cssText = 'width:99.75px;height:30px;transform:translateX(round(down, 50%, 10px))';
+    return view.placementTransform(slot, getComputedStyle(slot), {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 100,
+      h: 30,
+    })?.x;
+  }, source);
+  expect(shift).toBe(50);
+});
+
+test('keeps a motion probe on the correct side of a fractional corner', async ({ page }) => {
+  await page.goto('/');
+  const turn = await page.evaluate(async (source) => {
+    const view: typeof import('../src/view-dom.js') = await import(source);
+    const frame = document.body.appendChild(document.createElement('div'));
+    frame.style.cssText = 'position:relative;width:100.4px;height:100px';
+    const slot = frame.appendChild(document.createElement('div'));
+    slot.style.cssText =
+      'position:absolute;left:0;top:0;width:10px;height:10px;offset-path:polygon(0 0, 100% 0, 100% 100%);offset-distance:100.2px;offset-rotate:auto';
+    if (!CSS.supports('offset-path', 'polygon(0 0, 100% 0, 100% 100%)')) return null;
+    const before = view.linearTransform(slot);
+    frame.style.width = '99.6px';
+    const after = view.linearTransform(slot);
+    return { before, after };
+  }, source);
+  test.skip(turn === null, 'CSS polygon motion paths are unavailable');
+  expect(turn?.before.a).toBeCloseTo(1);
+  expect(turn?.before.b).toBeCloseTo(0);
+  expect(turn?.after.a).toBeCloseTo(0, 1);
+  expect(turn?.after.b).toBeCloseTo(1, 1);
 });

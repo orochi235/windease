@@ -79,23 +79,24 @@ function oval(
   const ry = circle ? rx : radius(vertical, [y, h - y], h);
   const cx = a * x + c * y;
   const cy = b * x + d * y;
+  if (rx === 0 || ry === 0) return { x: cx, y: cy, w: 0, h: 0 };
   const dx = Math.hypot(a * rx, c * ry);
   const dy = Math.hypot(b * rx, d * ry);
   return fromEdges(cx - dx, cy - dy, cx + dx, cy + dy);
 }
 
-function polygon(value: string, w: number, h: number, { a, b, c, d }: LinearTransform): Box {
-  const points = listItems(value).filter((s) => !/^(?:evenodd|nonzero)$/.test(s));
-  const x: number[] = [];
-  const y: number[] = [];
-  for (const point of points) {
+function polygon(value: string, w: number, h: number, matrix: LinearTransform): Box | undefined {
+  const points = listItems(value);
+  const rule = points[0] === 'evenodd' ? 'evenodd' : 'nonzero';
+  if (points[0] === 'evenodd' || points[0] === 'nonzero') points.shift();
+  const vertices = points.map((point) => {
     const [left = '', top = ''] = components(point);
-    const px = cssLength(left, w);
-    const py = cssLength(top, h);
-    x.push(a * px + c * py);
-    y.push(b * px + d * py);
-  }
-  return fromEdges(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y));
+    const x = cssLength(left, w);
+    const y = cssLength(top, h);
+    return Number.isFinite(x) && Number.isFinite(y) ? `${x} ${y}` : undefined;
+  });
+  if (!vertices.length || vertices.includes(undefined)) return;
+  return pathBounds(`M${vertices.join(' L')} Z`, matrix, rule);
 }
 
 /** A rectangle with no area remains empty in every coordinate frame. */
@@ -131,9 +132,12 @@ export function clipPathBounds(
     case 'ellipse':
       box = oval(kind, args, w, h, matrix);
       break;
-    case 'polygon':
-      box = polygon(args, w, h, matrix);
+    case 'polygon': {
+      const filled = polygon(args, w, h, matrix);
+      if (!filled) return;
+      box = filled;
       break;
+    }
     case 'path': {
       const path = /^\s*(?:(evenodd|nonzero)\s*,\s*)?"([^"]*)"\s*$/i.exec(args);
       if (!path) return;

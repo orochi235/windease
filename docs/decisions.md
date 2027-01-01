@@ -107,6 +107,10 @@ to smallest. Growth and shrinkage both count, so a sidebar in one row may give u
 room to keep growth even in another. The coverage search can prune a branch once its upper bound
 matches the fit already found.
 
+Before improving the split, the solver keeps locked sidebars at their starting
+sizes if it can retain coverage. It tries the locks together, then individually.
+
+
 Starting with that fit, the solver tries replacing one stacked supplier at a
 time. It keeps an improvement to the full sizing objective and stops after a
 pass without improvement or after one pass per stacked column. Joint supplier
@@ -122,6 +126,7 @@ The workspace measures automatic cross sizing in the DOM adapter before committi
 ## Workspace seam clipping
 
 Workspace seams and box pointer tracking are clipped to the bounding rectangle of each transformed CSS clip.
+Pointer tracking also applies each shape’s bounding rectangle in the element’s local frame.
 For a one-axis overflow clip, a quarter turn swaps the clipped screen axis.
 An oblique band that is unbounded on both screen axes adds no rectangular clip.
 Rounded, concave, and slanted clips can leave excess seam outside the shape.

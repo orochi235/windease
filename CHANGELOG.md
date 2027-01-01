@@ -11,6 +11,7 @@ Ordinary bug fixes are not listed. They are in the git log.
 ## Unreleased
 
 - Equivalent offers during an interruptible commit keep the payload already given to the commit callback.
+- Arrow keys on transformed move and resize handles follow the screen direction.
 
 - A `renameChild` placement patch takes over floating position only when it writes a key declared by the float hook.
 

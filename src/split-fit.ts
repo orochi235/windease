@@ -4,9 +4,10 @@ import { drawnBox, explicitAxis } from './layout/strip/extent.js';
 import { turnedExtent, turns } from './layout/turn.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { AnyLayoutStrategy, LayoutItem, LayoutResult, Size } from './layout-types.js';
-import type { Node, NodeHints } from './node.js';
+import type { Node, NodeHints, NodeId } from './node.js';
 import type { SplitStrict } from './split-types.js';
 import type { Store } from './store/index.js';
+import type { StoreView } from './store/view.js';
 
 /** The larger of each axis. */
 export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
@@ -17,10 +18,9 @@ export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
 }
 
 /** The row that tiles `node` in its parent, the one arrangement that turns a child. */
-function rowOf(store: Store, node: Node | undefined, strategy?: AnyLayoutStrategy) {
-  const parent = node?.membership && store.truth.getNode(node.membership.parentId);
-  const selection =
-    parent && arrangementOf(store.truth, parent, parent.container?.config, strategy);
+function rowOf(view: StoreView, node: Node | undefined, strategy?: AnyLayoutStrategy) {
+  const parent = node?.membership && view.getNode(node.membership.parentId);
+  const selection = parent && arrangementOf(view, parent, parent.container?.config, strategy);
   return selection && selection.arranges === 'row' && node && selection.takesTab(node)
     ? selection
     : undefined;
@@ -28,28 +28,50 @@ function rowOf(store: Store, node: Node | undefined, strategy?: AnyLayoutStrateg
 
 /** What `node`, measured at `natural`, measures from outside its slot: in a row, its turned footprint. */
 function outerNaturalSize(
-  store: Store,
+  view: StoreView,
   node: Node,
   natural: Size,
   strategy?: AnyLayoutStrategy,
 ): Size {
   const turn = node.hints?.turn;
-  if (!turns(turn) || !rowOf(store, node, strategy)) return natural;
+  if (!turns(turn) || !rowOf(view, node, strategy)) return natural;
   const box = drawnBox({ id: node.id, hints: node.hints!, natural }) ?? natural;
   return turnedExtent(box.w, box.h, turn!);
 }
 
-/** A new content-sized wrapper borrows the measured footprint of its incumbent’s slot. */
-export function wrapperSlotNaturalSize(
-  store: Store,
-  wrapper: Node,
-  incumbent: Node,
-  natural: Size | undefined,
-  strategy?: AnyLayoutStrategy,
-): Size | undefined {
-  return wrapper.hints?.sizing && natural
-    ? outerNaturalSize(store, incumbent, natural, strategy)
-    : undefined;
+/** Borrow each new content-sized wrapper's incumbent measurement, then its source's. */
+export function wrapperMeasurements(
+  before: StoreView,
+  after: StoreView,
+  sourceId: NodeId,
+  created: (id: NodeId) => boolean,
+  measure: (child: Node, original: Node) => Size | undefined,
+  strategyFor: (parent: Node | undefined) => AnyLayoutStrategy | undefined,
+) {
+  let known: Map<NodeId, { size: Size; fromSource: boolean } | undefined> | undefined;
+  const borrow = (wrapper: Node): { size: Size; fromSource: boolean } | undefined => {
+    if (!wrapper.hints?.sizing) return;
+    if (known?.has(wrapper.id)) return known.get(wrapper.id);
+    let result: ReturnType<typeof borrow>;
+    for (const child of after.getChildren(wrapper.id)) {
+      const original = before.getNode(child.id) ?? child;
+      const measured = measure(child, original);
+      const nested = !measured && created(child.id) ? borrow(child) : undefined;
+      const size = measured ?? nested?.size;
+      if (!size) continue;
+      const fromSource = child.id === sourceId || nested?.fromSource === true;
+      const parent = before.getParent(original.id);
+      result = {
+        size: outerNaturalSize(before, original, size, strategyFor(parent ?? undefined)),
+        fromSource,
+      };
+      if (!fromSource) break;
+    }
+    known ??= new Map();
+    known.set(wrapper.id, result);
+    return result;
+  };
+  return (wrapper: Node) => borrow(wrapper)?.size;
 }
 
 /** The sizing hints that describe a replacement's outer slot. Its limits are not among them: a
@@ -66,7 +88,7 @@ export function replacementSizingHints(
   },
 ): NodeHints | undefined {
   const { preferredSize, minSize, aspect, sizing, reservePreferredSize } = node?.hints ?? {};
-  const strip = rowOf(store, node, slot?.strategy);
+  const strip = rowOf(store.truth, node, slot?.strategy);
   const declaredTurn = node?.hints?.turn;
   const turn = strip && Number.isFinite(declaredTurn) ? declaredTurn : undefined;
   const measured = node && (strict?.naturalSizes?.get(node.id) ?? slot?.natural);

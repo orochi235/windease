@@ -136,22 +136,25 @@ function conflictingReferences(left: unknown, right: unknown): Set<object> {
   const fromRight = new WeakMap<object, object>();
   const pairs = new WeakMap<object, WeakSet<object>>();
   const conflicts = new Set<object>();
+  const pair = (partners: WeakMap<object, object>, key: object, value: object) => {
+    const previous = partners.get(key);
+    if (!previous) {
+      partners.set(key, value);
+      return;
+    }
+    if (previous === value || !sameConfig(key, value)) return;
+    if (!sameConfig(key, previous)) {
+      partners.set(key, value);
+      return;
+    }
+    conflicts.add(key);
+    conflicts.add(previous);
+    conflicts.add(value);
+  };
   const visit = (a: unknown, b: unknown) => {
     if (!isObject(a) || !isObject(b)) return;
-    const priorRight = fromLeft.get(a);
-    const priorLeft = fromRight.get(b);
-    if (priorRight && priorRight !== b) {
-      conflicts.add(a);
-      conflicts.add(priorRight);
-      conflicts.add(b);
-    }
-    if (priorLeft && priorLeft !== a) {
-      conflicts.add(b);
-      conflicts.add(priorLeft);
-      conflicts.add(a);
-    }
-    fromLeft.set(a, b);
-    fromRight.set(b, a);
+    pair(fromLeft, a, b);
+    pair(fromRight, b, a);
     let seen = pairs.get(a);
     if (seen?.has(b)) return;
     if (!seen) {
@@ -190,7 +193,7 @@ export function configComparator(declared: unknown, previous: unknown): ConfigCo
   };
   let pairs: WeakMap<object, WeakSet<object>> | undefined;
   const compare = (a: unknown, b: unknown): boolean => {
-    if (Object.is(a, b)) return !isObject(a) || conflicts?.has(a) !== true;
+    if (Object.is(a, b)) return true;
     if (!isObject(a) || !isObject(b)) return false;
     if (keepsIdentity(a)) return false;
     if (previousIdentities === undefined)

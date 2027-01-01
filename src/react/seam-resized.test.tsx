@@ -112,6 +112,14 @@ describe('seam.resized', () => {
     expect(width(store, 'a')).toBe(200);
   });
 
+  it.each(['altKey', 'ctrlKey', 'metaKey'])('leaves %s shortcuts to the host', (modifier) => {
+    const { store, seam } = renderRow();
+    for (const key of ['ArrowRight', 'Home', 'End']) {
+      expect(fireEvent.keyDown(seam('a'), { key, [modifier]: true })).toBe(true);
+    }
+    expect(width(store, 'a')).toBe(200);
+  });
+
   it('reports a pointer drag once, on release, with the panes it resized', async () => {
     const { store, heard, parents, seam } = renderRow();
     const el = seam('b');
@@ -195,7 +203,8 @@ describe('seam.resized', () => {
       try {
         const { heard, seam } = renderRow();
         const el = seam('a');
-        await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight', metaKey: true }));
+        await act(async () => fireEvent.keyDown(el, { key: 'ArrowRight' }));
+        await act(async () => fireEvent.keyDown(el, { key: 'Meta', metaKey: true }));
         await act(async () => fireEvent.keyUp(el, { key: 'Meta' }));
         expect(heard).toHaveLength(lost ? 1 : 0);
         if (!lost) await act(async () => fireEvent.keyUp(el, { key: 'ArrowRight' }));
@@ -320,4 +329,18 @@ describe('seam.resized', () => {
     await act(async () => fireEvent.pointerUp(window, { ...at(430), buttons: 0 }));
     expect(seen).toBeCloseTo(230, 6);
   });
+});
+
+it.each([
+  ['180deg', 'ArrowLeft'],
+  ['90deg', 'ArrowDown'],
+])('steps along the screen arrow with a %s turn', async (rotate, key) => {
+  const { store, seam } = renderRow();
+  const el = seam('a');
+  el.style.rotate = rotate;
+  await act(async () => {
+    expect(fireEvent.keyDown(el, { key })).toBe(false);
+    fireEvent.keyUp(el, { key });
+  });
+  expect(width(store, 'a')).toBeGreaterThan(200);
 });

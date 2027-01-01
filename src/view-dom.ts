@@ -88,7 +88,9 @@ export function isTopLayer(
   return (
     isNativeModal(element) ||
     isOpenPopover(element) ||
-    (!!fullscreen && (element === fullscreen || isFullscreen(element)))
+    (!!fullscreen &&
+      (element === fullscreen || isFullscreen(element)) &&
+      !element.shadowRoot?.fullscreenElement)
   );
 }
 
@@ -265,12 +267,65 @@ export function svgBounds(el: Element): DOMRect | undefined {
   }
 }
 
+/** Bounds in SVG user units, including the stroke and conservative join extents. */
+export function svgStrokeBounds(el: Element, css: CSSStyleDeclaration, fill: DOMRect) {
+  const viewport = (el as SVGElement).ownerSVGElement;
+  const width = css.getPropertyValue('stroke-width') || '1px';
+  const size = viewport && width.includes('%') ? svgLayoutExtent(viewport) : undefined;
+  const stroke = cssLength(width, size ? Math.hypot(size.w, size.h) / Math.SQRT2 : 0);
+  let padX = css.stroke && css.stroke !== 'none' && Number.isFinite(stroke) ? stroke / 2 : 0;
+  const simple = /^(?:rect|circle|ellipse)$/.test(el.localName);
+  if (padX && !simple) {
+    const join = css.getPropertyValue('stroke-linejoin') || 'miter';
+    const miter = Number(css.getPropertyValue('stroke-miterlimit')) || 4;
+    const cap = css.getPropertyValue('stroke-linecap');
+    padX *= Math.max(join.startsWith('miter') ? miter : 1, cap === 'square' ? Math.SQRT2 : 1);
+  }
+  let padY = padX;
+  const screen = (el as SVGGraphicsElement).getScreenCTM?.();
+  const inverse =
+    screen &&
+    inverseFrame({ a: screen.a, b: screen.b, c: screen.c, d: screen.d, x: screen.e, y: screen.f });
+  if (inverse && css.getPropertyValue('vector-effect') === 'non-scaling-stroke') {
+    padY *= Math.hypot(inverse.b, inverse.d);
+    padX *= Math.hypot(inverse.a, inverse.c);
+  }
+  let x = fill.x - padX,
+    y = fill.y - padY;
+  let right = fill.x + fill.width + padX,
+    bottom = fill.y + fill.height + padY;
+  const win = el.ownerDocument.defaultView;
+  if (inverse && screen && win && el.children.length && /^(?:a|g|svg|switch)$/.test(el.localName)) {
+    for (const child of el.children) {
+      const bounds = svgBounds(child);
+      const matrix = (child as SVGGraphicsElement).getScreenCTM?.();
+      if (!bounds || !matrix) continue;
+      const relative = composed(inverse, matrix);
+      const dx = matrix.e - screen.e,
+        dy = matrix.f - screen.f;
+      const box = transformedBounds(
+        relative,
+        svgStrokeBounds(child, win.getComputedStyle(child), bounds),
+      );
+      const left = box.x + inverse.a * dx + inverse.c * dy;
+      const top = box.y + inverse.b * dx + inverse.d * dy;
+      x = Math.min(x, left);
+      y = Math.min(y, top);
+      right = Math.max(right, left + box.w);
+      bottom = Math.max(bottom, top + box.h);
+    }
+  }
+  return { x, y, w: right - x, h: bottom - y };
+}
+
 /** The untransformed border box at CSS precision where the DOM exposes it. */
-export function borderBoxSize(box: Element): { w: number; h: number } {
+export function borderBoxSize(
+  box: Element,
+  style = box.ownerDocument?.defaultView?.getComputedStyle(box),
+): { w: number; h: number } {
   const html = box as HTMLElement;
   let w = html.offsetWidth || 0;
   let h = html.offsetHeight || 0;
-  const style = box.ownerDocument?.defaultView?.getComputedStyle(box);
   if (!style || isOrdinaryInline(box, style)) return { w, h };
   if (
     box.namespaceURI === SVG_NS &&
@@ -454,7 +509,6 @@ function individualRotation(value: string | undefined): LinearTransform {
 
 const OFFSET_PROPERTIES = [
   'offset-position',
-  'offset-path',
   'offset-distance',
   'offset-rotate',
   'offset-anchor',
@@ -496,6 +550,87 @@ function copyProperties(
   for (const name of properties) target.setProperty(name, source.getPropertyValue(name));
 }
 
+/** Resolve a same-tree SVG motion path before moving it into the sample's shadow tree. */
+function motionPath(el: Element, value: string | undefined): string | undefined {
+  if (!value || !/url\(/i.test(value)) return value;
+  const match = /^url\(\s*(?:"([^"]+)"|'([^']+)'|([^\s)]+))\s*\)(.*)$/i.exec(value);
+  const scope = el.getRootNode() as Document | ShadowRoot;
+  if (!match || !scope.getElementById) return value;
+  let shape: Element | null;
+  try {
+    const document = new URL(el.ownerDocument.URL);
+    const href = match[1] ?? match[2] ?? match[3]!;
+    const url = new URL(href, href.startsWith('#') ? document : el.ownerDocument.baseURI);
+    const id = decodeURIComponent(url.hash.slice(1));
+    url.hash = document.hash = '';
+    if (!id || url.href !== document.href) return value;
+    shape = scope.getElementById(id);
+  } catch {
+    return value;
+  }
+  if (shape?.namespaceURI !== SVG_NS) return value;
+  const data = motionShapeData(shape);
+  return data ? `path("${data}")${match[4]}` : value;
+}
+
+function motionShapeData(shape: Element): string | undefined {
+  if (shape.localName === 'path') {
+    const data = shape.ownerDocument.defaultView?.getComputedStyle(shape).getPropertyValue('d');
+    if (data === 'none') return undefined;
+    return /^path\("([^"]+)"\)$/.exec(data ?? '')?.[1] ?? shape.getAttribute('d') ?? undefined;
+  }
+  if (shape.localName === 'polyline' || shape.localName === 'polygon') {
+    const { animatedPoints: points } = shape as SVGPolygonElement;
+    if (!points?.numberOfItems) return;
+    let data = 'M';
+    for (let i = 0; i < points.numberOfItems; i++) {
+      const { x, y } = points.getItem(i);
+      data += `${i ? ' L' : ''}${x} ${y}`;
+    }
+    return data + (shape.localName === 'polygon' ? ' Z' : '');
+  }
+  const css = shape.ownerDocument.defaultView!.getComputedStyle(shape);
+  const length = (key: string) => {
+    const cssValue = pixels(css.getPropertyValue(key));
+    if (Number.isFinite(cssValue)) return cssValue;
+    return (
+      (shape as unknown as Record<string, SVGAnimatedLength | undefined>)[key]?.animVal.value ?? 0
+    );
+  };
+  switch (shape.localName) {
+    case 'line':
+      return `M${length('x1')} ${length('y1')} L${length('x2')} ${length('y2')}`;
+    case 'rect': {
+      const x = length('x');
+      const y = length('y');
+      const w = length('width');
+      const h = length('height');
+      const rx = Math.min(
+        w / 2,
+        css.getPropertyValue('rx') === 'auto' ? length('ry') : length('rx'),
+      );
+      const ry = Math.min(
+        h / 2,
+        css.getPropertyValue('ry') === 'auto' ? length('rx') : length('ry'),
+      );
+      if (!(w > 0 && h > 0)) return;
+      if (!(rx > 0 && ry > 0)) return `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+      const arc = `A${rx} ${ry} 0 0 1`;
+      return `M${x + rx} ${y} H${x + w - rx} ${arc} ${x + w} ${y + ry} V${y + h - ry} ${arc} ${x + w - rx} ${y + h} H${x + rx} ${arc} ${x} ${y + h - ry} V${y + ry} ${arc} ${x + rx} ${y} Z`;
+    }
+    case 'circle':
+    case 'ellipse': {
+      const x = length('cx');
+      const y = length('cy');
+      const rx = length(shape.localName === 'circle' ? 'r' : 'rx');
+      const ry = shape.localName === 'circle' ? rx : length('ry');
+      if (!(rx > 0 && ry > 0)) return;
+      const arc = `A${rx} ${ry} 0 0 1`;
+      return `M${x + rx} ${y} ${arc} ${x - rx} ${y} ${arc} ${x + rx} ${y} Z`;
+    }
+  }
+}
+
 function supportedMotionPath(el: Element, path: string): boolean {
   // A path from an external resource cannot be measured in the isolated reference box.
   return (
@@ -505,19 +640,40 @@ function supportedMotionPath(el: Element, path: string): boolean {
 }
 
 function createMotionProbe(doc: Document) {
-  const wrapper = doc.createElement('div');
+  const host = doc.createElement('div');
+  host.style.cssText =
+    'all:initial;position:fixed;visibility:hidden;pointer-events:none;width:0;height:0';
+  const root = host.attachShadow({ mode: 'closed' });
+  const wrapper = root.appendChild(doc.createElement('div'));
   const probe = doc.createElement('div');
   wrapper.style.cssText =
     'all:initial;display:block;position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;border-style:solid;border-color:transparent;border-width:0';
   probe.style.cssText =
     'all:initial;display:block;position:absolute;box-sizing:border-box;border-style:solid;border-color:transparent;border-width:0';
-  const marker = () => {
+  const marker = (parent: Element) => {
     const point = doc.createElement('span');
     point.style.cssText = 'all:initial;display:block;position:absolute;width:0;height:0';
-    return probe.appendChild(point);
+    return parent.appendChild(point);
   };
   wrapper.append(probe);
-  return { wrapper, probe, origin: marker(), xAxis: marker(), yAxis: marker() };
+  const base = marker(wrapper);
+  const baseX = marker(wrapper);
+  const baseY = marker(wrapper);
+  base.style.left = base.style.top = baseX.style.top = baseY.style.left = '0';
+  baseX.style.left = baseY.style.top = '64px';
+  return {
+    host,
+    root,
+    referencePath: undefined as SVGPathElement | undefined,
+    wrapper,
+    probe,
+    base,
+    baseX,
+    baseY,
+    origin: marker(probe),
+    xAxis: marker(probe),
+    yAxis: marker(probe),
+  };
 }
 
 const motionProbes = new WeakMap<Document, ReturnType<typeof createMotionProbe>>();
@@ -528,6 +684,7 @@ const motionProbes = new WeakMap<Document, ReturnType<typeof createMotionProbe>>
 function motionFrame(
   el: Element,
   css: CSSStyleDeclaration,
+  path: string,
   container: Element | null,
   rect: { x: number; y: number; w: number; h: number },
   placement?: { transform: string; origin: string },
@@ -538,12 +695,15 @@ function motionFrame(
     sample = createMotionProbe(doc);
     motionProbes.set(doc, sample);
   }
-  const { wrapper, probe, origin, xAxis, yAxis } = sample;
+  const { host, wrapper, probe, base, baseX, baseY, origin, xAxis, yAxis } = sample;
+  const oldWidth = wrapper.style.width;
+  const oldHeight = wrapper.style.height;
   if (container) {
     const style = doc.defaultView!.getComputedStyle(container);
     copyProperties(wrapper.style, style, BOX_DECORATION);
-    wrapper.style.width = `${container.clientWidth + (pixels(style.borderLeftWidth) || 0) + (pixels(style.borderRightWidth) || 0)}px`;
-    wrapper.style.height = `${container.clientHeight + (pixels(style.borderTopWidth) || 0) + (pixels(style.borderBottomWidth) || 0)}px`;
+    const { w, h } = clientArea(container, style);
+    wrapper.style.width = `${w + sumPixels([style.borderLeftWidth, style.borderRightWidth])}px`;
+    wrapper.style.height = `${h + sumPixels([style.borderTopWidth, style.borderBottomWidth])}px`;
   } else {
     for (const name of BOX_DECORATION) wrapper.style.setProperty(name, '0px');
     wrapper.style.width = `${doc.documentElement.clientWidth}px`;
@@ -555,6 +715,33 @@ function motionFrame(
   probe.style.height = `${rect.h}px`;
   copyProperties(probe.style, css, BOX_DECORATION);
   copyProperties(probe.style, css, OFFSET_PROPERTIES);
+  let samplePath = path;
+  const reference = /url\(/i.test(css.getPropertyValue('offset-path'))
+    ? /^path\("([^"]+)"\)(.*)$/.exec(path)
+    : null;
+  if (reference) {
+    let track = sample.referencePath;
+    if (!track) {
+      const svg = doc.createElementNS(SVG_NS, 'svg');
+      svg.style.cssText = 'width:0;height:0;position:absolute;left:0;top:0';
+      track = svg.appendChild(doc.createElementNS(SVG_NS, 'path'));
+      track.id = 'motion-reference';
+      sample.root.append(svg);
+      sample.referencePath = track;
+    }
+    if (track.getAttribute('d') !== reference[1]) {
+      track.setAttribute('d', reference[1]!);
+      // WebKit needs the SVG resource laid out before the first CSS reference.
+      if (host.parentNode !== doc.documentElement) doc.documentElement.append(host);
+      track.getBoundingClientRect();
+    }
+    // A URL and an equivalent path string can have different positioning origins.
+    samplePath = `url("#motion-reference")${reference[2]}`;
+  }
+  const resized = oldWidth !== wrapper.style.width || oldHeight !== wrapper.style.height;
+  const rebuild = resized && probe.style.getPropertyValue('offset-path') === samplePath;
+  if (rebuild) probe.style.display = 'none';
+  else probe.style.setProperty('offset-path', samplePath);
   if (placement) {
     copyProperties(probe.style, css, ['translate', 'rotate', 'scale', 'transform-box']);
   } else {
@@ -571,23 +758,33 @@ function motionFrame(
   origin.style.top = xAxis.style.top = `${-top}px`;
   xAxis.style.left = `${64 - left}px`;
   yAxis.style.top = `${64 - top}px`;
-  doc.documentElement.append(wrapper);
-  try {
-    const from = origin.getBoundingClientRect();
-    const right = xAxis.getBoundingClientRect();
-    const down = yAxis.getBoundingClientRect();
-    const root = wrapper.getBoundingClientRect();
+  if (host.parentNode !== doc.documentElement) doc.documentElement.append(host);
+  const frame = (start: Element, x: Element, y: Element): ElementTransform => {
+    const from = start.getBoundingClientRect();
+    const right = x.getBoundingClientRect();
+    const down = y.getBoundingClientRect();
     return {
       a: (right.x - from.x) / 64,
       b: (right.y - from.y) / 64,
       c: (down.x - from.x) / 64,
       d: (down.y - from.y) / 64,
-      x: from.x - root.x - wrapper.clientLeft - rect.x,
-      y: from.y - root.y - wrapper.clientTop - rect.y,
+      x: from.x,
+      y: from.y,
     };
-  } finally {
-    wrapper.remove();
-  }
+  };
+  const baseFrame = frame(base, baseX, baseY);
+  // A changed reference box must rebuild the browser's cached shape geometry.
+  if (rebuild) probe.style.display = 'block';
+  const inverse = inverseFrame(baseFrame);
+  if (!inverse) return { ...IDENTITY_MATRIX, x: 0, y: 0 };
+  const moved = frame(origin, xAxis, yAxis);
+  const x = moved.x - baseFrame.x;
+  const y = moved.y - baseFrame.y;
+  return {
+    ...composed(inverse, moved),
+    x: inverse.a * x + inverse.c * y - rect.x,
+    y: inverse.b * x + inverse.d * y - rect.y,
+  };
 }
 
 interface MotionTurn {
@@ -639,9 +836,10 @@ function motionRotation(el: Element, css: CSSStyleDeclaration, path: string): Li
       const boxSizeMatters = !simplePath;
       const box = boxSizeMatters ? motionContainer(el, css) : null;
       const viewport = boxSizeMatters ? (box ?? el.ownerDocument.documentElement) : undefined;
-      const width = viewport?.clientWidth ?? 0;
-      const height = viewport?.clientHeight ?? 0;
-      const reference = box && el.ownerDocument.defaultView!.getComputedStyle(box);
+      const reference = box ? el.ownerDocument.defaultView!.getComputedStyle(box) : undefined;
+      const { w: width, h: height } = box
+        ? clientArea(box, reference)
+        : { w: viewport?.clientWidth ?? 0, h: viewport?.clientHeight ?? 0 };
       const decoration = reference
         ? reference.padding + reference.borderWidth + reference.borderRadius
         : '';
@@ -661,7 +859,7 @@ function motionRotation(el: Element, css: CSSStyleDeclaration, path: string): Li
         prior.y === y
       )
         return prior.matrix;
-      const { a, b, c, d } = motionFrame(el, css, box, { x, y, w: 0, h: 0 });
+      const { a, b, c, d } = motionFrame(el, css, path, box, { x, y, w: 0, h: 0 });
       const matrix = { a, b, c, d };
       motionTurns.set(el, {
         path,
@@ -761,7 +959,7 @@ function withOwnTransform(
       ? new win.DOMMatrixReadOnly(transform)
       : IDENTITY_MATRIX;
   // The path's turn falls between the element's transform and its scale.
-  const path = css.getPropertyValue?.('offset-path');
+  const path = motionPath(el, css.getPropertyValue?.('offset-path'));
   if (path && path !== 'none') outer = composed(motionRotation(el, css, path), outer);
   const [x, y = x] = css.scale?.trim().split(/\s+/) ?? [];
   const sx = fraction(x);
@@ -839,7 +1037,7 @@ export function fixedMargins(el: HTMLElement, css: CSSStyleDeclaration | undefin
 }
 
 /** CSSOM resolves these properties against the current size. On engines without
- * Typed OM, read them on a shallow, out-of-flow copy sized to the destination. */
+ * Typed OM, sample at the destination size without changing the pane’s selectors. */
 function resizedStyle(
   el: Element,
   css: CSSStyleDeclaration,
@@ -863,36 +1061,31 @@ function resizedStyle(
       };
   }
   const view = el.ownerDocument.defaultView;
-  if (
-    !view ||
-    !html.style ||
-    !el.isConnected ||
-    !el.parentNode ||
-    (html.offsetWidth === w && html.offsetHeight === h)
-  )
-    return current;
+  if (!view || !html.animate || !el.isConnected) return current;
+  const drawn = borderBoxSize(el, css);
+  if (drawn.w === w && drawn.h === h) return current;
 
-  const copy = html.cloneNode(false) as HTMLElement;
-  const fixed: Record<string, string> = {
-    position: 'absolute',
-    visibility: 'hidden',
-    'pointer-events': 'none',
-    'box-sizing': 'border-box',
-    width: `${w}px`,
-    height: `${h}px`,
-    'min-width': '0',
-    'min-height': '0',
-    'max-width': 'none',
-    'max-height': 'none',
-    transition: 'none',
-  };
-  for (const name in fixed) copy.style.setProperty(name, fixed[name]!, 'important');
-  el.parentNode.insertBefore(copy, el.nextSibling);
+  const borderBox = css.boxSizing === 'border-box';
+  const width = `${Math.max(0, w - (borderBox ? 0 : sumPixels([css.paddingLeft, css.paddingRight, css.borderLeftWidth, css.borderRightWidth])))}px`;
+  const height = `${Math.max(0, h - (borderBox ? 0 : sumPixels([css.paddingTop, css.paddingBottom, css.borderTopWidth, css.borderBottomWidth])))}px`;
+  const animation = html.animate(
+    {
+      width,
+      height,
+      minWidth: width,
+      maxWidth: width,
+      minHeight: height,
+      maxHeight: height,
+    },
+    { duration: 1, fill: 'both' },
+  );
   try {
-    const destination = view.getComputedStyle(copy);
+    animation.pause();
+    animation.currentTime = 1;
+    const destination = view.getComputedStyle(el);
     return { transform: destination.transform, origin: destination.transformOrigin };
   } finally {
-    copy.remove();
+    animation.cancel();
   }
 }
 
@@ -916,17 +1109,18 @@ export function placementTransform(
   slot: Element,
   css: CSSStyleDeclaration | undefined,
   rect: PlacedRect,
+  atCurrentSize = false,
 ): ElementTransform | undefined {
   if (!css) return undefined;
   const { transform, translate, scale, rotate } = css;
-  const path = css.getPropertyValue?.('offset-path');
+  const path = motionPath(slot, css.getPropertyValue?.('offset-path'));
   const active = (value: string | undefined) => value && value !== 'none';
   if (!(active(transform) || active(translate) || active(scale) || active(rotate) || active(path)))
     return;
   const w = rect.turn?.w ?? rect.w;
   const h = rect.turn?.h ?? rect.h;
   const style =
-    active(transform) || active(scale) || active(rotate) || active(path)
+    !atCurrentSize && (active(transform) || active(scale) || active(rotate) || active(path))
       ? resizedStyle(slot, css, w, h)
       : { transform, origin: css.transformOrigin };
   const turned = rect.turn ? `rotate(${rect.turn.deg}deg)` : 'none';
@@ -935,6 +1129,7 @@ export function placementTransform(
     return motionFrame(
       slot,
       css,
+      path!,
       motionContainer(slot, css),
       {
         x: rect.x + (rect.w - w) / 2,
@@ -1021,14 +1216,13 @@ export function placementTransform(
 export function drawnBoxTransform(el: HTMLElement): ElementTransform | undefined {
   const win = el.ownerDocument.defaultView;
   if (!win?.DOMMatrixReadOnly) return undefined;
+  const css = win.getComputedStyle(el);
   return (
-    placementTransform(el, win.getComputedStyle(el), {
+    placementTransform(el, css, { x: 0, y: 0, z: 0, ...borderBoxSize(el, css) }) ?? {
+      ...IDENTITY_MATRIX,
       x: 0,
       y: 0,
-      z: 0,
-      w: el.offsetWidth,
-      h: el.offsetHeight,
-    }) ?? { ...IDENTITY_MATRIX, x: 0, y: 0 }
+    }
   );
 }
 
@@ -1095,7 +1289,7 @@ export function svgTransform(el: Element): ElementTransform | undefined {
 }
 
 /** The SVG element whose coordinates lay out `el`, when `el` is a viewport nested in another SVG. */
-function viewportParent(el: Element): SVGGraphicsElement | undefined {
+export function viewportParent(el: Element): SVGGraphicsElement | undefined {
   const parent = el.localName === 'svg' ? el.parentElement : null;
   return parent?.namespaceURI === SVG_NS && parent.localName !== 'foreignObject'
     ? (parent as Element as SVGGraphicsElement)
@@ -1103,12 +1297,16 @@ function viewportParent(el: Element): SVGGraphicsElement | undefined {
 }
 
 /** SVG geometry percentages use the nearest viewport's own user coordinates. */
-function nestedViewportSize(
+function nestedViewportGeometry(
   svg: SVGSVGElement,
   css: CSSStyleDeclaration,
-): { w: number; h: number } {
+): { x: number; y: number; w: number; h: number } {
   let reference: { w: number; h: number } | undefined;
-  const length = (declared: string, attribute: SVGAnimatedLength | undefined, axis: 'w' | 'h') => {
+  const length = (key: 'x' | 'y' | 'width' | 'height', axis: 'w' | 'h') => {
+    const attr = svg.getAttribute(key);
+    const declared =
+      css.getPropertyValue(key) ||
+      (attr && Number.isFinite(Number(attr)) ? `${attr}px` : (attr ?? ''));
     const absolute = cssLength(declared, 0);
     if (Number.isFinite(absolute)) {
       if (!declared.includes('%')) return absolute;
@@ -1119,7 +1317,7 @@ function nestedViewportSize(
           reference = { w: box.width, h: box.height };
         } else if (enclosing) {
           reference = enclosing.ownerSVGElement
-            ? nestedViewportSize(
+            ? nestedViewportGeometry(
                 enclosing,
                 enclosing.ownerDocument.defaultView!.getComputedStyle(enclosing),
               )
@@ -1131,9 +1329,14 @@ function nestedViewportSize(
         if (Number.isFinite(resolved)) return resolved;
       }
     }
-    return attribute?.baseVal.value ?? 0;
+    return svg[key]?.animVal.value ?? 0;
   };
-  return { w: length(css.width, svg.width, 'w'), h: length(css.height, svg.height, 'h') };
+  return {
+    x: length('x', 'w'),
+    y: length('y', 'h'),
+    w: length('width', 'w'),
+    h: length('height', 'h'),
+  };
 }
 
 /**
@@ -1151,12 +1354,17 @@ export function ownBox(
   const win = el.ownerDocument?.defaultView;
   if (outer && win) {
     const css = win.getComputedStyle(el);
-    const own = withOwnTransform(win, el, css, IDENTITY_MATRIX);
+    const { x: left, y: top, w, h } = nestedViewportGeometry(el as SVGSVGElement, css);
+    const own = placementTransform(el, css, { x: left, y: top, z: 0, w, h }, true) ?? {
+      ...IDENTITY_MATRIX,
+      x: 0,
+      y: 0,
+    };
     const matrix = composed(outer, own);
-    const { w, h } = nestedViewportSize(el as SVGSVGElement, css);
-    // The screen bounds keep the box's center.
-    const x = rect.x + rect.width / 2 - (matrix.a * w + matrix.c * h) / 2;
-    const y = rect.y + rect.height / 2 - (matrix.b * w + matrix.d * h) / 2;
+    const tx = own.a * left + own.c * top + own.x;
+    const ty = own.b * left + own.d * top + own.y;
+    const x = outer.e + outer.a * tx + outer.c * ty;
+    const y = outer.f + outer.b * tx + outer.d * ty;
     return { frame: { ...matrix, x, y }, size: () => ({ w, h }) };
   }
   const native = el.localName === 'svg' ? undefined : svgTransform(el);
@@ -1211,9 +1419,11 @@ export function cssBoxTransform(
  * The box inside the border and scrollbars, from the border box's own corner. The DOM rounds its
  * client metrics to whole pixels, so CSS lengths replace all of them but the scrollbars.
  */
-export function clientArea(el: Element): { x: number; y: number; w: number; h: number } {
+export function clientArea(
+  el: Element,
+  css = el.ownerDocument?.defaultView?.getComputedStyle(el),
+): { x: number; y: number; w: number; h: number } {
   const { clientLeft = 0, clientTop = 0, clientWidth = 0, clientHeight = 0 } = el;
-  const css = el.ownerDocument?.defaultView?.getComputedStyle(el);
   const inset = (client: number, width: string) => {
     const border = pixels(width);
     // clientLeft can include a scrollbar on the left in right-to-left layouts.
@@ -1303,7 +1513,8 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
     point.x < box.left + box.width &&
     point.y >= box.top &&
     point.y < box.top + box.height;
-  if (!inside(rect)) return false;
+  const nested = viewportParent(el);
+  if (!nested && !inside(rect)) return false;
   const fragments = elementFragments(el);
   if (fragments) {
     const matrix = linearTransform(el);
@@ -1325,7 +1536,7 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
     });
   }
   const { frame, size } = ownBox(el, rect);
-  if (frame.b === 0 && frame.c === 0) return true;
+  if (!nested && frame.b === 0 && frame.c === 0) return true;
   const inverse = inverseFrame(frame);
   if (!inverse) return false;
   const { w, h } = size();
@@ -1333,6 +1544,7 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
   const dy = point.y - frame.y;
   const x = inverse.a * dx + inverse.c * dy;
   const y = inverse.b * dx + inverse.d * dy;
+  if (nested) return x >= 0 && x < w && y >= 0 && y < h;
   return (w <= 0 || (x >= 0 && x <= w)) && (h <= 0 || (y >= 0 && y <= h));
 }
 

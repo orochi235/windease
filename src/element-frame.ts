@@ -3,6 +3,7 @@ import {
   type LayoutDelta,
   type LayoutPoint,
   onScreen,
+  onScreenDelta,
   type ScreenDelta,
   type ScreenPoint,
   type ScreenRect,
@@ -26,6 +27,7 @@ import {
   svgTransform,
   transformedBounds,
   transformedPlacementBounds,
+  viewportParent,
 } from './view-dom.js';
 
 /**
@@ -55,6 +57,19 @@ export interface ElementFrame {
   rectOf(child: Element): Rect;
   /** The screen bounds of the box a placement is drawn at, its turn included. */
   toScreen(rect: PlacedRect, own?: ElementTransform): ScreenRect;
+}
+
+/** Map a screen arrow into the layout axis it most directly moves along. */
+export function layoutArrow(
+  key: string,
+  frame: () => Pick<ElementFrame, 'toLayoutDelta'>,
+): { axis: 'x' | 'y'; sign: number } | undefined {
+  const x = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
+  const y = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+  if (!x && !y) return undefined;
+  const { dx, dy } = frame().toLayoutDelta(onScreenDelta(x, y));
+  const horizontal = x ? Math.abs(dx) >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy);
+  return horizontal ? { axis: 'x', sign: Math.sign(dx) } : { axis: 'y', sign: Math.sign(dy) };
 }
 
 /** How far an element's content is scrolled. */
@@ -250,6 +265,20 @@ export function elementFrameWithBorder(
           w: rect.width / Math.abs(scale.x),
           h: rect.height / Math.abs(scale.y),
         };
+      }
+      if (viewportParent(child)) {
+        const { frame: node, size } = ownBox(child, rect);
+        const origin = toLayout(onScreen(node));
+        const bounds = transformedBounds(
+          {
+            a: inverse.a * node.a + inverse.c * node.b,
+            b: inverse.b * node.a + inverse.d * node.b,
+            c: inverse.a * node.c + inverse.c * node.d,
+            d: inverse.b * node.c + inverse.d * node.d,
+          },
+          { x: 0, y: 0, ...size() },
+        );
+        return { ...bounds, x: origin.x + bounds.x, y: origin.y + bounds.y, z: 0 };
       }
       if ((inverse.b === 0 && inverse.c === 0) || (rect.width === 0 && rect.height === 0)) {
         const local = transformedBounds(inverse, {

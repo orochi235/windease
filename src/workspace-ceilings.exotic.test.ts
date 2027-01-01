@@ -93,3 +93,82 @@ it('limits stacked supplier improvement to single-column swaps', () => {
     restoreTrace();
   }
 });
+
+it('bounds stacked reach by budgets from other rows', () => {
+  const roots = new Map<NodeId, SizedRoot>();
+  const floored = new Map<NodeId, number>();
+  const columns = Array.from({ length: 5 }, (_, along) =>
+    Array.from({ length: 2 }, (_, start) => {
+      const id = asNodeId(`stack-${along}-${start}`);
+      roots.set(id, { size: 80, min: 0, max: 100, savedAtZero: false, locked: false });
+      floored.set(id, 80);
+      return { id, measured: 80, outside: 0, after: false, along, start, end: start + 1 };
+    }),
+  );
+  const restore = saveTraceSink();
+  const solves: unknown[] = [];
+  setTraceSink(
+    (_, message, value) => {
+      if (message === 'ceiling fit solves') solves.push(value);
+    },
+    ['workspace'],
+  );
+  try {
+    const result = fitCeilings(
+      [
+        { columns, held: 400, target: 500, budget: 500 },
+        ...columns
+          .flat()
+          .map((member) => ({ columns: [[member]], held: 80, target: 0, budget: 90 })),
+      ],
+      roots,
+      floored,
+    );
+    expect(
+      columns.reduce(
+        (sum, column) => sum + Math.max(...column.map(({ id }) => result.get(id)!)),
+        0,
+      ),
+    ).toBeCloseTo(450);
+    expect(solves[0]).toBeLessThan(100);
+  } finally {
+    restore();
+  }
+});
+
+it('counts a negative margin before ranking a ceiling fit', () => {
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  const member = (id: NodeId, measured: number, outside: number) => ({
+    id,
+    measured,
+    outside,
+    after: false,
+    along: id === a ? 0 : 20,
+    start: 0,
+    end: 1,
+  });
+  const root = (size: number): SizedRoot => ({
+    size,
+    min: 0,
+    max: 100,
+    savedAtZero: false,
+    locked: false,
+  });
+  const result = fitCeilings(
+    [
+      { columns: [[member(a, 10, -20)], [member(b, 50, 0)]], held: 50, target: 100, budget: 100 },
+      { columns: [[member(a, 10, -20)]], held: 0, target: 0, budget: 0 },
+    ],
+    new Map([
+      [a, root(10)],
+      [b, root(50)],
+    ]),
+    new Map([
+      [a, 10],
+      [b, 50],
+    ]),
+  );
+  expect(result.get(b)).toBeCloseTo(100);
+  expect(Math.max(0, result.get(a)! - 20)).toBe(0);
+});

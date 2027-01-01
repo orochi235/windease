@@ -25,8 +25,7 @@ import { depart, departureLayout, holdRaisedPlacement, land } from './strategy-c
 /** The host's part in a move or raise of its container's children. */
 function participant(s: HostState): Participant {
   return {
-    answers: (hook) => {
-      const parent = s.store.truth.getNode(s.parentId);
+    answers: (hook, parent = s.store.truth.getNode(s.parentId)) => {
       // The browser arranges a flow container, so it runs no strategy.
       if (parent?.hints?.render === 'flow') return undefined;
       const strategyId = parent?.container?.strategyId;

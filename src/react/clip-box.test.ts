@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { pointInVisibleBox } from '../clip-box.js';
+import { pointInVisibleBox, shapeClipBounds } from '../clip-box.js';
 import { clipPathBounds } from '../clip-path.js';
 import { onScreen } from '../space.js';
 import { transformedBounds } from '../view-dom.js';
@@ -184,4 +184,45 @@ it('uses the pane’s inherited visibility and permits an explicit override', ()
   expect(hit(25, 25)).toBe(false);
   hit.pane.style.visibility = 'visible';
   expect(hit(25, 25)).toBe(true);
+});
+
+it.each(['ellipse(0px 40px at 25px 25px)', 'polygon(0 0, 0 0, 100% 100%, 100% 100%)'])(
+  'keeps %s empty in local and turned frames',
+  (shape) => {
+    const hit = clipped(`clip-path: ${shape}`, { deg: 45 });
+    expect(hit(25, 25)).toBe(false);
+    const reference = () => ({ x: 0, y: 0, w: 100, h: 100 });
+    const q = Math.SQRT1_2;
+    for (const matrix of [undefined, { a: q, b: q, c: -q, d: q }])
+      expect(clipPathBounds(shape, reference, matrix)).toMatchObject({ w: 0, h: 0 });
+  },
+);
+
+it('clips a turned circle to its screen bounds too', () => {
+  const hit = clipped('clip-path: circle(20px at 40px 25px)', { deg: 45 });
+  expect(hit(40, 25)).toBe(true);
+  expect(hit(55, 10)).toBe(false);
+});
+
+it('uses the SVG stroke footprint for stroke and border reference boxes', () => {
+  const svg = document.body.appendChild(
+    document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+  );
+  const rect = svg.appendChild(
+    document.createElementNS(svg.namespaceURI, 'rect'),
+  ) as SVGRectElement;
+  rect.style.cssText = 'stroke:red;stroke-width:20px';
+  Object.defineProperty(rect, 'getBBox', { value: () => new DOMRect(5, 5, 100, 80) });
+  for (const name of ['stroke-box', 'border-box', 'margin-box']) {
+    rect.style.clipPath = name;
+    expect(shapeClipBounds(rect, getComputedStyle(rect))).toEqual({
+      x: -10,
+      y: -10,
+      w: 120,
+      h: 100,
+    });
+  }
+  rect.style.clipPath = 'fill-box';
+  expect(shapeClipBounds(rect, getComputedStyle(rect))).toEqual({ x: 0, y: 0, w: 100, h: 80 });
+  svg.remove();
 });

@@ -1210,7 +1210,7 @@ Every gesture follows the pointer under a scale: a window dragged 100 screen
 pixels moves 100 screen pixels, and a seam stays under the cursor. The built-in
 handles divide pointer deltas by the scale they measure on themselves, which
 composes every transform above them — a scaled container nested in another, or
-a `transform` you applied. Arrow-key steps stay in layout pixels. A custom
+a `transform` you applied. Arrow-key steps stay in layout pixels and follow the screen direction under a turn or mirror. A custom
 `affordances` renderer receives screen pixels; divide by `elementScale(el)`
 before calling `dispatch`.
 

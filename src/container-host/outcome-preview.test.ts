@@ -13,7 +13,7 @@ import { runStrategyForContainer } from '../run-strategy.js';
 import { runTrial } from '../store/trial.js';
 import { FakeClock } from '../test-utils/fake-clock.js';
 import { ContainerHost } from './host.js';
-import { layoutOutcome, previewLayout } from './outcome-preview.js';
+import { createPreviewProjection, layoutOutcome, previewLayout } from './outcome-preview.js';
 
 const viewport = { w: 400, h: 100 };
 const registry = new Map<string, AnyLayoutStrategy>([
@@ -1473,3 +1473,42 @@ it.each(['stack', 'split'] as const)('measures a new %s wrapper in the slot it t
     host.destroy();
   }
 });
+
+it.each(['companion', 'new wrapper', 'promoted wrapper'] as const)(
+  'filters a created %s by the record occupying its outer slot',
+  (kind) => {
+    const store = new Store();
+    const [z, source, p] = ids('z', 'source', 'p');
+    container(store, z);
+    container(store, source);
+    pane(store, p, source);
+    const [old, resident, created] = ids('old', 'resident', 'created');
+    if (kind === 'promoted wrapper') {
+      store.registerNode(
+        createNode({
+          id: old,
+          parentId: z,
+          container: { strategyId: 'strip', config: {}, autoUnsplit: true },
+        }),
+      );
+      store.showNode(old);
+      pane(store, resident, old);
+      store.moveNode(p, old);
+    }
+    const trial = runTrial(store, () => {
+      if (kind === 'companion') pane(store, created, z);
+      else {
+        container(store, created, z);
+        store.moveNode(p, created);
+        if (kind === 'promoted wrapper') store.moveNode(resident, created);
+      }
+    });
+    expect(trial.ok).toBe(true);
+    const projection = createPreviewProjection(store, trial, {
+      sourceId: p,
+      parentId: z,
+      includeChild: ({ id }) => id === (kind === 'promoted wrapper' ? old : created),
+    });
+    expect(projection.includeChild?.(trial.reader.getNode(created)!)).toBe(true);
+  },
+);

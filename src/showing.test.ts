@@ -10,6 +10,7 @@ import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import {
   childrenShowing,
   chosenChild,
@@ -622,4 +623,121 @@ it('refreshes the visibility memo when a nested registry limit changes', () => {
     }).get(id('nested'));
   expect(shown(50)).toBe('open');
   expect(shown(150)).toBe('unplaced');
+});
+
+it('keeps lifecycle and filter answers when a host has no drawing strategy', () => {
+  const store = container('missing', {}, ['visible', 'hidden', 'filtered']);
+  store.hideNode(id('hidden'));
+  store.registerNode(createNode({ id: id('mounted'), parentId: ROOT }));
+  const host = new ContainerHost(store, ROOT, strategies, {
+    includeChild: (node) => node.id !== id('filtered'),
+  });
+  host.setViewport({ w: 400, h: 200 });
+  expect(answers(store)).toEqual({
+    visible: 'unplaced',
+    hidden: 'hidden',
+    filtered: 'filtered',
+    mounted: 'mounted',
+  });
+  host.destroy();
+});
+
+it('selects the drawn tab in the projected registry beside a floater', () => {
+  const store = container('float-tabs', {}, ['front', 'back', 'floater']);
+  store.patchPlacement(id('floater'), { floating: true, size: { w: 60, h: 60 } });
+  const drawnBy = new Map([['float-tabs', floatingStrategy(stackStrategy) as never]]);
+  expect(chosenChild(store.truth, store.truth.getNode(ROOT)!, { drawnBy })).toBe(id('front'));
+});
+
+it.each(['x', 'y'] as const)(
+  'checks current cross-axis geometry of a drag-opened %s row',
+  (axis) => {
+    const store = container(
+      'strip',
+      { axis },
+      [],
+      new Store({
+        collapsePolicy: collapse({ dragTo: 40 }),
+      }),
+    );
+    const pane = id('empty');
+    store.registerNode(
+      createNode({ id: pane, parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(pane);
+    const ask = (tree: Showing, cross: number) =>
+      withGeometry(
+        {
+          view: store.truth,
+          strategies,
+          drag: { ids: [id('dragging')], accepts: () => true },
+          geometry: {
+            isCurrent: () => true,
+            rectOf: () => ({ ...BOX, w: axis === 'x' ? 0 : cross, h: axis === 'y' ? 0 : cross }),
+          },
+        },
+        pane,
+        tree,
+      );
+    for (const tree of ['open', 'unknown'] as const) {
+      expect(ask(tree, 0.5)).toBe('small');
+      expect(ask(tree, 100)).toBe('open');
+    }
+  },
+);
+
+it('refreshes a headless parent when a nested redraw changes its limits', () => {
+  const store = container('outer', {}, []);
+  const dock = id('dock');
+  const child = id('wide');
+  store.registerNode(
+    createNode({ id: dock, parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(
+    createNode({ id: child, parentId: dock, hints: { minSize: { w: 200, h: 0 } } }),
+  );
+  store.showNode(dock);
+  store.showNode(child);
+  const outer: LayoutStrategy = {
+    name: 'outer',
+    layout: ({ items }) => ({
+      placements: new Map(
+        items.filter((item) => (item.hints?.minSize?.w ?? 0) <= 100).map(({ id }) => [id, BOX]),
+      ),
+      affordances: [],
+    }),
+  };
+  const registry = new Map([...strategies, ['outer', outer as never]]);
+  const viewport = { w: 100, h: 100 };
+  const draw = (includeChild: () => boolean) =>
+    runStrategyForContainer(
+      store,
+      dock,
+      viewport,
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      includeChild,
+      registry,
+    );
+  draw(() => true);
+  runStrategyForContainer(
+    store,
+    ROOT,
+    viewport,
+    outer,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    registry,
+  );
+  expect(answers(store)).toEqual({ dock: 'unplaced' });
+  draw(() => false);
+  expect(answers(store)).toEqual({ dock: 'open' });
 });

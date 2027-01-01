@@ -125,7 +125,9 @@ test.describe("seam bury overshoot: 'hide'", () => {
     await openStory(page, STORY);
     await page.getByTestId('sj-turn').check();
     await seam(page, 'sidebar').focus();
-    for (let i = 0; i < 10 + 4; i++) await page.keyboard.press('ArrowLeft');
+    // Arrows follow the screen, and the turn puts the sidebar above its seam.
+    for (let i = 0; i < 10 + 4; i++) await page.keyboard.press('ArrowUp');
+    await expect(pane(page, 'sidebar')).toHaveAttribute('data-bury-armed', 'true');
     await page.keyboard.press('Enter');
     await expect(hidden(page)).toHaveText('hide-sidebar');
 

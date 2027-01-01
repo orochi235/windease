@@ -1,19 +1,22 @@
 import { clipPathBounds } from './clip-path.js';
-import { elementBorder, elementFrame, holdingAncestors } from './element-frame.js';
+import {
+  elementBorder,
+  elementFrame,
+  elementFrameWithBorder,
+  holdingAncestors,
+} from './element-frame.js';
 import type { Rect } from './layout-types.js';
 import { onScreen, type ScreenPoint, type ScreenRect } from './space.js';
 import { trace } from './trace.js';
 import {
   borderBoxSize,
-  inverseFrame,
   isOrdinaryInline,
   type LinearTransform,
   pointInElementBox,
   SVG_NS,
   svgBounds,
   svgLayoutExtent,
-  svgTransform,
-  transformedBounds,
+  svgStrokeBounds,
   viewBoxScale,
 } from './view-dom.js';
 
@@ -153,6 +156,10 @@ export function shapeClipBounds(
           h: size?.h ?? viewBox?.height ?? 0,
         };
       }
+      if (name === 'stroke-box' || name === 'border-box' || name === 'margin-box') {
+        const stroke = svgStrokeBounds(element, style, graphic);
+        return nested ? stroke : { ...stroke, x: stroke.x - graphic.x, y: stroke.y - graphic.y };
+      }
       return {
         x: nested ? graphic.x : 0,
         y: nested ? graphic.y : 0,
@@ -161,79 +168,30 @@ export function shapeClipBounds(
       };
     };
     if (nested) {
-      const { box: screen, frame: border, size } = elementBorder(element);
-      const inverse = inverseFrame(border);
-      if (inverse) {
-        // The client rectangle of a nested SVG follows its graphics. Anchor the
-        // viewBox-scaled axes to that measured center. Its native CTM can omit
-        // the viewport translation.
-        const svg = element as SVGSVGElement;
-        const viewportSize = size();
-        const scale = viewBoxScale(svg, viewportSize);
-        const user = {
-          a: border.a * scale.x,
-          b: border.b * scale.x,
-          c: border.c * scale.y,
-          d: border.d * scale.y,
-        };
-        const native = svgTransform(svg);
-        const graphicBox = {
-          x: graphic.x,
-          y: graphic.y,
-          w: graphic.width,
-          h: graphic.height,
-        };
-        const drawn = native && transformedBounds(native, graphicBox);
-        const viewportBounds = transformedBounds(border, { x: 0, y: 0, ...viewportSize });
-        const close = (a: number, b: number) => Math.abs(a - b) < 0.01;
-        const reportsGraphics =
-          drawn &&
-          native &&
-          close(screen.x, native.x + drawn.x) &&
-          close(screen.y, native.y + drawn.y) &&
-          close(screen.w, drawn.w) &&
-          close(screen.h, drawn.h);
-        const reportsViewport =
-          !reportsGraphics &&
-          close(screen.w, viewportBounds.w) &&
-          close(screen.h, viewportBounds.h);
-        const cx = graphic.x + graphic.width / 2;
-        const cy = graphic.y + graphic.height / 2;
-        let dx = screen.x + screen.w / 2 - user.a * cx - user.c * cy - border.x;
-        let dy = screen.y + screen.h / 2 - user.b * cx - user.d * cy - border.y;
-        if (reportsViewport) {
-          const view = svg.viewBox?.baseVal;
-          const align = /x(Min|Mid|Max)Y(Min|Mid|Max)/.exec(
-            svg.getAttribute('preserveAspectRatio') ?? '',
-          );
-          const fraction = (axis: string | undefined) =>
-            axis === 'Min' ? 0 : axis === 'Max' ? 1 : 0.5;
-          const x = view?.width
-            ? (viewportSize.w - view.width * scale.x) * fraction(align?.[1]) - view.x * scale.x
-            : 0;
-          const y = view?.height
-            ? (viewportSize.h - view.height * scale.y) * fraction(align?.[2]) - view.y * scale.y
-            : 0;
-          dx = border.a * x + border.c * y;
-          dy = border.b * x + border.d * y;
-        }
-        const projectX = project?.a ?? 1;
-        const projectY = project?.d ?? 1;
-        const shearX = project?.c ?? 0;
-        const shearY = project?.b ?? 0;
-        const a = projectX * inverse.a + shearX * inverse.b;
-        const b = shearY * inverse.a + projectY * inverse.b;
-        const c = projectX * inverse.c + shearX * inverse.d;
-        const d = shearY * inverse.c + projectY * inverse.d;
-        const box = clipPathBounds(style.clipPath, reference, {
-          a: a * user.a + c * user.b,
-          b: b * user.a + d * user.b,
-          c: a * user.c + c * user.d,
-          d: b * user.c + d * user.d,
-        });
-        if (!box) return;
-        return { ...box, x: box.x + a * dx + c * dy, y: box.y + b * dx + d * dy };
-      }
+      const svg = element as SVGSVGElement;
+      const viewportSize = elementBorder(svg).size();
+      const scale = viewBoxScale(svg, viewportSize);
+      const view = svg.viewBox?.baseVal;
+      const align = /x(Min|Mid|Max)Y(Min|Mid|Max)/.exec(
+        svg.getAttribute('preserveAspectRatio') ?? '',
+      );
+      const fraction = (axis: string | undefined) =>
+        axis === 'Min' ? 0 : axis === 'Max' ? 1 : 0.5;
+      const x = view?.width
+        ? (viewportSize.w - view.width * scale.x) * fraction(align?.[1]) - view.x * scale.x
+        : 0;
+      const y = view?.height
+        ? (viewportSize.h - view.height * scale.y) * fraction(align?.[2]) - view.y * scale.y
+        : 0;
+      const { a, b, c, d } = project ?? { a: 1, b: 0, c: 0, d: 1 };
+      const box = clipPathBounds(style.clipPath, reference, {
+        a: a * scale.x,
+        b: b * scale.x,
+        c: c * scale.y,
+        d: d * scale.y,
+      });
+      if (!box) return;
+      return { ...box, x: box.x + a * x + c * y, y: box.y + b * x + d * y };
     } else return clipPathBounds(style.clipPath, reference, project);
   }
   const { w, h } = borderBoxSize(element);
@@ -247,7 +205,16 @@ export function shapeClipBounds(
 /** A clip-path applies to every descendant of the box, including escaped positioning. */
 function clipsByShape(point: ScreenPoint, parent: Element, style: CSSStyleDeclaration): boolean {
   const box = shapeClipBounds(parent, style);
-  if (box) return outside(elementFrame(parent).within(point), box);
+  if (box) {
+    const frame = elementFrameWithBorder(parent);
+    if (outside(frame.within(point), box)) return true;
+    const { a, b, c, d } = frame.borderMatrix;
+    if (b === 0 && c === 0) return false;
+    const screen = shapeClipBounds(parent, style, { a, b, c, d });
+    return (
+      !!screen && outside({ x: point.x - frame.origin.x, y: point.y - frame.origin.y }, screen)
+    );
+  }
   trace('workspace', 'Cannot resolve a pointer clip-path', { parent, clipPath: style.clipPath });
   return false;
 }

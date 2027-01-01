@@ -4,6 +4,7 @@ import {
   collapse,
   isEmptyContainer,
   projectContainerDeparture,
+  projectedDepartureState,
   resolveCollapse,
   stay,
 } from './collapse.js';
@@ -710,4 +711,79 @@ it('projects the fallback tab on the page settled by departure', () => {
   } finally {
     host.destroy();
   }
+});
+
+it.each([false, true])('takes back writes from a projected departure that throws: %s', (throws) => {
+  const store = new Store();
+  const extra = asNodeId('extra');
+  store.registerNode(createNode({ id: ROOT, container: { strategyId: 'custom', config: {} } }));
+  const strategy = {
+    ...stackStrategy,
+    depart() {
+      store.registerNode(createNode({ id: extra, parentId: ROOT }));
+      if (throws) throw new Error('departure');
+      return 'next';
+    },
+  };
+  const host = new ContainerHost(store, ROOT, new Map([['custom', strategy as never]]));
+  store.transact(() => {
+    expect(projectedDepartureState(store.truth, store.truth.getNode(ROOT)!, 'old', PANEL)).toBe(
+      throws ? 'old' : 'next',
+    );
+    expect(store.truth.getNode(extra)).toBeUndefined();
+  });
+  host.destroy();
+});
+
+it('projects departure hooks using the strategy on the supplied record', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: ROOT, container: { strategyId: 'old', config: {} } }));
+  const strategy = (name: string) => ({ ...stackStrategy, depart: () => name });
+  const host = new ContainerHost(
+    store,
+    ROOT,
+    new Map([
+      ['old', strategy('old') as never],
+      ['new', strategy('new') as never],
+    ]),
+  );
+  const old = store.truth.getNode(ROOT)!;
+  store.setStrategy(ROOT, 'new');
+  expect(projectedDepartureState(store.truth, old, {}, PANEL)).toBe('old');
+  expect(projectedDepartureState(store.truth, store.truth.getNode(ROOT)!, {}, PANEL)).toBe('new');
+  host.destroy();
+});
+
+it('projects the first recent visit when departure switches pages', () => {
+  const pager = pageStrategy(stackStrategy);
+  const strategy: typeof pager = {
+    ...pager,
+    depart: () => ({ page: 1, inner: undefined }),
+  };
+  const store = scene();
+  const next = asNodeId('next');
+  store.setStrategy(ROOT, 'paged-stack');
+  store.registerNode(createNode({ id: next, parentId: ROOT, placement: { page: 1 } }));
+  store.showNode(next);
+  store.patchPlacement(MAIN, { page: 0 });
+  store.patchPlacement(SIDE, { page: 0 });
+  store.updateContainerConfig(ROOT, { inner: { activeId: SIDE, fallback: 'recent' } });
+  store.setContainerState(ROOT, { page: 0 });
+  const host = new ContainerHost(store, ROOT, new Map([['paged-stack', strategy]]));
+  host.setViewport({ w: 300, h: 200 });
+  const node = store.truth.getNode(ROOT)!;
+  const departing = new Set([MAIN]);
+  expect(node.container?.recentIds).toBeUndefined();
+  const projection = projectContainerDeparture(
+    store.truth,
+    (id) => store.truth.getNode(id),
+    node,
+    node.container!.childOrder.filter((id) => !departing.has(id)),
+    departing,
+    (id) => departing.has(id),
+  );
+  expect(projection.recentIds).toEqual([SIDE]);
+  store.moveNode(MAIN, SIDE);
+  expect(store.truth.getNode(ROOT)?.container?.recentIds).toEqual(projection.recentIds);
+  host.destroy();
 });

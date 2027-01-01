@@ -21,19 +21,30 @@ interface Row {
   budget: number;
 }
 
+interface CeilingRow {
+  columns: GroupMember[][];
+  budget: number;
+  target: number;
+  held: number;
+}
+
 /** A column holds its widest member. Upper bounds can use a variable that
  *  bounds every member from above. For a lower bound, that variable is only
  *  a relaxation until a member actually supplies the width. Branch on the
  *  supplier only when that relaxation overstates an attainable ceiling. */
 export function fitCeilings(
-  groups: readonly {
-    columns: GroupMember[][];
-    budget: number;
-    target: number;
-    held: number;
-  }[],
+  groups: readonly CeilingRow[],
   roots: ReadonlyMap<NodeId, SizedRoot>,
   floored: Map<NodeId, number>,
+): Map<NodeId, number> {
+  return solveCeilingRows(groups, roots, floored, true);
+}
+
+function solveCeilingRows(
+  groups: readonly CeilingRow[],
+  roots: ReadonlyMap<NodeId, SizedRoot>,
+  floored: Map<NodeId, number>,
+  preserveLocks: boolean,
 ): Map<NodeId, number> {
   const geometry = new Map<NodeId, GroupMember>();
   const byPosition = (a: GroupMember, b: GroupMember) =>
@@ -81,6 +92,27 @@ export function fitCeilings(
       changes.push({ id, terms, initial, weight: size > EPSILON ? size : 1, priority });
     }
     extents.set(id, extent);
+  }
+
+  // Each column can spend at most the row's budget after all other columns
+  // take their minimum footprints. These bases do not depend on the reaches.
+  for (const { columns, budget } of groups) {
+    const bases = columns.map((column) =>
+      column.reduce(
+        (base, { id, measured, outside }) =>
+          Math.max(base, (extents.get(id)?.base ?? measured) + outside),
+        0,
+      ),
+    );
+    const minimum = bases.reduce((sum, base) => sum + base, 0);
+    for (const [index, column] of columns.entries()) {
+      const available = budget - minimum + bases[index]!;
+      for (const { id, outside } of column) {
+        const extent = extents.get(id);
+        if (extent)
+          extent.reach = Math.max(extent.base, Math.min(extent.reach, available - outside));
+      }
+    }
   }
 
   let upper = 0;
@@ -148,15 +180,21 @@ export function fitCeilings(
     const caps = columns.map(({ cap }) => cap);
     program.limit(budget - baseSum(caps), ...caps.map(({ variable }) => [variable, 1] as const));
     if (target <= EPSILON) return [];
+    // Shift the achievement variable so even the lowest supplier combination
+    // has a feasible origin. A negative footprint still reduces its coverage.
+    const shift = -columns.reduce(
+      (sum, { members }) => sum + members.reduce((base, member) => Math.min(base, member.base), 0),
+      0,
+    );
     const achievement = program.variable(1);
-    program.limit(target, [achievement, 1]);
-    return [{ columns, target, achievement, suppliers: caps }];
+    program.limit(target + shift, [achievement, 1]);
+    return [{ columns, target, achievement, shift, suppliers: caps }];
   });
 
   const withSuppliers = () => {
-    for (const { achievement, suppliers } of targets) {
+    for (const { achievement, shift, suppliers } of targets) {
       program.limit(
-        baseSum(suppliers),
+        baseSum(suppliers) + shift,
         [achievement, 1],
         ...suppliers.map(({ variable }) => [variable, -1] as const),
       );
@@ -179,13 +217,16 @@ export function fitCeilings(
     withSuppliers();
     const values = solve();
     program.constraints.length = first;
-    const upper = targets.reduce((sum, { achievement }) => sum + values[achievement]!, 0);
+    const upper = targets.reduce(
+      (sum, { achievement, shift }) => sum + values[achievement]! - shift,
+      0,
+    );
     if (upper <= score + EPSILON) return;
 
     let actual = 0;
     let branch: { column: Column; suppliers: Extent[]; index: number } | undefined;
     const actualSuppliers: Extent[][] = [];
-    for (const { columns, target, achievement, suppliers } of targets) {
+    for (const { columns, target, achievement, shift, suppliers } of targets) {
       const row: Extent[] = [];
       actualSuppliers.push(row);
       let held = 0;
@@ -201,7 +242,7 @@ export function fitCeilings(
           missing = { column, suppliers, index };
       }
       actual += Math.min(held, target);
-      if (held + EPSILON < values[achievement]!) branch ??= missing;
+      if (held + EPSILON < values[achievement]! - shift) branch ??= missing;
     }
     if (actual > score + EPSILON) {
       score = actual;
@@ -218,6 +259,50 @@ export function fitCeilings(
     suppliers[index] = column.cap;
   };
   search();
+  if (
+    chosen &&
+    preserveLocks &&
+    groups.some(({ columns }) => columns.some((column) => column.length > 1))
+  ) {
+    const locked = orderedRoots.filter(({ root }) => root.locked && root.max > root.min);
+    if (locked.some(({ id }) => Math.abs(best.get(id)! - floored.get(id)!) > EPSILON)) {
+      const coverage = (sizes: ReadonlyMap<NodeId, number>) =>
+        groups.reduce(
+          (sum, { columns, target }) =>
+            sum +
+            Math.min(
+              target,
+              columns.reduce(
+                (width, column) =>
+                  width +
+                  column.reduce(
+                    (extent, { id, measured, outside }) =>
+                      Math.max(extent, (sizes.get(id) ?? measured) + outside),
+                    0,
+                  ),
+                0,
+              ),
+            ),
+          0,
+        );
+      const held = new Map(roots);
+      const hold = (id: NodeId, root: SizedRoot) => {
+        const size = floored.get(id)!;
+        held.set(id, { ...root, min: size, max: size });
+      };
+      for (const { id, root } of locked) hold(id, root);
+      let candidate = solveCeilingRows(groups, held, floored, false);
+      if (coverage(candidate) >= score - EPSILON) return candidate;
+      for (const { id, root } of locked) held.set(id, root);
+      for (const { id, root } of locked) {
+        hold(id, root);
+        const next = solveCeilingRows(groups, held, floored, false);
+        if (coverage(next) >= score - EPSILON) candidate = next;
+        else held.set(id, root);
+      }
+      if (coverage(candidate) >= score - EPSILON) return candidate;
+    }
+  }
   if (chosen) {
     const stacked = targets.flatMap(({ columns, suppliers }, row) =>
       columns.flatMap(({ members }, index) => {
@@ -240,7 +325,7 @@ export function fitCeilings(
         return root.priority === 3 ? Math.max(0, change) : Math.abs(change);
       };
       const rank = [
-        -targets.reduce((sum, { achievement }) => sum + values[achievement]!, 0),
+        -targets.reduce((sum, { achievement, shift }) => sum + values[achievement]! - shift, 0),
         ...[1, 2, 3].map((tier) =>
           changes.reduce((sum, root) => sum + (root.priority === tier ? distanceAt(root) : 0), 0),
         ),
@@ -368,7 +453,8 @@ class Program {
       const row = new Float64Array(end + 1);
       for (const [id, coefficient] of terms) if (id !== undefined) row[id]! += coefficient;
       row[basic[i]!] = 1;
-      row[end] = Math.max(0, bound);
+      if (bound < -EPSILON) trace('workspace', 'ceiling constraint excludes the origin', bound);
+      row[end] = bound < 0 && bound >= -EPSILON ? 0 : bound;
       return row;
     });
     const objectives = this.objectives.map((terms) => {
