@@ -156,7 +156,7 @@ export function PresetShell({
     (parent) => parent.container !== undefined,
   );
   const waitingForParent =
-    parentId !== undefined && lifecycle === undefined && !node && parentHostsChildren === false;
+    parentId !== undefined && lifecycle === undefined && !node && parentHostsChildren !== true;
   const hidden = waitingForParent || removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
   const reorderSource = useReorderSources(parentId, id)(id);
   const holdRef = grip ? grip.ref : reorderSource.ref;
