@@ -8,6 +8,8 @@ import {
 } from 'react';
 import { Gesture, type GestureOptions, type GestureState } from '../gesture.js';
 
+const noSettlement = () => false;
+
 /**
  * One {@link Gesture} for the life of the component, run by the options of the
  * latest committed render, and its state as React state. Unmounting mid-gesture cancels
@@ -49,7 +51,7 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
           return latest.current.undo;
         },
         get settle() {
-          return latest.current.settle;
+          return latest.current.settle ?? noSettlement;
         },
         describe: (target) => latest.current.describe?.(target) ?? '',
         same: (a, b) => (latest.current.same ?? Object.is)(a, b),
