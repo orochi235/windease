@@ -240,6 +240,7 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
   if (prototype === null || prototype === Object.prototype) return { kind: 'record' };
   const name = prototype === urlPrototype ? 'URL' : nativePrototypeName(prototype);
   if (!name) return;
+  if (isNativeError?.(value)) return { kind: 'error', ignored: isErrorValueKey };
   if (name === 'Array' && Array.isArray(value)) return { kind: 'record' };
   if (
     ArrayBuffer.isView(value) &&
@@ -313,7 +314,10 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
       case 'URIError':
       case 'AggregateError':
       case 'SuppressedError':
-        if (isNativeError?.(value) ?? Object.prototype.toString.call(value) === '[object Error]')
+      case 'CompileError':
+      case 'LinkError':
+      case 'RuntimeError':
+        if (!isNativeError && Object.prototype.toString.call(value) === '[object Error]')
           return { kind: 'error', ignored: isErrorValueKey };
         return;
     }

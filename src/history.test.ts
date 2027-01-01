@@ -596,19 +596,21 @@ it('records replacement instances of subclasses with private state', () => {
   }
 });
 
-it('reads native error stacks from their own realm', ({ skip }) => {
-  const [before, after] = runInNewContext(`[
-    new TypeError('pane'),
-    new TypeError('pane'),
+for (const type of ['TypeError', 'WebAssembly.RuntimeError']) {
+  it(`reads a foreign ${type} stack`, ({ skip }) => {
+    const [before, after] = runInNewContext(`[
+    new ${type}('pane'),
+    new ${type}('pane'),
   ]`) as [Error, Error];
-  if (!Object.getOwnPropertyDescriptor(before, 'stack')?.get) skip();
-  expect(before.stack).not.toBe(after.stack);
-  const history = new HistoryController<Error>();
-  history.push(before);
-  history.beginTransaction();
-  history.endTransaction(after);
-  expect(history.undo()).toBe(before);
-});
+    if (!Object.getOwnPropertyDescriptor(before, 'stack')?.get) skip();
+    expect(before.stack).not.toBe(after.stack);
+    const history = new HistoryController<Error>();
+    history.push(before);
+    history.beginTransaction();
+    history.endTransaction(after);
+    expect(history.undo()).toBe(before);
+  });
+}
 
 it('unwinds multiple history visits at savepoints and keeps committed visits', () => {
   const store = new Store();
