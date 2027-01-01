@@ -134,14 +134,14 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
 
 /**
  * A grip can supply its own box after replacing the pressed icon. A boxless grip instead
- * can also use visible content currently rendered under it.
+ * can also use visible content currently rendered under it. Ancestors do not count.
  */
 export function gripShows(path: readonly Element[], grip: Element): boolean {
-  if (
-    isVisibleFocusTarget(grip as Element | null) ||
-    path.some((element) => element.isConnected && isVisibleFocusTarget(element))
-  )
-    return true;
+  if (isVisibleFocusTarget(grip)) return true;
+  for (const element of path) {
+    if (element === grip) break;
+    if (element.isConnected && isVisibleFocusTarget(element)) return true;
+  }
   return renderedGripContent(grip);
 }
 
