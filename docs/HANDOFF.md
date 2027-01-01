@@ -5,12 +5,20 @@ For the next session in this repo. Branch: `main`; 3.1.0 is on npm (2026-12-31).
 here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 `--config .scour/config.mjs`. An unquoted flag variable doesn't split in zsh, so pass that flag literally.
 
-## Where things stand (2026-12-31)
+## Where things stand (2027-01-01)
 
-3.1.0 shipped with every engine green. `## Unreleased` in the changelog is written as 3.2.0, with a 3.2.0 migration
-note in the README for each breaking change. Fix runs add loose lines above its headings, so sort those into place
-before a push or a release.
-
+- **Pushed today, through 1ea684b68:** every area that was on the fix queue, and the 3.2.0 notes. CI and the three-engine
+  run were green there. Mike said "ok" to pushing that batch once the suite passed, and to nothing after it.
+- **Waiting on Mike: whether to push what is on local `main` above 1ea684b68.** That is fix run 737 (`layout.turn-zoom`), the
+  record of run 733, and 30f59a129, which stops a "ResizeObserver loop" error from `<Workspace>` in WebKit. The whole
+  gate passed at 30f59a129, with the workspace specs in WebKit and Firefox too. Anything newer came from a drain and is untested.
+- **`## Unreleased` in the changelog is written as 3.2.0,** with a 3.2.0 migration note in the README for each breaking
+  change. Fix runs add loose lines above its headings: sort those into place before a push or a release.
+- **`skulkr fix land` exits 0 when it leaves a branch out.** Read its log for "left out". To land one by hand, merge its
+  `scour<N>-…` branch, fast-forward `main`, then `skulkr fix record`, which needs the merge lock and can wait minutes.
+- **Keep the exit code of a fleet job** (`r=$?; …; exit $r`). A trailing `grep` hid a failed browser test today.
+- **To run the gate faster,** send `onto do` jobs in parallel: lint and types, `vitest run --shard=1/2` and `2/2`, and two
+  Playwright shards, each with `--only <node>`, since every browser job needs port 61000 to itself.
 - **To check one spec on a Linux runner,** push the branch and run the `E2E probe` workflow on it. It always reports success: read the
   counts in its log. A Mac can pass what Linux fails.
 - **Fix what turns up** instead of putting it off; the maintainer wants a very good reason to defer a fix.
