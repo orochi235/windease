@@ -316,7 +316,16 @@ function publishWave(
 
       // Records install before their announcements can throw.
       publishedCount += group.length;
-      publishGroup(s, published, dirty, group, focus);
+      if (publishGroup(s, published, dirty, group, focus, !full)) {
+        focus = focusGate(s);
+        // A new projection can change the answer for entries already visited.
+        for (const entry of checked) retries.push(entry);
+        for (const waiters of waiting.values()) for (const entry of waiters) retries.push(entry);
+        checked.clear();
+        waiting.clear();
+        retries.sort((a, b) => compare(b, a));
+        continue;
+      }
       let unblocked = false;
       for (const [key] of group) {
         const waiters = waiting.get(key);
@@ -351,7 +360,8 @@ function publishGroup(
   dirty: Map<NodeId, DirtyEntry>,
   group: [NodeId, DirtyEntry][],
   focus: ReturnType<typeof focusGate>,
-): void {
+  trackLinks: boolean,
+): boolean {
   const publishedAt = s.clock.now();
   const affectedOrders = new Set<NodeId>();
   const notices = group.map(([id, entry]) => ({
@@ -360,8 +370,21 @@ function publishGroup(
     forced: forcedAt(s, entry, publishedAt, focus),
     removed: !s.truth.has(id),
   }));
+  let layoutParents: Set<NodeId> | undefined;
   for (const [id] of group) {
     const node = s.truth.get(id);
+    if (trackLinks && s.shown) {
+      const previous = published.get(id)?.membership?.parentId;
+      const next = node?.membership?.parentId;
+      if (next !== undefined && dirty.has(next)) {
+        layoutParents ??= new Set();
+        layoutParents.add(next);
+      }
+      if (previous !== undefined && previous !== next && dirty.has(previous)) {
+        layoutParents ??= new Set();
+        layoutParents.add(previous);
+      }
+    }
     syncPublishedRecord(published, id, node, affectedOrders);
     if (node) s.publishedLifecycles?.set(id, node.lifecycle);
     else {
@@ -378,6 +401,8 @@ function publishGroup(
       emitPublished(s, id, entry, publishedAt, removed, forced);
     }
   });
+  if (layoutParents) for (const id of layoutParents) if (dirty.has(id)) return true;
+  return false;
 }
 
 /**
