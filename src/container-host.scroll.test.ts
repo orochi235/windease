@@ -262,7 +262,9 @@ describe('ContainerHost — observeScroll', () => {
           this.watch.targets.clear();
         }
       }
-      const doc = Object.assign(new EventTarget(), { defaultView: { MutationObserver: Observer } });
+      const doc = Object.assign(new EventTarget(), {
+        defaultView: Object.assign(new EventTarget(), { MutationObserver: Observer }),
+      });
       const parent = Object.assign(new EventTarget(), {
         ownerDocument: doc,
         parentNode: null,
