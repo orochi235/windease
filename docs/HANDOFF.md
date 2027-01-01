@@ -29,8 +29,10 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 - **Quota.** PW is held at 95% of its week (Mike raised it from 90% that evening, at 90% used). If it reaches 95%, ask him before
   `skulkr quota resume PW`. Never `--metered`.
 - **skulkr's CLI work is on its `main`** (8a1ac533), pushed: `--sources claude:sonnet`, `--at-once`, `--now --dry`, `experiment show models`.
-  Windease's delve drain predates it: restart that drain, once its running delve ends, before queueing a
-  source that names a model.
+  Windease's drains were restarted on it at about 22:45.
+- **Every scour area has a name now** (c0d5ea290): `dnd_1` is `dnd.controller`, `drag-engine_1` is `drag-engine.accept`. The old ids, this
+  section's included, still resolve; `.scour/ledgers/former-ids.json` lists them. `react.dnd_1` was cut first, into `react.dnd.provider` and
+  `react.dnd.handle`. To rename with drains up: pause, `skulkr area halt` a running delve, save the orders, `clear` both queues so the drains end, then put the orders back.
 
 ## Releasing
 
