@@ -14,12 +14,16 @@ import { type DirtyEntry, notifyDeadline, type PublisherState } from './state.js
  * updates only — withheld global state (`rootIds`, `focusedId`) is
  * tracked separately and is not reflected here.
  */
-export function pendingOf(s: PublisherState, id: NodeId): PendingPublish | null {
+export function pendingOf(
+  s: PublisherState,
+  id: NodeId,
+  committedGate?: ReturnType<typeof focusGate>,
+): PendingPublish | null {
   if (s.passthrough) return null;
   const dirty = s.dirty as Map<NodeId, DirtyEntry>;
   const entry = dirty.get(id);
   if (entry === undefined) return null;
-  const focus = focusGate(s);
+  const focus = committedGate ?? focusGate(s);
   return {
     since: entry.since,
     touched: entry.touched,

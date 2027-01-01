@@ -2871,6 +2871,73 @@ describe('a container publishes with the child its layout has chosen', () => {
     expect(store.published.getNode(a)?.membership?.placement.priority).toBe(4);
   });
 
+  it.each([false, true])(
+    'reads committed pending focus deadlines inside a nested transaction, commit: %s',
+    (commit) => {
+      const { store } = shown(layouts[0], { notifyMs: 10, dwell: { lifecycle: 300, focus: 50 } });
+      store.registerNode(panel(c, region));
+      store.flushNow();
+      store.transact(() => {
+        store.showNode(c);
+        store.focusNode(c);
+      });
+      const pending = store.getPending(b);
+      expect(pending?.eligibleAt).toBe(300);
+      const abort = new Error('abort');
+      const write = () =>
+        store.transact(() => {
+          store.transact(() => {
+            store.focusNode(a);
+            expect(store.getPending(b)).toEqual(pending);
+          });
+          expect(store.getPending(b)).toEqual(pending);
+          if (!commit) throw abort;
+        });
+      if (commit) write();
+      else expect(write).toThrow(abort);
+      expect(store.getPending(b)?.eligibleAt).toBe(commit ? 50 : 300);
+    },
+  );
+
+  it.each([
+    ['move', false],
+    ['move', true],
+    ['config', false],
+    ['config', true],
+  ] as const)('keeps the pending layout deadline during a %s, commit: %s', (operation, commit) => {
+    const { store, choose } = shown(layouts[0], {
+      notifyMs: 10,
+      dwell: { lifecycle: 300, focus: 50 },
+    });
+    const outside = nid('outside');
+    store.registerNode(zone(outside));
+    store.showNode(outside);
+    store.registerNode(panel(c, region));
+    store.flushNow();
+    store.transact(() => {
+      store.showNode(c);
+      store.focusNode(c);
+      store.updateContainerConfig(region, choose(c));
+    });
+    const pending = store.getPending(region);
+    expect(pending?.eligibleAt).toBe(300);
+    const abort = new Error('abort');
+    const write = () =>
+      store.transact(() => {
+        if (operation === 'move') store.moveNode(c, outside);
+        else store.updateContainerConfig(region, choose(b));
+        expect(store.getPending(region)).toEqual(pending);
+        if (!commit) throw abort;
+      });
+    if (commit) write();
+    else {
+      expect(write).toThrow(abort);
+      expect(store.getPending(region)).toEqual(pending);
+    }
+    if (commit && operation === 'config')
+      expect(store.getPending(region)?.eligibleAt).toBeLessThan(300);
+  });
+
   it('reports a pending focus handoff as forced when restoring the original selection', () => {
     const { store, choose } = shown(layouts[0], { notifyMs: 10, dwell: { focus: 100 } });
     const snapshot = serialize(store);

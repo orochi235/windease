@@ -190,6 +190,12 @@ export class Store {
             return publicationDrawnChildren(records, parent);
           },
         },
+        deferLayoutInputs: (parent) => {
+          const tx = c.transaction;
+          if (!tx) return false;
+          (tx.layoutChanges ??= new Set()).add(parent);
+          return true;
+        },
         notify: () => {
           const report = (err: unknown) => console.error('[windease] store subscriber threw', err);
           for (const fn of [...subscribers]) {
@@ -266,11 +272,15 @@ export class Store {
    *
    * `eligibleAt` on the result is when the node's gate opens, not when it
    * will publish: `notifyMs` and stagger waves can defer the flush past
-   * it. Pair with the `throttle.pending` / `throttle.published` events to
+   * it. Inside a transaction this reports the last committed episode.
+   * Pair with the `throttle.pending` / `throttle.published` events to
    * observe the transitions rather than poll.
    */
   getPending(id: NodeId): PendingPublish | null {
-    return this.#c.publisher.getPending(id);
+    const { transaction, publisher } = this.#c;
+    if (!transaction) return publisher.getPending(id);
+    const pending = transaction.pending?.get(id);
+    return pending ? { ...pending } : null;
   }
 
   getChildren(parentId: NodeId): readonly Node[] {

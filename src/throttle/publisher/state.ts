@@ -91,6 +91,7 @@ export interface PublisherDeps {
   readGlobals: () => { rootIds: readonly NodeId[]; focusedId: NodeId | null };
   /** Optional: a publisher with no store has no layouts to ask. */
   shown?: ShownLookup;
+  deferLayoutInputs?: (parent: NodeId) => boolean;
   notify: () => void;
   /**
    * Called when a node starts being withheld. Optional so test harnesses

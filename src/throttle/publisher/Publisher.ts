@@ -38,9 +38,11 @@ export class Publisher {
   readonly passthrough: boolean;
 
   private readonly state: PublisherState;
+  private readonly deferLayoutInputs: PublisherDeps['deferLayoutInputs'];
 
   constructor(deps: PublisherDeps) {
     this.state = createPublisherState(deps);
+    this.deferLayoutInputs = deps.deferLayoutInputs;
     this.passthrough = this.state.passthrough;
   }
 
@@ -63,6 +65,19 @@ export class Publisher {
   /** See {@link pendingOf}. */
   getPending(id: NodeId): PendingPublish | null {
     return pendingOf(this.state, id);
+  }
+
+  /** @internal Keep transaction reads on the committed publication episodes. */
+  snapshotPending(): ReadonlyMap<NodeId, PendingPublish> | undefined {
+    const s = this.state;
+    if (!s.dirty?.size) return undefined;
+    const gate = focusGate(s);
+    const pending = new Map<NodeId, PendingPublish>();
+    for (const id of s.dirty.keys()) {
+      const episode = pendingOf(s, id, gate);
+      if (episode) pending.set(id, episode);
+    }
+    return pending;
   }
 
   /** @internal Snapshot the withheld publications in the order they will be considered. */
@@ -111,7 +126,13 @@ export class Publisher {
 
   /** Reconsider dirty groups drawn using a changed layout input. */
   layoutInputsChanged(parentId: NodeId): void {
+    if (!this.state.dirty?.size || this.deferLayoutInputs?.(parentId)) return;
     layoutInputsChanged(this.state, parentId);
+  }
+
+  /** @internal Recheck layout inputs after the transaction tree has settled. */
+  settleLayoutInputs(parents: ReadonlySet<NodeId> | undefined): void {
+    if (parents) for (const id of parents) layoutInputsChanged(this.state, id, true);
   }
 
   /** Stage publication before a mutation event, then report a still-pending episode. */
