@@ -106,13 +106,13 @@ function moveOne(
   const containedFocus =
     c.focusedId !== null && (c.focusedId === id || isDescendantOf(c, c.focusedId, id));
   const { transit } = node.membership;
-  release(transit);
   const keepsSelection = captureArrivalSelection(c, newParentId);
   const sourceOrder = fromContainer.childOrder;
   const fromIndex = sourceOrder.indexOf(id);
   const peers = containedFocus ? peerRecords(c.nodes, sourceOrder) : undefined;
   const departed = captureStandings(c.store.truth, source, [node]);
   const beforeDeparture = captureDeparture(c, fromParentId);
+  release(transit);
   // While the slot it reports is still the one it held.
   if (opts?.[RELEASE_INHERITED_PIN] || !newParent.container?.allowsPinning) releasePin(c, id);
   arrange(c, fromParentId, { remove: new Set([id]) });
