@@ -10,49 +10,44 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ## Unreleased
 
-- Geometry sources can supply layout-pixel container sizes through `layoutViewport`.
-
-- Immediate touch grips now receive a ref from `useDragHandle`. Compose it with an existing grip ref as described in the [README](README.md#breaking-changes).
-
-- Equivalent offers during an interruptible commit keep the payload already given to the commit callback.
-- Arrow keys on transformed move and resize handles follow the screen direction.
-
-- A `renameChild` placement patch takes over floating position only when it writes a key declared by the float hook.
-
 ### Breaking changes
 
-- Custom immediate-touch grips that already own a ref must compose it with the ref from `useDragHandle`.
-
-- Stateless strategy hooks accept only `undefined` as a state result.
-
-- Direct strategy previews require `reorder` to distinguish an arrival from a local reorder.
-
-- Split preview requests use `HostPreview`. Direct strategy layouts receive the prepared replacement row.
-
-- Strategy affordances declare either a resize range or free-travel axes. Bury actions require a range.
-
-- Strategy placement patches reserve `pinned` for the store.
-
-- Flow targets in `LayoutDropCell` can omit `col` and `row`. Check `flowBefore` before using coordinates for a reservation.
-
+- `useDragHandle` returns a `ref` for an immediate touch drag, so a grip with its own ref must call both. See
+  [the migration note](README.md#320--usedraghandle-returns-a-ref-for-immediate-touch-drags).
 - A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` scrolls under a swipe
   instead of dragging. See [the migration note](README.md#320--a-boxless-drag-source-scrolls-under-a-swipe).
+- A strategy with no state can only return `undefined` from the hooks that return state. See
+  [the migration note](README.md#320--stateless-strategy-hooks-return-undefined).
+- `LayoutPreview.reorder` is required, and says whether the pane was already in the container. See
+  [the migration note](README.md#320--direct-previews-say-whether-the-pane-is-arriving).
+- `split` moves from `LayoutPreview` to `HostPreview`. See
+  [the migration note](README.md#320--split-requests-belong-to-host-previews).
+- An `Affordance` has either `bounds` or `travel`, and only one with `bounds` can have `bury`. It is now a type, not an
+  interface. See [the migration note](README.md#320--ranged-and-free-travel-affordances).
+- A placement patch returned by a strategy can't write `pinned`. See
+  [the migration note](README.md#320--strategy-placement-patches-reserve-pinned).
+- `col` and `row` are optional on a `LayoutDropCell` that has `flowBefore`. See
+  [the migration note](README.md#320--a-flow-drop-target-can-omit-its-cell).
 
 ### Added
-
-- Strategy navigation hooks receive the hidden slots of the row they navigate.
 
 - `<PaneStrip>` in `windease/react`: panes in a row or a stack that keep the sizes they are dragged to, one of them
   filling, any of them hidden or folded, with no store or registry to set up. See
   [the README](README.md#a-strip-of-panes-that-remembers-its-sizes).
 - `focusable` on `<Panel>`: `false` leaves a panel with no tab stop of its own and no `group` role.
+- A geometry source can report a container's size in layout pixels with `layoutViewport`.
+- For strategy authors: `navigate` receives the row's `hidden` children, and the `StrategyPlacementPatch` type is exported.
 
 ### Changed
 
+- Arrow keys on a seam or a move or resize handle follow the screen when the layout is turned or mirrored. They used to
+  follow the layout's own axes.
 - A `resizeMode: 'neighbor'` seam trades across a pane that its content sizes and `lock.resize` holds, such as one
   folded to its header. The seam used to stay put.
 - An inline drag grip keeps its `display`. It used to be forced to `inline-block` so that a swipe could drag it; a swipe
   now drags it as it is.
+- A placement patch from `renameChild` sets a floating pane's position only if it writes one of the float hook's `keys`.
+  Any patch used to.
 
 ## 3.1.0
 

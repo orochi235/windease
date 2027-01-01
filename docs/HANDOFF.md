@@ -7,8 +7,9 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 
 ## Where things stand (2026-12-31)
 
-3.1.0 shipped with every engine green, and nothing from it is left over. The next change that needs a changelog line starts a new
-`## Unreleased` section.
+3.1.0 shipped with every engine green. `## Unreleased` in the changelog is written as 3.2.0, with a 3.2.0 migration
+note in the README for each breaking change. Fix runs add loose lines above its headings, so sort those into place
+before a push or a release.
 
 - **To check one spec on a Linux runner,** push the branch and run the `E2E probe` workflow on it. It always reports success: read the
   counts in its log. A Mac can pass what Linux fails.
@@ -25,7 +26,8 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
   low severity (4 medium of 34; Sol 30 of 45). Twelve of the 34 were read against the code, every medium among them, and all held up.
   dnd_1 and dnd_2 don't compare cleanly: Sol's passes there came before the drag engine moved out of them. Without them it is $0.88 against $0.34.
   Sonnet went second, which counts against it by an amount the trial can't show. The table: `node $S experiment show models --config .scour/config.mjs`.
-- **Its 34 new defects await triage.** Ledgers from before the trial: `~/.local/state/skulkr/windease/sonnet-trial-before/`.
+- **Its 34 new defects are triaged** (2027-01-01), and the fix queue is empty. Ledgers from before the trial:
+  `~/.local/state/skulkr/windease/sonnet-trial-before/`.
 - **Quota.** PW is held at 99% of its week (Mike, 2027-01-01), set with `guv cap`, which skulkr reads. If it reaches 99%, ask him before
   `skulkr quota resume PW`. Never `--metered`.
 - **skulkr's CLI work is on its `main`** (8a1ac533), pushed: `--sources claude:sonnet`, `--at-once`, `--now --dry`, `experiment show models`.

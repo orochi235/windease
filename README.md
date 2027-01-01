@@ -3199,15 +3199,55 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
-Immediate touch grips now receive a ref from `useDragHandle`. When a grip
-already has a ref, compose it with the hook ref so both registrations run.
-
 ### 3.2.0 — a boxless drag source scrolls under a swipe
 
 A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` no longer
 starts a drag from a swipe. Give it a box, or put a `data-windease-handle` inside it under
 `reorder: 'handle'`. A mouse, a pen and `touchScroll: 'hold'` are unchanged. An inline grip still drags
 by touch and now stays inline, where it used to be forced to `inline-block`.
+
+### 3.2.0 — `useDragHandle` returns a ref for immediate touch drags
+
+`useDragHandle` used to return a `ref` only under `touchScroll: 'hold'`. It now returns one for an immediate
+touch drag too. Spreading the result over a grip that has no ref needs no change. If the grip has its own ref,
+whichever `ref` comes last in the JSX wins, so call both from one callback and run both cleanups.
+
+### 3.2.0 — stateless strategy hooks return undefined
+
+For `LayoutStrategy<void>` and the default `LayoutStrategy`, use a hook body
+that returns nothing or explicitly returns `undefined`. A strategy that
+produces state declares the state type and supplies an initial state when
+that type requires one.
+
+### 3.2.0 — direct previews say whether the pane is arriving
+
+Set `LayoutPreview.reorder` to false for an arrival from outside the container
+and to true for a pane already belonging to it. The preview row already
+contains the pane in either case.
+
+### 3.2.0 — split requests belong to host previews
+
+Supply `split` on a `HostPreview` passed to `ContainerHost.setPreview` or
+`runStrategyForContainer`. A direct call to `LayoutStrategy.layout` passes
+the prospective group in `items`, as a hosted preview does after its trial drop.
+
+### 3.2.0 — ranged and free-travel affordances
+
+Custom strategies should supply `bounds` on a ranged affordance. Only that
+form accepts `bury` and `buryTravel`. Free-travel affordances can supply
+`travel` with their keyboard axes and omit `bounds`. Extend the `Affordance`
+type with an intersection when attaching strategy-specific fields.
+
+### 3.2.0 — strategy placement patches reserve `pinned`
+
+Remove any explicit `pinned` field from patches returned by `renameChild`, float
+`place`, and affordance handlers. The store carries the pin during slot replacement
+and manages pin changes through `setPinned` and `unpin`.
+
+### 3.2.0 — a flow drop target can omit its cell
+
+`col` and `row` are optional on a `LayoutDropCell` that carries `flowBefore`. Check `flowBefore` before reading
+either one.
 
 ### 3.1.0 — layout pointers
 
@@ -3313,44 +3353,10 @@ Handle an omitted `canAccept` context and an undefined state whenever the
 corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
 that hold strategies with different state and affordance metadata types.
 
-### Stateless strategy hooks return undefined
-
-For `LayoutStrategy<void>` and the default `LayoutStrategy`, use a hook body
-that returns nothing or explicitly returns `undefined`. A strategy that
-produces state declares the state type and supplies an initial state when
-that type requires one.
-
-### Direct strategy previews state whether the pane is arriving
-
-Set `LayoutPreview.reorder` to false for an arrival from outside the container
-and to true for a pane already belonging to it. The preview row already
-contains the pane in either case.
-
-### Split requests belong to host previews
-
-Supply `split` on a `HostPreview` passed to `ContainerHost.setPreview` or
-`runStrategyForContainer`. A direct call to `LayoutStrategy.layout` passes
-the prospective group in `items`, as a hosted preview does after its trial drop.
-
-### Ranged and free-travel affordances
-
-Custom strategies should supply `bounds` on a ranged affordance. Only that
-form accepts `bury` and `buryTravel`. Free-travel affordances can supply
-`travel` with their keyboard axes and omit `bounds`. Extend the `Affordance`
-type with an intersection when attaching strategy-specific fields.
-
-### Strategy placement patches reserve `pinned`
-
-Remove any explicit `pinned` field from patches returned by `renameChild`, float
-`place`, and affordance handlers. The store carries the pin during slot replacement
-and manages pin changes through `setPinned` and `unpin`.
-
 ### 3.1.0 — grid drop targets and stored cells
 
 Custom `cellAt` hooks return `LayoutDropCell`. A flow insertion supplies
-`flowBefore` and cannot also supply `before` or `priority`. Its `col` and `row`
-are optional pointer coordinates. Narrow to a reserved target before relying
-on either coordinate. Stored
+`flowBefore` and cannot also supply `before` or `priority`. Stored
 `LayoutPlacement.cell` takes a `LayoutCell`, which reserves a grid coordinate.
 For a flow insertion, update the child order and clear its stored cell.
 
