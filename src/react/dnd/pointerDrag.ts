@@ -63,8 +63,10 @@ export interface TrackPressOptions {
 const TOUCH_CLICK_DELAY_MS = 500;
 
 /**
- * Ordinary inline grips still drag by touch even though touch-action has no
- * effect on them. Contents grips and scrollers keep their scrolling policy.
+ * Whether the press lands on a `touch-action: none` the browser ignores, because the element
+ * that sets it has no box: ordinary inline, or `display: contents`. `grip` is the element that
+ * listens for the touch, so a `contents` one never hears it and its swipe scrolls; a `contents`
+ * handle inside a listening pane still drags. A scroller reached first keeps its touches.
  */
 function boxlessTouchClaim(path: readonly Element[], grip: Element, lateGrip?: Element): boolean {
   for (const element of [...path, grip]) {
@@ -72,7 +74,8 @@ function boxlessTouchClaim(path: readonly Element[], grip: Element, lateGrip?: E
     if (!style) return false;
     const boxless = style.display === 'contents' || isOrdinaryInline(element, style);
     if (element === lateGrip) return true;
-    if (!lateGrip && style.touchAction === 'none') return isOrdinaryInline(element, style);
+    if (!lateGrip && style.touchAction === 'none')
+      return boxless && !(element === grip && style.display === 'contents');
     if (!boxless && /auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) return false;
     if (style.touchAction === 'none' && boxless) return true;
   }

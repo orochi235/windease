@@ -35,9 +35,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('leaves a contents grip’s swipe to scrolling while another grip retains the hold guard', () => {
+it.each([
+  { name: 'leaves a contents grip’s swipe to scrolling', inPane: false },
+  { name: 'drags by a swipe on a contents handle inside a listening pane', inPane: true },
+])('$name while another grip retains the hold guard', ({ inPane }) => {
   const release = retainTouchMoveGuardFor(window);
-  const grip = document.body.appendChild(document.createElement('div'));
+  const pane = document.body.appendChild(document.createElement('div'));
+  const grip = pane.appendChild(document.createElement('div'));
   grip.style.display = 'contents';
   Object.defineProperty(grip.style, 'touchAction', { value: 'none' });
   const child = grip.appendChild(document.createElement('button'));
@@ -48,20 +52,20 @@ it('leaves a contents grip’s swipe to scrolling while another grip retains the
   const press = {
     ...start,
     pointerType: 'touch',
-    currentTarget: grip,
+    currentTarget: inPane ? pane : grip,
     target: child,
-    path: [child, grip],
+    path: inPane ? [child, grip, pane] : [child, grip],
   };
   const touches = { changedTouches: [{ identifier: 1, clientX: 0, clientY: 0 }] };
   try {
     trackPress(controller(), A, press, 4);
     fireEvent.touchStart(child, touches);
-    expect(fireEvent.touchMove(child, touches)).toBe(true);
+    expect(fireEvent.touchMove(child, touches)).toBe(!inPane);
   } finally {
     fireEvent.pointerCancel(child, press);
     style.mockRestore();
     release();
-    grip.remove();
+    pane.remove();
   }
 });
 
