@@ -3,6 +3,7 @@ import { effectiveStack } from '../../focus/arrangement.js';
 import {
   drawnContainerState,
   focusHost,
+  focusHostForRender,
   focusLayoutInputs,
   headlessLayoutSnapshot,
   navigationHost,
@@ -72,12 +73,13 @@ export function useStack(containerId: NodeId): StackModel {
   const register = scoped?.registerPlacementControl;
   const drawnBy = register && scopeHosts.get(register);
   // The one view this model describes: the scope's own, or the newest from outside.
+  const flow = parent?.hints?.render === 'flow';
   const findHost = useCallback(
     () =>
       outside
-        ? focusHost(store, containerId)
-        : navigationHost(store, containerId, drawnBy, registry ?? undefined),
-    [store, containerId, outside, drawnBy, registry],
+        ? focusHostForRender(store, containerId, flow)
+        : navigationHost(store, containerId, drawnBy, registry ?? undefined, flow),
+    [store, containerId, outside, drawnBy, registry, flow],
   );
   // The scope's own container renders on its host's changes, so inside it only another host counts.
   const readHost = () => {
@@ -184,7 +186,10 @@ export function useStack(containerId: NodeId): StackModel {
     (id: NodeId) => {
       const node = store.truth.getNode(containerId);
       if (!node?.container?.childOrder.includes(id)) return;
-      const { host, strategy } = focusLayoutInputs(store, node, registry ?? undefined, findHost());
+      const renderer = outside
+        ? focusHost(store, containerId)
+        : navigationHost(store, containerId, drawnBy, registry ?? undefined);
+      const { host, strategy } = focusLayoutInputs(store, node, registry ?? undefined, renderer);
       if (registry && strategy) noteHeadlessStrategy(store, node, strategy);
       const stack = effectiveStack(store.truth, node, node.container.config, strategy, host);
       const child = store.truth.getNode(id);
@@ -192,7 +197,7 @@ export function useStack(containerId: NodeId): StackModel {
       const core = coreOf(store);
       mutate(core, () => setActiveChild(core, containerId, id, host));
     },
-    [store, containerId, registry, findHost],
+    [store, containerId, registry, outside, drawnBy],
   );
 
   return band ? { tabs, activeId, activate, band } : { tabs, activeId, activate };

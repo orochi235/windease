@@ -13,6 +13,7 @@ import { projectedDepartures } from '../store/participants.js';
 import { captureTrialInputs, trialInputsCurrent } from '../store/trial.js';
 import {
   focusHost,
+  focusLayoutInputs,
   headlessLayoutSnapshot,
   layoutAdmissions,
   navigationHost,
@@ -386,3 +387,26 @@ it.each(['filter', 'state', 'registry'] as const)(
     stop();
   },
 );
+
+it('uses the renderer for the render mode in the view being read', () => {
+  const store = new Store({ throttle: { dwell: { lifecycle: 100 } } });
+  const parent = asNodeId('root');
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  store.flushNow();
+  const measured = new ContainerHost(store, parent, new Map([['strip', stripStrategy]]));
+  measured.setViewport({ w: 100, h: 100 });
+  const latest = new ContainerHost(store, parent, new Map());
+
+  store.showNode(parent);
+  store.setHints(parent, { render: 'flow' });
+
+  expect(focusLayoutInputs(store, store.truth.getNode(parent)!).viewport).toBeNull();
+  expect(focusLayoutInputs(store, store.published.getNode(parent)!).viewport).toEqual({
+    w: 100,
+    h: 100,
+  });
+  store.flushNow();
+  expect(focusLayoutInputs(store, store.published.getNode(parent)!).viewport).toBeNull();
+  latest.destroy();
+  measured.destroy();
+});

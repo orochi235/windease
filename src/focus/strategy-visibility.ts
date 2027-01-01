@@ -102,8 +102,11 @@ export function navigationHost(
   parentId: NodeId,
   sourceHost?: object,
   registry?: StrategyRegistry,
+  flow?: boolean,
 ): AttachedHost | undefined {
-  if (!sourceHost && !registry) return focusHost(store, parentId);
+  const fallback = () =>
+    flow === undefined ? focusHost(store, parentId) : focusHostForRender(store, parentId, flow);
+  if (!sourceHost && !registry) return fallback();
   let matchingRegistry: AttachedHost | undefined;
   let measuredMatch: AttachedHost | undefined;
   for (const host of attached.get(store)?.get(parentId)?.hosts ?? []) {
@@ -113,7 +116,7 @@ export function navigationHost(
       if (host.viewport()) measuredMatch = host;
     }
   }
-  return measuredMatch ?? matchingRegistry ?? focusHost(store, parentId);
+  return measuredMatch ?? matchingRegistry ?? fallback();
 }
 
 /** Hear when the host `find` names for this container changes, or its `inputs` do. */
@@ -220,22 +223,32 @@ export function registerFocusStrategies(
 }
 
 export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
-  const host = defaultHost(store, parentId);
+  const readsFlow = () => store.truth.getNode(parentId)?.hints?.render === 'flow';
+  return focusHostForRender(store, parentId, readsFlow(), readsFlow);
+}
+
+/** Select a renderer for the record being read, which may still be published. */
+export function focusHostForRender(
+  store: Store,
+  parentId: NodeId,
+  flow: boolean,
+  currentFlow?: () => boolean,
+): AttachedHost | undefined {
+  const host = defaultHost(store, parentId, flow);
   if (capturingTrialInputs(store))
     recordTrialInputOnce(
       store,
-      `default-host:${parentId}`,
-      () => () => defaultHost(store, parentId) === host,
+      `default-host:${parentId}:${flow}`,
+      () => () => defaultHost(store, parentId, currentFlow?.() ?? flow) === host,
     );
   return host;
 }
 
-function defaultHost(store: Store, parentId: NodeId): AttachedHost | undefined {
+function defaultHost(store: Store, parentId: NodeId, flow: boolean): AttachedHost | undefined {
   const group = attached.get(store)?.get(parentId);
   if (!group) return undefined;
   const { latest, measured } = group;
-  if (!measured || measured === latest) return latest;
-  return store.truth.getNode(parentId)?.hints?.render === 'flow' ? latest : measured;
+  return flow || !measured ? latest : measured;
 }
 
 export function hasMultipleFocusHosts(store: Store, parentId: NodeId): boolean {
@@ -863,7 +876,7 @@ export function containerStrategy(
 ): AnyStrategy | undefined {
   const id = node.container?.strategyId;
   if (id === undefined || node.hints?.render === 'flow') return undefined;
-  const host = lookup.drawnBy ? undefined : focusHost(store, node.id);
+  const host = lookup.drawnBy ? undefined : focusHostForRender(store, node.id, false);
   const registry = lookup.drawnBy ?? host?.registry;
   const noted = registry ? undefined : notedLayout(store, node);
   if (!lookup.drawnBy) recordLayoutSource(store, node, host, noted);
@@ -904,7 +917,12 @@ export function focusLayoutInputs(
 ) {
   const past = retired !== undefined;
   if (past) host = undefined;
-  else host ??= trackSource ? focusHost(store, parent.id) : defaultHost(store, parent.id);
+  else {
+    const flow = parent.hints?.render === 'flow';
+    host ??= trackSource
+      ? focusHostForRender(store, parent.id, flow)
+      : defaultHost(store, parent.id, flow);
+  }
   const noted = past ? (retired ?? undefined) : host ? undefined : notedLayout(store, parent);
   // An inherited registry answers only for a container without its own rendering.
   if (inheritedRegistry && noted?.inputs) {
@@ -946,7 +964,7 @@ export function focusLayoutInputs(
 
 /** The registry of the parent rendering, without reading unrelated layout inputs. */
 export function focusLayoutRegistry(store: Store, parent: Node): StrategyRegistry | undefined {
-  const host = focusHost(store, parent.id);
+  const host = focusHostForRender(store, parent.id, parent.hints?.render === 'flow');
   const noted = host ? undefined : notedLayout(store, parent);
   recordLayoutSource(store, parent, host, noted);
   return capturingTrialInputs(store)
