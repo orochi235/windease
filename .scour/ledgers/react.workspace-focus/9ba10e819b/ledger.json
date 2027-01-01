@@ -5,6 +5,7 @@
   "src/react/renderWrites.ts",
   "src/react/resize-gesture.ts",
   "src/react/reveal-focus.ts",
+  "src/react/scoped-sheet.ts",
   "src/react/strategies.tsx",
   "src/react/styles.css",
   "src/react/stylesheet-watch.ts",
@@ -6370,7 +6371,7 @@
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "6c8597155f102751cbdc2587e27e153d5cc4424b",
+ "reviewAt": "75d11bc4abdfa7f56814dfc2a465447d63b0a1c6",
  "fixMoves": [
   {
    "run": 15,
@@ -6517,6 +6518,13 @@
    "after": 55,
    "from": "bc7cee96c72a1159a3182426b277e5ab99a9de05",
    "to": "3f5c7852b721b4e4594ec55881011d10137b1d83",
+   "changed": true
+  },
+  {
+   "run": 701,
+   "after": 64,
+   "from": "6c8597155f102751cbdc2587e27e153d5cc4424b",
+   "to": "75d11bc4abdfa7f56814dfc2a465447d63b0a1c6",
    "changed": true
   }
  ],
@@ -6681,6 +6689,15 @@
    "after": 55,
    "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
    "to": "8f630c9fe475744694cecf82847c909d972cd9ee",
+   "changed": false
+  },
+  {
+   "id": "D221",
+   "run": null,
+   "verdict": "fixed",
+   "after": 64,
+   "from": "75d11bc4abdfa7f56814dfc2a465447d63b0a1c6",
+   "to": "75d11bc4abdfa7f56814dfc2a465447d63b0a1c6",
    "changed": false
   }
  ],

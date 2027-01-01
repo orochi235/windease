@@ -3,7 +3,7 @@
  "commit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
  "files": [
   "src/react/focus/placement-scroll.ts",
-  "src/react/focus/surroundings.ts",
+  "src/react/focus/resize-path.ts",
   "src/react/focus/useFlowGeometry.ts",
   "src/react/focus/useGeometrySource.ts",
   "src/react/focus/usePublishGeometry.ts",
@@ -266,6 +266,78 @@
    "at": "2026-12-30T19:47:52.898Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.5831621,
+   "minutes": 3.847366666666667,
+   "at": "2026-12-31T06:00:38.149Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4137864,
+   "minutes": 2.5366833333333334,
+   "at": "2026-12-31T06:03:14.075Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5698579,
+   "minutes": 3.5530333333333335,
+   "at": "2026-12-31T06:06:49.914Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.5847991,
+   "minutes": 3.926566666666667,
+   "at": "2026-12-31T06:10:48.497Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.43198010000000003,
+   "minutes": 2.36835,
+   "at": "2026-12-31T06:13:11.620Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.5188803,
+   "minutes": 2.9957333333333334,
+   "at": "2026-12-31T06:16:13.827Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -1534,11 +1606,13 @@
    "confidence": "sure",
    "firstOccasion": 19,
    "sightings": [
-    19
+    19,
+    23
    ],
    "sources": {
     "codex": [
-     19
+     19,
+     23
     ]
    }
   },
@@ -1759,12 +1833,246 @@
      22
     ]
    }
+  },
+  {
+   "id": "D66",
+   "claim": "A focus scope misses the first pane inserted into an existing shadow tree",
+   "where": "src/react/focus/visibility-watch.ts:72 (watchVisibility)",
+   "severity": "medium",
+   "scenario": "A focus scope contains an open shadow host with ordinary chrome and no pane markers. The host adds an unregistered `data-node` wrapper inside that shadow root while keeping the surrounding boxes the same size. The initial walk enters the shadow tree but only adds trees found on paths from existing markers. The document observer cannot see the insertion, so visibility and resize observation do not pick up the wrapper until another refresh happens.",
+   "size": "function",
+   "cause": "traversed shadow roots are omitted from style observation",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     26,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "Visibility resize observation keeps following the old marker set after a marker attribute changes",
+   "where": "src/react/focus/visibility-watch.ts:25 (watchVisibility)",
+   "severity": "medium",
+   "scenario": "A host marks an existing element inside a fixed-size focus scope by setting data-node, without mounting a new element or registering it through PaneScopes. The style observer refreshes focus once, but classifies the attribute change as non-topological and the watcher never adds the marker's existing query-container ancestors to ResizeObserver. When an inner query container subsequently shrinks without changing the focus scope's size, a query can hide the current pane and leave the roving tab stop stale.",
+   "fix": [
+    "src/react/stylesheet-watch.ts"
+   ],
+   "size": "line",
+   "cause": "marker attribute edits do not rebuild resize targets",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "A geometry refresh runs measurements removed earlier in the same refresh",
+   "where": "src/react/focus/useGeometrySource.ts:232 (refreshFlowGeometry)",
+   "severity": "low",
+   "scenario": "During a geometry refresh an outer measurement commits, and a subscriber synchronously switches a nested flow container to placed mode while keeping its shell mounted. Cleanup unregisters the old flow measurement and clears its records. The ordered snapshot still calls the removed measurement, whose closure still has flow publishing enabled and can write the obsolete flow records back over the newly placed geometry.",
+   "size": "line",
+   "cause": "refresh snapshot ignores unregistration during iteration",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    28
+   ],
+   "sources": {
+    "codex": [
+     23,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D69",
+   "claim": "A viewport-fixed flow pane inherits its group's placement transition, so its published geometry moves with a group it does not follow",
+   "where": "src/react/focus/useFlowGeometry.ts:194 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "In a flow Zone placed by a strategy container, give one child Panel position: fixed with no fixed-position containing block. Reorder the Zone with the parent's ordinary left/top settle transition enabled. If the Zone's slot is still 100px short of its new position, the flow publisher adds that 100px difference to every child, including the fixed panel whose viewport position never moved. Directional focus uses the displaced rectangle until the transition catches up. The fixed panel should retain its measured screen position plus document scroll.",
+   "size": "function",
+   "cause": "all flow descendants share the placed slot's origin correction",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    26
+   ],
+   "sources": {
+    "codex": [
+     24,
+     26
+    ]
+   },
+   "fix": [
+    "src/react/focus/placement-scroll.ts"
+   ]
+  },
+  {
+   "id": "D70",
+   "claim": "An unregistered pane can gain a shadow slot without the visibility watch updating its resize observations",
+   "where": "src/react/focus/visibility-watch.ts:72 (watchVisibility)",
+   "severity": "low",
+   "scenario": "A focus root uses custom data-node panes without PaneScopes registrations or geometry publishers. A light-DOM pane names a slot that does not yet exist in its host’s open shadow root. The initial walk finds the unassigned pane, but its resize path stays in light DOM. Adding the matching slot inside a shadow query container never updates that path. Even if the pane’s initial resize refreshes focus, a later resize of the query container can toggle the pane’s visibility: hidden while leaving its size unchanged, so the roving stop stays stale.",
+   "fix": [
+    "src/react/focus/visibility-watch.ts"
+   ],
+   "size": "function",
+   "cause": "shadow subscriptions are derived only from current marker paths",
+   "confidence": "sure",
+   "recurs": "D51",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D71",
+   "claim": "Directional focus can use the background copy's geometry for a pane that is also drawn in a modal",
+   "where": "src/react/focus/useGeometrySource.ts:302 (useGeometryReader)",
+   "severity": "medium",
+   "scenario": "One FocusProvider shows a container in a native modal and mounts a second view of the same store container behind the modal. The background copy is the newer eligible geometry owner and its horizontal layout is mirrored with CSS. Both modal panes pass FocusProvider’s wrapper check, but the scoped reader selects their background rects because both copies are inside the same focus root. Pressing Right from the modal’s left pane can skip the pane visibly to its right because the resolver sees it on the left.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts",
+    "src/react/focus/FocusProvider.tsx",
+    "src/react/focus/geometry-records.ts"
+   ],
+   "size": "design",
+   "cause": "modal wrapper filtering and geometry selection use different DOM scopes",
+   "confidence": "sure",
+   "recurs": "D52",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D72",
+   "claim": "A fixed pane anchored to a transformed outer slot publishes geometry that misses that slot's destination",
+   "where": "src/react/focus/usePublishGeometry.ts:420 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A nested placed container uses a fixed-position overlay marker for a pane. The nested shell has no fixed-position containing block, but the outer slot holding it is turned using `hints.turn` and establishes one. During a settling move of the outer slot, `placementScroll` finds that slot as the outside basis. The measured basis follows the live slot, but the publisher uses window scroll in place of the live-to-destination adjustment, so this pane stays at its intermediate position in the geometry while the rest of the group is scored at its destination.",
+   "fix": [
+    "src/react/focus/placement-scroll.ts"
+   ],
+   "size": "function",
+   "cause": "escaping the shell treated as escaping the outer slot",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D73",
+   "claim": "Flow pane copies overwrite one another during measurement, before scoped geometry can choose between them",
+   "where": "src/react/focus/useFlowGeometry.ts:194 (useFlowGeometry)",
+   "severity": "medium",
+   "scenario": "A browser-arranged container has two drawn data-node markers for the same child, one inside each of two focus scopes. The measurement loop keeps only the last marker's rectangle and element. The first scope then has no flow rectangle for its visible copy because scoped lookup receives only the other scope's element. Placed containers with separate publications can retain scoped copies.",
+   "fix": [
+    "src/react/focus/geometry-records.ts"
+   ],
+   "size": "design",
+   "cause": "measurement keyed only by node ID",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D74",
+   "claim": "A zoomed shell reports the wrong offset when it supplies its own scrollRef",
+   "where": "src/react/focus/usePublishGeometry.ts:408 (usePublishGeometry)",
+   "severity": "medium",
+   "scenario": "A placed Zone has overflow auto and view.scale equal to 2. Its host passes the Zone element itself as scrollRef after mount. For a direct absolute pane and a native scrollTop of 30, the pane moves 60 screen pixels because the scroll is inside the scaled shell. The publisher cancels the frame's native scroll and substitutes visible.y plus the pan term, which is 15 layout pixels. It reports a movement of only 30 screen pixels.",
+   "size": "function",
+   "cause": "native shell scroll converted as an outer scroll offset",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D75",
+   "claim": "A native checkbox can hide the only tab stop without a visibility refresh",
+   "where": "src/react/focus/visibility-watch.ts:66 (watchVisibility)",
+   "severity": "low",
+   "scenario": "An unchecked, uncontrolled checkbox outside the focus root controls a pane through CSS such as `.workspace:has(input:checked) [data-node=\"a\"] { visibility: hidden }`. Click the checkbox while pane A is the root's current tab entry and pane B is visible. The checkbox changes its checked property and emits input/change without changing the DOM attributes or any box size. The focus event occurs before the checkbox toggles. The visibility watcher handles neither form event, so A keeps the entry and B keeps `tabIndex=-1` until another refresh, such as a later Tab keydown.",
+   "fix": [
+    "src/react/focus/focus-style-watch.ts"
+   ],
+   "size": "function",
+   "cause": "native form state events omitted",
+   "confidence": "sure",
+   "recurs": "D61",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react.focus",
  "lines": 1107,
- "reviewAt": "9caf75ce548661dc49014283a27456d26b5d3285",
+ "reviewAt": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
  "fixMoves": [
   {
    "run": 366,
@@ -1792,6 +2100,13 @@
    "after": 17,
    "from": "880a540ef9de8573a163724dcbea22199e51b753",
    "to": "32c41288a38879e4341648a071c3bb62d803f3cb",
+   "changed": true
+  },
+  {
+   "run": 643,
+   "after": 22,
+   "from": "9caf75ce548661dc49014283a27456d26b5d3285",
+   "to": "fc21fb5b9977fb450811f827707b94b604c1ccb0",
    "changed": true
   }
  ],
@@ -1840,6 +2155,15 @@
    "from": "32c41288a38879e4341648a071c3bb62d803f3cb",
    "to": "32c41288a38879e4341648a071c3bb62d803f3cb",
    "changed": false
+  },
+  {
+   "id": "D47",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "fc21fb5b9977fb450811f827707b94b604c1ccb0",
+   "to": "fc21fb5b9977fb450811f827707b94b604c1ccb0",
+   "changed": false
   }
  ],
  "drifts": [
@@ -1866,6 +2190,12 @@
    "from": "32c41288a38879e4341648a071c3bb62d803f3cb",
    "to": "9caf75ce548661dc49014283a27456d26b5d3285",
    "kept": 0.997
+  },
+  {
+   "after": 22,
+   "from": "fc21fb5b9977fb450811f827707b94b604c1ccb0",
+   "to": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "kept": 1
   }
  ],
  "firstArea": "react.focus_2"

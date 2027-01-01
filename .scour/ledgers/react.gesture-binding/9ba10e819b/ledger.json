@@ -7,18 +7,8 @@
   "src/react/affordance-hit.ts",
   "src/react/affordances.tsx",
   "src/react/container-controls.ts",
-  "src/react/container-layout/binding.ts",
-  "src/react/container-layout/layout.ts",
-  "src/react/container-layout/logical.ts",
-  "src/react/container-layout/overflow.ts",
-  "src/react/container-layout/scoped-styles.ts",
-  "src/react/container-layout/styles.ts",
-  "src/react/container/Container.tsx",
-  "src/react/container/declarative.tsx",
-  "src/react/container/flow.tsx",
-  "src/react/container/props.ts",
-  "src/react/container/store.tsx",
-  "src/react/css-length.ts"
+  "src/react/css-transitions.ts",
+  "src/react/custom-element-upgrades.ts"
  ],
  "occasions": [
   {
@@ -930,6 +920,120 @@
    "at": "2026-12-30T06:04:51.482Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 82,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/82-codex.md",
+   "costUsd": 0.5991137,
+   "minutes": 3.1431666666666667,
+   "at": "2026-12-31T04:05:25.617Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 83,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/83-codex.md",
+   "costUsd": 0.5830526,
+   "minutes": 3.3984333333333336,
+   "at": "2026-12-31T04:09:07.147Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 84,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/84-codex.md",
+   "costUsd": 0.6353127000000001,
+   "minutes": 3.2870833333333334,
+   "at": "2026-12-31T04:12:34.323Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 85,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/85-codex.md",
+   "costUsd": 0.5992877,
+   "minutes": 2.7505,
+   "at": "2026-12-31T04:15:31.270Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 86,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/86-codex.md",
+   "costUsd": 0.5979714,
+   "minutes": 3.0193833333333333,
+   "at": "2026-12-31T04:18:51.105Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 87,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/87-codex.md",
+   "costUsd": 1.697582,
+   "minutes": 1.9625666666666666,
+   "at": "2027-01-01T02:15:22.215Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 88,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/88-codex.md",
+   "costUsd": 1.7728595999999999,
+   "minutes": 1.9080666666666666,
+   "at": "2027-01-01T02:17:17.734Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 89,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/89-codex.md",
+   "costUsd": 1.7291224,
+   "minutes": 1.7854666666666668,
+   "at": "2027-01-01T02:19:05.985Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
   }
  ],
  "defects": [
@@ -7376,6 +7480,10 @@
      62,
      64
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D1"
    }
   },
   {
@@ -7425,6 +7533,10 @@
      62,
      64
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D2"
    }
   },
   {
@@ -7446,6 +7558,10 @@
      62,
      70
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D3"
    }
   },
   {
@@ -7470,6 +7586,10 @@
      63,
      70
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D4"
    }
   },
   {
@@ -7561,6 +7681,10 @@
      70,
      77
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D1"
    }
   },
   {
@@ -7593,6 +7717,10 @@
      67,
      70
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D2"
    }
   },
   {
@@ -7612,6 +7740,10 @@
     "codex": [
      63
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D3"
    }
   },
   {
@@ -7633,6 +7765,10 @@
      64,
      69
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D5"
    }
   },
   {
@@ -7678,6 +7814,10 @@
      64,
      68
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D6"
    }
   },
   {
@@ -7697,6 +7837,10 @@
     "codex": [
      64
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D4"
    }
   },
   {
@@ -7745,6 +7889,10 @@
     "codex": [
      65
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D7"
    }
   },
   {
@@ -7792,6 +7940,10 @@
     "codex": [
      65
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D8"
    }
   },
   {
@@ -7836,6 +7988,10 @@
      66,
      70
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D9"
    }
   },
   {
@@ -7860,6 +8016,10 @@
      66,
      68
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D10"
    }
   },
   {
@@ -7964,6 +8124,10 @@
      68,
      69
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D11"
    }
   },
   {
@@ -7986,6 +8150,10 @@
     "codex": [
      68
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D5"
    }
   },
   {
@@ -8027,6 +8195,10 @@
     "codex": [
      69
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D6"
    }
   },
   {
@@ -8049,6 +8221,10 @@
     "codex": [
      69
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D12"
    }
   },
   {
@@ -8068,6 +8244,10 @@
     "codex": [
      69
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D7"
    }
   },
   {
@@ -8111,6 +8291,10 @@
     "codex": [
      69
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D8"
    }
   },
   {
@@ -8169,6 +8353,10 @@
     "codex": [
      70
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D9"
    }
   },
   {
@@ -8188,6 +8376,10 @@
     "codex": [
      70
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D10"
    }
   },
   {
@@ -8207,6 +8399,10 @@
     "codex": [
      70
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D11"
    }
   },
   {
@@ -8226,6 +8422,10 @@
     "codex": [
      70
     ]
+   },
+   "movedTo": {
+    "area": "core.css-drag-log",
+    "id": "D180"
    }
   },
   {
@@ -8274,6 +8474,10 @@
      73,
      76
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D12"
    }
   },
   {
@@ -8300,6 +8504,10 @@
      71,
      74
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D13"
    }
   },
   {
@@ -8327,6 +8535,10 @@
      75,
      76
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D14"
    }
   },
   {
@@ -8346,6 +8558,10 @@
     "codex": [
      71
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D15"
    }
   },
   {
@@ -8388,6 +8604,10 @@
     "codex": [
      72
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D16"
    }
   },
   {
@@ -8429,6 +8649,10 @@
     "codex": [
      72
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D17"
    }
   },
   {
@@ -8494,6 +8718,10 @@
      75,
      76
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D18"
    }
   },
   {
@@ -8515,6 +8743,10 @@
      74,
      75
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D19"
    }
   },
   {
@@ -8536,6 +8768,10 @@
      74,
      76
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D20"
    }
   },
   {
@@ -8559,6 +8795,10 @@
     "codex": [
      74
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D13"
    }
   },
   {
@@ -8582,6 +8822,10 @@
      75,
      76
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D14"
    }
   },
   {
@@ -8646,6 +8890,10 @@
     "codex": [
      75
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D21"
    }
   },
   {
@@ -8724,6 +8972,10 @@
     "codex": [
      76
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D15"
    }
   },
   {
@@ -8817,7 +9069,11 @@
    "fix": [
     "src/react/container-layout/logical.ts",
     "src/react/container-layout/styles.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D22"
+   }
   },
   {
    "id": "D351",
@@ -8859,6 +9115,10 @@
     "codex": [
      77
     ]
+   },
+   "movedTo": {
+    "area": "react.container-element",
+    "id": "D16"
    }
   },
   {
@@ -8881,6 +9141,10 @@
     "codex": [
      77
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D23"
    }
   },
   {
@@ -8909,6 +9173,10 @@
      80,
      81
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D24"
    }
   },
   {
@@ -8933,6 +9201,10 @@
      78,
      80
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D25"
    }
   },
   {
@@ -8975,6 +9247,10 @@
     "codex": [
      79
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D26"
    }
   },
   {
@@ -9013,6 +9289,10 @@
     "codex": [
      79
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D27"
    }
   },
   {
@@ -9054,6 +9334,10 @@
     "codex": [
      80
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D28"
    }
   },
   {
@@ -9073,6 +9357,10 @@
     "codex": [
      80
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D29"
    }
   },
   {
@@ -9092,13 +9380,522 @@
     "codex": [
      81
     ]
+   },
+   "movedTo": {
+    "area": "react.container-layout",
+    "id": "D30"
+   }
+  },
+  {
+   "id": "D364",
+   "claim": "Releasing outside a pane leaves a stale press that can suppress its next click",
+   "where": "src/react/affordance-hit.ts:161 (clickRaiseHandler)",
+   "severity": "medium",
+   "scenario": "On a browser whose click events omit pointer IDs, press a pane with the mouse and release over a sibling. The resulting click goes to a common ancestor, leaving the mouse entry in the pane's map. Replace the node under the same keyed wrapper and tap the replacement on a touchscreen laptop. The fallback consumes the old mouse entry ahead of the new touch entry and refuses to raise the replacement.",
+   "fix": [
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "function",
+   "cause": "unmatched releases retain press records and legacy clicks consume the oldest record",
+   "confidence": "sure",
+   "firstOccasion": 82,
+   "sightings": [
+    82,
+    83,
+    85,
+    86,
+    87
+   ],
+   "sources": {
+    "codex": [
+     82,
+     83,
+     85,
+     86,
+     87
+    ]
+   }
+  },
+  {
+   "id": "D365",
+   "claim": "Invalid customized-element names are cached for the lifetime of the registry",
+   "where": "src/react/custom-element-upgrades.ts:28 (watchUpgrades)",
+   "severity": "low",
+   "scenario": "A mounted reorder source is refreshed after scanning descendants whose is attributes contain malformed names. Each distinct invalid name creates a registry map entry. whenDefined rejects, the rejection handler leaves the entry in place, and disposal only removes watchers from the sets. A long-lived app showing successive sets of that markup retains all the distinct invalid names.",
+   "fix": [
+    "src/react/custom-element-upgrades.ts"
+   ],
+   "size": "design",
+   "cause": "the rejection path never deletes the name",
+   "confidence": "sure",
+   "firstOccasion": 82,
+   "sightings": [
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89
+   ],
+   "sources": {
+    "codex": [
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89
+    ]
+   }
+  },
+  {
+   "id": "D366",
+   "claim": "Zoom can preserve an invented footprint measured under display none",
+   "where": "src/react/Workspace.tsx:226 (isLaidOut)",
+   "severity": "high",
+   "scenario": "Mount an initially zoomed workspace with an explicit width inside a hidden tab. borderBoxSize can read the computed width even though the workspace has no box and its auto height has no laid-out value. isLaidOut returns true from the width alone, caches the resulting footprint, and zoom removes the root from flow before the tab opens. An auto-height workspace then keeps the hidden measurement instead of taking its height from the root on first display.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "computed dimensions are taken as proof that a layout box exists",
+   "confidence": "sure",
+   "recurs": "D318",
+   "firstOccasion": 82,
+   "sightings": [
+    82,
+    86,
+    89
+   ],
+   "sources": {
+    "codex": [
+     82,
+     86,
+     89
+    ]
+   }
+  },
+  {
+   "id": "D367",
+   "claim": "A retained custom drag callback can dispatch into a replacement Warp binding during commit",
+   "where": "src/react/affordances.tsx:230 (CustomAffordance)",
+   "severity": "low",
+   "scenario": "A custom seam component saves the dispatch callback at pointerdown and flushes its last queued sample from a layout effect. Change a Warp tilt parameter while the seam is held. The pass's press signature changes, but the custom component key uses the same strategy definition ID. The parent's insertion effect publishes the replacement dispatch before the child's layout effect runs, and only the parent's later layout effect retires the old binding. The saved sample can therefore resize under the new Warp even though it belongs to the retired drag.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "dispatch is replaced before the previous binding is invalidated",
+   "confidence": "sure",
+   "firstOccasion": 82,
+   "sightings": [
+    82
+   ],
+   "sources": {
+    "codex": [
+     82
+    ]
+   }
+  },
+  {
+   "id": "D368",
+   "claim": "Fitted style rewriting changes font-like suffixes in non-ASCII CSS names",
+   "where": "src/react/css-length.ts:24 (replaceDimensions)",
+   "severity": "low",
+   "scenario": "Use a fitted container with an authored margin such as `anchor-size(--café2em width, 1em)` and an anchor named `--café2em`. The dimension rewriter used when the margin moves to the fitted frame stops its identifier match at é and treats 2em as a separate dimension. It changes the anchor name and the margin uses its fallback instead of the named anchor's width.",
+   "fix": [
+    "src/react/css-length.ts"
+   ],
+   "size": "function",
+   "cause": "the tokenizer recognizes only ASCII identifier characters",
+   "confidence": "sure",
+   "firstOccasion": 82,
+   "sightings": [
+    82,
+    84
+   ],
+   "sources": {
+    "codex": [
+     82,
+     84
+    ]
+   },
+   "movedTo": {
+    "area": "core.css-drag-log",
+    "id": "D181"
+   }
+  },
+  {
+   "id": "D369",
+   "claim": "Click affordances retain touch presses that never turn into clicks",
+   "where": "src/react/affordances.tsx:787 (ClickAffordance)",
+   "severity": "medium",
+   "scenario": "On a touch screen, repeatedly press a persistent desktop control or pager button, slide the finger far enough to suppress click, and lift. With touch-action disabled the browser can deliver pointerup without pointercancel or click. Each new contact can use a new pointer ID, and the button keeps all those IDs until its binding changes or it unmounts.",
+   "size": "function",
+   "cause": "pointerup without click never retires the stored press",
+   "confidence": "sure",
+   "firstOccasion": 83,
+   "sightings": [
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89
+   ],
+   "sources": {
+    "codex": [
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89
+    ]
+   },
+   "fix": [
+    "src/react/affordance-hit.ts",
+    "src/react/affordances.tsx"
+   ]
+  },
+  {
+   "id": "D370",
+   "claim": "A quarter-diagonal workspace root can alternate between two sizes during layout",
+   "where": "src/react/Workspace.tsx:764 (WorkspaceRoot)",
+   "severity": "high",
+   "scenario": "Give a root a horizontal and a vertical seam with ample flexible space on both sides. Save a 200px extent on both axes and render the root rotated 45 degrees from an initially measured 100px square. Both screen extents depend on the same sum of local dimensions. The fallback computes each local dimension using the previous value of the other, so both jump to about 183px, then back to about 100px. Remeasuring after each commit feeds the alternate dimensions back into the same equations and can hit React's nested update limit. The two 200px extents can be satisfied by a stable square of about 141px.",
+   "size": "function",
+   "cause": "singular coupled projection uses two independent inversions of stale dimensions",
+   "confidence": "sure",
+   "firstOccasion": 83,
+   "sightings": [
+    83,
+    87,
+    89
+   ],
+   "sources": {
+    "codex": [
+     83,
+     87,
+     89
+    ]
+   },
+   "fix": [
+    "src/react/Workspace.tsx"
+   ]
+  },
+  {
+   "id": "D371",
+   "claim": "A later transition override cannot disable an earlier match",
+   "where": "src/react/css-transitions.ts:14 (canTransition)",
+   "severity": "low",
+   "scenario": "A container host declares `transition: all 200ms, transform 0s` and changes its transform. The last matching entry disables the transition, but the transform measurement path in scoped-styles sees the earlier `all` entry and treats the change as animated.",
+   "fix": [
+    "src/react/container-layout/scoped-styles.ts",
+    "src/react/container-layout/overflow.ts",
+    "src/react/zoomed-footprint.ts"
+   ],
+   "size": "design",
+   "cause": "any-match lookup ignores CSS transition precedence",
+   "confidence": "sure",
+   "firstOccasion": 84,
+   "sightings": [
+    84
+   ],
+   "sources": {
+    "codex": [
+     84
+    ]
+   }
+  },
+  {
+   "id": "D372",
+   "claim": "An order callback changes which acceptance policy the keyboard sees",
+   "where": "src/react/container-controls.ts:46 (containerControl)",
+   "severity": "medium",
+   "scenario": "Register a drop target with an acceptPolicy that refuses arrivals and temporarily hide its target element. The existing all-hidden fallback still exposes the policy for keyboard moves. Add a mounted Container onChildOrderChange registration for the same id, with its box also hidden. Its order-only layer has no available check, so it sets anyAvailable during the acceptPolicy lookup. Keyboard admission now gets undefined instead of the refusal even though the set of available drop targets did not change.",
+   "size": "line",
+   "cause": "availability is counted across unrelated control keys",
+   "confidence": "sure",
+   "firstOccasion": 84,
+   "sightings": [
+    84,
+    88
+   ],
+   "sources": {
+    "codex": [
+     84,
+     88
+    ]
+   },
+   "fix": [
+    "src/react/container-controls.ts"
+   ]
+  },
+  {
+   "id": "D373",
+   "claim": "A canceled synthetic click can still reveal a pane",
+   "where": "src/react/RevealHandle.tsx:236 (RevealHandle)",
+   "severity": "low",
+   "scenario": "A host uses an ancestor capture handler to prevent control activation while a modal is open or while an operation is pending. Enter and Space honor the canceled key event, but a zero-detail click from assistive technology still opens and focuses the hidden pane after the host has called preventDefault on that click.",
+   "size": "line",
+   "cause": "the synthetic click path ignores cancellation",
+   "confidence": "sure",
+   "firstOccasion": 84,
+   "sightings": [
+    84
+   ],
+   "sources": {
+    "codex": [
+     84
+    ]
+   }
+  },
+  {
+   "id": "D374",
+   "claim": "A previously measured workspace keeps zooming after it loses its box",
+   "where": "src/react/Workspace.tsx:364 (Workspace)",
+   "severity": "medium",
+   "scenario": "Render a boxed workspace with two visible roots, then switch its display to contents at a responsive breakpoint while asking to zoom the same root. The saved footprint still matches the root, so zoom immediately makes it absolute and withholds its sibling. A display: contents workspace has no padding box to fill, so the zoomed root can be sized to zero or positioned against an outer containing block. The roots should stay in flow while the workspace has no box, as they do when it starts out with display: contents.",
+   "size": "function",
+   "cause": "zoom readiness uses a historical footprint without checking current box availability",
+   "confidence": "sure",
+   "recurs": "D360",
+   "firstOccasion": 85,
+   "sightings": [
+    85,
+    89
+   ],
+   "sources": {
+    "codex": [
+     85,
+     89
+    ]
+   },
+   "fix": [
+    "src/react/Workspace.tsx"
+   ]
+  },
+  {
+   "id": "D375",
+   "claim": "A workspace can carry a resize paint hold into a replacement store",
+   "where": "src/react/Workspace.tsx:279 (Workspace)",
+   "severity": "low",
+   "scenario": "Finish a seam resize while store A is holding publication for one affected root, then replace the Provider's store with B while keeping Workspace mounted. If B also has a pending publication for that root ID, the resize paint hook continues to hold the resizing context and suppresses B's settle animations until B publishes. That pending publication is unrelated to the completed gesture in A.",
+   "fix": [
+    "src/react/useSettle.ts"
+   ],
+   "size": "function",
+   "cause": "final resize and paint wait survive the workspace's store owner",
+   "confidence": "sure",
+   "firstOccasion": 85,
+   "sightings": [
+    85
+   ],
+   "sources": {
+    "codex": [
+     85
+    ]
+   }
+  },
+  {
+   "id": "D376",
+   "claim": "A scoped custom element upgrade can leave the grip's touch behavior stale",
+   "where": "src/react/custom-element-upgrades.ts:15 (watchUpgrades)",
+   "severity": "low",
+   "scenario": "Render a reorder grip in a shadow root that uses its own CustomElementRegistry. Define the grip's custom element there after Windease has walked it. If the upgrade attaches a shadow root or changes the host's display without a light-DOM mutation, Windease keeps the previous grip boxes because its promise is waiting on the window registry. The upgrade should refresh against the registry that owns the element.",
+   "size": "function",
+   "cause": "upgrade watches use the window registry for every element",
+   "confidence": "likely",
+   "firstOccasion": 85,
+   "sightings": [
+    85,
+    87
+   ],
+   "sources": {
+    "codex": [
+     85,
+     87
+    ]
+   },
+   "fix": [
+    "src/react/custom-element-upgrades.ts"
+   ]
+  },
+  {
+   "id": "D377",
+   "claim": "A pending click can resize a different set of panes before publication",
+   "where": "src/react/affordances.tsx:570 (AffordanceLayer dispatchAtTrack)",
+   "severity": "medium",
+   "scenario": "A custom strategy emits a click control with a stable id and action \"equalize\", no childId and affects [A, B] for the selected pair. Press it, change selection in container state to [B, C] on a throttled store, then release before publication. A and B are still visible under that parent so isLive passes. The live check compares only childId and action and dispatches to B and C. Publishing before release would instead change the binding and clear the press. The same participant check should guard both paths.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "live click validation omits affected panes",
+   "confidence": "sure",
+   "recurs": "D344",
+   "firstOccasion": 87,
+   "sightings": [
+    87,
+    88
+   ],
+   "sources": {
+    "codex": [
+     87,
+     88
+    ]
+   }
+  },
+  {
+   "id": "D378",
+   "claim": "A reveal can commit below the current strip threshold",
+   "where": "src/react/RevealHandle.tsx:114 (step)",
+   "severity": "medium",
+   "scenario": "Drag a strip reveal 30 pixels with buryThreshold 24. Raise the threshold to 60 in container config on a throttled store and release before publication. The release sample still runs trackReveal with 24. The live guard checks the handle kind, target and direction but never the new threshold, so it shows the pane. With the same change published before release, the last sample disarms it. A live threshold change should invalidate or recheck the pointer offer.",
+   "fix": [
+    "src/react/RevealHandle.tsx",
+    "src/react/affordances.tsx",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "rendered travel threshold survives live revalidation",
+   "confidence": "sure",
+   "recurs": "D39",
+   "firstOccasion": 87,
+   "sightings": [
+    87
+   ],
+   "sources": {
+    "codex": [
+     87
+    ]
+   }
+  },
+  {
+   "id": "D379",
+   "claim": "A CSS visibility toggle can leave a workspace seam covering a hidden root's edge",
+   "where": "src/react/Workspace.tsx:509 (Workspace measurement effect)",
+   "severity": "medium",
+   "scenario": "Use an uncontrolled checkbox and a :checked sibling rule that sets one root to visibility hidden without a transition. Checking it changes no attributes or box sizes and moves neither root. The workspace watches scroll, completed effects, mutations and resizes, so it keeps the old clip and the sibling seam remains interactive until another measurement. Measuring the same state through visibleClips gives an empty clip and suppresses the seam.",
+   "fix": [
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "missing CSS state change notifications",
+   "confidence": "sure",
+   "firstOccasion": 87,
+   "sightings": [
+    87
+   ],
+   "sources": {
+    "codex": [
+     87
+    ]
+   }
+  },
+  {
+   "id": "D380",
+   "claim": "Touch presses accumulate on panes whose controls stop click propagation, because the click that would clear them never reaches the handler",
+   "where": "src/react/affordance-hit.ts:155 (clickRaiseHandler)",
+   "severity": "medium",
+   "scenario": "Repeatedly tap a button inside a long-lived panel that calls stopPropagation on click. The wrapper records each new touch pointer ID in capture, but receives neither a canceled pointer nor the bubbling click. The map retains a BoundPane per tap for the lifetime of the wrapper, even when raise is disabled. Completed presses need cleanup independent of click bubbling.",
+   "fix": [
+    "src/react/affordance-hit.ts"
+   ],
+   "size": "function",
+   "cause": "missing press expiry after pointerup",
+   "confidence": "sure",
+   "firstOccasion": 88,
+   "sightings": [
+    88,
+    89
+   ],
+   "sources": {
+    "codex": [
+     88,
+     89
+    ]
+   }
+  },
+  {
+   "id": "D381",
+   "claim": "A transformed workspace root with an aspect ratio can loop in layout until React aborts",
+   "where": "src/react/Workspace.tsx:665 (writeDraggedSize)",
+   "severity": "high",
+   "scenario": "Give a visible root a saved width of 200 on an x seam, CSS aspect-ratio 1, height auto, transform skewX(45deg), and no padding or intrinsic minimum. With ample room and a visible neighbor, the first unmeasured write produces a 200 by 200 local box. The measured width projection subtracts the entire 200px height, so the next width and automatic height become zero. measure omits the zero box, restoring the unmeasured 200px write. The layout effect at line 441 repeats this cycle until maximum update depth. A 100px square would give the requested projected width.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/react/workspace-measure.ts"
+   ],
+   "size": "function",
+   "cause": "treating a dependent cross extent as fixed",
+   "confidence": "likely",
+   "firstOccasion": 88,
+   "sightings": [
+    88
+   ],
+   "sources": {
+    "codex": [
+     88
+    ]
+   }
+  },
+  {
+   "id": "D382",
+   "claim": "A held click can switch its target when two panes trade roles",
+   "where": "src/react/affordances.tsx:506 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "A custom strategy offers a fixed \"expand selected\" button with action expand, affects [A,B] because it resizes both, and childId A. Hold Space and change selection to B while keeping the same affected panes in layout order. bindPress already includes B in the list and does not separately retain childId. The comparison keeps the old epoch, so Space release dispatches against B. The live child check compares B with the latest render's B. The press should expire when its subject changes.",
+   "fix": [
+    "src/react/press-binding.ts"
+   ],
+   "size": "function",
+   "cause": "click subject reduced to participant membership",
+   "confidence": "sure",
+   "firstOccasion": 88,
+   "sightings": [
+    88
+   ],
+   "sources": {
+    "codex": [
+     88
+    ]
+   }
+  },
+  {
+   "id": "D383",
+   "claim": "A newly added seam can intercept the entire visible reveal strip",
+   "where": "src/react/affordances.tsx:344 (AffordanceLayer)",
+   "severity": "medium",
+   "scenario": "Start a zero-gap neighbor strip with hidden B and visible C under overshoot hide, then insert visible A before B. The existing B reveal sorts before the new A seam at equal depth. With A ending at 100, the seam draws at 98–102 and its default padding reaches 106. The reveal draws at 102–106. Only the reveal hit box is clipped against seams, so the later seam wins every press on the visible reveal. The same layout mounted from scratch paints the reveal last and lets the user open B.",
+   "fix": [
+    "src/react/affordances.tsx"
+   ],
+   "size": "function",
+   "cause": "historical paint order lets seam padding cover reveal",
+   "confidence": "sure",
+   "firstOccasion": 89,
+   "sightings": [
+    89
+   ],
+   "sources": {
+    "codex": [
+     89
+    ]
    }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "570ed6e5d9f0f079b34141b886560195f74d6be6",
+ "reviewAt": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
  "fixMoves": [
   {
    "run": 2,
@@ -9266,6 +10063,13 @@
    "after": 76,
    "from": "44f597c71a658c07742d29d2ca39f54e783f2db6",
    "to": "18f8086bdac700cac9294a614928a5da3393ff50",
+   "changed": true
+  },
+  {
+   "run": 606,
+   "after": 81,
+   "from": "570ed6e5d9f0f079b34141b886560195f74d6be6",
+   "to": "1a1503d1dc4123091620b679f9b01b1113f60c47",
    "changed": true
   }
  ],
@@ -9458,6 +10262,15 @@
    "from": "18f8086bdac700cac9294a614928a5da3393ff50",
    "to": "18f8086bdac700cac9294a614928a5da3393ff50",
    "changed": false
+  },
+  {
+   "id": "D350",
+   "run": null,
+   "verdict": "fixed",
+   "after": 81,
+   "from": "1a1503d1dc4123091620b679f9b01b1113f60c47",
+   "to": "1a1503d1dc4123091620b679f9b01b1113f60c47",
+   "changed": false
   }
  ],
  "drifts": [
@@ -9515,6 +10328,21 @@
    "from": "18f8086bdac700cac9294a614928a5da3393ff50",
    "to": "570ed6e5d9f0f079b34141b886560195f74d6be6",
    "kept": 0.996
+  },
+  {
+   "after": 81,
+   "from": "1a1503d1dc4123091620b679f9b01b1113f60c47",
+   "to": "fa2291d02a53bbdf2ed45ada3d844f501f8c49e6",
+   "kept": 0.974,
+   "gained": 2,
+   "lost": 11
+  },
+  {
+   "after": 86,
+   "from": "fa2291d02a53bbdf2ed45ada3d844f501f8c49e6",
+   "to": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+   "kept": 0.98,
+   "lost": 1
   }
  ]
 }

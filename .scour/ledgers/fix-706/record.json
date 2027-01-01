@@ -1,0 +1,469 @@
+{
+ "run": 706,
+ "areas": [
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "870e6e7b70379c7a01f29d4b13672ca896a110a7",
+     "defects": [
+      {
+       "id": "D380",
+       "recurrent": false,
+       "files": [
+        "src/react/affordance-hit.ts"
+       ]
+      },
+      {
+       "id": "D364",
+       "recurrent": false,
+       "files": [
+        "src/react/affordance-hit.ts"
+       ]
+      },
+      {
+       "id": "D369",
+       "recurrent": false,
+       "files": [
+        "src/react/affordance-hit.ts",
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D367",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D383",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D382",
+       "recurrent": false,
+       "files": [
+        "src/react/press-binding.ts"
+       ]
+      },
+      {
+       "id": "D377",
+       "recurrent": false,
+       "files": [
+        "src/react/affordances.tsx"
+       ]
+      },
+      {
+       "id": "D378",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx",
+        "src/react/affordances.tsx",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D373",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D366",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D374",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D379",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D381",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D370",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D376",
+       "recurrent": false,
+       "files": [
+        "src/react/custom-element-upgrades.ts"
+       ]
+      },
+      {
+       "id": "D365",
+       "recurrent": false,
+       "files": [
+        "src/react/custom-element-upgrades.ts"
+       ]
+      },
+      {
+       "id": "D372",
+       "recurrent": false,
+       "files": [
+        "src/react/container-controls.ts"
+       ]
+      },
+      {
+       "id": "D375",
+       "recurrent": false,
+       "files": [
+        "src/react/useSettle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D380",
+       "verdict": "fixed",
+       "line": "[D380] Stopped clicks retain pane presses (scour) | fixed 6a942206a | Resource cost: capture listeners stay active while pointers are held, and each new press sweeps released records.",
+       "sha": "6a942206a"
+      },
+      {
+       "id": "D364",
+       "verdict": "fixed",
+       "line": "[D364] Outside release leaves a stale press (scour) | fixed 6a942206a | Resource cost: capture listeners stay active while pointers are held, and each new press sweeps released records.",
+       "sha": "6a942206a"
+      },
+      {
+       "id": "D369",
+       "verdict": "fixed",
+       "line": "[D369] Click controls retain unmatched touch presses (scour) | fixed 6a942206a | Resource cost: capture listeners stay active while pointers are held, and each new press sweeps released records.",
+       "sha": "6a942206a"
+      },
+      {
+       "id": "D367",
+       "verdict": "not a defect",
+       "line": "[D367] Saved custom drag reaches a replacement Warp binding (scour) | not a defect (no longer applies). The custom renderer key now includes the binding epoch, which changes when the Warp press signature changes.",
+       "sha": null
+      },
+      {
+       "id": "D383",
+       "verdict": "fixed",
+       "line": "[D383] Seam padding blocks a visible reveal (scour) | fixed cd404b02d",
+       "sha": "cd404b02d"
+      },
+      {
+       "id": "D382",
+       "verdict": "fixed",
+       "line": "[D382] Held click switches subjects (scour) | fixed ed89c3cec",
+       "sha": "ed89c3cec"
+      },
+      {
+       "id": "D377",
+       "verdict": "fixed",
+       "line": "[D377] Pending click switches participants (scour) | fixed ed89c3cec",
+       "sha": "ed89c3cec"
+      },
+      {
+       "id": "D378",
+       "verdict": "fixed",
+       "line": "[D378] Reveal uses an unpublished threshold (scour) | fixed 9f712a388",
+       "sha": "9f712a388"
+      },
+      {
+       "id": "D373",
+       "verdict": "fixed",
+       "line": "[D373] Canceled click activates a control (scour) | fixed cf748808e",
+       "sha": "cf748808e"
+      },
+      {
+       "id": "D366",
+       "verdict": "fixed",
+       "line": "[D366] Hidden workspace records an invented footprint (scour) | fixed 26cb00e56 | Resource cost: measurement reads composed ancestor styles even when the wrapper has declared dimensions.",
+       "sha": "26cb00e56"
+      },
+      {
+       "id": "D374",
+       "verdict": "fixed",
+       "line": "[D374] Boxless workspace stays zoomed (scour) | fixed 26cb00e56 | Resource cost: measurement reads composed ancestor styles even when the wrapper has declared dimensions.",
+       "sha": "26cb00e56"
+      },
+      {
+       "id": "D379",
+       "verdict": "fixed",
+       "line": "[D379] CSS visibility change leaves a stale seam (scour) | fixed 40855c711 | Resource cost: one style watcher per workspace observes document and shadow-scope inputs.",
+       "sha": "40855c711"
+      },
+      {
+       "id": "D381",
+       "verdict": "question",
+       "line": "[D381] Dependent cross size causes a resize loop (scour) | question (What projected extent should a singly sized root use when intrinsic wrapping makes the requested extent unattainable?) The aspect-ratio case has a closed-form solution, while wrapping can make the projection discontinuous. The single-axis feedback loop remains open.",
+       "sha": null
+      },
+      {
+       "id": "D370",
+       "verdict": "fixed",
+       "line": "[D370] Singular two-axis projection oscillates (scour) | fixed 7fe01d97c",
+       "sha": "7fe01d97c"
+      },
+      {
+       "id": "D376",
+       "verdict": "fixed",
+       "line": "[D376] Scoped custom element upgrade is missed (scour) | fixed 2ebe2b2e3",
+       "sha": "2ebe2b2e3"
+      },
+      {
+       "id": "D365",
+       "verdict": "fixed",
+       "line": "[D365] Rejected custom element names stay cached (scour) | fixed b1c71526f",
+       "sha": "b1c71526f"
+      },
+      {
+       "id": "D372",
+       "verdict": "fixed",
+       "line": "[D372] Order registration masks drop policy (scour) | fixed eaa3679b7",
+       "sha": "eaa3679b7"
+      },
+      {
+       "id": "D375",
+       "verdict": "fixed",
+       "line": "[D375] Resize paint wait crosses stores (scour) | fixed 8b717e6b3",
+       "sha": "8b717e6b3"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour706-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 216,
+       "total": 216
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5680798074074075,
+     "minutes": 6.339782716049384
+    }
+   ]
+  },
+  {
+   "area": "react.focus.hooks",
+   "ledgerCommit": "929f54e26b3307c5edcef55eb0bc2371431e0343",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "870e6e7b70379c7a01f29d4b13672ca896a110a7",
+     "defects": [
+      {
+       "id": "D73",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/geometry-records.ts"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D71",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts",
+        "src/react/focus/FocusProvider.tsx",
+        "src/react/focus/geometry-records.ts"
+       ]
+      },
+      {
+       "id": "D69",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D72",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/placement-scroll.ts"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/visibility-watch.ts"
+       ]
+      },
+      {
+       "id": "D70",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/visibility-watch.ts"
+       ]
+      },
+      {
+       "id": "D74",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/usePublishGeometry.ts"
+       ]
+      },
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D73",
+       "verdict": "fixed",
+       "line": "[D73] Flow measurements overwrite pane copies (scour) | fixed df7f08a46 | Resource cost: storage, measurement, and selection grow with the number of drawn copies per pane.",
+       "sha": "df7f08a46"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] Refresh invokes an unregistered measurement (scour) | fixed 096a81293",
+       "sha": "096a81293"
+      },
+      {
+       "id": "D71",
+       "verdict": "fixed",
+       "line": "[D71] Modal focus scores a background copy (scour) | fixed 3093190e9",
+       "sha": "3093190e9"
+      },
+      {
+       "id": "D69",
+       "verdict": "fixed",
+       "line": "[D69] Viewport-fixed pane follows a placement transition (scour) | fixed 25e4908d6 | Resource cost: measurement walks containing ancestors per pane when composing against a parent placement.",
+       "sha": "25e4908d6"
+      },
+      {
+       "id": "D72",
+       "verdict": "fixed",
+       "line": "[D72] Fixed pane misses its outer slot destination (scour) | fixed 25e4908d6 | Resource cost: measurement walks containing ancestors per pane when composing against a parent placement.",
+       "sha": "25e4908d6"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] First marker in a shadow tree is missed (scour) | fixed 8ee82c7b9 | Resource cost: style observers track every open shadow root traversed under the focus scope.",
+       "sha": "8ee82c7b9"
+      },
+      {
+       "id": "D70",
+       "verdict": "fixed",
+       "line": "[D70] New shadow slot leaves stale resize targets (scour) | fixed 8ee82c7b9 | Resource cost: style observers track every open shadow root traversed under the focus scope.",
+       "sha": "8ee82c7b9"
+      },
+      {
+       "id": "D74",
+       "verdict": "fixed",
+       "line": "[D74] Zoomed shell misreads its own scroll (scour) | fixed 2b01c7b84",
+       "sha": "2b01c7b84"
+      },
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] Marker edits leave stale resize targets (scour) | fixed 4227067a3",
+       "sha": "4227067a3"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour706-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 216,
+       "total": 216
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3007481333333334,
+     "minutes": 3.3563555555555555
+    }
+   ]
+  },
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "870e6e7b70379c7a01f29d4b13672ca896a110a7",
+     "defects": [
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D234",
+       "verdict": "fixed",
+       "line": "[D234] Auto margins consume fixed track space (scour) | fixed fa7376c7a | Resource cost: without Typed OM, each measured root with a nonzero margin requires a hidden sibling style probe.",
+       "sha": "fa7376c7a"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour706-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 216,
+       "total": 216
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.03341645925925926,
+     "minutes": 0.3729283950617284
+    }
+   ]
+  }
+ ],
+ "commit": "870e6e7b70379c7a01f29d4b13672ca896a110a7",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T03:36:05.055Z"
+}
