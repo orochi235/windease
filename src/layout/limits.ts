@@ -36,6 +36,8 @@ export interface ExtentAxis {
   dimension: keyof Size;
   factor: number;
   fixed: number;
+  /** @internal Projected border-box limits measured with the driven dimension in place. */
+  samples?: Pick<ReadonlyMap<number, number>, 'get'>;
 }
 
 export interface LimitScale {
@@ -46,7 +48,9 @@ export interface LimitScale {
 }
 
 export function projectExtent(axis: ExtentAxis, value: number, inverse = false): number {
-  return inverse ? (value - axis.fixed) / axis.factor : value * axis.factor + axis.fixed;
+  return inverse
+    ? (value - axis.fixed) / axis.factor
+    : (axis.samples?.get(value) ?? value * axis.factor + axis.fixed);
 }
 
 /**

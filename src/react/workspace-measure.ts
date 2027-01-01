@@ -8,8 +8,9 @@ import {
   visibleClips,
 } from '../clip-box.js';
 import { elementFrame, elementFrameWithBorder } from '../element-frame.js';
-import type { NodeId, Rect, Size } from '../index.js';
-import type { ExtentAxis } from '../layout/limits.js';
+import type { NodeId, Rect, Size, Store, WorkspaceLayout } from '../index.js';
+import type { ExtentAxis, LimitScale } from '../layout/limits.js';
+import { limitHints } from '../layout-node-adapter.js';
 import type { ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import {
@@ -30,10 +31,13 @@ export type ZoomFrame = {
   transform?: string;
 };
 type Box = Omit<Rect, 'z'>;
+type ProjectionAxis = ExtentAxis & { cross: number; samples?: ReadonlyMap<number, number> };
+type SingleDrive = { key: keyof Size; extent: number; local: number };
+type DriveInput = { store: Store; roots: WorkspaceLayout['roots'] };
 export type MeasuredRoot = Rect & {
   scaleX: number;
-  widthAxis: ExtentAxis & { cross: number };
-  heightAxis: ExtentAxis & { cross: number };
+  widthAxis: ProjectionAxis;
+  heightAxis: ProjectionAxis;
   left: number;
   right: number;
   top: number;
@@ -44,6 +48,7 @@ export type MeasuredRoot = Rect & {
   outset: Size;
   /** Its writing mode runs lines down the page, so its inline size is its height. */
   vertical: boolean;
+  singleDrive?: SingleDrive;
 };
 
 /** Resolve the workspace's padding box in the zoomed root's containing block. */
@@ -143,10 +148,91 @@ function sizeOutset(style: CSSStyleDeclaration | undefined): Size {
   };
 }
 
+const DRIVE_EPSILON = 1 / 64;
+
+function ratioOf(style: CSSStyleDeclaration, dimension: keyof Size): number | undefined {
+  const [wide, tall = 1] =
+    style.aspectRatio
+      ?.replace(/^auto\s+/, '')
+      .split('/')
+      .map(Number) ?? [];
+  if (!(wide && wide > 0 && tall > 0)) return;
+  return dimension === 'w' ? tall / wide : wide / tall;
+}
+
+/**
+ * Probe the local extent in one layout phase. The cross extent may depend on
+ * the driven one, either continuously through aspect ratio or in steps as
+ * content wraps. Restore the exact authored inline style before returning.
+ */
+function solveSingleDrive(
+  el: HTMLElement,
+  style: CSSStyleDeclaration,
+  outset: Size,
+  key: keyof Size,
+  extent: number,
+  axis: ProjectionAxis,
+  captureLimits: (sample: (local: number) => number) => void,
+): SingleDrive {
+  const dimension = axis.dimension;
+  const across = dimension === 'w' ? 'h' : 'w';
+  const property = dimension === 'w' ? 'width' : 'height';
+  const ratio = ratioOf(style, dimension);
+  const authored = el.getAttribute('style');
+  const measureAt = (local: number) => {
+    el.style.setProperty(property, `${Math.max(0, local - outset[dimension])}px`);
+    const size = borderBoxSize(el);
+    return {
+      projected: axis.factor * size[dimension] + axis.cross * size[across],
+      across: size[across],
+    };
+  };
+  try {
+    el.style.setProperty('transition', 'none', 'important');
+    const vertical = /^(vertical|sideways)-/.test(style.writingMode);
+    el.style.removeProperty((dimension === 'w') === vertical ? 'block-size' : 'inline-size');
+    captureLimits((local) => measureAt(local).projected);
+    let local = extent / axis.factor;
+    let measured = measureAt(local);
+    let best = local;
+    let smallest = measured.projected;
+    if (ratio !== undefined && measured.projected > extent + DRIVE_EPSILON) {
+      const padding = outset[across] - ratio * outset[dimension];
+      const aspect = (extent - axis.cross * padding) / (axis.factor + axis.cross * ratio);
+      // An explicit cross size or CSS maximum can make a wider size fit.
+      const fixed = (extent - axis.cross * measured.across) / axis.factor;
+      local = Math.max(0, Math.min(local, Math.max(aspect, fixed)));
+      measured = measureAt(local);
+    }
+    while (measured.projected > extent + DRIVE_EPSILON) {
+      if (measured.projected < smallest) {
+        smallest = measured.projected;
+        best = local;
+      }
+      // Wrapping can only increase the cross extent as the driven size falls.
+      const next = Math.max(0, (extent - axis.cross * measured.across) / axis.factor);
+      if (next >= local - DRIVE_EPSILON) return { key, extent, local: best };
+      local = next;
+      measured = measureAt(local);
+    }
+    return { key, extent, local };
+  } finally {
+    if (authored === null) el.removeAttribute('style');
+    else el.setAttribute('style', authored);
+  }
+}
+
+function singleDriveOf(size: { w?: number; h?: number } | undefined) {
+  if (size?.w !== undefined && size.h === undefined) return { key: 'w' as const, extent: size.w };
+  if (size?.h !== undefined && size.w === undefined) return { key: 'h' as const, extent: size.h };
+  return undefined;
+}
+
 /** Each root's box relative to the workspace's padding box, in its own pixels. */
 export function measure(
   wrapper: HTMLElement,
   els: ReadonlyMap<NodeId, HTMLElement>,
+  drives?: DriveInput,
 ): ReadonlyMap<NodeId, MeasuredRoot> {
   const { rectOf, scroll, toLayout, toLayoutDelta } = elementFrame(wrapper);
   const relativeScale = (scale: number): number => {
@@ -226,17 +312,19 @@ export function measure(
   const out = new Map<NodeId, MeasuredRoot>();
   for (const [id, el] of els) {
     const bounds = rectOf(el);
-    // A root out of view has no box; a seam must not be drawn against one.
-    if (bounds.w === 0 && bounds.h === 0) continue;
+    const requested = singleDriveOf(drives?.roots.get(id)?.size);
+    // A root driven to zero still needs a projection so it can recover. A
+    // concealed root has no box at all and cannot participate.
+    const empty = bounds.w === 0 && bounds.h === 0;
+    if (empty && !requested) continue;
+    const hasBox = !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+    if (empty && !hasBox) continue;
     const rect = clipBox(bounds, area, !scrollsX, !scrollsY);
     // Compare the uncut border boxes at CSS precision. Rounded offsets make
     // the same unscaled pane report different scales during a subpixel drag.
     // Bounds-only adapters may report a screen box without running layout.
     // Their declared width does not necessarily describe that measured box.
-    const own =
-      el.offsetWidth || el.offsetHeight || el.getClientRects().length
-        ? borderBoxSize(el)
-        : undefined;
+    const own = hasBox ? borderBoxSize(el) : undefined;
     const matrix = linearTransform(el);
     const across = toLayoutDelta({ dx: matrix.a, dy: matrix.b } as ScreenDelta);
     const down = toLayoutDelta({ dx: matrix.c, dy: matrix.d } as ScreenDelta);
@@ -247,7 +335,7 @@ export function measure(
     const hh = Math.abs(down.dy);
     // The two workspace extents must drive different local dimensions.
     const swapped = !upright && wh * hw > ww * hh;
-    const axis = (dimension: keyof Size, factor: number, cross: number) => ({
+    const axis = (dimension: keyof Size, factor: number, cross: number): ProjectionAxis => ({
       dimension,
       factor: relativeScale(factor || 1),
       cross,
@@ -297,6 +385,45 @@ export function measure(
       upright ? 0 : across.dy,
       upright ? Math.sign(down.dy) * heightAxis.factor : down.dy,
     );
+    const drivenAxis = requested?.key === 'h' ? heightAxis : widthAxis;
+    let singleDrive: SingleDrive | undefined;
+    if (drives && requested && style && hasBox && drivenAxis.cross > 1e-4) {
+      singleDrive = solveSingleDrive(
+        el,
+        style,
+        outset,
+        requested.key,
+        requested.extent,
+        drivenAxis,
+        (sample) => {
+          const node = drives.store.published.getNode(id);
+          if (!node) return;
+          const samples = new Map<number, number>();
+          const sampledAxis = {
+            ...drivenAxis,
+            samples: {
+              get(local: number) {
+                if (!Number.isFinite(local) || local === Number.MAX_VALUE) return undefined;
+                let projected = samples.get(local);
+                if (projected === undefined) {
+                  projected = sample(local);
+                  samples.set(local, projected);
+                }
+                return projected;
+              },
+            },
+          };
+          const scale: LimitScale = {
+            scaleX: widthAxis.factor,
+            scaleY: heightAxis.factor,
+            widthAxis: requested.key === 'w' ? sampledAxis : widthAxis,
+            heightAxis: requested.key === 'h' ? sampledAxis : heightAxis,
+          };
+          limitHints(drives.store.published, node, undefined, scale);
+          if (samples.size) drivenAxis.samples = samples;
+        },
+      );
+    }
     out.set(id, {
       ...rect,
       z: 0,
@@ -311,9 +438,17 @@ export function measure(
       clip,
       outset,
       vertical,
+      ...(singleDrive ? { singleDrive } : {}),
     });
   }
   return out;
+}
+
+function sameSamples(a: ProjectionAxis['samples'], b: ProjectionAxis['samples']): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.size !== b.size) return false;
+  for (const [local, projected] of a) if (b.get(local) !== projected) return false;
+  return true;
 }
 
 export function sameRects(
@@ -341,6 +476,11 @@ export function sameRects(
       o.heightAxis.dimension !== r.heightAxis.dimension ||
       o.heightAxis.fixed !== r.heightAxis.fixed ||
       o.heightAxis.cross !== r.heightAxis.cross ||
+      !sameSamples(o.widthAxis.samples, r.widthAxis.samples) ||
+      !sameSamples(o.heightAxis.samples, r.heightAxis.samples) ||
+      o.singleDrive?.key !== r.singleDrive?.key ||
+      o.singleDrive?.extent !== r.singleDrive?.extent ||
+      o.singleDrive?.local !== r.singleDrive?.local ||
       o.outset.w !== r.outset.w ||
       o.outset.h !== r.outset.h ||
       o.vertical !== r.vertical ||

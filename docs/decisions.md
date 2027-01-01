@@ -113,6 +113,12 @@ pass without improvement or after one pass per stacked column. Joint supplier
 swaps can yield a better split. Bounding this second search keeps it from
 enumerating all combinations merely to improve an already feasible split.
 
+## Workspace sizing under a transform
+
+When a seam drives only one dimension of a transformed root, the requested extent is a ceiling in workspace coordinates. The workspace uses the widest local size that fits. If the cross extent alone makes the ceiling unattainable, it keeps the tried size with the smallest footprint. It keeps the stored `hints.size` as requested.
+
+The workspace measures automatic cross sizing in the DOM adapter before committing a local size. Trial sizes use the same projection as derived minimums and maximums. Wrapping may leave some room unused when increasing the local width would jump the footprint past the ceiling.
+
 ## Workspace seam clipping
 
 Workspace seams and box pointer tracking are clipped to the bounding rectangle of each transformed CSS clip.
