@@ -4,6 +4,7 @@ import {
   isStylesheet,
   SHEET_ATTRIBUTES,
   type StylesheetWatch,
+  watchStylesheetMedia,
 } from '../dom-stylesheets.js';
 import { composedParent } from '../view-dom.js';
 
@@ -74,6 +75,7 @@ export function watchStyleInputs(
           topologyChanged = true;
       }
     }
+    if (stylesheetChanged) media.refresh();
     if (
       topologyChanged ||
       stylesheetChanged ||
@@ -92,7 +94,9 @@ export function watchStyleInputs(
   const onEffect = () => hearPending(false);
   const onSlot = () => hearPending(true);
   const onLoad = (event: Event) => {
-    if (isStylesheet(event.target as Node | null)) hearPending(false);
+    if (!isStylesheet(event.target as Node | null)) return;
+    media.refresh();
+    hearPending(false);
   };
   const hearPending = (topologyChanged: boolean) => {
     const pending = changes?.takeRecords();
@@ -121,7 +125,10 @@ export function watchStyleInputs(
   };
   const onDeferredState = () => schedule(false);
   const watched = new Set<Document | ShadowRoot>();
+  const media = watchStylesheetMedia(doc, watched, onEffect);
+  let treesChanged = false;
   const listen = (tree: Document | ShadowRoot) => {
+    treesChanged = true;
     watched.add(tree);
     changes?.observe(tree, options);
     tree.addEventListener('load', onLoad, true);
@@ -136,15 +143,19 @@ export function watchStyleInputs(
     for (const type of CSS_VISIBILITY_EVENTS) tree.removeEventListener(type, onEffect, true);
     for (const type of stateEvents) tree.removeEventListener(type, onEffect, true);
     for (const type of deferredEvents) tree.removeEventListener(type, onDeferredState, true);
+    treesChanged = true;
     watched.delete(tree);
   };
   let stopped = false;
   listen(doc);
+  media.refresh();
   view?.addEventListener('hashchange', onEffect);
   if (watchViewport) view?.addEventListener('resize', onEffect);
   return {
     follow(trees) {
+      treesChanged = false;
       const pending = followStyleTrees(doc, watched, trees, changes, options, listen, unlisten);
+      if (treesChanged) media.refresh();
       if (pending.length)
         queueMicrotask(() => {
           if (!stopped) hear(pending);
@@ -159,6 +170,7 @@ export function watchStyleInputs(
     },
     stop() {
       stopped = true;
+      media.stop();
       changes?.disconnect();
       view?.removeEventListener('hashchange', onEffect);
       if (watchViewport) view?.removeEventListener('resize', onEffect);

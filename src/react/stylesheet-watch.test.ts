@@ -208,3 +208,30 @@ it('invalidates computed styles and stylesheet readers after fragment navigation
     stop();
   }
 });
+
+it('reports stylesheet media changes and releases the listeners', () => {
+  const query = '(prefers-color-scheme: dark)';
+  const condition = new EventTarget();
+  const match = vi.fn(() => condition);
+  vi.stubGlobal('matchMedia', match);
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = `@media ${query} { .pane { visibility: hidden } }`;
+  const stylesheet = vi.fn();
+  const computed = vi.fn();
+  watch = watchStylesheets(document, stylesheet);
+  const { stop } = watchComputedStyle(document.body, computed);
+  try {
+    expect(match).toHaveBeenCalledWith(query);
+    condition.dispatchEvent(new Event('change'));
+    expect(stylesheet).toHaveBeenCalledOnce();
+    expect(computed).toHaveBeenCalledOnce();
+    watch.stop();
+    stop();
+    condition.dispatchEvent(new Event('change'));
+    expect(stylesheet).toHaveBeenCalledOnce();
+    expect(computed).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+  }
+});
