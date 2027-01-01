@@ -783,5 +783,7 @@ it('projects the first recent visit when departure switches pages', () => {
     (id) => departing.has(id),
   );
   expect(projection.recentIds).toEqual([SIDE]);
+  store.moveNode(MAIN, SIDE);
+  expect(store.truth.getNode(ROOT)?.container?.recentIds).toEqual(projection.recentIds);
   host.destroy();
 });
