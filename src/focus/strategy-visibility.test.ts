@@ -319,3 +319,18 @@ it.each(['registry', 'scroll', 'page'] as const)(
     host?.destroy();
   },
 );
+
+it('keeps a watcher disposed when another watcher removes it during attachment', () => {
+  const store = new Store();
+  const parent = asNodeId('root');
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  const find = () => focusHost(store, parent);
+  const listener = vi.fn();
+  const stopFirst = watchHost(store, parent, find, () => stopSecond());
+  const stopSecond = watchHost(store, parent, find, listener);
+  const host = new ContainerHost(store, parent, new Map([['strip', stripStrategy]]));
+  host.setViewport({ w: 100, h: 100 });
+  expect(listener).not.toHaveBeenCalled();
+  stopFirst();
+  host.destroy();
+});

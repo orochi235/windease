@@ -128,6 +128,7 @@ export function watchHost(
   let live = true;
   let pending = false;
   const watcher = () => {
+    if (!live) return;
     const next = find();
     if (next === host) {
       if (host || pending) return;
