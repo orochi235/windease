@@ -403,7 +403,8 @@ export function observeNatural(
     reportNatural(s, owner);
     return true;
   };
-  if (probes) watchContent();
+  const initialStyle = el.ownerDocument?.defaultView?.getComputedStyle(el);
+  if (probes || initialStyle?.display === 'none') watchContent();
   observed = true;
   dom.naturalObserver?.observe(el);
   owner.sampleInline();
