@@ -65,7 +65,7 @@ it('preserves a newly authored longhand when releasing a variable margin shortha
   expect(box.style.getPropertyPriority('margin-left')).toBe('');
 });
 
-it('holds the used flex width when the footprint must freeze the cross size', () => {
+it('holds the used flex width when the footprint changes main and cross sizes', () => {
   const { box, ref } = fixture('flex');
   box.style.flexBasis = '200px';
   const computed = window.getComputedStyle.bind(window);
@@ -74,7 +74,10 @@ it('holds the used flex width when the footprint must freeze the cross size', ()
     if (element !== box) return style;
     return new Proxy(style, {
       get(target, key) {
-        if (key === 'width' && box.style.flexBasis === '200px') return '200px';
+        if (key === 'width' && box.style.flexBasis === '200px')
+          return box.style.marginRight && !box.style.getPropertyPriority('width')
+            ? '230px'
+            : '200px';
         if (key === 'height' && box.style.marginBottom && !box.style.getPropertyPriority('height'))
           return '150px';
         return Reflect.get(target, key);
@@ -245,4 +248,26 @@ it.each([
     marker.style.alignSelf = alignment;
   });
   expect(box.style.alignSelf).toBe('');
+});
+
+it('preserves an authored flex basis when only the cross size changes', () => {
+  const { row, box, ref } = fixture('flex');
+  row.style.flexDirection = 'column';
+  box.style.flex = '1 1 200px';
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = computed(element, pseudo);
+    if (element !== box) return style;
+    return new Proxy(style, {
+      get(target, key) {
+        if (key === 'width' && box.style.marginRight && !box.style.getPropertyPriority('width'))
+          return '150px';
+        return Reflect.get(target, key);
+      },
+    });
+  });
+  zoom(ref);
+  expect(box.style.width).toBe('100px');
+  expect(box.style.flexBasis).toBe('200px');
+  expect(box.style.flexGrow).toBe('1');
 });

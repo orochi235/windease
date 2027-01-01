@@ -382,9 +382,9 @@ class Footprint {
       const now = borderBoxSize(el);
       const movedX = Math.abs(now.w - natural.w) > 0.01;
       const movedY = Math.abs(now.h - natural.h) > 0.01;
-      const freezeFlex = (movedX || movedY) && flex;
-      if (movedX || (freezeFlex && mainIsX)) overlay.put('width', css.w);
-      if (movedY || (freezeFlex && !mainIsX)) overlay.put('height', css.h);
+      const freezeFlex = flex && (mainIsX ? movedX : movedY);
+      if (movedX) overlay.put('width', css.w);
+      if (movedY) overlay.put('height', css.h);
       if (freezeFlex) {
         overlay.put('flex-grow', '0');
         overlay.put('flex-shrink', '0');
