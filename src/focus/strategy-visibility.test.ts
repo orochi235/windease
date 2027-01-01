@@ -13,6 +13,7 @@ import { projectedDepartures } from '../store/participants.js';
 import { captureTrialInputs, trialInputsCurrent } from '../store/trial.js';
 import {
   focusHost,
+  headlessLayoutSnapshot,
   layoutAdmissions,
   navigationHost,
   notedNaturalSizes,
@@ -334,3 +335,54 @@ it('keeps a watcher disposed when another watcher removes it during attachment',
   stopFirst();
   host.destroy();
 });
+
+it.each(['filter', 'state', 'registry'] as const)(
+  'publishes a changed headless %s once',
+  async (changedInput) => {
+    const store = new Store();
+    const parent = asNodeId('root');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const registry = new Map<string, LayoutStrategy>([['stack', stackStrategy as LayoutStrategy]]);
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'stack', config: {} } }));
+    for (const id of [a, b]) {
+      store.registerNode(createNode({ id, parentId: parent }));
+      store.showNode(id);
+    }
+    let admitted = a;
+    const filter = (node: { id: typeof a }) => node.id === admitted;
+    const state = { page: 0 };
+    const draw = () =>
+      runStrategyForContainer(
+        store,
+        parent,
+        { w: 200, h: 100 },
+        stackStrategy,
+        state,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        filter,
+        registry,
+      );
+    const changed = vi.fn();
+    const stop = watchHost(store, parent, () => focusHost(store, parent), changed);
+    draw();
+    await Promise.resolve();
+    const initial = headlessLayoutSnapshot(store, store.truth.getNode(parent));
+
+    if (changedInput === 'filter') admitted = b;
+    if (changedInput === 'state') state.page = 1;
+    if (changedInput === 'registry') registry.set('stack', { ...stackStrategy } as LayoutStrategy);
+    draw();
+    await Promise.resolve();
+    expect(headlessLayoutSnapshot(store, store.truth.getNode(parent))).not.toBe(initial);
+    expect(changed).toHaveBeenCalledTimes(2);
+
+    draw();
+    await Promise.resolve();
+    expect(changed).toHaveBeenCalledTimes(2);
+    stop();
+  },
+);

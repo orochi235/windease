@@ -337,7 +337,6 @@ export interface HeadlessInputs {
   storedState: unknown;
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  filterSource?: HeadlessInputs['includeChild'];
   pointer: LayoutPoint | undefined;
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
@@ -382,11 +381,46 @@ function dragCallback(drag: CollapseDrag): CollapseDrag['accepts'] {
   return bound;
 }
 
-function sameHeadlessInputs(a: HeadlessInputs | undefined, b: HeadlessInputs | undefined): boolean {
+interface HeadlessSample {
+  values: Record<string, unknown>;
+  registry: StrategyRegistry | undefined;
+  admitted: ReadonlyMap<NodeId, { lifecycle: object; included: boolean }> | undefined;
+}
+
+function sampleHeadlessInputs(
+  view: StoreView,
+  parent: NodeId,
+  inputs: HeadlessInputs,
+): HeadlessSample {
+  const { includeChild, state, storedState, registry, ...measurements } = inputs;
+  const admitted =
+    includeChild &&
+    new Map(
+      view
+        .getChildren(parent)
+        .map((child) => [
+          child.id,
+          { lifecycle: machineIdentity(child.lifecycle), included: includeChild(child) },
+        ]),
+    );
+  return {
+    values: { ...measurements, ...snapshotConfig({ state, storedState }) },
+    registry: registry && new Map(registry),
+    admitted,
+  };
+}
+
+function sameHeadlessSample(a: HeadlessSample | undefined, b: HeadlessSample | undefined): boolean {
   if (!a || !b) return a === b;
-  const { includeChild: aFilter, filterSource: aSource, ...aInputs } = a;
-  const { includeChild: bFilter, filterSource: bSource, ...bInputs } = b;
-  return (aSource ?? aFilter) === (bSource ?? bFilter) && sameConfig(aInputs, bInputs);
+  return (
+    sameEntries(a.registry, b.registry, Object.is) &&
+    sameEntries(
+      a.admitted,
+      b.admitted,
+      (x, y) => x.lifecycle === y.lifecycle && x.included === y.included,
+    ) &&
+    sameConfig(a.values, b.values)
+  );
 }
 
 /** Snapshot mutable measurements and keep adapter methods on their original receiver. */
@@ -411,6 +445,7 @@ export interface HeadlessLayout {
   isCurrent: () => boolean;
   inputs?: HeadlessInputs;
   inputIdentity?: object;
+  sample?: HeadlessSample;
 }
 
 const headless = new WeakMap<Store, WeakMap<object, HeadlessLayout>>();
@@ -514,12 +549,14 @@ export function noteHeadlessStrategy(
     }
   });
   const saved = inputs && (core.trial ? inputs : rememberInputs(inputs, measured));
-  const unchanged = current?.strategy === strategy && sameHeadlessInputs(current.inputs, saved);
+  const sample = saved && !core.trial ? sampleHeadlessInputs(view, parent.id, saved) : undefined;
+  const unchanged = current?.strategy === strategy && sameHeadlessSample(current.sample, sample);
   const noted: HeadlessLayout = {
     strategyId,
     installation,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
+    ...(sample ? { sample } : {}),
     ...(saved
       ? { inputs: saved, inputIdentity: (unchanged && current?.inputIdentity) || saved }
       : {}),
