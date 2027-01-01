@@ -249,6 +249,57 @@ export function svgBounds(el: Element): DOMRect | undefined {
   }
 }
 
+/** Bounds in SVG user units, including the stroke and conservative join extents. */
+export function svgStrokeBounds(el: Element, css: CSSStyleDeclaration, fill: DOMRect) {
+  const viewport = (el as SVGElement).ownerSVGElement;
+  const width = css.getPropertyValue('stroke-width') || '1px';
+  const size = viewport && width.includes('%') ? svgLayoutExtent(viewport) : undefined;
+  const stroke = cssLength(width, size ? Math.hypot(size.w, size.h) / Math.SQRT2 : 0);
+  let padX = css.stroke && css.stroke !== 'none' && Number.isFinite(stroke) ? stroke / 2 : 0;
+  const simple = /^(?:rect|circle|ellipse)$/.test(el.localName);
+  if (padX && !simple) {
+    const join = css.getPropertyValue('stroke-linejoin') || 'miter';
+    const miter = Number(css.getPropertyValue('stroke-miterlimit')) || 4;
+    const cap = css.getPropertyValue('stroke-linecap');
+    padX *= Math.max(join.startsWith('miter') ? miter : 1, cap === 'square' ? Math.SQRT2 : 1);
+  }
+  let padY = padX;
+  const screen = (el as SVGGraphicsElement).getScreenCTM?.();
+  const inverse =
+    screen &&
+    inverseFrame({ a: screen.a, b: screen.b, c: screen.c, d: screen.d, x: screen.e, y: screen.f });
+  if (inverse && css.getPropertyValue('vector-effect') === 'non-scaling-stroke') {
+    padY *= Math.hypot(inverse.b, inverse.d);
+    padX *= Math.hypot(inverse.a, inverse.c);
+  }
+  let x = fill.x - padX,
+    y = fill.y - padY;
+  let right = fill.x + fill.width + padX,
+    bottom = fill.y + fill.height + padY;
+  const win = el.ownerDocument.defaultView;
+  if (inverse && screen && win && el.children.length && /^(?:a|g|svg|switch)$/.test(el.localName)) {
+    for (const child of el.children) {
+      const bounds = svgBounds(child);
+      const matrix = (child as SVGGraphicsElement).getScreenCTM?.();
+      if (!bounds || !matrix) continue;
+      const relative = composed(inverse, matrix);
+      const dx = matrix.e - screen.e,
+        dy = matrix.f - screen.f;
+      const box = transformedBounds(
+        relative,
+        svgStrokeBounds(child, win.getComputedStyle(child), bounds),
+      );
+      const left = box.x + inverse.a * dx + inverse.c * dy;
+      const top = box.y + inverse.b * dx + inverse.d * dy;
+      x = Math.min(x, left);
+      y = Math.min(y, top);
+      right = Math.max(right, left + box.w);
+      bottom = Math.max(bottom, top + box.h);
+    }
+  }
+  return { x, y, w: right - x, h: bottom - y };
+}
+
 /** The untransformed border box at CSS precision where the DOM exposes it. */
 export function borderBoxSize(
   box: Element,

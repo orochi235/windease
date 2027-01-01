@@ -16,6 +16,7 @@ import {
   SVG_NS,
   svgBounds,
   svgLayoutExtent,
+  svgStrokeBounds,
   viewBoxScale,
 } from './view-dom.js';
 
@@ -154,6 +155,10 @@ export function shapeClipBounds(
           w: size?.w ?? viewBox?.width ?? 0,
           h: size?.h ?? viewBox?.height ?? 0,
         };
+      }
+      if (name === 'stroke-box' || name === 'border-box' || name === 'margin-box') {
+        const stroke = svgStrokeBounds(element, style, graphic);
+        return nested ? stroke : { ...stroke, x: stroke.x - graphic.x, y: stroke.y - graphic.y };
       }
       return {
         x: nested ? graphic.x : 0,
