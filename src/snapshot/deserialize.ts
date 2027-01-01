@@ -3,6 +3,7 @@ import { asNodeId, type LifecycleCap, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { unregisterRoots } from '../store/lifecycle.js';
+import { resetPublished } from '../store/transaction.js';
 import { writeIdentity } from '../store/write.js';
 import { registerSnapshotTree } from './build-node.js';
 import { parseSnapshot } from './parse.js';
@@ -94,6 +95,8 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
   const store = target ?? new Store();
 
   const restore = () => {
+    const core = coreOf(store);
+    const settled = target && core.publisher.captureResetDwells();
     const previous = new Map<NodeId, RestoreLineage>();
     let omitted = omittedByStore.get(store);
     if (target) {
@@ -147,7 +150,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
     // Hydration is a wholesale replacement, not an incremental change — the
     // published view must match immediately and any in-flight timers from the
     // pre-hydrate store are meaningless.
-    store.resetPublished();
+    resetPublished(core, settled);
   };
   if (target) target.transact(restore, 'deserialize');
   else restore();

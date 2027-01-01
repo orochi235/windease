@@ -3,7 +3,7 @@ import type { PendingPublish } from '../payloads.js';
 import type { MachineName } from '../policy.js';
 import { reset as drainAll, flushNow as drainNow } from './drain.js';
 import { layoutInputsChanged, schedule as scheduleFlush } from './flush.js';
-import { emitPending } from './gate.js';
+import { emitPending, focusGate, settledAt } from './gate.js';
 import {
   commitChanges as commitAll,
   joinStructuralChanges as joinChanges,
@@ -13,7 +13,13 @@ import {
   pendingOf,
   type StructuralLink,
 } from './mark.js';
-import { createPublisherState, nodesOf, type PublisherDeps, type PublisherState } from './state.js';
+import {
+  createPublisherState,
+  type DirtyEntry,
+  nodesOf,
+  type PublisherDeps,
+  type PublisherState,
+} from './state.js';
 
 function markOf(opts: { machine?: MachineName; bypass?: boolean } = {}) {
   const { machine, bypass = false } = opts;
@@ -146,12 +152,23 @@ export class Publisher {
     drainNow(this.state);
   }
 
+  captureResetDwells(): ReadonlyMap<DirtyEntry, number> | undefined {
+    const s = this.state;
+    if (s.passthrough) return undefined;
+    const settled = new Map<DirtyEntry, number>();
+    if (s.dirty?.size) {
+      const focus = focusGate(s);
+      for (const entry of s.dirty.values()) settled.set(entry, settledAt(s, entry, focus));
+    }
+    return settled;
+  }
+
   /**
    * Drop all pending state and resync published to truth. Used by
    * `deserialize`. Notifies synchronously and unconditionally, so callers
    * must not notify a second time after calling this. See `drain.ts`.
    */
-  reset(): void {
-    drainAll(this.state);
+  reset(settled?: ReadonlyMap<DirtyEntry, number>): void {
+    drainAll(this.state, settled);
   }
 }

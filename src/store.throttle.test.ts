@@ -1919,9 +1919,9 @@ describe('Store pending set survives deserialize', () => {
     expect(store.getNode(second)?.container?.childOrder).toEqual([added]);
   });
 
-  it('balances pending/published across an in-place hydrate', () => {
+  it.each([0, 150])('balances pending episodes at hydrate after %i ms', (elapsed) => {
     const clock = new FakeClock();
-    const store = new Store({ throttle: { dwell: { lifecycle: 150 } }, clock });
+    const store = new Store({ throttle: { notifyMs: 200, dwell: { lifecycle: 150 } }, clock });
     store.registerNode(zone('z'));
     store.registerNode(panel('p', 'z'));
     store.flushNow();
@@ -1930,18 +1930,22 @@ describe('Store pending set survives deserialize', () => {
     // Capture only — an expect inside a store.events handler can never
     // fail a test, because TypedEmitter swallows listener throws.
     const open = new Set<string>();
+    const forced: boolean[] = [];
     store.events.on('throttle.pending', (p) => {
       open.add(p.id);
     });
     store.events.on('throttle.published', (p) => {
       open.delete(p.id);
+      if (p.id === 'p') forced.push(p.forced);
     });
 
     store.showNode(nid('p'));
     expect(open.size).toBeGreaterThan(0);
 
+    clock.advance(elapsed);
     deserialize(store, snap);
     expect([...open]).toEqual([]);
+    expect(forced).toEqual([elapsed < 150]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { trace } from '../../trace.js';
 import { cancelScheduled, flush, notify } from './flush.js';
 import { emitPending, emitPublished, focusGate, forcedAt, publishedRecord } from './gate.js';
-import { nodesOf, type PublisherState } from './state.js';
+import { type DirtyEntry, nodesOf, type PublisherState } from './state.js';
 
 /** Publish everything pending right now, bypassing every gate. */
 export function flushNow(s: PublisherState): void {
@@ -19,11 +19,11 @@ export function flushNow(s: PublisherState): void {
  * hydration always changes everything, so callers must not notify a second
  * time after calling this.
  */
-export function reset(s: PublisherState): void {
+export function reset(s: PublisherState, settled?: ReadonlyMap<DirtyEntry, number>): void {
   cancelScheduled(s);
   s.notifyAt = undefined;
   if (s.passthrough) notify(s);
-  else s.batchEpisodeEvents(() => resync(s));
+  else s.batchEpisodeEvents(() => resync(s, settled));
   trace('throttle', `reset: published resynced to truth (${nodesOf(s).size} node(s))`);
 }
 
@@ -34,14 +34,14 @@ export function reset(s: PublisherState): void {
  * edges are held until both are done. A change a listener makes is therefore a
  * new episode, whose `pending` queues behind the edges already waiting.
  */
-function resync(s: PublisherState): void {
+function resync(s: PublisherState, settled: ReadonlyMap<DirtyEntry, number> | undefined): void {
   const { dirty, publishedNodes: published } = s;
   if (!dirty || !published) return;
   const now = s.clock.now();
-  const focus = focusGate(s);
+  const focus = settled ? undefined : focusGate(s);
   const notices = [...dirty.values()].map((entry) => ({
     entry,
-    forced: forcedAt(s, entry, now, focus),
+    forced: focus ? forcedAt(s, entry, now, focus) : now < (settled?.get(entry) ?? -Infinity),
     removed: !s.truth.has(entry.id),
   }));
   dirty.clear();
