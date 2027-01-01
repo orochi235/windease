@@ -1109,3 +1109,19 @@ it.each([{ resizable: undefined, inner: { cols: 2 } }, { inner: { cols: 2 } }])(
     expect(store.truth.getNode(Z)?.container?.config).toEqual({ inner: { cols: 2 } });
   },
 );
+
+it.each([false, true])(
+  'keeps a track resize when its shared declaration changes elsewhere (%s)',
+  (rebuilt) => {
+    const store = build();
+    const even = [1, 1];
+    const before = { tracks: { cols: even, rows: even } };
+    const next = { tracks: { cols: rebuilt ? [1, 1] : even, rows: [3, 1] } };
+    reconcileContainerConfig(store, Z, before, {});
+    store.updateContainerConfig(Z, { tracks: { cols: [2, 1], rows: even } });
+    reconcileContainerConfig(store, Z, next, before);
+    expect(store.truth.getNode(Z)?.container?.config).toMatchObject({
+      tracks: { cols: [2, 1], rows: [3, 1] },
+    });
+  },
+);
