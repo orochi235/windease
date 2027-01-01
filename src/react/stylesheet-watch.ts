@@ -109,7 +109,7 @@ export function watchStyleInputs(
   };
   const hearPending = (topologyChanged: boolean) => {
     const pending = changes?.takeRecords();
-    const mayChangeTopology = pending?.some(changesTopology);
+    const mayChangeTopology = pending?.some((record) => accepts(record) && changesTopology(record));
     read(topologyChanged || mayChangeTopology === true);
   };
   // Default actions and the browser's interaction state settle after dispatch.

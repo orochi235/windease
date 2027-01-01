@@ -28,7 +28,7 @@ import {
 } from '../index.js';
 import { projectExtent } from '../layout/limits.js';
 import { limitHints } from '../layout-node-adapter.js';
-import { borderBoxSize, composedParent } from '../view-dom.js';
+import { borderBoxSize, composedParent, isMarginProbe } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
   canCommitWorkspaceReveal,
@@ -455,7 +455,9 @@ export function Workspace({
     const styles = watchStyleInputs(
       doc,
       refresh,
-      ({ target, type, attributeName, oldValue }) => {
+      ({ target, type, attributeName, oldValue, addedNodes, removedNodes }) => {
+        if (type === 'childList')
+          return [...addedNodes, ...removedNodes].some((node) => !isMarginProbe(node));
         if (type !== 'attributes') return true;
         if (attributeName?.startsWith('data-workspace-')) return false;
         if (frames.has(target as Element)) return true;
