@@ -7,7 +7,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useReducer,
   useRef,
   useSyncExternalStore,
 } from 'react';
@@ -248,18 +247,31 @@ export function useReorderSources(
     parentId === undefined ? undefined : store.published.getNode(parentId)?.container?.config;
   const readMode = () => readReorderConfig(config());
   const readScroll = () => readTouchScroll(config());
-  const [lockVersion, locksChanged] = useReducer((version: number) => version + 1, 0);
-  useLayoutEffect(() => {
-    if (parentId === undefined) return;
-    return watchDragLocks(
-      store,
-      (id) =>
-        id === parentId ||
-        store.published.getNode(id)?.membership?.parentId === parentId ||
-        store.truth.getNode(id)?.membership?.parentId === parentId,
-      locksChanged,
-    );
-  }, [parentId, store]);
+  const subscribeLocks = useCallback(
+    (changed: () => void) => {
+      if (parentId === undefined) return () => {};
+      return watchDragLocks(
+        store,
+        (id) =>
+          id === parentId ||
+          store.published.getNode(id)?.membership?.parentId === parentId ||
+          store.truth.getNode(id)?.membership?.parentId === parentId,
+        changed,
+      );
+    },
+    [parentId, store],
+  );
+  const readLocks = () => {
+    if (parentId === undefined) return '';
+    const { truth, published } = store;
+    if (truth.isLocked(parentId, 'dragOut')) return 'blocked';
+    const locked: NodeId[] = [];
+    for (const child of published.getNode(parentId)?.container?.childOrder ?? []) {
+      if (truth.isLocked(child, 'move')) locked.push(child);
+    }
+    return JSON.stringify(locked);
+  };
+  const lockVersion = useSyncExternalStore(subscribeLocks, readLocks, readLocks);
   const mode = useSyncExternalStore(subscribe, readMode, readMode);
   const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
   const press = useRef<TrackedPress | null>(null);
