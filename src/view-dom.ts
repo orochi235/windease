@@ -782,6 +782,44 @@ function styleMapOf(el: Element): StyleMap | undefined {
   return (el as Element & { computedStyleMap?(): StyleMap }).computedStyleMap?.();
 }
 
+const marginProbes = new WeakSet<Node>();
+
+export function isMarginProbe(node: Node): boolean {
+  return marginProbes.has(node);
+}
+
+/** The physical margins that occupy fixed space in the surrounding layout. */
+export function fixedMargins(el: HTMLElement, css: CSSStyleDeclaration | undefined) {
+  const names = ['margin-left', 'margin-right', 'margin-top', 'margin-bottom'] as const;
+  const values = names.map((name) => Number.parseFloat(css?.getPropertyValue(name) ?? '') || 0);
+  if (!values.some(Boolean)) return values;
+  const map = styleMapOf(el);
+  const clearAuto = (read: (name: string) => string | undefined) => {
+    names.forEach((name, index) => {
+      if (values[index] && read(name) === 'auto') values[index] = 0;
+    });
+  };
+  if (map) clearAuto((name) => map.get(name)?.toString());
+  else {
+    const view = el.ownerDocument.defaultView;
+    const parent = el.parentNode;
+    if (view && parent) {
+      const copy = el.cloneNode(false) as HTMLElement;
+      marginProbes.add(copy);
+      copy.style.setProperty('display', 'none', 'important');
+      copy.style.setProperty('transition', 'none', 'important');
+      parent.insertBefore(copy, el.nextSibling);
+      try {
+        const computed = view.getComputedStyle(copy);
+        clearAuto((name) => computed.getPropertyValue(name));
+      } finally {
+        copy.remove();
+      }
+    }
+  }
+  return values;
+}
+
 /** CSSOM resolves these properties against the current size. On engines without
  * Typed OM, read them on a shallow, out-of-flow copy sized to the destination. */
 function resizedStyle(

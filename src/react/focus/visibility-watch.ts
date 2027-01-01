@@ -69,11 +69,19 @@ export function watchVisibility(
     const shadows = new Set(panes.trees());
     const next = new Set<Element>();
     addResizePath(next, root, undefined, shadows);
-    walkPaneTree(root, (element) => {
-      if (element.hasAttribute('data-node') || element.hasAttribute('data-placement-box'))
-        addResizePath(next, element, undefined, shadows);
-      return false;
-    });
+    const boundaries = new Set<Node>();
+    walkPaneTree(
+      root,
+      (element) => {
+        if (element.hasAttribute('data-node') || element.hasAttribute('data-placement-box'))
+          addResizePath(next, element, undefined, shadows);
+        return false;
+      },
+      boundaries,
+    );
+    for (const node of boundaries) {
+      if (node.nodeType === 11) shadows.add(node as ShadowRoot);
+    }
     const left = new Set(outside.keys());
     for (const pane of panes.elements()) {
       addResizePath(next, pane, undefined, shadows);

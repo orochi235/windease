@@ -19,7 +19,7 @@ interface Publication {
   readonly drawn: ReadonlySet<string>;
   readonly shown: ReadonlySet<string>;
   readonly unplaced?: readonly NodeId[] | undefined;
-  readonly rects: ReadonlyMap<string, Measurement>;
+  readonly rects: ReadonlyMap<string, readonly Measurement[]>;
 }
 
 interface Record {
@@ -49,8 +49,8 @@ function sameRect(a: PagePane | undefined, b: PagePane | undefined): boolean {
 const tables = new WeakMap<GeometryRegistry, ReturnType<typeof createRecords>>();
 
 function createRecords(registry: GeometryRegistry) {
-  const renderers = new Map<object, Map<string, Record>>();
-  const panes = new Map<string, Map<object, Record>>();
+  const renderers = new Map<object, Map<string, Record[]>>();
+  const panes = new Map<string, Map<object, Record[]>>();
   const resolved = new Map<string, PagePane>();
   const dirty = new Set<string>();
   let scopedChanged = false;
@@ -90,26 +90,32 @@ function createRecords(registry: GeometryRegistry) {
     root?: HTMLElement,
     owner?: GeometryOwner,
     origin?: Element,
+    modal?: Element,
   ): Record | undefined {
     let best: Record | undefined;
     let score = 0;
     const sources = panes.get(id);
     if (!sources) return undefined;
-    for (const record of sources.values()) {
-      const publication = record.publication;
-      if (!record.element.isConnected || publication.owner?.available() === false) continue;
-      if (root && !inFocusScope(root, record.element)) continue;
-      if (owner && publication.owner !== owner) continue;
-      const level =
-        (record.rect ? 4 : record.drawn ? 3 : record.shown ? 2 : 1) +
-        (origin && composedContains(publication.shell, origin) ? 4 : 0);
-      if (
-        !best ||
-        level > score ||
-        (level === score && wins(record, best, registry.owners.get(publication.parent)))
-      ) {
-        best = record;
-        score = level;
+    for (const copies of sources.values()) {
+      // Later measurements from the same renderer win at equal rank.
+      for (let i = copies.length - 1; i >= 0; i--) {
+        const record = copies[i]!;
+        const publication = record.publication;
+        if (!record.element.isConnected || publication.owner?.available() === false) continue;
+        if (root && !inFocusScope(root, record.element)) continue;
+        if (modal && !composedContains(modal, record.element)) continue;
+        if (owner && publication.owner !== owner) continue;
+        const level =
+          (record.rect ? 4 : record.drawn ? 3 : record.shown ? 2 : 1) +
+          (origin && composedContains(publication.shell, origin) ? 4 : 0);
+        if (
+          !best ||
+          level > score ||
+          (level === score && wins(record, best, registry.owners.get(publication.parent)))
+        ) {
+          best = record;
+          score = level;
+        }
       }
     }
     return best;
@@ -118,38 +124,49 @@ function createRecords(registry: GeometryRegistry) {
   return {
     write(renderer: object, publication: Publication | null) {
       const previous = renderers.get(renderer);
-      const next = new Map<string, Record>();
+      const next = new Map<string, Record[]>();
       if (publication) {
         const { shell, frame, drawn, shown, unplaced, rects } = publication;
         const write = (id: string, excluded = false) => {
-          const old = previous?.get(id);
-          const measurement = rects.get(id);
-          const rect = sameRect(old?.rect, measurement?.rect) ? old?.rect : measurement?.rect;
-          const record: Record = {
-            publication,
-            element: measurement?.element ?? shell,
-            rect,
-            frame: id === publication.parent ? undefined : frame,
-            drawn: drawn.has(id),
-            shown: shown.has(id),
-            excluded,
+          const before = previous?.get(id);
+          const measurements = rects.get(id);
+          const copies: Record[] = [];
+          const writeCopy = (measurement: Measurement | undefined) => {
+            const element = measurement?.element ?? shell;
+            const old = before?.find((record) => record.element === element);
+            const rect = sameRect(old?.rect, measurement?.rect) ? old?.rect : measurement?.rect;
+            const record: Record = {
+              publication,
+              element,
+              rect,
+              frame: id === publication.parent ? undefined : frame,
+              drawn: drawn.has(id),
+              shown: shown.has(id),
+              excluded,
+            };
+            scopedChanged ||=
+              !old ||
+              old.rect !== record.rect ||
+              old.drawn !== record.drawn ||
+              old.shown !== record.shown ||
+              old.excluded !== record.excluded ||
+              old.element !== record.element ||
+              !sameChildFrame(old.frame, record.frame, id as NodeId, excluded);
+            copies.push(record);
           };
+          if (measurements?.length) for (const measurement of measurements) writeCopy(measurement);
+          else writeCopy(undefined);
           scopedChanged ||=
-            !old ||
-            old.rect !== record.rect ||
-            old.drawn !== record.drawn ||
-            old.shown !== record.shown ||
-            old.excluded !== record.excluded ||
-            old.element !== record.element ||
-            !sameChildFrame(old.frame, record.frame, id as NodeId, excluded);
-          next.set(id, record);
+            before?.length !== copies.length ||
+            before.some((record, index) => record.element !== copies[index]?.element);
+          next.set(id, copies);
           dirty.add(id);
           let sources = panes.get(id);
           if (!sources) {
             sources = new Map();
             panes.set(id, sources);
           }
-          sources.set(renderer, record);
+          sources.set(renderer, copies);
         };
         for (const id of shown) write(id);
         for (const id of drawn) if (!next.has(id)) write(id);
@@ -168,8 +185,8 @@ function createRecords(registry: GeometryRegistry) {
         scopedChanged = true;
       }
     },
-    lookup(id: NodeId, root?: HTMLElement) {
-      return external(id) ?? select(id, root);
+    lookup(id: NodeId, root?: HTMLElement, modal?: Element) {
+      return external(id) ?? select(id, root, undefined, undefined, modal);
     },
     origin(id: NodeId, owner: GeometryOwner | undefined, element: Element | null) {
       const rect = external(id);

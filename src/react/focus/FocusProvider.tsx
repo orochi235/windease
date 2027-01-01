@@ -53,12 +53,16 @@ import {
 } from './domFocusAdapter.js';
 import { type FocusBinding, FocusBindingContext } from './FocusBindingContext.js';
 import { createPaneScopes } from './pane-scopes.js';
-import { useGeometryRegistry, useScopedGeometrySource } from './useGeometrySource.js';
+import {
+  type ScopedGeometrySource,
+  useGeometryRegistry,
+  useScopedGeometrySource,
+} from './useGeometrySource.js';
 import { watchVisibility } from './visibility-watch.js';
 
 function visibleGeometry(
   root: HTMLElement,
-  geometry: GeometrySource,
+  geometry: ScopedGeometrySource,
   modal: Element | null,
 ): GeometrySource {
   const visible = new Map<NodeId, boolean>();
@@ -69,10 +73,12 @@ function visibleGeometry(
     visible.set(id, allowed);
     return allowed;
   };
+  const scoped = modal ? geometry.withinModal(modal) : geometry;
   return {
     ...geometry,
+    ...scoped,
     isInFocusScope,
-    rectOf: (id) => (isInFocusScope(id) ? geometry.rectOf(id) : null),
+    rectOf: (id) => (isInFocusScope(id) ? scoped.rectOf(id) : null),
   };
 }
 

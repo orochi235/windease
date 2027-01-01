@@ -51,8 +51,8 @@ export interface CommonBindingProps {
    */
   splitPreview?: SplitPreviewMode;
   /**
-   * The element that scrolls this preset's content — the wrapper carrying
-   * `overflow: auto`, not the preset's own box. Reports its offset so a pane's
+   * The element that scrolls this preset's content — the box or wrapper carrying
+   * `overflow: auto`. Reports its offset so a pane's
    * visible position is what keyboard navigation compares, and gives a drag
    * held near that wrapper's edge something to scroll.
    */

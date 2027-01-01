@@ -29,6 +29,17 @@ const STYLE_INTERACTION_EVENTS = ['focusin', 'focusout', 'pointerover', 'pointer
 const STYLE_STATE_EVENTS = [...STYLE_INTERACTION_EVENTS, 'input', 'change', 'reset', 'toggle'];
 const FRAME_ATTRIBUTES: ReadonlySet<string> = new Set(['style', 'aria-valuenow', 'aria-valuetext']);
 const STYLE_PRESS_EVENTS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+export const computedStyleEvents = [...STYLE_STATE_EVENTS, ...STYLE_PRESS_EVENTS];
+
+function changesTopology({ type, attributeName }: MutationRecord): boolean {
+  return (
+    type === 'childList' ||
+    attributeName === 'slot' ||
+    attributeName === 'name' ||
+    attributeName === 'data-node' ||
+    attributeName === 'data-placement-box'
+  );
+}
 
 /** Watch style inputs in the document and in the shadow trees reached by the reader. */
 export function watchStyleInputs(
@@ -66,13 +77,11 @@ export function watchStyleInputs(
         stylesheetChanged = true;
       if (!accepts(record)) continue;
       if (!deferMutation?.(record)) deferred = false;
-      if (record.type === 'childList') topologyChanged = true;
+      if (changesTopology(record)) topologyChanged = true;
       if (record.type === 'characterData') textChanged = true;
       if (record.type === 'attributes') {
         attributes ??= [];
         attributes.push(record);
-        if (record.attributeName === 'slot' || record.attributeName === 'name')
-          topologyChanged = true;
       }
     }
     if (stylesheetChanged) media.refresh();
@@ -100,12 +109,7 @@ export function watchStyleInputs(
   };
   const hearPending = (topologyChanged: boolean) => {
     const pending = changes?.takeRecords();
-    const mayChangeTopology = pending?.some(
-      (record) =>
-        record.type === 'childList' ||
-        record.attributeName === 'slot' ||
-        record.attributeName === 'name',
-    );
+    const mayChangeTopology = pending?.some((record) => accepts(record) && changesTopology(record));
     read(topologyChanged || mayChangeTopology === true);
   };
   // Default actions and the browser's interaction state settle after dispatch.
@@ -229,7 +233,7 @@ export function watchComputedStyle(
       );
     },
     [],
-    [...STYLE_STATE_EVENTS, ...STYLE_PRESS_EVENTS],
+    computedStyleEvents,
     ({ target }) => target !== el && el.contains(target),
   );
   sync();

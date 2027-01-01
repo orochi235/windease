@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { placementScroll, placementSlotBox, stickyCorrection } from './placement-scroll.js';
+import { placementScroll, placementSlot, stickyCorrection } from './placement-scroll.js';
 
 it('reads both the scroll and the sticky correction of the placement slot', () => {
   const shell = document.createElement('div');
@@ -74,7 +74,10 @@ it('uses a slot only below the shell of the parent that placed it', () => {
   host.dataset.nodeContainer = 'other';
   slot.dataset.placementBox = 'group';
   slot.getBoundingClientRect = () => new DOMRect(20, 30, 40, 50);
-  expect(placementSlotBox(shell, 'group', 'parent')).toBeUndefined();
+  expect(placementSlot(shell, 'group', 'parent')).toBeUndefined();
   host.dataset.nodeContainer = 'parent';
-  expect(placementSlotBox(shell, 'group', 'parent')).toMatchObject({ x: 20, y: 30 });
+  expect(placementSlot(shell, 'group', 'parent')).toMatchObject({
+    element: slot,
+    box: { x: 20, y: 30 },
+  });
 });

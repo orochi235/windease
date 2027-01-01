@@ -306,6 +306,37 @@ describe('reveal handle — pointer', () => {
     expect(stateOf(store, SIDE)).toBe('hidden');
   });
 
+  it('checks the live threshold before the updated handle publishes', () => {
+    const store = seed(
+      ['side'],
+      'x',
+      false,
+      new Store({
+        throttle: { notifyMs: 100 },
+        clock: new FakeClock(),
+      }),
+    );
+    const { handle } = mount(store, 'side');
+    down(handle);
+    moveTo(handle, 30);
+    expect(armed(handle)).toBe('true');
+    act(() => store.updateContainerConfig(asNodeId('root'), { buryThreshold: 48 }));
+    expect(armed(handle)).toBe('true');
+    up(document.body, 30);
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+  });
+
+  it('honors capture cancellation of an assistive click', () => {
+    const { container, handle } = mount(store, 'side');
+    const cancel = (event: MouseEvent) => event.preventDefault();
+    container.addEventListener('click', cancel, true);
+    fireEvent.click(handle, { detail: 0 });
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
+    container.removeEventListener('click', cancel, true);
+    fireEvent.click(handle, { detail: 0 });
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('visible');
+  });
+
   it('blocks a held reveal if an earlier release listener disables it', () => {
     const { handle } = mount(store, 'side');
     const disable = () => store.updateContainerConfig(asNodeId('root'), { overshoot: 'clamp' });

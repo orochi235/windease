@@ -14,6 +14,7 @@ import type { ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import {
   borderBoxSize,
+  fixedMargins,
   isOrdinaryInline,
   linearTransform,
   transformedBounds,
@@ -283,18 +284,7 @@ export function measure(
     }
     const outset = sizeOutset(style);
     const vertical = /^(vertical|sideways)-/.test(style?.writingMode ?? '');
-    let left = Number.parseFloat(style?.marginLeft ?? '') || 0;
-    let right = Number.parseFloat(style?.marginRight ?? '') || 0;
-    let top = Number.parseFloat(style?.marginTop ?? '') || 0;
-    let bottom = Number.parseFloat(style?.marginBottom ?? '') || 0;
-    // Typed OM preserves auto when the resolved style reports its used pixels.
-    if ((left || right || top || bottom) && el.computedStyleMap) {
-      const computed = el.computedStyleMap();
-      if (left && computed.get('margin-left')?.toString() === 'auto') left = 0;
-      if (right && computed.get('margin-right')?.toString() === 'auto') right = 0;
-      if (top && computed.get('margin-top')?.toString() === 'auto') top = 0;
-      if (bottom && computed.get('margin-bottom')?.toString() === 'auto') bottom = 0;
-    }
+    const [left = 0, right = 0, top = 0, bottom = 0] = fixedMargins(el, style);
     const margins = (a: number, b: number): [number, number] => [
       Math.abs(a) * (a < 0 ? right : left) + Math.abs(b) * (b < 0 ? bottom : top),
       Math.abs(a) * (a < 0 ? left : right) + Math.abs(b) * (b < 0 ? top : bottom),

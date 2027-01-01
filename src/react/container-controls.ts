@@ -43,7 +43,8 @@ export function containerControl<K extends Exclude<keyof ContainerControls, 'ava
   let anyAvailable = false;
   for (let i = (layers?.length ?? 0) - 1; i >= 0; i--) {
     const layer = layers![i]!;
-    if (layer.available?.() === false) continue;
+    const read = layer[key];
+    if (!read || layer.available?.() === false) continue;
     anyAvailable = true;
     const answer = layer[key]?.();
     if (answer) return answer as ReturnType<NonNullable<ContainerControls[K]>>;

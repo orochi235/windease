@@ -6,6 +6,7 @@ import { unscopedAffordanceId } from '../layout/forward.js';
 import { controlLayer, paintsWithOwner } from '../paint-rank.js';
 import { raiseOnClick } from '../store/focus/focus.js';
 import type { Store } from '../store/index.js';
+import { clickPresses } from './click-presses.js';
 import { type BoundPane, boundPane, paneIsLive, samePane } from './press-binding.js';
 
 export const AFFORDANCE_BASE: CSSProperties = {
@@ -133,11 +134,7 @@ export function buryArmed(on: boolean): Record<string, string> {
   return on ? { 'data-bury-armed': 'true' } : {};
 }
 
-const clickPresses = new WeakMap<Element, Map<number | undefined, BoundPane>>();
-
-function clearClickPress(event: PointerEvent<Element>): void {
-  clickPresses.get(event.currentTarget)?.delete(event.pointerId);
-}
+const panePresses = new WeakMap<Element, ReturnType<typeof clickPresses<BoundPane>>>();
 
 /** Raise the pane that drew the wrapper and, for pointer clicks, received the press. */
 export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id: NodeId) {
@@ -147,22 +144,17 @@ export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id
     onPointerDownCapture(event: PointerEvent<Element>) {
       if (event.button !== 0) return;
       const el = event.currentTarget;
-      let presses = clickPresses.get(el);
+      let presses = panePresses.get(el);
       if (!presses) {
-        presses = new Map();
-        clickPresses.set(el, presses);
+        presses = clickPresses<BoundPane>();
+        panePresses.set(el, presses);
       }
-      presses.set(event.pointerId, pane);
+      presses.start(el, event.pointerId, pane);
     },
-    onPointerCancelCapture: clearClickPress,
     onClick(event: MouseEvent<Element>) {
       if (event.detail > 0) {
-        const presses = clickPresses.get(event.currentTarget);
-        const pointer =
-          (event.nativeEvent as Partial<globalThis.PointerEvent>).pointerId ??
-          presses?.keys().next().value;
-        const pressed = presses?.get(pointer);
-        presses?.delete(pointer);
+        const pointer = (event.nativeEvent as Partial<globalThis.PointerEvent>).pointerId;
+        const pressed = panePresses.get(event.currentTarget)?.consume(pointer);
         if (pressed && !samePane(pressed, pane)) return;
       }
       if (pane.state === 'visible' && pane.parentId === parentId && paneIsLive(pane, store.truth)) {

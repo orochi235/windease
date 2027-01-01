@@ -126,14 +126,14 @@ export function placementScroll(
  * Chrome within the pane can repeat the pane's id, so it is the outermost
  * match below the parent's own shell.
  */
-export function placementSlotBox(
+export function placementSlot(
   shell: Element,
   id: string,
   parentId: string | undefined,
-): ScreenRect | undefined {
+): { element: Element; box: ScreenRect } | undefined {
   const key = CSS.escape(id);
   const marker = `[data-placement-box="${key}"], [data-node="${key}"]`;
-  let slot: ScreenRect | undefined;
+  let slot: { element: Element; box: ScreenRect } | undefined;
   for (let el = composedParent(shell); el; el = composedParent(el)) {
     if (
       el.hasAttribute('data-node-container-root') &&
@@ -142,7 +142,16 @@ export function placementSlotBox(
       return slot;
     if (!el.matches(marker)) continue;
     const box = screenBox(el);
-    if (box.w > 0 || box.h > 0) slot = box;
+    if (box.w > 0 || box.h > 0) slot = { element: el, box };
   }
   return undefined;
+}
+
+/** Whether moving the frame would also move this pane. */
+export function followsPlacement(pane: Element, frame: Element): boolean {
+  if (pane === frame) return true;
+  for (const { element, holds } of holdingAncestors(pane)) {
+    if (element === frame) return holds;
+  }
+  return false;
 }

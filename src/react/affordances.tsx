@@ -35,18 +35,16 @@ import {
   CLICK_RESET,
   raiseOnPress,
 } from './affordance-hit.js';
+import { clickPresses } from './click-presses.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import {
   bindPress,
-  buryActionOf,
-  clickAction,
   containerBinding,
   isBound,
-  matchesParticipants,
+  matchesLiveBinding,
   type PressBinding,
   retainBinding,
   sameBinding,
-  signaturesMatch,
 } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
@@ -112,7 +110,7 @@ export interface AffordanceLayerProps {
   onBuryArmChange?: (victimId: NodeId | null) => void;
   permitsBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   permitsBuryCommit?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
-  permitsReveal?: (affordance: Affordance) => boolean;
+  permitsReveal?: (affordance: Affordance, travel?: number) => boolean;
   gestureIdentity?: (affordance: Affordance) => string;
   clipHitArea?: (affordance: Affordance, hit: Rect) => Rect;
   /** The part of the layout in view, which a sticky seam is held against. */
@@ -129,7 +127,8 @@ export interface AffordanceLayerProps {
 }
 
 function hitPriority(affordance: Affordance): number {
-  if (affordance.kind === 'click') return 2;
+  if (affordance.kind === 'click') return 3;
+  if (affordance.reveal) return 2;
   return Number(affordance.kind.startsWith('resize-'));
 }
 
@@ -539,12 +538,13 @@ export function AffordanceLayer({
         // The store can hold a replacement for what this control still shows.
         const isLive = () =>
           isBound(binding, containerBinding(store, store.truth, parentId, registry), store.truth);
-        const canCommit = () =>
+        const canCommit = (travel?: number) =>
           isLive() &&
           reveal !== undefined &&
           (parentId === undefined ||
             store.truth.getNode(reveal.id as NodeId)?.membership?.parentId === parentId) &&
-          (permitsReveal?.(aff) ?? true);
+          (permitsReveal?.(aff, travel) ??
+            (travel === undefined || travel * reveal.direction > reveal.threshold));
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
@@ -566,8 +566,7 @@ export function AffordanceLayer({
               held,
               // The live layout can already give this id another action.
               (live) =>
-                (live === undefined ||
-                  (live.childId === id && clickAction(live) === binding.action)) &&
+                (live === undefined || matchesLiveBinding(binding, store.truth, live)) &&
                 (permits?.(live) ?? true),
               (live) => {
                 if (raises && store.truth.getNode(id!)?.lifecycle === lifecycle) {
@@ -582,9 +581,7 @@ export function AffordanceLayer({
             const permits = rest[2];
             rest[2] = (live) =>
               live !== undefined &&
-              live.kind === binding.kind &&
-              signaturesMatch(binding.buryAction, buryActionOf(live)) &&
-              matchesParticipants(store.truth, live, binding.panes) &&
+              matchesLiveBinding(binding, store.truth, live) &&
               (permits?.(live) ?? true);
           }
           if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {
@@ -745,7 +742,7 @@ interface ClickAffordanceProps {
 /** A `click` affordance: an empty native button, which sends one `'click'` event
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
 function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickAffordanceProps) {
-  const [pressed] = useState(() => new Set<number | undefined>());
+  const [pressed] = useState(() => clickPresses<true>());
   const keyed = useRef<Partial<Record<'Enter' | ' ', KeyPress>>>({});
   const rendered = useRef(epoch);
   useLayoutEffect(() => {
@@ -757,18 +754,19 @@ function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickA
     if (Enter) Enter.spent = true;
     if (space) space.spent = true;
   }, [epoch, pressed]);
+  useLayoutEffect(() => pressed.clear, [pressed]);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (event.detail > 0) {
       const pointer = (event.nativeEvent as Partial<PointerEvent>).pointerId;
-      // Older browsers deliver mouse clicks without a pointer ID.
-      if (!pressed.delete(pointer ?? pressed.values().next().value)) return;
+      if (!pressed.consume(pointer)) return;
     } else {
       const { Enter, ' ': space } = keyed.current;
       const keyPress = space?.released ? space : (Enter ?? space);
       if (keyPress?.spent) return;
       if (keyPress) keyPress.spent = true;
     }
-    dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
+    if (!event.defaultPrevented)
+      dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
   };
   const { rect } = affordance;
   const style: CSSProperties = {
@@ -793,10 +791,7 @@ function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickA
       data-affordance={affordance.id}
       data-affordance-kind={affordance.kind}
       onPointerDown={(event) => {
-        if (event.button === 0) pressed.add(event.pointerId);
-      }}
-      onPointerCancel={(event) => {
-        pressed.delete(event.pointerId);
+        if (event.button === 0) pressed.start(event.currentTarget, event.pointerId, true);
       }}
       onKeyDown={(event) => {
         const { key, repeat } = event;

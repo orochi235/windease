@@ -28,7 +28,7 @@ import {
 } from '../index.js';
 import { projectExtent } from '../layout/limits.js';
 import { limitHints } from '../layout-node-adapter.js';
-import { borderBoxSize, composedParent } from '../view-dom.js';
+import { borderBoxSize, composedParent, isMarginProbe } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
   canCommitWorkspaceReveal,
@@ -42,9 +42,9 @@ import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
-import { watchStylesheets } from './stylesheet-watch.js';
+import { computedStyleEvents, watchStyleInputs } from './stylesheet-watch.js';
 import type { ContainerLayout } from './useContainerLayout.js';
-import { useResizePaintPending } from './useSettle.js';
+import { type FinalResize, recordFinalResize, useResizePaintPending } from './useSettle.js';
 import {
   clipBox,
   type MeasuredRoot,
@@ -221,16 +221,16 @@ function shapedBy(footprint: Footprint | null, root: FootprintRoot & { id: NodeI
   return held !== undefined && held.el === root.el && held.identity === root.identity;
 }
 
-/** Whether `el` is laid out at all. Only one without a size is walked for the reason. */
-function isLaidOut(el: HTMLElement, { w, h }: Size): boolean {
-  if (w > 0 || h > 0) return true;
-  if (!el.isConnected) return false;
+/** A declared size is independent of whether the wrapper generates a box. */
+function workspaceBox(el: HTMLElement): 'box' | 'contents' | 'hidden' {
+  if (!el.isConnected) return 'hidden';
   const view = el.ownerDocument.defaultView;
   for (let at: Element | null = el; at; at = composedParent(at)) {
     const display = view?.getComputedStyle(at).display;
-    if (display === 'none' || (at === el && display === 'contents')) return false;
+    if (display === 'none') return 'hidden';
+    if (at === el && display === 'contents') return 'contents';
   }
-  return true;
+  return 'box';
 }
 
 let nextWorkspaceBinding = 0;
@@ -273,14 +273,9 @@ export function Workspace({
   const [rects, setRects] = useState<ReadonlyMap<NodeId, MeasuredRoot>>(() => new Map());
   const [draggingOwner, setDraggingOwner] = useState<number | null>(null);
   const dragging = draggingOwner === owner.key;
-  const [finalResize, setFinalResize] = useState<{ revision: number; affected: readonly NodeId[] }>(
-    { revision: 0, affected: [] },
-  );
-  const resizePaintPending = useResizePaintPending(
-    null,
-    finalResize.revision,
-    finalResize.affected,
-  );
+  const [finalResize, setFinalResize] = useState<FinalResize>({ store, revision: 0, affected: [] });
+  const resizePaintPending = useResizePaintPending(null, finalResize);
+  const [boxState, setBoxState] = useState<ReturnType<typeof workspaceBox>>();
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
@@ -361,7 +356,10 @@ export function Workspace({
   // A root shown straight into zoom has no measured footprint yet, so one commit
   // lays it out in the flow before it leaves. A workspace with no box of its own
   // cannot measure one, and waits in the flow until it has.
-  const pendingZoom = zoomRoot && !shapedBy(unzoomedSize.current, zoomRoot) ? zoomRoot : undefined;
+  const pendingZoom =
+    zoomRoot && (boxState === 'contents' || !shapedBy(unzoomedSize.current, zoomRoot))
+      ? zoomRoot
+      : undefined;
   const measuring = pendingZoom !== undefined;
   const layout = measuring ? arrangeWorkspace({ ...input, zoom: null }) : arranged;
   // Events use the last committed options while a transition renders.
@@ -381,8 +379,10 @@ export function Workspace({
   const remeasure = useCallback(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
-    const box = zoomed ? undefined : borderBoxSize(wrapper);
-    if (box && isLaidOut(wrapper, box)) {
+    const currentBox = workspaceBox(wrapper);
+    setBoxState(currentBox);
+    if (!zoomed && currentBox === 'box') {
+      const box = borderBoxSize(wrapper);
       const sizing = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
       const { w, h } = box;
       const live = latest.current;
@@ -452,8 +452,26 @@ export function Workspace({
       remeasure();
     };
     const ro = view?.ResizeObserver && new view.ResizeObserver(refresh);
-    const changes = view?.MutationObserver && new view.MutationObserver(refresh);
-    const sheets = watchStylesheets(doc, refresh);
+    const styles = watchStyleInputs(
+      doc,
+      refresh,
+      ({ target, type, attributeName, oldValue, addedNodes, removedNodes }) => {
+        if (type === 'childList')
+          return [...addedNodes, ...removedNodes].some((node) => !isMarginProbe(node));
+        if (type !== 'attributes') return false;
+        if (attributeName?.startsWith('data-workspace-')) return false;
+        if (frames.has(target as Element)) return true;
+        return (
+          attributeName !== 'style' ||
+          oldValue === null ||
+          !(target as Element).hasAttribute('style')
+        );
+      },
+      [],
+      computedStyleEvents,
+      ({ attributeName }) => attributeName === 'style',
+      false,
+    );
     const borderBoxes = new Set<Element>([wrapper, ...els.values()]);
     let pageFrame: number | undefined;
     const onMove = (event: Event) => {
@@ -488,22 +506,16 @@ export function Workspace({
       for (const tree of shadows) {
         if (scopes.has(tree)) continue;
         ignoreMoves(tree, onMove);
-        tree.removeEventListener('slotchange', refresh);
       }
       for (const tree of scopes) {
         if (shadows.has(tree)) continue;
         listenForMoves(tree, onMove);
-        tree.addEventListener('slotchange', refresh);
       }
       frames = next;
       shadows = scopes;
       for (const frame of added)
         ro?.observe(frame, borderBoxes.has(frame) ? { box: 'border-box' } : undefined);
-      changes?.disconnect();
-      // Unfiltered: a host's CSS can move or clip a root from any attribute.
-      for (const frame of next) changes?.observe(frame, { attributes: true });
-      for (const tree of scopes) changes?.observe(tree, { childList: true, subtree: true });
-      sheets.follow(scopes);
+      styles.follow(scopes);
     };
     observeAncestry();
     if (view) listenForMoves(view, onMove);
@@ -511,14 +523,12 @@ export function Workspace({
     return () => {
       for (const tree of shadows) {
         ignoreMoves(tree, onMove);
-        tree.removeEventListener('slotchange', refresh);
       }
       if (pageFrame !== undefined) view?.cancelAnimationFrame(pageFrame);
       if (view) ignoreMoves(view, onMove);
       ro?.disconnect();
-      changes?.disconnect();
       view?.removeEventListener('resize', refresh);
-      sheets.stop();
+      styles.stop();
     };
   }, [els, remeasure, zoomId]);
 
@@ -554,12 +564,7 @@ export function Workspace({
       if (latest.current.owner !== owner) return;
       setDraggingOwner((held) => (id !== null ? owner.key : held === owner.key ? null : held));
       if (wroteFinalResize)
-        setFinalResize((current) => ({
-          revision: current.revision + 1,
-          affected: [
-            ...new Set([...current.affected.filter((id) => store.getPending(id)), ...affected]),
-          ],
-        }));
+        setFinalResize((current) => recordFinalResize(current, store, affected));
     },
     [owner, store],
   );
@@ -761,20 +766,25 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
     const direct = x.factor * y.factor;
     const cross = x.cross * y.cross;
     const determinant = direct - cross;
-    const independent = determinant > 1e-7 * Math.max(direct, cross);
+    const independent = Math.abs(determinant) > 1e-7 * Math.max(direct, cross);
+    const norm = x.factor ** 2 + x.cross ** 2 + y.factor ** 2 + y.cross ** 2;
     writeDraggedSize(
       sized,
       'w',
       size.w,
       measured,
-      independent ? (size.w * y.factor - size.h * x.cross) / determinant : undefined,
+      independent
+        ? (size.w * y.factor - size.h * x.cross) / determinant
+        : norm && (x.factor * size.w + y.cross * size.h) / norm,
     );
     writeDraggedSize(
       sized,
       'h',
       size.h,
       measured,
-      independent ? (size.h * x.factor - size.w * y.cross) / determinant : undefined,
+      independent
+        ? (size.h * x.factor - size.w * y.cross) / determinant
+        : norm && (x.cross * size.w + y.factor * size.h) / norm,
     );
   } else {
     if (size?.w !== undefined) writeDraggedSize(sized, 'w', size.w, measured);

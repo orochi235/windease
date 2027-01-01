@@ -12,13 +12,19 @@ const pendingUpgrades = new WeakMap<CustomElementRegistry, Map<string, Set<Upgra
  * and bring its own `:host` display, and a MutationObserver reports neither.
  */
 export function watchUpgrades(view: Window | null, update: () => void) {
-  const elements = view?.customElements;
   const watcher: UpgradeWatcher = { refresh: update, joined: new Set() };
   let current = new Set<Set<UpgradeWatcher>>();
   return {
     see(element: Element): void {
       const name = element.localName.includes('-') ? element.localName : element.getAttribute('is');
-      if (!name || !elements || elements.get(name)) return;
+      if (!name) return;
+      const scoped = (
+        element as Element & {
+          customElementRegistry?: CustomElementRegistry | null;
+        }
+      ).customElementRegistry;
+      const elements = scoped === undefined ? view?.customElements : scoped;
+      if (!elements || elements.get(name)) return;
       const names = pendingUpgrades.get(elements) ?? new Map<string, Set<UpgradeWatcher>>();
       pendingUpgrades.set(elements, names);
       let watchers = names.get(name);
@@ -38,7 +44,11 @@ export function watchUpgrades(view: Window | null, update: () => void) {
             }
           },
           // A name no element can be defined under, such as `is="Bad Name"`.
-          () => {},
+          () => {
+            names.delete(name);
+            for (const settled of waiting) settled.joined.delete(waiting);
+            waiting.clear();
+          },
         );
       }
       watchers.add(watcher);

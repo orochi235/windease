@@ -48,8 +48,9 @@ import { geometryRecords } from './geometry-records.js';
 import { watchGeometryShell } from './geometry-watch.js';
 import { drawsPaneDescendant, paneDrawing, walkPaneTree } from './pane-tree.js';
 import {
+  followsPlacement,
   placementScroll,
-  placementSlotBox,
+  placementSlot,
   type StickyDirection,
   stickyCorrection,
 } from './placement-scroll.js';
@@ -102,6 +103,7 @@ function retainRefreshFrame(registry: GeometryRegistry, win: Window) {
 }
 
 type VisibleSlot = {
+  positioned: Element;
   x: number;
   y: number;
   element: Element;
@@ -121,8 +123,8 @@ function scrolledSlots(
   layoutScroller: Element | null | undefined,
   boundaries: Set<Node>,
   boxes: Set<Element>,
-): ReadonlyMap<string, SlotGeometry> {
-  const offsets = new Map<string, SlotGeometry>();
+): ReadonlyMap<string, SlotGeometry[]> {
+  const offsets = new Map<string, SlotGeometry[]>();
   if (placements.size === 0) return offsets;
   walkPaneTree(
     shell,
@@ -132,12 +134,12 @@ function scrolledSlots(
       if (id === null || !placement) return false;
       if (!isRenderedFor(store, el)) return true;
       addResizePath(boxes, el, shell);
-      const previous = offsets.get(id);
-      if (previous && !('hidden' in previous) && !('boxless' in previous)) return true;
+      const copies = offsets.get(id) ?? [];
+      const previous = copies[0];
       const drawing = paneDrawing(el, store, id, boundaries);
       if (drawing === 'hidden' || drawing === 'boxless') {
-        if (drawing === 'boxless' || !previous || !('boxless' in previous))
-          offsets.set(id, drawing === 'boxless' ? { boxless: true } : { hidden: true });
+        if (!previous || (drawing === 'boxless' && 'hidden' in previous))
+          offsets.set(id, [drawing === 'boxless' ? { boxless: true } : { hidden: true }]);
         return true;
       }
       addResizePath(boxes, drawing, shell);
@@ -148,8 +150,11 @@ function scrolledSlots(
         placement,
       );
       const box = sticky ? screenBox(el) : undefined;
-      offsets.set(id, {
+      if (previous && ('hidden' in previous || 'boxless' in previous)) copies.length = 0;
+      if (copies.some((copy) => 'element' in copy && copy.element === drawing)) return true;
+      copies.push({
         element: drawing,
+        positioned: el,
         x,
         y,
         ...(basis ? { basis } : {}),
@@ -160,6 +165,7 @@ function scrolledSlots(
           ? { sticky: { direction: sticky, box } }
           : {}),
       });
+      offsets.set(id, copies);
       return true;
     },
     boundaries,
@@ -307,7 +313,9 @@ export function usePublishGeometry(
       const measured = frame?.box;
       const previousOwner = registry.owners.get(nodeId);
       const ownBox = isVisibleFocusTarget(el);
-      const scroller = bindingElement(scrollRef);
+      const configuredScroller = bindingElement(scrollRef);
+      const nativeScroll = el !== null && configuredScroller === el;
+      const scroller = nativeScroll ? undefined : configuredScroller;
       const shadowRoots = new Set<Node>();
       const boxes = new Set<Element>();
       const rendered =
@@ -317,13 +325,17 @@ export function usePublishGeometry(
         rendered && el
           ? scrolledSlots(store, el, placedChildren, scroller, shadowRoots, boxes)
           : undefined;
-      const shown = new Map<string, { placed: PlacedRect; slot: VisibleSlot | undefined }>();
+      const shown = new Map<
+        string,
+        { placed: PlacedRect; copies: readonly (VisibleSlot | undefined)[] }
+      >();
       let hidden: NodeId[] | undefined;
       const drawnIds = new Set<string>();
       if (rendered) {
         for (const [id, placed] of placedChildren) {
           const key = String(id);
-          const slot = slots?.get(key);
+          const copies = slots?.get(key);
+          const slot = copies?.[0];
           if ((marked && !marked.has(id)) || (slot && 'hidden' in slot)) {
             hidden ??= [];
             hidden.push(id);
@@ -331,7 +343,7 @@ export function usePublishGeometry(
           }
           drawnIds.add(key);
           if (slot && 'boxless' in slot) continue;
-          shown.set(key, { placed, slot });
+          shown.set(key, { placed, copies: (copies as VisibleSlot[] | undefined) ?? [undefined] });
         }
       }
       const reranked = owner.share(publish, {
@@ -363,7 +375,7 @@ export function usePublishGeometry(
       const contested = sharesOwner ? reranked : rank < lastRank.current;
       lastRank.current = rank;
       eligible.current = mayPublish;
-      const rects = new Map<string, { rect: PagePane; element?: Element | undefined }>();
+      const rects = new Map<string, { rect: PagePane; element?: Element | undefined }[]>();
       const rootRect =
         publishesRoot &&
         ownBox &&
@@ -372,12 +384,12 @@ export function usePublishGeometry(
         (layout.mode !== 'flow' || (measured.w > 0 && measured.h > 0))
           ? toPage(measured, win)
           : undefined;
-      if (rootRect) rects.set(nodeId, { rect: rootRect });
+      if (rootRect) rects.set(nodeId, [{ rect: rootRect }]);
       (registry.owners.get(nodeId) ?? owner).publishExclusions();
       const selfRect = rootRect ?? getOrigin();
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
       const placedBox =
-        placedByParent && el ? placementSlotBox(el, nodeId, node?.membership?.parentId) : undefined;
+        placedByParent && el ? placementSlot(el, nodeId, node?.membership?.parentId) : undefined;
       // A measured origin already contains the view and any scroll above the
       // shell. An origin provided by a placing parent can be ahead of a CSS
       // transition; keep its slot position and add the shell's actual inset.
@@ -386,7 +398,7 @@ export function usePublishGeometry(
       if (measured && (measured.w > 0 || measured.h > 0 || !ownBox)) {
         page =
           selfRect && placedBox
-            ? { scrollX: selfRect.x - placedBox.x, scrollY: selfRect.y - placedBox.y }
+            ? { scrollX: selfRect.x - placedBox.box.x, scrollY: selfRect.y - placedBox.box.y }
             : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
       } else {
         const pan = placedByParent
@@ -400,68 +412,79 @@ export function usePublishGeometry(
           scrollY: (selfRect?.y ?? 0) + pan.y - origin.y,
         };
       }
-      const { visible } = layout;
+      const scrolled = frame?.scroll ?? { x: 0, y: 0 };
+      const visible = nativeScroll
+        ? { ...layout.visible, x: scrolled.x, y: scrolled.y }
+        : layout.visible;
       // The frame takes off the element's own scroll. The layout's can be another
       // element's, or a host's that has none. That scroller sits outside the view,
       // so its offset still has the pan in it.
-      const scrolled = frame?.scroll ?? { x: 0, y: 0 };
-      const shiftX = scrolled.x - (measuredScroll ? 0 : visible.x + view.x / view.scale);
-      const shiftY = scrolled.y - (measuredScroll ? 0 : visible.y + view.y / view.scale);
+      const shiftX =
+        scrolled.x - (nativeScroll || measuredScroll ? 0 : visible.x + view.x / view.scale);
+      const shiftY =
+        scrolled.y - (nativeScroll || measuredScroll ? 0 : visible.y + view.y / view.scale);
       if (mayPublish && owner.available() && (!placedByParent || selfRect || !ownBox)) {
-        for (const [key, { placed, slot }] of shown) {
-          const r = stuckRect(placed, layout.sticky?.get(key as NodeId), visible);
-          const escaped = slot?.layoutScrollEscaped;
-          const at = {
-            ...r,
-            x: r.x + (escaped ? scrolled.x : shiftX),
-            y: r.y + (escaped ? scrolled.y : shiftY),
-          };
-          const basis = slot?.basis;
-          const slotPage = slot?.outside
-            ? { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 }
-            : page;
-          const projected = basis
-            ? basis.frame.toScreen(
-                slot?.outside || basis.layoutScrollMeasured
-                  ? r
-                  : { ...r, x: at.x - scrolled.x, y: at.y - scrolled.y },
-                slot?.transform,
-              )
-            : slot?.outside
-              ? onScreen({
-                  ...transformedPlacementBounds(
-                    UNMEASURED.matrix,
-                    slot.outside === 'page'
-                      ? { ...r, x: r.x - slotPage.scrollX, y: r.y - slotPage.scrollY }
-                      : r,
-                    slot.transform,
-                  ),
-                  z: r.z,
-                })
-              : frame
-                ? frame.toScreen(at, slot?.transform)
-                : onScreen({
-                    ...transformedPlacementBounds(UNMEASURED.matrix, at, slot?.transform),
-                    z: at.z,
-                  });
-          let x = projected.x - (slot?.x ?? 0);
-          let y = projected.y - (slot?.y ?? 0);
-          if (slot?.sticky) {
-            const { direction, box } = slot.sticky;
-            // A live sticky position still moves with its parent's composed slot.
-            const stickyPageX = placedBox ? page.scrollX : (win?.scrollX ?? 0);
-            const stickyPageY = placedBox ? page.scrollY : (win?.scrollY ?? 0);
-            const dx = box.x + stickyPageX - page.scrollX - x;
-            const dy = box.y + stickyPageY - page.scrollY - y;
-            const correction = stickyCorrection(direction, dx, dy);
-            x += correction.x;
-            y += correction.y;
-          }
-          const next: PagePane = {
-            ...toPage(onScreen({ ...projected, x, y }), slotPage),
-            ...(placed.collapsed ? { collapsed: true } : {}),
-          };
-          rects.set(key, { rect: next, element: slot?.element });
+        for (const [key, { placed, copies }] of shown) {
+          rects.set(
+            key,
+            copies.map((slot) => {
+              const r = stuckRect(placed, layout.sticky?.get(key as NodeId), visible);
+              const escaped = slot?.layoutScrollEscaped;
+              const at = {
+                ...r,
+                x: r.x + (escaped ? scrolled.x : shiftX),
+                y: r.y + (escaped ? scrolled.y : shiftY),
+              };
+              const basis = slot?.basis;
+              const followsSlot =
+                placedBox && slot
+                  ? followsPlacement(slot.positioned, placedBox.element)
+                  : !slot?.outside;
+              const slotPage = followsSlot
+                ? page
+                : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
+              const projected = basis
+                ? basis.frame.toScreen(
+                    slot?.outside || basis.layoutScrollMeasured
+                      ? r
+                      : { ...r, x: at.x - scrolled.x, y: at.y - scrolled.y },
+                    slot?.transform,
+                  )
+                : slot?.outside
+                  ? onScreen({
+                      ...transformedPlacementBounds(
+                        UNMEASURED.matrix,
+                        slot.outside === 'page'
+                          ? { ...r, x: r.x - slotPage.scrollX, y: r.y - slotPage.scrollY }
+                          : r,
+                        slot.transform,
+                      ),
+                      z: r.z,
+                    })
+                  : frame
+                    ? frame.toScreen(at, slot?.transform)
+                    : onScreen({
+                        ...transformedPlacementBounds(UNMEASURED.matrix, at, slot?.transform),
+                        z: at.z,
+                      });
+              let x = projected.x - (slot?.x ?? 0);
+              let y = projected.y - (slot?.y ?? 0);
+              if (slot?.sticky) {
+                const { direction, box } = slot.sticky;
+                // A live sticky position still moves with its parent's composed slot.
+                const dx = box.x - x;
+                const dy = box.y - y;
+                const correction = stickyCorrection(direction, dx, dy);
+                x += correction.x;
+                y += correction.y;
+              }
+              const next: PagePane = {
+                ...toPage(onScreen({ ...projected, x, y }), slotPage),
+                ...(placed.collapsed ? { collapsed: true } : {}),
+              };
+              return { rect: next, element: slot?.element };
+            }),
+          );
         }
       }
       observeShadowRoots.current(shadowRoots, boxes);
