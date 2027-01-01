@@ -154,7 +154,6 @@ type OwedHook = OwedLanding | OwedDeparture;
 
 const releaseAfterDeparture = new WeakMap<OwedDeparture, () => void>();
 const deliveredDepartures = new WeakMap<OwedDeparture, OwedDeparture>();
-const scheduledBatchDepartures = new WeakMap<object, OwedDeparture>();
 
 class HookLoopError extends InvariantViolationError {}
 
@@ -272,7 +271,7 @@ function queueDeparture(
   id: NodeId,
   before: DepartureLayouts | undefined,
   answer?: DepartureAnswer,
-): OwedDeparture {
+): void {
   const departure: OwedDeparture = {
     kind: 'depart',
     id,
@@ -281,7 +280,6 @@ function queueDeparture(
     previous: owedHooks.get(frame),
   };
   writeIdentity(c, owedHooks, frame, departure);
-  return departure;
 }
 
 function finishDeparture(c: StoreCore, parent: RecordRef, departure: OwedDeparture): void {
@@ -399,21 +397,11 @@ export function departOwed(
   let owed = owedDepartures.get(parent.lifecycle);
   for (; owed; owed = owed.outer) {
     const departure = owed.children.get(id);
-    if (!departure) continue;
-    if (delivered.has(departure)) {
-      const scheduled = beforeRegistration && scheduledBatchDepartures.get(departure);
-      if (scheduled && !deliveredDepartures.has(scheduled)) finishDeparture(c, parent, scheduled);
-      continue;
-    }
+    if (!departure || delivered.has(departure)) continue;
     writeIdentity(c, delivered, departure, departure);
     // Registration is the deadline for telling the host about an older child with this ID.
     if (frame && !beforeRegistration) {
-      writeIdentity(
-        c,
-        scheduledBatchDepartures,
-        departure,
-        queueDeparture(c, frame, id, owed.before),
-      );
+      queueDeparture(c, frame, id, owed.before);
     } else {
       deliverDeparture(c, parentId, id, owed.before);
     }
