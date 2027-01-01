@@ -1526,7 +1526,9 @@ itself. See the **Reorder / Touch Hold** story.
 `useDragHandle` sets no `touch-action`, since you own the element: give it
 `touch-action: none` yourself for an immediate touch drag, or leave it alone
 under `'hold'`. A scrollable element inside a grip still scrolls by touch.
-Give that element `touch-action: none` to make a swipe there drag.
+Give that element `touch-action: none` to make a swipe there drag. Attach the
+returned `ref` to the grip. If the grip already has a ref, compose the two
+callbacks and run both cleanups when it unmounts.
 
 ### Drop intent
 
