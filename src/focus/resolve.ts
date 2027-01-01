@@ -132,7 +132,8 @@ function cyclePlacements(
   const host = navigationHost(store, parent.id, check.sourceHost, check.strategies);
   const inputs = focusLayoutInputs(store, parent, check.strategies, host);
   const { strategy } = inputs;
-  const viewport = inputs.viewport ?? geometry.rectOf(parent.id);
+  const viewport = inputs.viewport ??
+    (geometry.layoutViewport ? geometry.layoutViewport(parent.id) : geometry.rectOf(parent.id));
   if (!strategy || !viewport || parent.hints?.render === 'flow') return undefined;
   const view = check.view ?? store.published;
   const context = navigationRowContext(parent, { ...inputs, strategy }, view, check);

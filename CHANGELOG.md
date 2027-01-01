@@ -10,6 +10,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ## Unreleased
 
+- Geometry sources can supply layout-pixel container sizes through `layoutViewport`.
+
 - Immediate touch grips now receive a ref from `useDragHandle`. Compose it with an existing grip ref as described in the [README](README.md#touch-scroll).
 
 - Equivalent offers during an interruptible commit keep the payload already given to the commit callback.

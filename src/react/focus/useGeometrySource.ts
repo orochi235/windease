@@ -317,6 +317,8 @@ function useGeometryReader(root?: RefObject<HTMLElement | null>): ScopedGeometry
       }
 
       return {
+        // Attached and noted layout viewports are read by the resolver itself.
+        layoutViewport: () => undefined,
         rectOf(id: NodeId): PagePane | null {
           return bounds(id) ?? null;
         },
