@@ -37,10 +37,10 @@ export function fitCeilings(
   roots: ReadonlyMap<NodeId, SizedRoot>,
   floored: Map<NodeId, number>,
 ): Map<NodeId, number> {
-  return fit(groups, roots, floored, true);
+  return solveCeilingRows(groups, roots, floored, true);
 }
 
-function fit(
+function solveCeilingRows(
   groups: readonly CeilingRow[],
   roots: ReadonlyMap<NodeId, SizedRoot>,
   floored: Map<NodeId, number>,
@@ -262,7 +262,7 @@ function fit(
   if (
     chosen &&
     preserveLocks &&
-    targets.some(({ columns }) => columns.some(({ members }) => members.length > 1))
+    groups.some(({ columns }) => columns.some((column) => column.length > 1))
   ) {
     const locked = orderedRoots.filter(({ root }) => root.locked && root.max > root.min);
     if (locked.some(({ id }) => Math.abs(best.get(id)! - floored.get(id)!) > EPSILON)) {
@@ -291,12 +291,12 @@ function fit(
         held.set(id, { ...root, min: size, max: size });
       };
       for (const { id, root } of locked) hold(id, root);
-      let candidate = fit(groups, held, floored, false);
+      let candidate = solveCeilingRows(groups, held, floored, false);
       if (coverage(candidate) >= score - EPSILON) return candidate;
       for (const { id, root } of locked) held.set(id, root);
       for (const { id, root } of locked) {
         hold(id, root);
-        const next = fit(groups, held, floored, false);
+        const next = solveCeilingRows(groups, held, floored, false);
         if (coverage(next) >= score - EPSILON) candidate = next;
         else held.set(id, root);
       }

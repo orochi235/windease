@@ -539,7 +539,7 @@ describe('DOM view measurements', () => {
     const outer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     const nested = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     outer.style.cssText = 'width: 400px; height: 200px; rotate: 30deg';
-    nested.style.cssText = 'width: 40px; height: 20px';
+    nested.style.cssText = 'x: 10px; y: 15px; width: 40px; height: 20px';
     nested.setAttribute('x', '10');
     nested.setAttribute('y', '15');
     document.createElement('div').append(outer);

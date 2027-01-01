@@ -121,7 +121,8 @@ export function recordRecentTabChanges<T>(c: StoreCore, fn: () => T): T {
       }
       const to = frontRecentTab(view, parent, host, stack);
       const next = settledRecentTabs(recentIds, from, to, childOrder);
-      if (next !== recentIds) replaceContainer(c, id, (cap) => ({ ...cap, recentIds: next }));
+      if (next !== undefined && next !== recentIds)
+        replaceContainer(c, id, (cap) => ({ ...cap, recentIds: next }));
     }
     return result;
   } finally {

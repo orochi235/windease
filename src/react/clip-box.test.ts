@@ -205,7 +205,9 @@ it('clips a turned circle to its screen bounds too', () => {
 });
 
 it('uses the SVG stroke footprint for stroke and border reference boxes', () => {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const svg = document.body.appendChild(
+    document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+  );
   const rect = svg.appendChild(
     document.createElementNS(svg.namespaceURI, 'rect'),
   ) as SVGRectElement;
@@ -222,4 +224,5 @@ it('uses the SVG stroke footprint for stroke and border reference boxes', () => 
   }
   rect.style.clipPath = 'fill-box';
   expect(shapeClipBounds(rect, getComputedStyle(rect))).toEqual({ x: 0, y: 0, w: 100, h: 80 });
+  svg.remove();
 });

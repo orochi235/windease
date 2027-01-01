@@ -693,7 +693,9 @@ it('refreshes a headless parent when a nested redraw changes its limits', () => 
   store.registerNode(
     createNode({ id: dock, parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
   );
-  store.registerNode(createNode({ id: child, parentId: dock, hints: { minSize: { w: 200 } } }));
+  store.registerNode(
+    createNode({ id: child, parentId: dock, hints: { minSize: { w: 200, h: 0 } } }),
+  );
   store.showNode(dock);
   store.showNode(child);
   const outer: LayoutStrategy = {
@@ -705,7 +707,7 @@ it('refreshes a headless parent when a nested redraw changes its limits', () => 
       affordances: [],
     }),
   };
-  const registry = new Map([...strategies, ['outer', outer]]);
+  const registry = new Map([...strategies, ['outer', outer as never]]);
   const viewport = { w: 100, h: 100 };
   const draw = (includeChild: () => boolean) =>
     runStrategyForContainer(

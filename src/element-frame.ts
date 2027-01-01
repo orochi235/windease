@@ -3,11 +3,11 @@ import {
   type LayoutDelta,
   type LayoutPoint,
   onScreen,
+  onScreenDelta,
   type ScreenDelta,
   type ScreenPoint,
   type ScreenRect,
   type ScrollOffset,
-  screenDelta,
 } from './space.js';
 import { type AxisScale, toLayoutDelta, toLocalPoint } from './view.js';
 import {
@@ -67,7 +67,7 @@ export function layoutArrow(
   const x = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
   const y = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
   if (!x && !y) return undefined;
-  const { dx, dy } = frame().toLayoutDelta(screenDelta(x, y));
+  const { dx, dy } = frame().toLayoutDelta(onScreenDelta(x, y));
   const horizontal = x ? Math.abs(dx) >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy);
   return horizontal ? { axis: 'x', sign: Math.sign(dx) } : { axis: 'y', sign: Math.sign(dy) };
 }
