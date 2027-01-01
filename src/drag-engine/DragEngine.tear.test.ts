@@ -2074,7 +2074,10 @@ it.each(
             parentElement: outer,
             ownerDocument: {
               defaultView: {
-                getComputedStyle: () => ({ width: `${300 * scale}px`, height: `${100 * scale}px` }),
+                getComputedStyle: () => ({
+                  getPropertyValue: (key: string) =>
+                    ({ width: `${300 * scale}px`, height: `${100 * scale}px` })[key] ?? '',
+                }),
               },
             },
           }
