@@ -174,21 +174,7 @@ function ask(
         for (let item = owedLandings.get(frame); item; item = item.previous) pending.push(item);
         writeIdentity(c, owedLandings, frame, undefined);
         for (const { arrivals, promotedId } of pending.reverse()) {
-          const current = arrivals.filter(
-            ({ record, visit }) =>
-              isLiveResident(c, record, parent) && arrivalVisit(record.lifecycle) === visit,
-          );
-          if (current.length === 0) continue;
-          const ids = current.map(({ record }) => record.id);
-          for (const id of ids) departOwed(c, parentId, id);
-          const residents = current
-            .filter(
-              ({ record, visit }) =>
-                isLiveResident(c, record, parent) && arrivalVisit(record.lifecycle) === visit,
-            )
-            .map(({ record }) => record.id);
-          if (residents.length > 0)
-            ask(c, parentId, 'land', (host) => host.land([...residents], promotedId));
+          deliverLanding(c, parent, arrivals, promotedId);
         }
       }
     }
@@ -295,31 +281,41 @@ export function landOn(
   promotedId?: NodeId,
 ): void {
   const parent = c.nodes.get(parentId);
-  const frame = parent && activeHooks.get(parent.lifecycle);
+  if (!parent) return;
+  const arrivals = ids.flatMap((id) => {
+    const record = c.nodes.get(id);
+    return record && isLiveResident(c, record, parent)
+      ? [{ record, visit: arrivalVisit(record.lifecycle) }]
+      : [];
+  });
+  if (arrivals.length === 0) return;
+  const frame = activeHooks.get(parent.lifecycle);
   if (frame) {
     // A hook computes its return value from the state it was given. Apply new landings after it.
-    const arrivals = ids.flatMap((id) => {
-      const record = c.nodes.get(id);
-      return record && isLiveResident(c, record, parent)
-        ? [{ record, visit: arrivalVisit(record.lifecycle) }]
-        : [];
+    writeIdentity(c, owedLandings, frame, {
+      arrivals,
+      promotedId,
+      previous: owedLandings.get(frame),
     });
-    if (arrivals.length > 0)
-      writeIdentity(c, owedLandings, frame, {
-        arrivals,
-        promotedId,
-        previous: owedLandings.get(frame),
-      });
     return;
   }
-  const resides = (id: NodeId) => {
-    const child = c.nodes.get(id);
-    return child?.membership?.parentId === parentId && child.lifecycle.state !== 'destroyed';
-  };
-  for (const id of ids) if (resides(id)) departOwed(c, parentId, id);
-  const residents = ids.filter(resides);
-  if (residents.length === 0) return;
-  ask(c, parentId, 'land', (host) => host.land([...residents], promotedId));
+  deliverLanding(c, parent, arrivals, promotedId);
+}
+
+function deliverLanding(
+  c: StoreCore,
+  parent: RecordRef,
+  arrivals: OwedLanding['arrivals'],
+  promotedId: NodeId | undefined,
+): void {
+  const current = ({ record, visit }: OwedLanding['arrivals'][number]) =>
+    isLiveResident(c, record, parent) && arrivalVisit(record.lifecycle) === visit;
+  for (const arrival of arrivals) {
+    if (current(arrival)) departOwed(c, parent.id, arrival.record.id);
+  }
+  const residents = arrivals.filter(current).map(({ record }) => record.id);
+  if (residents.length > 0)
+    ask(c, parent.id, 'land', (host) => host.land([...residents], promotedId));
 }
 
 /** Every host holds its own panes, since each measures its own viewport. */
