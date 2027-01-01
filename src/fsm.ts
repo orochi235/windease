@@ -49,6 +49,7 @@ const nothing = () => {};
 
 interface Transition<S extends string, E extends string> extends ResponseSource {
   identity: object;
+  owner?: MachineOwner;
   next: S;
   prev: S;
   event: E;
@@ -167,7 +168,7 @@ export class Machine<S extends string, E extends string = string> {
   private readonly pending: Transition<S, E>[] = [];
   private delivering = false;
   private reservations: Reservations | undefined;
-  private deliveringOwner: MachineOwner | undefined;
+  private lastOwnedDelivery: Transition<S, E> | undefined;
   private readonly entries: Transition<S, E>[] = [];
   private entering: Transition<S, E> | undefined;
   /** Keep only the identity, so completed deliveries can release their subscriber snapshots. */
@@ -263,13 +264,8 @@ export class Machine<S extends string, E extends string = string> {
       ready: false,
       run: (responses) => {
         transition.responses = Math.max(transition.responses, responses ?? 0);
-        const previousOwner = this.deliveringOwner;
-        this.deliveringOwner = owner;
-        try {
-          this.deliver(transition, () => this.runEntry(transition));
-        } finally {
-          this.deliveringOwner = previousOwner;
-        }
+        transition.owner = owner;
+        this.deliver(transition, () => this.runEntry(transition));
       },
     };
     this.reservations ??= { owner, queue: [], at: 0 };
@@ -325,6 +321,7 @@ export class Machine<S extends string, E extends string = string> {
     enterResponseDelivery();
     responseChain = chain;
     this.pending.push(transition);
+    if (transition.owner) this.lastOwnedDelivery = transition;
     const outermost = !this.delivering;
     this.delivering = true;
     try {
@@ -351,6 +348,7 @@ export class Machine<S extends string, E extends string = string> {
         const source = setResponseSource(transition);
         try {
           this.tell(transition);
+          if (this.lastOwnedDelivery === transition) this.lastOwnedDelivery = undefined;
         } finally {
           setResponseSource(source);
         }
@@ -366,6 +364,7 @@ export class Machine<S extends string, E extends string = string> {
 
   private clearDelivery(): void {
     this.pending.length = 0;
+    this.lastOwnedDelivery = undefined;
     this.delivering = false;
   }
 
@@ -442,7 +441,7 @@ export class Machine<S extends string, E extends string = string> {
 
   [ASSERT_OWNER](owner: MachineOwner, id: NodeId): void {
     const binding = this.ownership;
-    const deliveryOwner = this.reservations?.owner ?? this.deliveringOwner;
+    const deliveryOwner = this.reservations?.owner ?? this.lastOwnedDelivery?.owner;
     if (deliveryOwner && deliveryOwner !== owner)
       throw new InvariantViolationError(
         'machine-already-owned',

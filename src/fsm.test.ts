@@ -564,6 +564,35 @@ describe('machine deliveries', () => {
     },
   );
 
+  it('keeps store ownership on a notification queued during a standalone send', () => {
+    const first = new Store();
+    const second = new Store();
+    const pane = createNode({ id: asNodeId('pane'), focus: true });
+    pane.lifecycle.send('show');
+    const focus = pane.focus!;
+    const next = { ...createNode({ id: asNodeId('next') }), focus };
+    const failures: unknown[] = [];
+    const heard: string[] = [];
+    focus.subscribe((state) => {
+      heard.push(state);
+      if (state === 'focused') {
+        first.registerNode(pane);
+        first.unregisterNode(pane.id);
+      } else {
+        try {
+          second.registerNode(next);
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+    });
+    focus.send('focus');
+    expect(heard).toEqual(['focused', 'blurred']);
+    expect(failures).toMatchObject([{ code: 'machine-already-owned' }]);
+    second.registerNode(next);
+    expect(second.truth.getNode(next.id)?.focus).toBe(focus);
+  });
+
   it('clears a rolled-back delivery reservation before sending to a detached machine', () => {
     const store = new Store();
     const pane = createNode({ id: asNodeId('pane'), focus: true });
