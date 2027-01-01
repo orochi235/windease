@@ -95,7 +95,8 @@ export interface LayoutPlacement {
   size?: { w?: number; h?: number };
   span?: { cols?: number; rows?: number };
   share?: number | { w?: number; h?: number };
-  /** Floor in layout pixels along the containing strip’s main axis. */
+  /** Floor in layout pixels along the containing strip’s main axis. A fixed
+   *  placement extent on that axis may be smaller than this floor. */
   minMain?: number;
   fill?: boolean;
   cell?: LayoutCell;
