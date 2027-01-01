@@ -1,0 +1,602 @@
+{
+ "run": 728,
+ "areas": [
+  {
+   "area": "core.view",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+     "defects": [
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D162",
+       "recurrent": false,
+       "files": [
+        "src/workspace-ceilings.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/element-frame.ts",
+        "src/clip-box.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] Retargeted fullscreen shadow host (scour) | fixed 43ebe2025",
+       "sha": "43ebe2025"
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Same-document SVG motion paths (scour) | fixed 1c18f655c | Resource-cost: Geometry reads resolve and serialize SVG shapes. Each document using SVG motion references retains one probe path and lays it out when its geometry changes.",
+       "sha": "1c18f655c"
+      },
+      {
+       "id": "D174",
+       "verdict": "fixed",
+       "line": "[D174] Fractional motion-path corners (scour) | fixed a0dd4c864 | Resource-cost: A changed reference box can force a second layout of the isolated probe when the path string stays the same.",
+       "sha": "a0dd4c864"
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] Fractional resize projection (scour) | fixed 14bc780a6",
+       "sha": "14bc780a6"
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] Root transform counted twice in motion paths (scour) | fixed 48cbe190b | Resource-cost: Motion samples read three extra reference markers and retain one shadow probe per live document.",
+       "sha": "48cbe190b"
+      },
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "[D168] Motion probe invalidates its observer (scour) | fixed 48cbe190b | Resource-cost: Motion samples read three extra reference markers and retain one shadow probe per live document.",
+       "sha": "48cbe190b"
+      },
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] Resize probe connects a custom-element clone (scour) | fixed ddcb836ac",
+       "sha": "ddcb836ac"
+      },
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] Resize probe changes sibling selector matching (scour) | fixed ddcb836ac",
+       "sha": "ddcb836ac"
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] Negative margins overstate ceiling coverage (scour) | fixed ca9829e84",
+       "sha": "ca9829e84"
+      },
+      {
+       "id": "D170",
+       "verdict": "fixed",
+       "line": "[D170] Stacked ceiling search ignores other row budgets (scour) | fixed 96b9c4913",
+       "sha": "96b9c4913"
+      },
+      {
+       "id": "D162",
+       "verdict": "fixed",
+       "line": "[D162] Ceiling fitting moves a locked sidebar unnecessarily (scour) | fixed b49537723 | Resource-cost: A stacked fit that moves locked roots can retry with all locks held and once per locked root.",
+       "sha": "b49537723"
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] Artwork displaces a nested SVG viewport clip (scour) | fixed b3dafa60a",
+       "sha": "b3dafa60a"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour728-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 292,
+       "total": 292
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.7401160625000003,
+     "minutes": 14.56764375
+    }
+   ]
+  },
+  {
+   "area": "core.clip-collapse",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+     "defects": [
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/child-slot-projection.ts"
+       ]
+      },
+      {
+       "id": "D115",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/clip-path.ts"
+       ]
+      },
+      {
+       "id": "D114",
+       "recurrent": false,
+       "files": [
+        "src/clip-path.ts"
+       ]
+      },
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/clip-path.ts"
+       ]
+      },
+      {
+       "id": "D113",
+       "recurrent": true,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D117",
+       "recurrent": false,
+       "files": [
+        "src/view-dom.ts"
+       ]
+      },
+      {
+       "id": "D116",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/collapse.ts"
+       ]
+      },
+      {
+       "id": "D118",
+       "recurrent": false,
+       "files": [
+        "src/drop-departure.ts",
+        "src/tear/departure.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/store/participants.ts",
+        "src/container-host/wire.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] Preview drops a sibling created by a landing hook (scour) | fixed 5d6e39c96",
+       "sha": "5d6e39c96"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] Promoted wrapper loses its outer filter identity (scour) | fixed 5d6e39c96 | Resource-cost: Filtering a created wrapper walks its trial children until it finds a mounted slot, with work growing with nested wrappers.",
+       "sha": "5d6e39c96"
+      },
+      {
+       "id": "D115",
+       "verdict": "fixed",
+       "line": "[D115] Wrapped insertion disappears from a filtered preview (scour) | fixed 5d6e39c96 | Resource-cost: The same trial-child walk runs for created insert wrappers.",
+       "sha": "5d6e39c96"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Rotated circle admits out-of-bounds pointer hits (scour) | fixed 2ccc886d3 | Resource-cost: Pointer checks inside turned or skewed local clips also calculate screen bounds, with work growing with shape complexity.",
+       "sha": "2ccc886d3"
+      },
+      {
+       "id": "D114",
+       "verdict": "fixed",
+       "line": "[D114] Rotated zero-width ellipse produces a nonempty clip (scour) | fixed 70697ee6e",
+       "sha": "70697ee6e"
+      },
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] Degenerate polygon admits pointer hits (scour) | fixed 70697ee6e | Resource-cost: Polygon clipping resolves and analyzes filled contours on each read, with work growing with the number of edges.",
+       "sha": "70697ee6e"
+      },
+      {
+       "id": "D113",
+       "verdict": "fixed",
+       "line": "[D113] SVG stroke-box clips use fill bounds (scour) | fixed c28a2f1c8 | Resource-cost: SVG stroke bounds read stroke styles and visit measurable descendant shapes for groups.",
+       "sha": "c28a2f1c8"
+      },
+      {
+       "id": "D117",
+       "verdict": "fixed",
+       "line": "[D117] Nested SVG overflow follows graphics bounds (scour) | fixed b3dafa60a",
+       "sha": "b3dafa60a"
+      },
+      {
+       "id": "D116",
+       "verdict": "not a defect",
+       "line": "[D116] Projected fallback disagrees with pinned tab order (scour) | not a defect (no longer applies) A throwaway test confirmed that both projection and commit select the pinned tab on this tree.",
+       "sha": null
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] Projected departure drops the first recent-tab visit (scour) | fixed 6f853e379 | Resource-cost: Recent-stack departures read the before and after layouts even before tab history exists.",
+       "sha": "6f853e379"
+      },
+      {
+       "id": "D118",
+       "verdict": "fixed",
+       "line": "[D118] Projected departure hooks write to the live tree (scour) | fixed 97af6cd51 | Resource-cost: Each projected hook opens a savepoint and snapshots its writes before rolling them back.",
+       "sha": "97af6cd51"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Projected departure mixes strategy installations (scour) | fixed 97af6cd51",
+       "sha": "97af6cd51"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour728-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 292,
+       "total": 292
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.7401160625000003,
+     "minutes": 14.56764375
+    }
+   ]
+  },
+  {
+   "area": "core.showing",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+     "defects": [
+      {
+       "id": "D602",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D598",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D599",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D601",
+       "recurrent": false,
+       "files": [
+        "src/showing.ts"
+       ]
+      },
+      {
+       "id": "D600",
+       "recurrent": false,
+       "files": [
+        "src/same-config.ts",
+        "src/reconcile.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D602",
+       "verdict": "fixed",
+       "line": "[D602] Missing strategy masks lifecycle and filter reasons (scour) | fixed 968789127",
+       "sha": "968789127"
+      },
+      {
+       "id": "D598",
+       "verdict": "fixed",
+       "line": "[D598] Nested headless redraw leaves stale showing answers (scour) | fixed 87ed21e69",
+       "sha": "87ed21e69"
+      },
+      {
+       "id": "D599",
+       "verdict": "fixed",
+       "line": "[D599] Chosen child drops the supplied projection (scour) | fixed 96051c9f9",
+       "sha": "96051c9f9"
+      },
+      {
+       "id": "D601",
+       "verdict": "fixed",
+       "line": "[D601] Drag-open visibility ignores current cross-axis size (scour) | fixed 82f10a058",
+       "sha": "82f10a058"
+      },
+      {
+       "id": "D600",
+       "verdict": "fixed",
+       "line": "[D600] Shared declaration change overwrites a live gesture value (scour) | fixed 35a9260f5 | Resource-cost: Reconciliation compares candidate values structurally when a reference pairs with multiple partners.",
+       "sha": "35a9260f5"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour728-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 292,
+       "total": 292
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.7250483593750001,
+     "minutes": 6.0698515625
+    }
+   ]
+  },
+  {
+   "area": "drag-engine.accept",
+   "ledgerCommit": "5c5f54275544093a573094c91cedbfe40cd36898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+     "defects": [
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/drag-engine/accept/check.ts",
+        "src/drag-engine/accept/site.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Wrapped insertion loses its source measurement (scour) | fixed a8e30cfa0 | Resource-cost: Admission walks new content-sized wrapper children on demand and memoizes borrowed sizes for the current check.",
+       "sha": "a8e30cfa0"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour728-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 292,
+       "total": 292
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.14500967187500002,
+     "minutes": 1.2139703125
+    }
+   ]
+  },
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+     "defects": [
+      {
+       "id": "D207",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/react/seam-resized.test.tsx"
+       ]
+      },
+      {
+       "id": "D208",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D207",
+       "verdict": "fixed",
+       "line": "[D207] Modified shortcuts trigger handle actions (scour) | fixed 27eebcbf5",
+       "sha": "27eebcbf5"
+      },
+      {
+       "id": "D208",
+       "verdict": "fixed",
+       "line": "[D208] Keyboard handles ignore screen direction under transforms (scour) | fixed ac0cd1511",
+       "sha": "ac0cd1511"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour728-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 38,
+      "testFiles": {
+       "failed": 0,
+       "passed": 292,
+       "total": 292
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.29001934375000005,
+     "minutes": 2.427940625
+    }
+   ]
+  }
+ ],
+ "commit": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T18:24:58.708Z",
+ "landing": "left out: scour728-group-b1 is not in main; red: batch/2027-01-01-scour728 and its branches kept; worktree /Users/mike/src/windease/.worktrees/batch-2027-01-01-scour728; logs in /Users/mike/.local/state/scour/windease/scour/fix-728",
+ "relands": [
+  {
+   "attempt": 1,
+   "failures": 1,
+   "ok": true,
+   "commits": 1,
+   "verify": {
+    "ok": true,
+    "files": 39,
+    "testFiles": {
+     "failed": 0,
+     "passed": 292,
+     "total": 292
+    }
+   },
+   "costUsd": 0.24495540000000002,
+   "at": "2027-01-01T19:30:27.935Z"
+  }
+ ]
+}

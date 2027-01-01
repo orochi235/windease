@@ -2,9 +2,9 @@
  "area": "core.view",
  "commit": "ab26165d878c31ce15897955a43dffe961758ea0",
  "files": [
-  "src/workspace-ceilings.ts",
-  "src/workspace-sizes.ts",
-  "src/workspace.ts"
+  "src/view-dom.ts",
+  "src/view.ts",
+  "src/workspace-ceilings.ts"
  ],
  "occasions": [
   {
@@ -282,6 +282,91 @@
    "at": "2026-12-30T16:45:28.221Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.4174171,
+   "minutes": 2.2605166666666667,
+   "at": "2027-01-01T03:44:04.105Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.430906,
+   "minutes": 1.9973833333333333,
+   "at": "2027-01-01T03:46:05.532Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.4176689,
+   "minutes": 2.0466333333333333,
+   "at": "2027-01-01T03:48:10.255Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.531792,
+   "minutes": 2.6066833333333337,
+   "at": "2027-01-01T03:50:48.157Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 28,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/28-codex.md",
+   "costUsd": 0.49849639999999995,
+   "minutes": 2.6760666666666664,
+   "at": "2027-01-01T03:53:31.076Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -5168,6 +5253,281 @@
      11
     ]
    }
+  },
+  {
+   "id": "D162",
+   "claim": "The ceiling solver can resize a locked root when an unlocked root could supply both rows",
+   "where": "src/workspace-ceilings.ts:298 (fitCeilings)",
+   "severity": "medium",
+   "scenario": "Two flexible roots on opposite sides of the same stacked track each need that track to grow from 100px to 150px. The host measures both stacked roots at 100px before applying saved sizes. One is resize-locked and saved at 100px, and the other is unlocked and saved at zero. Both can grow to 150px. The proportional pass skips both tiers. In the fallback, branching on the currently wider member first can meet both targets with the locked root at 150px. The search prunes equal-achievement branches, and the optimization tries changing only one row's supplier at a time. Either individual change still requires the locked root at 150px for the other row and adds unnecessary movement of the unlocked root, so it is rejected. Changing both suppliers would leave the locked root at 100px and satisfy both rows with the unlocked one.",
+   "size": "design",
+   "cause": "achievement-only pruning followed by single-supplier optimization",
+   "confidence": "sure",
+   "recurs": "D89",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D163",
+   "claim": "The resize projection loses transforms selected by a pane's sibling position",
+   "where": "src/view-dom.ts:834 (resizedStyle)",
+   "severity": "medium",
+   "scenario": "In a browser without Typed OM, a pane matching `:first-child` has `transform: translateX(50%)`. When focus geometry projects the pane at a new width, the shallow clone is inserted after the pane and no longer matches the selector. The projection reads the clone's untransformed style and misses the destination shift.",
+   "size": "design",
+   "cause": "resize probe changes structural selector matching",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "Motion-path sampling includes the document root's transform twice",
+   "where": "src/view-dom.ts:556 (motionFrame)",
+   "severity": "medium",
+   "scenario": "A document uses a 90-degree CSS rotation on `html`, and a drop target uses an auto-rotated straight horizontal `path()`. The probe is appended inside the transformed root, so its viewport marker differences already include the root's 90-degree rotation. The transform walk then applies the root rotation again, making the drop target's local coordinate conversion use the wrong axes.",
+   "size": "function",
+   "cause": "viewport-space probe measured as a local-space transform",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27,
+    28
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "A fullscreen shadow descendant makes its ordinary host look like a top-layer box",
+   "where": "src/view-dom.ts:73 (isTopLayer)",
+   "severity": "low",
+   "scenario": "An open shadow root contains a video that enters fullscreen. The host itself is inside a reflected ancestor and is measured with the documented `elementScale(host)` API. The document's fullscreen element is retargeted to the host, and the host matches `:fullscreen`, even though its own box stays in the ordinary tree. The transform walk stops at the host, so it loses the ancestor's reflection and reports a positive scale for the reflected axis.",
+   "size": "function",
+   "cause": "retargeted fullscreen state treated as top-layer membership",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "Motion paths that reference an SVG shape in the same document are omitted from the computed geometry",
+   "where": "src/view-dom.ts:481 (supportedMotionPath)",
+   "severity": "low",
+   "scenario": "In a browser that supports SVG references in CSS motion paths, apply `offset-path: url(#track); offset-distance: 50%; offset-rotate: auto` to a pane, and define `track` as a vertical SVG path in the same document. The pane follows and turns along the path on screen. The linear frame omits the path tangent, so pointer conversion uses the wrong axes, and destination focus projection also omits the path displacement.",
+   "size": "design",
+   "cause": "blanket rejection of URL paths includes same-document references",
+   "confidence": "sure",
+   "firstOccasion": 25,
+   "sightings": [
+    25
+   ],
+   "sources": {
+    "codex": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "Measuring a resized pane can connect a second live custom element",
+   "where": "src/view-dom.ts:833 (resizedStyle)",
+   "severity": "medium",
+   "scenario": "On a browser without CSS Typed OM, a bound custom-element pane using a CSS transform is projected at a different size. The shallow clone is inserted in the live parent, where its connectedCallback runs and can start requests or change app state. Computing the projected bounds should leave the host component lifecycle alone.",
+   "size": "design",
+   "cause": "live pane clone used as a CSS probe",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26,
+    28
+   ],
+   "sources": {
+    "codex": [
+     26,
+     28
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A motion path on an overflowing container can hang the browser",
+   "where": "src/view-dom.ts:556 (motionFrame)",
+   "severity": "high",
+   "scenario": "A React container with an overflowing layout is styled with a supported offset-path such as path(\"M 0 0 L 120 0\"). Its overflow projection watches document child-list changes through watchComputedStyle and reads drawnBoxTransform on each notification. Each read appends and removes the motion probe under documentElement. Those two mutations schedule another read even if the geometry and React state are identical, so the mutation microtasks can keep the browser from rendering or handling input.",
+   "size": "function",
+   "cause": "geometry sampling invalidates its own observer",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "The shared ceiling solver misses proportional splits that require changing two track suppliers together",
+   "where": "src/workspace-ceilings.ts:298 (fitCeilings)",
+   "severity": "medium",
+   "scenario": "Stack sidebars A and B between two flexible panes, with both flexible panes requiring a 100px track. A is saved at 90px and B at 75px. A extends past the two flexible panes to a third pane that shares a 110px budget with A and a separate 20px sidebar C. All sidebars are unlocked with ample room under their own caps. Growing A to 100px and shrinking C to 10px costs 20px of total movement, so the initial solve chooses A to supply both 100px tracks. The proportional objective then keeps that split, even though growing B alone to 100px has a worst relative change of 33% instead of C's 50%. Changing either supplier by itself still requires A and adds growth to B, so both single-column trials lose.",
+   "size": "design",
+   "cause": "supplier improvement cannot change coupled columns together",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "Shared ceiling fitting can exhaustively search stacked tracks whose members are already capped by other panes",
+   "where": "src/workspace-ceilings.ts:212 (fitCeilings)",
+   "severity": "medium",
+   "scenario": "A flexible pane shares several stacked sidebar tracks. Each track has two saved 80px members with a 100px personal cap. On the other side each member is beside a flexible pane whose minimum leaves that member at most 90px. If the shared ceiling needs 100px per track, the best attainable result is 90px per track. Every unassigned track still contributes 100px to the solver's upper bound, so choosing either member of each track leaves both branches open until the last track. Twelve such tracks force thousands of synchronous tableau solves during workspace arrangement, even though every member has the same effective cap.",
+   "size": "design",
+   "cause": "relaxed track caps ignore member limits from other rows",
+   "confidence": "sure",
+   "recurs": "D87",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "A nested SVG's overflow clip moves with the artwork inside it",
+   "where": "src/view-dom.ts:1102 (ownBox)",
+   "severity": "medium",
+   "scenario": "A nested SVG viewport starts at x=0, is 100 user units wide and clips overflow. Its only rectangle runs from x=80 to x=130. When the browser reports the rectangle's graphics bounds for the nested SVG, the adapter uses their center (105) as the center of the viewport and places the clip at x=55–155. A drop on the rectangle at x=110 then passes the library's overflow check even though the viewport cuts the rectangle off at x=100.",
+   "fix": [
+    "src/element-frame.ts",
+    "src/clip-box.ts"
+   ],
+   "size": "function",
+   "cause": "graphics bounds used to locate an SVG viewport",
+   "confidence": "sure",
+   "firstOccasion": 27,
+   "sightings": [
+    27
+   ],
+   "sources": {
+    "codex": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "Rounded offset metrics can skip a required transform remeasurement of a resized pane",
+   "where": "src/view-dom.ts:815 (resizedStyle)",
+   "severity": "low",
+   "scenario": "A slot is 99.75 CSS px wide and uses `transform: translateX(round(down, 50%, 10px))`. Its integer offsetWidth is 100. Project it at 100px with the same height on the clone fallback path used for stepped transforms. The code reuses the current matrix and predicts a 40px translation. At the destination half the width is 50px, so the drawn translation is 50px.",
+   "size": "line",
+   "cause": "comparing the destination width to rounded offset metrics",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "A negative sidebar margin can make ceiling fitting discard an attainable fit",
+   "where": "src/workspace-ceilings.ts:150 (fitCeilings), src/workspace-ceilings.ts:371 (Program.solve)",
+   "severity": "medium",
+   "scenario": "One workspace row needs 100px from two sidebar columns. A starts at 10px, has a -20px fixed margin, and also serves a second row with zero room for that column. B starts at 50px with no margins and can grow to 100px. Workspace measurement passes through the negative margin. The first row can meet its ceiling with B at 100px while A contributes zero. During the supplier swap, the constraint for A and B as suppliers should credit their widths minus 20px, but the tableau raises the negative right-hand side to zero. It can then credit about 16.67px from A and 83.33px from B, rank that split as full coverage with a smaller relative change, and return it even though A still contributes zero.",
+   "size": "function",
+   "cause": "clipping negative supplier bounds to keep a feasible origin",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "Rounded motion-path probes can choose the wrong side of a corner",
+   "where": "src/view-dom.ts:527 (motionFrame)",
+   "severity": "low",
+   "scenario": "Put an absolutely positioned drop zone on `offset-path: polygon(0 0, 100% 0, 100% 100%); offset-distance: 100.2px; offset-rotate: auto` in a 100.4px-wide containing box with zero padding and border. The zone is still on the first horizontal segment. The probe rounds the containing box to 100px through clientWidth, so its sample has already turned onto the vertical segment. That reports a quarter-turn for a horizontal zone. The motion-rotation cache also sees the same width on either side of this corner.",
+   "size": "function",
+   "cause": "rounded path reference dimensions in the probe and cache",
+   "confidence": "sure",
+   "firstOccasion": 28,
+   "sightings": [
+    28
+   ],
+   "sources": {
+    "codex": [
+     28
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -5823,7 +6183,7 @@
   ]
  },
  "lines": 1373,
- "reviewAt": "4013d95dfd44a66600793bc27860b79a06120c07",
+ "reviewAt": "519fa32ec1ce67a1955843781d6ac45570be1f0e",
  "fixMoves": [
   {
    "run": 505,
@@ -5908,6 +6268,14 @@
    "from": "9a8826ba0d8f0a6860da1e3ecaf482613f378b5a",
    "to": "2d90274d646229d58ca1d4c4fbe666c2a89802f2",
    "kept": 1
+  },
+  {
+   "after": 23,
+   "from": "4013d95dfd44a66600793bc27860b79a06120c07",
+   "to": "519fa32ec1ce67a1955843781d6ac45570be1f0e",
+   "kept": 0.973,
+   "gained": 2,
+   "lost": 2
   }
  ],
  "spotTried": [

@@ -800,6 +800,42 @@
    "at": "2026-12-31T02:37:01.891Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 71,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/71-claude.md",
+   "costUsd": 1.0749835,
+   "minutes": 2.5536333333333334,
+   "at": "2027-01-01T00:48:10.259Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 72,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/72-claude.md",
+   "costUsd": 1.0497542,
+   "minutes": 2.08475,
+   "at": "2027-01-01T00:50:17.699Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 73,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/73-claude.md",
+   "costUsd": 1.1862566,
+   "minutes": 3.2484166666666665,
+   "at": "2027-01-01T00:53:34.623Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -5540,12 +5576,58 @@
      70
     ]
    }
+  },
+  {
+   "id": "D207",
+   "claim": "Seam and move handles treat Alt/Ctrl/Cmd + arrow, Home and End as resize or move steps, swallowing the modified shortcuts",
+   "where": "src/react/AffordanceHandle.tsx:993 (AffordanceHandle.onKeyDown)",
+   "severity": "medium",
+   "scenario": "Focus a vertical seam (or a window's move handle) and press Alt+Left (browser Back on Windows/Linux), Cmd+Left (Back on macOS), or a host Ctrl+Arrow / Ctrl+Home shortcut. `onKeyDown` never looks at `altKey`, `ctrlKey` or `metaKey`, so it calls `preventDefault()`, writes a size or position step (Home/End jump the seam to its limit), and the browser or host shortcut is lost. An arrow step past the clamp can also arm a bury. It should leave modified keys alone, as `FocusProvider` does (src/react/focus/FocusProvider.tsx:653).",
+   "size": "line",
+   "cause": "missing modifier-key guard",
+   "confidence": "sure",
+   "firstOccasion": 71,
+   "sightings": [
+    71,
+    72,
+    73
+   ],
+   "sources": {
+    "claude": [
+     71,
+     72,
+     73
+    ]
+   },
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/react/seam-resized.test.tsx"
+   ]
+  },
+  {
+   "id": "D208",
+   "claim": "Keyboard resize and move ignore a turned or mirrored frame that pointer drags honor, so arrow keys act along the wrong direction on screen",
+   "where": "src/react/AffordanceHandle.tsx:1002 (AffordanceHandle.onKeyDown)",
+   "severity": "low",
+   "scenario": "Put a container under a CSS `transform: rotate(180deg)` or `scaleX(-1)` ancestor. A pointer drag to the right goes through `elementFrame(...).toLayoutDelta` (movePointer), so the seam or window follows the pointer. ArrowRight is used directly as +x in layout space, so the same seam or window moves left on screen. Under a 90 degree turn, the arrow keys that respond are perpendicular to the direction the seam visibly moves.",
+   "size": "function",
+   "cause": "key deltas not mapped through the element frame",
+   "confidence": "likely",
+   "firstOccasion": 71,
+   "sightings": [
+    71
+   ],
+   "sources": {
+    "claude": [
+     71
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "6c8597155f102751cbdc2587e27e153d5cc4424b",
+ "reviewAt": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
  "fixMoves": [
   {
    "run": 11,
@@ -5879,6 +5961,15 @@
    "from": "3f5c7852b721b4e4594ec55881011d10137b1d83",
    "to": "8f630c9fe475744694cecf82847c909d972cd9ee",
    "changed": false
+  },
+  {
+   "id": "D193",
+   "run": null,
+   "verdict": "fixed",
+   "after": 70,
+   "from": "6c8597155f102751cbdc2587e27e153d5cc4424b",
+   "to": "5b858bb1cac3582ff905e080a4eb9db186605fe8",
+   "changed": true
   }
  ],
  "drifts": [
@@ -5923,6 +6014,12 @@
    "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
    "to": "6c8597155f102751cbdc2587e27e153d5cc4424b",
    "kept": 0.988
+  },
+  {
+   "after": 70,
+   "from": "5b858bb1cac3582ff905e080a4eb9db186605fe8",
+   "to": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
+   "kept": 0.995
   }
  ]
 }

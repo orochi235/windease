@@ -5,10 +5,7 @@
   "src/response-limit.ts",
   "src/run-strategy.ts",
   "src/same-config.ts",
-  "src/showing.ts",
-  "src/space.ts",
-  "src/split-fit.ts",
-  "src/split-types.ts"
+  "src/showing.ts"
  ],
  "occasions": [
   {
@@ -142,6 +139,42 @@
    "at": "2026-12-30T19:54:55.136Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 12,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/12-claude.md",
+   "costUsd": 1.2680315,
+   "minutes": 3.0434333333333337,
+   "at": "2027-01-01T00:54:05.352Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 13,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/13-claude.md",
+   "costUsd": 1.2805180000000003,
+   "minutes": 3.608983333333333,
+   "at": "2027-01-01T00:57:44.299Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 14,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/14-claude.md",
+   "costUsd": 1.2325542,
+   "minutes": 4.298816666666666,
+   "at": "2027-01-01T01:02:03.663Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -18173,6 +18206,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D214"
    }
   },
   {
@@ -18199,6 +18236,10 @@
       2
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D215"
    }
   },
   {
@@ -18229,6 +18270,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D216"
    }
   },
   {
@@ -18258,6 +18303,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D217"
    }
   },
   {
@@ -18287,6 +18336,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D218"
    }
   },
   {
@@ -18313,6 +18366,10 @@
       4
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D219"
    }
   },
   {
@@ -18344,6 +18401,10 @@
       8
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D220"
    }
   },
   {
@@ -18374,6 +18435,10 @@
       8
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D221"
    }
   },
   {
@@ -18402,6 +18467,10 @@
       11
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D222"
    }
   },
   {
@@ -18431,6 +18500,10 @@
       15
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D223"
    }
   },
   {
@@ -18463,6 +18536,10 @@
       24
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D224"
    }
   },
   {
@@ -18492,6 +18569,10 @@
       16
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D225"
    }
   },
   {
@@ -18518,6 +18599,10 @@
       19
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D226"
    }
   },
   {
@@ -18546,6 +18631,10 @@
       22
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D227"
    }
   },
   {
@@ -18573,6 +18662,10 @@
       23
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D228"
    }
   },
   {
@@ -18605,6 +18698,10 @@
       23
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D229"
    }
   },
   {
@@ -18635,6 +18732,10 @@
       21
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D230"
    }
   },
   {
@@ -18666,6 +18767,10 @@
       27
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D231"
    }
   },
   {
@@ -18693,6 +18798,10 @@
       27
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D232"
    }
   },
   {
@@ -18723,6 +18832,10 @@
       28
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D233"
    }
   },
   {
@@ -18749,6 +18862,10 @@
       29
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D234"
    }
   },
   {
@@ -18778,6 +18895,10 @@
       29
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D235"
    }
   },
   {
@@ -18805,6 +18926,10 @@
       30
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D236"
    }
   },
   {
@@ -18831,6 +18956,10 @@
       31
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D237"
    }
   },
   {
@@ -18860,6 +18989,10 @@
       33
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D238"
    }
   },
   {
@@ -18890,6 +19023,10 @@
       38
      ]
     }
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D239"
    }
   },
   {
@@ -18911,6 +19048,10 @@
      1,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D240"
    }
   },
   {
@@ -18931,6 +19072,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D241"
    }
   },
   {
@@ -18956,6 +19101,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D242"
    }
   },
   {
@@ -18978,6 +19127,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D243"
    }
   },
   {
@@ -19001,6 +19154,10 @@
     "sightings": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D244"
    }
   },
   {
@@ -19025,6 +19182,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D245"
    }
   },
   {
@@ -19050,6 +19211,10 @@
      8,
      12
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D246"
    }
   },
   {
@@ -19073,6 +19238,10 @@
     "sightings": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D247"
    }
   },
   {
@@ -19097,6 +19266,10 @@
     "sightings": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D248"
    }
   },
   {
@@ -19123,6 +19296,10 @@
      16,
      18
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D249"
    }
   },
   {
@@ -19150,6 +19327,10 @@
      17,
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D250"
    }
   },
   {
@@ -19177,6 +19358,10 @@
      23,
      24
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D251"
    }
   },
   {
@@ -19200,6 +19385,10 @@
     "sightings": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D252"
    }
   },
   {
@@ -19223,6 +19412,10 @@
     "sightings": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D253"
    }
   },
   {
@@ -19248,6 +19441,10 @@
      21,
      23
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D254"
    }
   },
   {
@@ -19270,6 +19467,10 @@
      22,
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D255"
    }
   },
   {
@@ -19294,6 +19495,10 @@
      23,
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D256"
    }
   },
   {
@@ -19319,6 +19524,10 @@
      24,
      25
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D257"
    }
   },
   {
@@ -19342,6 +19551,10 @@
     "sightings": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D258"
    }
   },
   {
@@ -19366,6 +19579,10 @@
     "sightings": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D259"
    }
   },
   {
@@ -19387,6 +19604,10 @@
      27,
      29
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D260"
    }
   },
   {
@@ -19410,6 +19631,10 @@
     "sightings": [
      28
     ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D261"
    }
   },
   {
@@ -19430,6 +19655,119 @@
     "sightings": [
      28,
      30
+    ]
+   },
+   "movedTo": {
+    "area": "core.move-reconcile",
+    "id": "D262"
+   }
+  },
+  {
+   "id": "D598",
+   "claim": "The visibility memo misses a nested container's headless redraw, so the parent keeps stale answers",
+   "where": "src/showing.ts:634 (layoutAnswerInputs, used by childrenShowing and publicationLayoutInputs)",
+   "severity": "low",
+   "scenario": "Headless, no collapsePolicy. A parent strip is drawn with runStrategyForContainer and holds a nested container whose children have minSize. childrenShowing(parent) is queried and memoized. The nested container is then drawn with runStrategyForContainer using a different includeChild or registry, which changes the limits it hands up to the parent's row (layoutRow reads them through focusLayoutInputs of the nested node). No store write happens, so the version, the parent record and all of the parent's own layout inputs are unchanged. childrenShowing(parent) returns the old answers (for example `small` or `unplaced` for a pane that now fits) until the parent is redrawn or something is written. A fresh computation, such as a projected query that skips the memo, disagrees. Hosted parents are not affected, because nestedHostChanged redraws them.",
+   "fix": [
+    "src/showing.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "stale cache key (nested layout inputs are not part of it)",
+   "confidence": "likely",
+   "firstOccasion": 12,
+   "sightings": [
+    12
+   ],
+   "sources": {
+    "claude": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D599",
+   "claim": "chosenChild resolves the arrangement without the projection it was given",
+   "where": "src/showing.ts:765 (chosenChild)",
+   "severity": "low",
+   "scenario": "initialFocusRefusal (src/nuts/preset-initial.ts:344) passes `{ drawnBy: strategies }`. Take a wrapper container whose custom strategy id exists only in that provider registry, such as floating over stack with a floating pane. childrenShowing honors drawnBy and reports several drawn panes and one `unplaced`. chosenChild then calls `arrangementOf(view, parent)` without drawnBy (or host and strategy), finds no strategy once no headless note holds one, and returns undefined. The refusal reads \"<parent> leaves <pane> out of its layout\" instead of \"<parent> shows <front> instead of <pane>\".",
+   "size": "function",
+   "cause": "projection dropped on one path",
+   "confidence": "likely",
+   "firstOccasion": 12,
+   "sightings": [
+    12,
+    14
+   ],
+   "sources": {
+    "claude": [
+     12,
+     14
+    ]
+   },
+   "fix": [
+    "src/showing.ts"
+   ]
+  },
+  {
+   "id": "D600",
+   "claim": "When a shared constant diverges in one key, the other, unchanged key compares as changed, so reconcile overwrites a gesture's value",
+   "where": "src/same-config.ts:191 (configComparator, with conflictingReferences at :147)",
+   "severity": "medium",
+   "scenario": "`const EVEN = [1, 1]`. Previous declaration `{ tracks: { cols: EVEN, rows: EVEN } }`; the user drags a column seam, so the store holds different `tracks.cols`; the app then declares `{ tracks: { cols: EVEN, rows: ROWS } }`. `conflictingReferences` pairs EVEN with EVEN and then ROWS with EVEN, so it marks EVEN as conflicting. `compare(EVEN, EVEN)` for `cols` then returns false even though the two are the same object and `cols` did not change. `reconcileContainerConfig` → `configPatch` writes `cols: EVEN` over the dragged tracks. Only `rows` should be written. The same happens for any two keys that share a module-level default object or array when one of them is then given its own value.",
+   "fix": [
+    "src/same-config.ts",
+    "src/reconcile.ts"
+   ],
+   "size": "function",
+   "cause": "a whole-graph reference-sharing conflict is applied to per-key change detection, including `Object.is`-identical values",
+   "confidence": "sure",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "claude": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D601",
+   "claim": "Geometry reports a drag-opened collapsed pane as open even when its measured box is too small to enter",
+   "where": "src/showing.ts:927 (withGeometry)",
+   "severity": "low",
+   "scenario": "The collapse policy opens a held pane during a drag (`held.extent >= 24` and more than at rest). The tree answers `unknown` or `open`, and the current measured rect is under 24px on one axis (for example a row only 16px tall). `withGeometry` returns `open` without calling `usableRect`. The layout path requires `usableRect` for the same case (`openedByDrag.has(id) && usableRect(r)` at :465), and a pane that is not drag-opened with that rect gets `small`. Keyboard navigation and move checks, which use `ENTERABLE[withGeometry(...)]`, can therefore accept a pane that cannot be entered. It should answer `small` when a current rect exists and is unusable.",
+   "size": "line",
+   "cause": "the usable-geometry requirement for drag-opened slots was added to the layout path only",
+   "confidence": "likely",
+   "recurs": "D540",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "claude": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D602",
+   "claim": "A host that lacks the container's strategy reports hidden, mounted and filtered children as 'unplaced' instead of by their real reason",
+   "where": "src/showing.ts:347 (askHost, `if (host && !strategy)`)",
+   "severity": "low",
+   "scenario": "A mounted host's registry does not hold the container's `strategyId` (a mistyped or unregistered id, or `setStrategy` to one the host was not given). The early return maps every projected child to 'unplaced' before lifecycle or `includeChild` is read. A `hidden` child should answer 'hidden', a `mounted` one 'mounted', and a refused one 'filtered', as `lifecycleAnswers` answers on every other undrawn path. Instead `drawsChild` returns `false` for a hidden pane (its doc says `undefined` where the layout has no say), and `initialFocusRefusal` says the parent \"leaves it out of its layout\" when the pane is hidden.",
+   "size": "line",
+   "cause": "early return skips the lifecycle and filter classification",
+   "confidence": "likely",
+   "firstOccasion": 14,
+   "sightings": [
+    14
+   ],
+   "sources": {
+    "claude": [
+     14
     ]
    }
   }
@@ -19829,13 +20167,20 @@
   "after": 35,
   "lines": 1531
  },
- "reviewAt": "9caf75ce548661dc49014283a27456d26b5d3285",
+ "reviewAt": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
  "drifts": [
   {
    "after": 0,
    "from": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
    "to": "070495b9deedadb40082d7dd8a6e5cd1448cfbb0",
    "kept": 1
+  },
+  {
+   "after": 11,
+   "from": "bfe0606e087a8adea8e5f3b88a4a979ce10e187a",
+   "to": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
+   "kept": 0.951,
+   "lost": 3
   }
  ],
  "lines": 1489,
@@ -19863,6 +20208,24 @@
    "after": 5,
    "from": "97f073a0a872bc88e5624ec7537a9f5f4609a0ec",
    "to": "97f073a0a872bc88e5624ec7537a9f5f4609a0ec",
+   "changed": false
+  },
+  {
+   "id": "D527",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "9caf75ce548661dc49014283a27456d26b5d3285",
+   "to": "bfe0606e087a8adea8e5f3b88a4a979ce10e187a",
+   "changed": true
+  },
+  {
+   "id": "D536",
+   "run": null,
+   "verdict": "fixed",
+   "after": 11,
+   "from": "bfe0606e087a8adea8e5f3b88a4a979ce10e187a",
+   "to": "bfe0606e087a8adea8e5f3b88a4a979ce10e187a",
    "changed": false
   }
  ],

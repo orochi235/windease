@@ -9,8 +9,7 @@
   "src/close.ts",
   "src/collapse.ts",
   "src/constructors.ts",
-  "src/container-config.ts",
-  "src/css-length.ts"
+  "src/container-config.ts"
  ],
  "occasions": [
   {
@@ -192,6 +191,91 @@
    "at": "2026-12-31T02:24:06.980Z",
    "matcher": "claude-opus-5-6",
    "findings": 9
+  },
+  {
+   "n": 16,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/16-codex.md",
+   "costUsd": 0.6034012000000001,
+   "minutes": 3.4231333333333334,
+   "at": "2027-01-01T17:37:39.013Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 17,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/17-codex.md",
+   "costUsd": 0.4788744,
+   "minutes": 2.657083333333333,
+   "at": "2027-01-01T17:40:30.338Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 18,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/18-codex.md",
+   "costUsd": 0.5681232,
+   "minutes": 3.403,
+   "at": "2027-01-01T17:44:00.806Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 19,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/19-codex.md",
+   "costUsd": 0.49375510000000006,
+   "minutes": 2.3307166666666665,
+   "at": "2027-01-01T17:46:30.415Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 20,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/20-codex.md",
+   "costUsd": 0.4681233,
+   "minutes": 2.3055,
+   "at": "2027-01-01T17:48:58.523Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -3116,6 +3200,283 @@
      15
     ]
    }
+  },
+  {
+   "id": "D113",
+   "claim": "SVG stroke-box clips are resolved against the fill bounds instead of the stroke bounds",
+   "where": "src/clip-box.ts:156 (shapeClipBounds)",
+   "severity": "medium",
+   "scenario": "An SVG rectangle with a 20px stroke and `clip-path: stroke-box` remains visible for 10px beyond each side of its fill. The clip resolver uses the unstroked `getBBox()` on every non-view-box reference, so the pointer clip rejects the visible stroke there.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "stroke-box and fill-box share the same measurement",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D114",
+   "claim": "A rotated zero-width ellipse, which should clip everything away, produces a nonempty seam clip",
+   "where": "src/clip-path.ts:82 (oval)",
+   "severity": "low",
+   "scenario": "Animate a panel's clip to `ellipse(0px 40px)` with its frame turned 45 degrees relative to the workspace. The ellipse has no area at the final frame, but each projected half-extent is about 28px, so a seam inside those bounds remains visible.",
+   "fix": [
+    "src/clip-path.ts"
+   ],
+   "size": "function",
+   "cause": "degenerate radii are projected as a line before bounding",
+   "confidence": "sure",
+   "recurs": "D102",
+   "firstOccasion": 16,
+   "sightings": [
+    16,
+    17,
+    18,
+    20
+   ],
+   "sources": {
+    "codex": [
+     16,
+     17,
+     18,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D115",
+   "claim": "A wrapped insert can disappear from the drop preview even though its committed wrapper is drawn",
+   "where": "src/child-slot-projection.ts:36 (childSlotProjection)",
+   "severity": "medium",
+   "scenario": "A destination uses `includeChild: node => node.kind === 'group'` and wraps incoming panels on insert edges with `drop.wrapInsert` and a stack wrapper of kind `group`. The new wrapper has no incumbent, so the preview asks the destination filter about the arriving panel and drops the wrapper from the preview layout. Acceptance counts the arrival, and the committed layout asks the filter about the group and draws it.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "the destination filter sees the wrapped pane instead of its new direct child",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D116",
+   "claim": "A collapse projection settles the tab fallback before restoring pinned slots, so the fallback is chosen from the wrong child order",
+   "where": "src/collapse.ts:214 (projectCollapseNodes)",
+   "severity": "low",
+   "scenario": "A hosted `pageStrategy(stackStrategy)` in flowed mode shows page zero with tabs ordered A, P, B. A is active, fallback is `next`, and P is pinned at index one. When A leaves, the committed order is B, P, so B is the tab eligible for fallback on page zero. The projection settles fallback against P, B and selects P, then publishes the pin-correct order with the wrong active ID. An empty container's policy reading that stack's config can choose a different extent for the projected move.",
+   "fix": [
+    "src/collapse.ts"
+   ],
+   "size": "function",
+   "cause": "departure selection receives the filtered order before pin restoration",
+   "confidence": "sure",
+   "firstOccasion": 16,
+   "sightings": [
+    16
+   ],
+   "sources": {
+    "codex": [
+     16
+    ]
+   }
+  },
+  {
+   "id": "D117",
+   "claim": "Nested SVG overflow clips around its artwork instead of its viewport",
+   "where": "src/clip-box.ts:301 (clipsAway)",
+   "severity": "medium",
+   "scenario": "In an outer SVG, place a nested SVG at x=100 with width 100 and overflow hidden. Give it a rectangle extending from local x=0 to x=180. In a browser reporting the nested SVG's graphics bounds, the graphics center is at screen x=190. The border frame centers the 100px viewport there, making the calculated clip span x=140–240. Pointer tracking therefore rejects a point inside the visible rectangle at x=120 and can accept one on the clipped-out portion at x=220. The viewport actually spans x=100–200.",
+   "fix": [
+    "src/view-dom.ts"
+   ],
+   "size": "function",
+   "cause": "deriving a viewport origin from its graphics center",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17
+   ],
+   "sources": {
+    "codex": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D118",
+   "claim": "Predicting a departure runs store-writing hooks against the live tree",
+   "where": "src/collapse.ts:327 (projectedDepartureState)",
+   "severity": "medium",
+   "scenario": "Give a hosted two-pane auto-unsplit group persisted state and a depart hook that registers and shows a replacement pane, a pattern exercised in src/store.policies.test.ts. Call floatNode or dockNode for one pane. Its departureInto precheck projects the promotion and calls the hook through projectContainerDeparture while the original pane is still present. The replacement is registered early and can keep the group from unsplitting. The real departure runs the hook again and can hit a duplicate registration. The hook's writes should belong to the actual departure.",
+   "fix": [
+    "src/drop-departure.ts",
+    "src/tear/departure.ts"
+   ],
+   "size": "design",
+   "cause": "calling a transaction participant's hook directly from a record projection",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    19
+   ],
+   "sources": {
+    "codex": [
+     17,
+     19
+    ]
+   }
+  },
+  {
+   "id": "D119",
+   "claim": "Pointer tracking accepts points outside the bounds of a rotated circle clip",
+   "where": "src/clip-box.ts:248 (clipsByShape)",
+   "severity": "medium",
+   "scenario": "A 200px square wrapper rotated 45 degrees clips a full-size child with `circle(50px)`. A pointer 60px due right of center maps to local offsets of about +42px and −42px, both inside the local bounds, so tracking reports it over the child. The transformed circle still ends 50px from center in screen space. The documented bounding rectangle excludes the point, and workspace seam measurement projects the circle before taking its bounds.",
+   "size": "function",
+   "cause": "taking the shape bounds before applying the screen transform",
+   "confidence": "sure",
+   "firstOccasion": 17,
+   "sightings": [
+    17,
+    20
+   ],
+   "sources": {
+    "codex": [
+     17,
+     20
+    ]
+   },
+   "fix": [
+    "src/clip-path.ts"
+   ]
+  },
+  {
+   "id": "D120",
+   "claim": "A polygon clip collapsed to a diagonal line, which should clip everything away, still admits pointer hits",
+   "where": "src/clip-path.ts:87 (polygon)",
+   "severity": "low",
+   "scenario": "Animate a rectangular clip down to `polygon(0 0, 0 0, 100% 100%, 100% 100%)`. The final polygon has no fill, but the coordinate extrema still cover the entire reference box, so a pointer over that box is reported inside and workspace seams can remain visible. The bounds of the empty fill should be empty, as they are for a degenerate path.",
+   "size": "function",
+   "cause": "bounds include vertices that enclose no fill",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D121",
+   "claim": "A collapse projection can run a new strategy's departure hook on the previous strategy's state",
+   "where": "src/collapse.ts:334 (projectedDepartureState)",
+   "severity": "medium",
+   "scenario": "With publication throttled, update a container from strategy A to strategy B while a lifecycle dwell still holds the A record. Use the exported `childToLayoutItem` with `store.published` and a departure set that removes the container's last visible child. The projected container starts with A's persisted state, but the attached host answers the departure lookup from truth and supplies B's hook. A collapse policy that reads the projected container can get B's state or, if B rejects A's state, A's state before the departure. The policy should see a projection consistent with the supplied view.",
+   "fix": [
+    "src/store/participants.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "departure hook lookup uses live host strategy regardless of projected installation",
+   "confidence": "sure",
+   "firstOccasion": 18,
+   "sightings": [
+    18
+   ],
+   "sources": {
+    "codex": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "A split wrapper loses the outer slot's filter identity when its group auto-unsplits",
+   "where": "src/child-slot-projection.ts:33 (childSlotProjection)",
+   "severity": "medium",
+   "scenario": "An outer host includes a two-pane autoUnsplit group by ID and filters direct panes out. Drag one pane onto the other with a cross-axis split that creates a new strip and promotes it into the old group’s outer slot, as in the unsplit-target split case in DragEngine.accept.test.ts. The old group is gone from the trial tree, so the search over the old outer children never finds it as an incumbent. The fallback passes the dragged pane to the outer filter, hiding the replacement from the live preview even though the old group's mounted slot passes the filter.",
+   "size": "function",
+   "cause": "incumbent lookup only follows old direct children that survive in the trial tree",
+   "confidence": "sure",
+   "recurs": "D108",
+   "firstOccasion": 19,
+   "sightings": [
+    19
+   ],
+   "sources": {
+    "codex": [
+     19
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A new sibling created by a landing hook disappears from filtered drop previews",
+   "where": "src/child-slot-projection.ts:30 (filterRecord)",
+   "severity": "medium",
+   "scenario": "A hosted strip uses `includeChild: () => true` and its `land` hook registers and shows a companion pane beside the arriving pane. The companion has no incumbent inside it and does not contain the dragged pane, so its filter record is undefined → admission falls back to the new record and counts it, but preview excludes it and gives its space to the remaining panes until the drop commits.",
+   "fix": [
+    "src/container-host/outcome-preview.ts"
+   ],
+   "size": "function",
+   "cause": "a newly created ordinary child follows the unmounted-wrapper filter path",
+   "confidence": "sure",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "Departure projection drops the first recent-tab visit",
+   "where": "src/collapse.ts:373 (projectContainerDeparture)",
+   "severity": "low",
+   "scenario": "A paged stack with `fallback: 'recent'` shows A and has no tab history. Move a different tab B out and let the hosted departure hook switch the page to C's page. A remains in the stack. The committed move records A as the previous tab, but the projected container skips visit bookkeeping because its prior list is absent. A collapse policy reading that stack's `recentIds` can give different extents before and after the move.",
+   "size": "function",
+   "cause": "visit bookkeeping gated by existing history instead of a surviving former tab",
+   "confidence": "likely",
+   "firstOccasion": 20,
+   "sightings": [
+    20
+   ],
+   "sources": {
+    "codex": [
+     20
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3569,7 +3930,7 @@
   "lines": 1380
  },
  "lines": 1214,
- "reviewAt": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
+ "reviewAt": "e83a9c14bcc3302dae894c04931c9c63cedc6da5",
  "fixMoves": [
   {
    "run": 476,
@@ -3590,6 +3951,13 @@
    "after": 10,
    "from": "26733477098102c744a3c8dc13f73130059bea34",
    "to": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
+   "changed": true
+  },
+  {
+   "run": 687,
+   "after": 15,
+   "from": "01b7739de2312e2b909e1c69a7c6e35a23ee6307",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
    "changed": true
   }
  ],
@@ -3620,6 +3988,51 @@
    "from": "26733477098102c744a3c8dc13f73130059bea34",
    "to": "26733477098102c744a3c8dc13f73130059bea34",
    "changed": false
+  },
+  {
+   "id": "D100",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "changed": false
+  },
+  {
+   "id": "D101",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "changed": false
+  },
+  {
+   "id": "D103",
+   "run": null,
+   "verdict": "not a defect",
+   "after": 15,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "changed": false
+  },
+  {
+   "id": "D105",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "changed": false
+  },
+  {
+   "id": "D106",
+   "run": null,
+   "verdict": "fixed",
+   "after": 15,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3628,6 +4041,12 @@
    "from": "04e265e2022d79e78236306f103be9efaabd5e57",
    "to": "f01c65cc7d1e8ca6648b4773c95a20b67af264c9",
    "kept": 0.867
+  },
+  {
+   "after": 15,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "e83a9c14bcc3302dae894c04931c9c63cedc6da5",
+   "kept": 0.991
   }
  ],
  "firstArea": "core.part1_1"
