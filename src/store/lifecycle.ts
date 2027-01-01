@@ -531,6 +531,7 @@ function unregisterSubtree(
   opts?: BindingRehomeOptions,
 ): Removal | undefined {
   const tabLosses: DepartureStanding[] = [];
+  const stackLosses = new Map<LifecycleCap, DepartureStanding['standings']>();
   const settledParents = new Map<LifecycleCap, RecordRef>();
   const fallbackAfter = ({ parent, siblings, standings }: DepartureStanding) => {
     fallback(c, parent, standings, siblings, 'unregistered');
@@ -567,7 +568,13 @@ function unregisterSubtree(
     if (!removal) continue;
     settled += 1;
     descendantIds.push(child.id);
-    if (removal.departure) tabLosses.push(removal.departure);
+    if (removal.departure) {
+      const loss = removal.departure;
+      const prior = stackLosses.get(loss.parent.lifecycle);
+      const captured = prior && prior.selection === loss.standings.selection ? prior : loss.standings;
+      stackLosses.set(loss.parent.lifecycle, captured);
+      tabLosses.push({ ...loss, standings: { ...loss.standings, from: captured.from } });
+    }
     if (removal.parent) settledParents.set(removal.parent.lifecycle, removal.parent);
     emitUnregistered(c.store.events, child.id, removal.parent?.id);
   }

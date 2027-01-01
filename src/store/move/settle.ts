@@ -16,6 +16,7 @@ import {
 } from '../core.js';
 import { effectiveStackActive, recentAfter, stackFallback } from '../fallback.js';
 import { clearDepartedFocus, rememberFocus, succeedFocusLeaving } from '../focus/succession.js';
+import { frontRecentTab } from '../recent-tabs.js';
 import type { StoreView } from '../view.js';
 import { writeIdentity } from '../write.js';
 
@@ -213,9 +214,8 @@ type Standing = 'shown' | 'unshown' | 'excluded';
 export interface Departure {
   readonly selection: object | undefined;
   readonly standings: ReadonlyMap<NodeId, { lifecycle: LifecycleCap; standing: Standing }>;
-  /** The tabs on the page showing, for a stack that chooses another when its active one goes. A
-   *  pager may show another page afterwards. */
-  readonly tabs: ReadonlySet<string> | undefined;
+  /** The tab showing before any departure writes or hooks. */
+  readonly from: NodeId | undefined;
 }
 
 /** What `leaving` stood for in `parent`, read before a pane loses its placement. A host can filter
@@ -264,13 +264,25 @@ function readStandings(
     });
   }
   if (!stack || configKey(stack.options, 'fallback') === undefined)
-    return { selection, standings, tabs: undefined };
+    return { selection, standings, from: undefined };
   const children = (parent.container?.childOrder ?? []).flatMap((id) => {
     if (standings.has(id)) return shown.get(id) ?? [];
     const child = view.getNode(id);
     return child && view.stateOf(child.lifecycle) === 'visible' ? child : [];
   });
-  return { selection, standings, tabs: stack.members(children) };
+  const tabs = stack.members(children);
+  const named = configKey(stack.options, 'activeId') as NodeId | undefined;
+  const order = parent.container?.childOrder ?? [];
+  const zoomOpen = zoomIsOpenIn(view, parent.id);
+  const wasTab = (id: NodeId) => {
+    const standing = standings.get(id)?.standing;
+    return standing === 'unshown' ? id === named : tabs.has(id);
+  };
+  const drawn = frontRecentTab(view, parent, stack.host, stack);
+  const effective = effectiveStackActive(stack.options, order, wasTab, zoomOpen);
+  // A mounted arrival may already be named even before a host can draw it.
+  const namedArrival = named !== undefined && standings.get(named)?.standing === 'unshown';
+  return { selection, standings, from: namedArrival ? effective : (drawn ?? effective) };
 }
 
 /**
@@ -314,8 +326,7 @@ export function fallback(
   if (departed.standings.size === 0) return;
   if (selectionWrite(parent.lifecycle) !== left.selection) {
     const config = stack.options;
-    const named = configKey(config, 'activeId') as NodeId | undefined;
-    const tab = named === undefined ? undefined : c.nodes.get(named);
+      const tab = named === undefined ? undefined : c.nodes.get(named);
     if (
       tab?.membership?.parentId === parentId &&
       tab.lifecycle.state !== 'destroyed' &&
@@ -352,13 +363,13 @@ export function fallback(
 export function departureSelection(
   view: StoreView,
   parent: Node,
-  { standings, tabs }: Departure,
+  { standings, from }: Departure,
   siblings: readonly NodeId[],
   departing: ReadonlySet<NodeId>,
   priorTab?: NodeId,
 ) {
   const container = parent.container;
-  if (!container) return undefined;
+  if (!container || from === undefined || !standings.has(from)) return undefined;
   const stack = effectiveStack(view, parent);
   if (!stack) return undefined;
   const config = stack.options;
@@ -374,15 +385,6 @@ export function departureSelection(
   });
   const members = stack.members(children);
   const visible = new Set(children.flatMap(({ id }) => (members.has(id) ? [id] : [])));
-  // An arrival can be selected before it is shown, so a tab never drawn can still be the one named.
-  const wasTab = (id: NodeId) => {
-    const standing = standings.get(id)?.standing;
-    return standing
-      ? standing === 'shown' || (id === named && standing === 'unshown')
-      : (tabs ?? visible).has(id);
-  };
-  const from = effectiveStackActive(config, siblings, wasTab, zoomIsOpenIn(view, parent.id));
-  if (from === undefined || !standings.has(from)) return undefined;
   const recent =
     configKey(config, 'fallback') === 'recent' && priorTab !== undefined && visible.has(priorTab)
       ? recentAfter(container.recentIds, priorTab, from)
