@@ -213,8 +213,9 @@ export function matchesParticipants(
   const child = affordance.childId;
   return (
     count === (ids?.length ?? (child === undefined ? 0 : 1)) &&
-    panes.every((pane, index) =>
-      (index >= count || pane.id === (ids ? ids[index] : child)) && paneIsLive(pane, view),
+    panes.every(
+      (pane, index) =>
+        (index >= count || pane.id === (ids ? ids[index] : child)) && paneIsLive(pane, view),
     )
   );
 }

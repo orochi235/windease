@@ -18,9 +18,11 @@ export function watchUpgrades(view: Window | null, update: () => void) {
     see(element: Element): void {
       const name = element.localName.includes('-') ? element.localName : element.getAttribute('is');
       if (!name) return;
-      const scoped = (element as Element & {
-        customElementRegistry?: CustomElementRegistry | null;
-      }).customElementRegistry;
+      const scoped = (
+        element as Element & {
+          customElementRegistry?: CustomElementRegistry | null;
+        }
+      ).customElementRegistry;
       const elements = scoped === undefined ? view?.customElements : scoped;
       if (!elements || elements.get(name)) return;
       const names = pendingUpgrades.get(elements) ?? new Map<string, Set<UpgradeWatcher>>();

@@ -54,10 +54,13 @@ export function recordFinalResize(
   store: Store | null,
   affected: readonly NodeId[],
 ): FinalResize {
-  const pending = current.store === store
-    ? current.affected.filter((id) => store?.getPending(id))
-    : [];
-  return { store, revision: current.revision + 1, affected: [...new Set([...pending, ...affected])] };
+  const pending =
+    current.store === store ? current.affected.filter((id) => store?.getPending(id)) : [];
+  return {
+    store,
+    revision: current.revision + 1,
+    affected: [...new Set([...pending, ...affected])],
+  };
 }
 
 export function useResizePaintPending(
@@ -66,7 +69,8 @@ export function useResizePaintPending(
 ): boolean {
   const store = useContext(StoreContext);
   const { revision: finalResize, affected } = resize;
-  const pending = () => resize.store === store && affected.some((id) => store?.getPending(id) != null);
+  const pending = () =>
+    resize.store === store && affected.some((id) => store?.getPending(id) != null);
   const subscribe = useCallback(
     (refresh: () => void) => store?.subscribe(refresh) ?? (() => {}),
     [store],

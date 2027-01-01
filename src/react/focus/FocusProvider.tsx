@@ -53,7 +53,11 @@ import {
 } from './domFocusAdapter.js';
 import { type FocusBinding, FocusBindingContext } from './FocusBindingContext.js';
 import { createPaneScopes } from './pane-scopes.js';
-import { type ScopedGeometrySource, useGeometryRegistry, useScopedGeometrySource } from './useGeometrySource.js';
+import {
+  type ScopedGeometrySource,
+  useGeometryRegistry,
+  useScopedGeometrySource,
+} from './useGeometrySource.js';
 import { watchVisibility } from './visibility-watch.js';
 
 function visibleGeometry(

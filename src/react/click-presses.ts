@@ -1,7 +1,7 @@
 /** A click may follow pointerup, even in a later task. Retire unmatched releases
  * on the next press, while keeping simultaneously held pointers independent. */
 export function clickPresses<T>() {
-  const presses = new Map<number, { value: T; released: boolean }>();
+  const presses = new Map<number | undefined, { value: T; released: boolean }>();
   let view: Window | null = null;
 
   const stop = () => {
@@ -38,7 +38,6 @@ export function clickPresses<T>() {
     consume(pointer: number | undefined): T | undefined {
       // Legacy mouse clicks omit the pointer ID.
       if (pointer === undefined) for (const id of presses.keys()) pointer = id;
-      if (pointer === undefined) return;
       const press = presses.get(pointer);
       if (presses.delete(pointer)) stopIfReleased();
       return press?.value;

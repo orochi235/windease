@@ -113,8 +113,8 @@ export interface StoreContainerProps extends ContainerBoxProps {
    */
   dropIntent?: (ctx: DropIntentContext) => DropIntent | undefined;
   /**
-   * The element that scrolls this container's content — the wrapper carrying
-   * `overflow: auto`, not the box itself. Reports its offset so a pane's
+   * The element that scrolls this container's content — the box or wrapper carrying
+   * `overflow: auto`. Reports its offset so a pane's
    * visible position is what keyboard navigation compares. Without it a
    * scrolled container navigates against unscrolled positions.
    */

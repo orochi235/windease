@@ -48,8 +48,8 @@ import { geometryRecords } from './geometry-records.js';
 import { watchGeometryShell } from './geometry-watch.js';
 import { drawsPaneDescendant, paneDrawing, walkPaneTree } from './pane-tree.js';
 import {
-  placementScroll,
   followsPlacement,
+  placementScroll,
   placementSlot,
   type StickyDirection,
   stickyCorrection,
@@ -412,14 +412,11 @@ export function usePublishGeometry(
           scrollY: (selfRect?.y ?? 0) + pan.y - origin.y,
         };
       }
-      const visible =
-        nativeScroll && el
-          ? { ...layout.visible, x: el.scrollLeft, y: el.scrollTop }
-          : layout.visible;
+      const scrolled = frame?.scroll ?? { x: 0, y: 0 };
+      const visible = nativeScroll ? { ...layout.visible, ...scrolled } : layout.visible;
       // The frame takes off the element's own scroll. The layout's can be another
       // element's, or a host's that has none. That scroller sits outside the view,
       // so its offset still has the pan in it.
-      const scrolled = frame?.scroll ?? { x: 0, y: 0 };
       const shiftX =
         scrolled.x - (nativeScroll || measuredScroll ? 0 : visible.x + view.x / view.scale);
       const shiftY =
@@ -473,10 +470,8 @@ export function usePublishGeometry(
               if (slot?.sticky) {
                 const { direction, box } = slot.sticky;
                 // A live sticky position still moves with its parent's composed slot.
-                const stickyPageX = slotPage.scrollX;
-                const stickyPageY = slotPage.scrollY;
-                const dx = box.x + stickyPageX - page.scrollX - x;
-                const dy = box.y + stickyPageY - page.scrollY - y;
+                const dx = box.x - x;
+                const dy = box.y - y;
                 const correction = stickyCorrection(direction, dx, dy);
                 x += correction.x;
                 y += correction.y;
