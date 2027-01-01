@@ -2744,7 +2744,7 @@ describe('a container publishes with the child its layout has chosen', () => {
         store.updateContainerConfig(region, { headerSize: 32 });
       });
       clock.advance(10);
-      expect(store.published.getNode(region)?.container?.config.headerSize).toBe(32);
+      expect(store.published.getNode(region)?.container?.config).toMatchObject({ headerSize: 32 });
       expect(store.published.getNode(a)?.lifecycle.state).not.toBe('visible');
       expect(store.published.focusedId).toBeNull();
     },

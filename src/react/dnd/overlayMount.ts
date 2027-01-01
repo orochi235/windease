@@ -170,6 +170,19 @@ export function useOverlayMount(
       element.ownerDocument === target &&
       element.isConnected &&
       (element === currentFullscreen || isTopLayer(element));
+    const pruneLayers = (expiredAnnouncements: boolean) => {
+      for (let index = layers.length - 1; index >= 0; index--) {
+        const element = layers[index]!;
+        if (open(element)) pending.delete(element);
+        else if (
+          expiredAnnouncements ||
+          !pending.has(element) ||
+          !element.isConnected ||
+          element.ownerDocument !== target
+        )
+          remove(element);
+      }
+    };
     const discoverLayers = (
       roots: readonly (Document | ShadowRoot)[],
       fullscreen: Element | null,
@@ -200,17 +213,7 @@ export function useOverlayMount(
       lastY = at?.y;
       const fullscreen = fullscreenIn(target, seen);
       currentFullscreen = fullscreen;
-      for (let index = layers.length - 1; index >= 0; index--) {
-        const element = layers[index]!;
-        if (open(element)) pending.delete(element);
-        else if (
-          frameOnly ||
-          !pending.has(element) ||
-          !element.isConnected ||
-          element.ownerDocument !== target
-        )
-          remove(element);
-      }
+      pruneLayers(frameOnly);
       if (joined === 'start') {
         discoverLayers([...Array.from(seen).reverse(), target], fullscreen);
         const source = topLayerAncestor(controller.dragSourceElement, fullscreen);
@@ -281,6 +284,8 @@ export function useOverlayMount(
         return;
       }
 
+      currentFullscreen = fullscreens.at(-1) ?? null;
+      pruneLayers(false);
       const detached = !host.isConnected || host.ownerDocument !== target;
       if (detached) target.body?.append(host);
       if (opened || detached) raise();

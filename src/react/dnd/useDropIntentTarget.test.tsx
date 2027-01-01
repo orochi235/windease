@@ -1213,15 +1213,15 @@ it.each([
     index: 1,
   },
   {
-    name: 'overlapping main-axis boxes on the same wrapped row',
-    css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
+    name: 'overlapping main-axis boxes on the nearer wrapped row',
+    css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row', rowGap: '0px' },
     boxes: [
-      [0, 0, 100, 100],
-      [80, 0, 100, 30],
-      [0, 100, 100, 50],
+      [0, 0, 100, 50],
+      [0, 100, 100, 100],
+      [80, 100, 100, 30],
     ],
-    point: [150, 70],
-    index: 2,
+    point: [150, 85],
+    index: 3,
   },
   {
     name: 'a reversed gutter before overlapping RTL panes',
@@ -3068,6 +3068,82 @@ it.each([
     expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
   },
 );
+
+it.each([
+  {
+    name: 'a reversed gutter near a spanning grid pane',
+    css: {
+      display: 'grid',
+      writingMode: 'vertical-rl',
+      gridAutoFlow: 'row',
+      alignContent: 'stretch',
+      gridTemplateRows: '100px 100px 100px',
+      gridTemplateColumns: '100px 100px 100px',
+      rowGap: '20px',
+    },
+    boxes: [
+      [400, 0, 100, 100],
+      [160, 120, 220, 100],
+      [280, 240, 100, 100],
+      [160, 0, 100, 100],
+    ],
+    point: [390, 50],
+    scrollTop: 0,
+  },
+  {
+    name: 'a scrolled gutter over a row with a bottom-aligned leading pane',
+    css: {
+      display: 'grid',
+      gridAutoFlow: 'row',
+      gridTemplateRows: '100px 100px 100px 100px',
+      gridTemplateColumns: '100px 100px',
+      rowGap: '20px',
+      overflowY: 'auto',
+    },
+    boxes: [
+      [0, 60, 100, 100],
+      [0, 240, 100, 40],
+      [120, 180, 100, 100],
+      [0, 300, 100, 100],
+    ],
+    point: [180, 170],
+    scrollTop: 60,
+  },
+])('inserts before the leading pane after $name', async ({ css, boxes, point, scrollTop }) => {
+  const store = storeWithNodes();
+  for (const id of [THIRD, FOURTH]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+  }
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          flow="inferred"
+          preview={false}
+          retarget={false}
+          observe={() => {}}
+          measureThird
+          measureFourth
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, css);
+  for (const id of ['target', 'inner']) bounds(getByTestId(id), 0, 500, 500);
+  Object.defineProperties(target, { offsetWidth: { value: 500 }, offsetHeight: { value: 500 } });
+  target.scrollTop = scrollTop;
+  for (const [index, id] of ['header', 'body', 'third', 'fourth'].entries())
+    getByTestId(id).getBoundingClientRect = () => new DOMRect(...boxes[index]!);
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, point[0]!, point[1]!);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
 
 it.each([0, 20])('finds the row gutter beside a spanning pane with inline gap %s', (gap) => {
   const boxes = [
