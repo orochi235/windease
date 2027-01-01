@@ -156,9 +156,7 @@ const releaseAfterDeparture = new WeakMap<OwedDeparture, () => void>();
 const deliveredDepartures = new WeakMap<OwedDeparture, OwedDeparture>();
 const scheduledBatchDepartures = new WeakMap<object, OwedDeparture>();
 
-class HookLoopError extends InvariantViolationError {
-}
-}
+class HookLoopError extends InvariantViolationError {}
 
 const activeHooks = new WeakMap<LifecycleCap, object>();
 const owedHooks = new WeakMap<object, OwedHook>();
@@ -198,14 +196,16 @@ function ask(
         const pending: OwedHook[] = [];
         for (let item = owedHooks.get(frame); item; item = item.previous) pending.push(item);
         writeIdentity(c, owedHooks, frame, undefined);
+        if (++responses > RESPONSE_LIMIT) {
+          const ids = pending.flatMap((entry) =>
+            entry.kind === 'depart' ? [entry.id] : entry.arrivals.map(({ record }) => record.id),
+          );
+          const message = `container hooks in ${parentId} kept responding past ${RESPONSE_LIMIT} changes`;
+          trace('store', message, ids);
+          throw new HookLoopError('event-loop', message, { parentId, ids });
+        }
         for (const entry of pending.reverse()) {
           if (entry.kind === 'depart' && deliveredDepartures.has(entry)) continue;
-          if (++responses > RESPONSE_LIMIT) {
-            const ids = entry.kind === 'depart' ? [entry.id] : entry.arrivals.map(({ record }) => record.id);
-            const message = `container hooks in ${parentId} kept responding past ${RESPONSE_LIMIT} changes`;
-            trace('store', message, ids);
-            throw new HookLoopError('event-loop', message, { parentId, ids });
-          }
           if (entry.kind === 'depart') {
             finishDeparture(c, parent, entry);
           } else {
@@ -268,7 +268,13 @@ function queueDeparture(
   before: DepartureLayouts | undefined,
   answer?: DepartureAnswer,
 ): OwedDeparture {
-  const departure: OwedDeparture = { kind: 'depart', id, before, answer, previous: owedHooks.get(frame) };
+  const departure: OwedDeparture = {
+    kind: 'depart',
+    id,
+    before,
+    answer,
+    previous: owedHooks.get(frame),
+  };
   writeIdentity(c, owedHooks, frame, departure);
   return departure;
 }
@@ -355,7 +361,12 @@ export function departBatch(
 
 /** Tell `parentId`'s host that `id` left, if a batch still owes it that. Call it before `id`
  *  arrives there again. */
-export function departOwed(c: StoreCore, parentId: NodeId, id: NodeId, beforeRegistration = false): void {
+export function departOwed(
+  c: StoreCore,
+  parentId: NodeId,
+  id: NodeId,
+  beforeRegistration = false,
+): void {
   const parent = c.nodes.get(parentId);
   if (!parent) return;
   const frame = activeHooks.get(parent.lifecycle);
@@ -371,7 +382,12 @@ export function departOwed(c: StoreCore, parentId: NodeId, id: NodeId, beforeReg
     writeIdentity(c, delivered, departure, departure);
     // Registration is the deadline for telling the host about an older child with this ID.
     if (frame && !beforeRegistration) {
-      writeIdentity(c, scheduledBatchDepartures, departure, queueDeparture(c, frame, id, owed.before));
+      writeIdentity(
+        c,
+        scheduledBatchDepartures,
+        departure,
+        queueDeparture(c, frame, id, owed.before),
+      );
     } else {
       deliverDeparture(c, parentId, id, owed.before);
     }

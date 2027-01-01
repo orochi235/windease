@@ -151,20 +151,20 @@ function resizeViewState(
   view: ArrayBufferView,
   buffer: ArrayBufferLike,
   dataView: boolean,
-): unknown[] {
+): unknown[] | undefined {
   let resizable: boolean;
   try {
     resizable = arrayBufferSlots[1]?.call(buffer) === true;
   } catch {
-    if (sharedBufferSlots[1]?.call(buffer) !== true) return [];
+    if (sharedBufferSlots[1]?.call(buffer) !== true) return undefined;
     const current = sharedBufferSlots[0]!.call(buffer) as number;
     const max = sharedBufferSlots[2]!.call(buffer) as number;
     const [offset, size] = viewWindow(view, dataView)!;
     const end = offset + size;
     const step = elementBytes(view, dataView);
-    return end + step > current && end + step <= max ? [view] : [];
+    return end + step > current && end + step <= max ? [view] : undefined;
   }
-  if (!resizable || bufferDetached?.call(buffer)) return [];
+  if (!resizable || bufferDetached?.call(buffer)) return undefined;
 
   const original = arrayBufferSlots[0]!.call(buffer) as number;
   const max = arrayBufferSlots[2]!.call(buffer) as number;
@@ -172,7 +172,7 @@ function resizeViewState(
   const step = elementBytes(view, dataView);
   if (current) {
     const [offset, size] = current;
-    if (size === 0 && offset + step > max) return [];
+    if (size === 0 && offset + step > max) return undefined;
     if (offset + size + step <= original) return [false];
     if (typeof structuredClone !== 'function') return [view];
     try {
@@ -210,7 +210,7 @@ function resizeViewState(
       resizeBuffer.call(mutable, offset + step);
       return [offset, undefined, viewWindow(view, dataView)?.[1] ? true : 0];
     }
-    return [];
+    return undefined;
   } catch {
     return [view];
   } finally {
@@ -244,22 +244,27 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
       const typedBuffer = typedViewSlots[2]!.call(value) as ArrayBufferLike;
       const mode = resizeViewState(value, typedBuffer, false);
       return {
-        ...(mode[0] === value ? { viewIdentity: value } : {}),
+        ...(mode?.[0] === value ? { viewIdentity: value } : {}),
         kind: 'typed array',
-        values: [...typedViewSlots.map((read) => read.call(value)), ...mode],
+        values: [...typedViewSlots.map((read) => read.call(value)), ...(mode ?? [])],
         ignored: isTypedArrayIndex,
       };
     }
     const mode = resizeViewState(value, buffer as ArrayBufferLike, true);
-    const identity = mode[0] === value ? { viewIdentity: value } : {};
+    const identity = mode?.[0] === value ? { viewIdentity: value } : {};
     try {
       return {
         ...identity,
         kind: 'data view',
-        values: [buffer, dataViewSlots[0]!.call(value), dataViewSlots[1]!.call(value), ...mode],
+        values: [
+          buffer,
+          dataViewSlots[0]!.call(value),
+          dataViewSlots[1]!.call(value),
+          ...(mode ?? []),
+        ],
       };
     } catch {
-      return { ...identity, kind: 'data view', values: [buffer, ...mode] };
+      return { ...identity, kind: 'data view', values: [buffer, ...(mode ?? [])] };
     }
   }
   if (isNativeError?.(value)) return { kind: 'error', ignored: isErrorValueKey };

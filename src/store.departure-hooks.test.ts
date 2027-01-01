@@ -83,6 +83,41 @@ const moves = [
 ] as const;
 
 describe('moves whose hooks change the tree', () => {
+  it.each(['moveNode', 'moveNodes', 'unregister'] as const)(
+    'applies nested %s departures after their enclosing hook state',
+    (operation) => {
+      const store = new Store();
+      for (const name of ['src', 'dst']) box(store, name);
+      for (const name of ['a', 'b']) pane(store, name, 'src');
+      const state = { held: [id('a'), id('b')] };
+      store.setContainerState(id('src'), state);
+      const host = new ContainerHost(
+        store,
+        id('src'),
+        new Map([
+          [
+            'strip',
+            {
+              ...stripStrategy,
+              depart(child: NodeId, before: typeof state) {
+                if (child === id('a')) {
+                  if (operation === 'unregister') store.unregisterNode(id('b'));
+                  else if (operation === 'moveNodes') store.moveNodes([id('b')], id('dst'));
+                  else store.moveNode(id('b'), id('dst'));
+                }
+                return { held: before.held.filter((member) => member !== child) };
+              },
+            } as unknown as AnyStrategy,
+          ],
+        ]),
+      );
+      store.moveNode(id('a'), id('dst'));
+
+      expect(store.truth.getContainerState(id('src'))).toEqual({ held: [] });
+      host.destroy();
+    },
+  );
+
   it('rolls back a repeated landing redirect and accepts another move', () => {
     const store = new Store();
     for (const name of ['src', 'dst', 'staging']) box(store, name);
