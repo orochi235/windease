@@ -16,6 +16,7 @@ import {
 } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
 import { ChildRegistryScope, ParentScope, useParentId } from '../../ParentContext.js';
+import { watchComputedStyle } from '../../stylesheet-watch.js';
 import { useStore } from '../../Provider.js';
 import { useSiblingOrder } from '../sibling-order.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
@@ -234,7 +235,6 @@ export function PresetShell({
           ...(depth === undefined
             ? {}
             : {
-                position: base?.position ?? 'relative',
                 zIndex: base?.zIndex ?? style?.zIndex ?? depth,
               }),
         };
@@ -242,6 +242,31 @@ export function PresetShell({
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
   const gripStyle = claimsTouch ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
   const frameStyle = frameOwnsBox ? flowStyle(frame.style) : frame?.style;
+  const authoredPosition = frameOwnsBox ? frame.style.position : style?.position;
+  useLayoutEffect(() => {
+    if (depth === undefined || authoredPosition) return;
+    const el = frameOwnsBox ? wrapperRef.current?.parentElement : wrapperRef.current;
+    const view = el?.ownerDocument.defaultView;
+    if (!el || !view) return;
+    let generated = false;
+    const clearPosition = () => {
+      if (generated && el.style.position === 'relative') el.style.removeProperty('position');
+      generated = false;
+    };
+    const refresh = () => {
+      clearPosition();
+      const position = view.getComputedStyle(el).position;
+      if (position && position !== 'static') return;
+      el.style.position = 'relative';
+      generated = true;
+    };
+    const watch = watchComputedStyle(el, refresh, { ownStyle: false });
+    refresh();
+    return () => {
+      watch.stop();
+      clearPosition();
+    };
+  }, [authoredPosition, depth !== undefined, frameOwnsBox, wrapperRef]);
 
   const inner = (
     <ChildRegistryScope registry={registry} ownerId={id}>
