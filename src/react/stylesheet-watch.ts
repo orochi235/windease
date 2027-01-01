@@ -1,5 +1,6 @@
 import {
   changesStylesheet,
+  followStyleTrees,
   isStylesheet,
   SHEET_ATTRIBUTES,
   type StylesheetWatch,
@@ -47,7 +48,6 @@ export function watchStyleInputs(
     subtree: true,
   };
   const read = (topologyChanged = false) => {
-    changes?.takeRecords();
     report(topologyChanged);
   };
   const hear = (records: MutationRecord[]) => {
@@ -134,29 +134,22 @@ export function watchStyleInputs(
     for (const type of deferredEvents) tree.removeEventListener(type, onDeferredState, true);
     watched.delete(tree);
   };
+  let stopped = false;
   listen(doc);
   if (watchViewport) view?.addEventListener('resize', onEffect);
   return {
     follow(trees) {
-      const next = new Set(trees);
-      let dropped = false;
-      for (const tree of watched) {
-        if (tree === doc || next.has(tree as ShadowRoot)) continue;
-        unlisten(tree);
-        dropped = true;
-      }
-      if (dropped) {
-        // The reader follows trees as part of its read, so any pending changes
-        // are already reflected in what it sees.
-        changes?.disconnect();
-        for (const tree of watched) changes?.observe(tree, options);
-      }
-      for (const tree of next) if (!watched.has(tree)) listen(tree);
+      const pending = followStyleTrees(doc, watched, trees, changes, options, listen, unlisten);
+      if (pending.length)
+        queueMicrotask(() => {
+          if (!stopped) hear(pending);
+        });
     },
     settled() {
       changes?.takeRecords();
     },
     stop() {
+      stopped = true;
       changes?.disconnect();
       if (watchViewport) view?.removeEventListener('resize', onEffect);
       if (frame !== undefined) view?.cancelAnimationFrame(frame);

@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { type StylesheetWatch, watchComputedStyle, watchStylesheets } from './stylesheet-watch.js';
+import {
+  type StylesheetWatch,
+  watchComputedStyle,
+  watchStyleInputs,
+  watchStylesheets,
+} from './stylesheet-watch.js';
 
 let watch: StylesheetWatch | undefined;
 
@@ -176,4 +181,16 @@ it('batches descendant selector changes and ignores descendant frame writes', as
   } finally {
     stop();
   }
+});
+
+it('delivers a pending style input in a retained shadow tree', async () => {
+  const [kept, dropped] = [shadowTree(), shadowTree()];
+  const child = kept.appendChild(document.createElement('div'));
+  const report = vi.fn();
+  watch = watchStyleInputs(document, report);
+  watch.follow([kept, dropped]);
+  child.className = 'hidden';
+  watch.follow([kept]);
+  await deliver();
+  expect(report).toHaveBeenCalledTimes(1);
 });

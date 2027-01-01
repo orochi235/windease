@@ -27,6 +27,28 @@ export interface StylesheetWatch {
   stop(): void;
 }
 
+/** Preserve queued records when an observer must detach and reattach its retained trees. */
+export function followStyleTrees(
+  doc: Document,
+  watched: Set<Document | ShadowRoot>,
+  trees: Iterable<ShadowRoot>,
+  changes: MutationObserver | undefined,
+  options: MutationObserverInit,
+  listen: (tree: Document | ShadowRoot) => void,
+  unlisten: (tree: Document | ShadowRoot) => void,
+): MutationRecord[] {
+  const next = new Set<Document | ShadowRoot>(trees).add(doc);
+  const left = [...watched].filter((tree) => !next.has(tree));
+  const pending = left.length ? (changes?.takeRecords() ?? []) : [];
+  if (left.length) {
+    changes?.disconnect();
+    for (const tree of left) unlisten(tree);
+    for (const tree of watched) changes?.observe(tree, options);
+  }
+  for (const tree of next) if (!watched.has(tree)) listen(tree);
+  return pending;
+}
+
 const STYLESHEETS: MutationObserverInit = {
   childList: true,
   subtree: true,
@@ -48,41 +70,30 @@ export function watchStylesheets(doc: Document, report: () => void): StylesheetW
   const onLoad = (event: Event) => {
     if (isStylesheet(event.target as Node | null)) report();
   };
-  const watched = new Set<Node>();
+  const watched = new Set<Document | ShadowRoot>();
   let stopped = false;
-  const watch = (tree: Node) => {
+  const watch = (tree: Document | ShadowRoot) => {
     watched.add(tree);
     tree.addEventListener('load', onLoad, true);
     changes?.observe(tree, STYLESHEETS);
   };
+  const unwatch = (tree: Document | ShadowRoot) => {
+    tree.removeEventListener('load', onLoad, true);
+    watched.delete(tree);
+  };
   watch(doc);
   return {
     follow(trees) {
-      const next = new Set<Node>(trees).add(doc);
-      const left = [...watched].filter((tree) => !next.has(tree));
-      if (left.length > 0) {
-        // An observer lets go of one tree only by letting go of all of them, and
-        // drops the edits it has yet to report.
-        const pending = changes?.takeRecords() ?? [];
-        changes?.disconnect();
-        for (const tree of left) {
-          tree.removeEventListener('load', onLoad, true);
-          watched.delete(tree);
-        }
-        for (const tree of watched) changes?.observe(tree, STYLESHEETS);
-        if (pending.length > 0) {
-          queueMicrotask(() => {
-            if (!stopped) hear(pending);
-          });
-        }
-      }
-      for (const tree of next) if (!watched.has(tree)) watch(tree);
+      const pending = followStyleTrees(doc, watched, trees, changes, STYLESHEETS, watch, unwatch);
+      if (pending.length)
+        queueMicrotask(() => {
+          if (!stopped) hear(pending);
+        });
     },
     stop() {
       stopped = true;
       changes?.disconnect();
-      for (const tree of watched) tree.removeEventListener('load', onLoad, true);
-      watched.clear();
+      for (const tree of watched) unwatch(tree);
     },
   };
 }
