@@ -246,6 +246,11 @@ const FLOATING_Z = 1;
 const fillTarget = (place: FloatingPlacement, fill: boolean): string | undefined =>
   fill ? place.fill : undefined;
 
+function filledPane(id: string | undefined, panes: ReadonlyMap<string, Rect> | undefined) {
+  const pane = id === undefined ? undefined : panes?.get(id);
+  return pane && usableSize(pane) ? pane : undefined;
+}
+
 export function rectOf(
   item: LayoutItem,
   place: FloatingPlacement,
@@ -255,8 +260,7 @@ export function rectOf(
   fill = false,
   overflow?: Overflow,
 ): Rect {
-  const target = fillTarget(place, fill);
-  const filled = target === undefined ? undefined : panes?.get(target);
+  const filled = fill ? filledPane(place.fill, panes) : undefined;
   if (filled) return { x: filled.x, y: filled.y, z: FLOATING_Z, w: filled.w, h: filled.h };
   const size = ((item[drawnResizeLock] ?? item.lock?.resize) && place.detachedSize) || sizeOf(item);
   // The seed has a corner and has never acquired free coordinates.
@@ -294,7 +298,11 @@ function displayedTileRect(
   fill: boolean,
 ): Rect | undefined {
   const id = fill ? place.fill : place.anchorTo;
-  const owner = id === undefined ? undefined : layout?.placements.get(id);
+  const owner = fill
+    ? filledPane(place.fill, layout?.placements)
+    : id === undefined
+      ? undefined
+      : layout?.placements.get(id);
   const sticky = id === undefined || !viewport ? undefined : layout?.sticky?.get(id);
   if (!owner || (!fill && !sticky)) return;
   const rect = rectOf(item, place, container, inset, layout?.placements, fill, layout?.overflow);
@@ -354,7 +362,7 @@ function dragFill(
   },
 ): FloatingPlacement {
   const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true, ctx.overflow);
-  const filled = place.fill !== undefined && ctx.panes.has(place.fill);
+  const filled = filledPane(place.fill, ctx.panes) !== undefined;
   const size = item.lock?.resize ? { w: shown.w, h: shown.h } : sizeOf(item);
   let hit = rawPoint ?? point;
   const panes = ctx.panes;
@@ -389,7 +397,7 @@ function dragFill(
   const pane =
     target === undefined
       ? paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, panes, ctx.tiled)
-      : target !== null && panes.has(target)
+      : target !== null && filledPane(target, panes)
         ? target
         : undefined;
   const placed: FloatingPlacement = { ...next, anchor: null };
@@ -679,7 +687,11 @@ export function floatingStrategy<TInner>(
 
       const handle = handleSize > 0 ? { ...rect, h: Math.min(handleSize, rect.h) } : rect;
       const paneId = fill ? place.fill : place.anchorTo;
-      const owner = paneId === undefined ? undefined : panes?.get(paneId);
+      const owner = fill
+        ? filledPane(paneId, panes)
+        : paneId === undefined
+          ? undefined
+          : panes?.get(paneId);
       const ownerInset = paneId === undefined ? undefined : result.sticky?.get(paneId);
       const handleInset =
         owner && ownerInset ? relativeSticky(handle, owner, ownerInset) : undefined;

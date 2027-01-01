@@ -515,3 +515,37 @@ it.each([undefined, 'left'])(
     expect(move(outside, -250, 250).at.win?.x).toBe(target ? 200 : 240);
   },
 );
+
+it('uses free geometry while a filled pane is collapsed', () => {
+  const floating = floatingStrategy<undefined>({
+    name: 'collapsible',
+    layout: ({ container }) => ({
+      placements: new Map([
+        ['left', { x: 0, y: 0, w: container.w === 400 ? 0 : 200, h: 100, z: 0 }],
+      ]),
+      sticky: new Map([['left', { y: 0 }]]),
+      affordances: [
+        { id: 'seam', kind: 'drag-x', rect: { x: 0, y: 0, w: 8, h: 100, z: 0 }, affects: ['left'] },
+      ],
+    }),
+  });
+  const row = [zones[0]!, { ...win, lock: { resize: true } }];
+  const start = state({ x: 40, y: 50, anchor: null, fill: 'left' });
+  const context = { items: row, container, options: fill };
+  const result = floating.layout({ ...context, state: start });
+  expect(result.placements.get('win')).toMatchObject({ x: 40, y: 50, w: 100, h: 80 });
+  expect(result.affordances.find(({ childId }) => childId === 'win')?.rect.w).toBe(100);
+  expect(result.sticky?.has('win')).toBe(false);
+  expect(result.affordances[0]?.affects).toEqual(['left', 'win']);
+  expect(floating.reduce!(start, drag(20, 0), context).at.win).toEqual({
+    x: 60,
+    y: 50,
+    anchor: null,
+  });
+  expect(floating.depart!('left', start, context).at.win).toEqual({ x: 40, y: 50, anchor: null });
+  expect(
+    floating
+      .layout({ ...context, container: { w: 500, h: 300 }, state: start })
+      .placements.get('win')?.w,
+  ).toBe(200);
+});
