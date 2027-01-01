@@ -31,6 +31,7 @@ interface NaturalTarget {
   disconnectChrome?: () => void;
   refreshContent?: () => void;
   disconnectContent?: () => void;
+  disconnectInline?: () => void;
   sampleInline?: () => boolean;
   inline?: boolean;
 }
@@ -260,10 +261,11 @@ export function observeNatural(
   let observed = false;
   let inlineResize: ResizeObserver | undefined;
   let wrappingBox: Element | undefined;
+  owner.disconnectInline = () => inlineResize?.disconnect();
   const release = () => {
     owner.disconnectChrome?.();
     owner.disconnectContent?.();
-    inlineResize?.disconnect();
+    owner.disconnectInline?.();
     if (dom.naturalTargets.get(el) === owner) {
       dom.naturalTargets.delete(el);
       if (observed) dom.naturalObserver?.unobserve(el);
@@ -796,6 +798,7 @@ export function destroyDom(dom: DomBindings): void {
   for (const owner of dom.naturalTargets.values()) {
     owner.disconnectChrome?.();
     owner.disconnectContent?.();
+    owner.disconnectInline?.();
   }
   dom.naturalTargets.clear();
 }
