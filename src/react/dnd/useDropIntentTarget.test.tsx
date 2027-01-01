@@ -1224,6 +1224,23 @@ it.each([
     index: 2,
   },
   {
+    name: 'a reversed gutter before overlapping RTL panes',
+    css: {
+      display: 'flex',
+      flexWrap: 'wrap',
+      flexDirection: 'row',
+      direction: 'rtl',
+      rowGap: '20px',
+    },
+    boxes: [
+      [200, 0, 100, 50],
+      [100, 70, 200, 50],
+      [150, 70, 50, 50],
+    ],
+    point: [240, 60],
+    index: 1,
+  },
+  {
     name: 'start- and end-aligned cards on the same flex line',
     css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
     boxes: [

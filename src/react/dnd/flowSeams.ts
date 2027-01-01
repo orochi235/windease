@@ -138,7 +138,9 @@ export function seamInLines(
       backwards ? crossEnd(pane) < point[across] : crossStart(pane) > point[across];
     const firstOnLine = (next: DropChild): number => {
       let first = next;
-      let start = rectOf(next)[axis];
+      const mainStart = (pane: DropChild) =>
+        descending ? end(rectOf(pane), axis) : rectOf(pane)[axis];
+      let start = mainStart(next);
       const startsOnLine = gridLine?.(next);
       const leading = backwards ? crossEnd : crossStart;
       const trailing = backwards ? crossStart : crossEnd;
@@ -158,7 +160,7 @@ export function seamInLines(
             : !overlaps(pane, next) || (pane !== next && direction * leading(pane) >= lineEnd)
         )
           continue;
-        const at = rectOf(pane)[axis];
+        const at = mainStart(pane);
         if (
           (descending ? at > start : at < start) ||
           (at === start && away(pane, across) < away(first, across))
