@@ -144,3 +144,25 @@ it('leaves a boxless container wrapper out of layout', () => {
   zoom(ref);
   expect(box.parentElement?.style.display).toBe('contents');
 });
+
+it('keeps the inline box width measured before installing its grid track', () => {
+  const { box, ref } = fixture();
+  box.style.display = 'inline-block';
+  box.style.width = '50%';
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = computed(element, pseudo);
+    if (element !== box) return style;
+    return new Proxy(style, {
+      get(target, key) {
+        if (key === 'width' && box.style.width === '50%')
+          return box.parentElement?.style.display === 'inline-grid' ? '60px' : '300px';
+        return Reflect.get(target, key);
+      },
+    });
+  });
+  const { rerender } = zoom(ref);
+  expect(box.style.width).toBe('300px');
+  rerender({ scale: 1 });
+  expect(box.style.width).toBe('50%');
+});
