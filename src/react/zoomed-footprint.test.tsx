@@ -137,3 +137,10 @@ it('preserves width transitions while the zoomed box is out of flow', async () =
   expect(getComputedStyle(box).transitionProperty).toBe('width');
   expect(getComputedStyle(box).transitionDuration).toBe('150ms');
 });
+
+it('leaves a boxless container wrapper out of layout', () => {
+  const { box, ref } = fixture();
+  box.style.display = 'contents';
+  zoom(ref);
+  expect(box.parentElement?.style.display).toBe('contents');
+});

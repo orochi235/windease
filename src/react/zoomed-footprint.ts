@@ -251,6 +251,7 @@ class Footprint {
       outer &&
       parent !== frame &&
       own.display !== 'none' &&
+      own.display !== 'contents' &&
       own.position !== 'absolute' &&
       own.position !== 'fixed'
     ) {
