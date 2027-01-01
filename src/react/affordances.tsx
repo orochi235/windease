@@ -35,6 +35,7 @@ import {
   CLICK_RESET,
   raiseOnPress,
 } from './affordance-hit.js';
+import { clickPresses } from './click-presses.js';
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import {
   bindPress,
@@ -740,7 +741,7 @@ interface ClickAffordanceProps {
 /** A `click` affordance: an empty native button, which sends one `'click'` event
  *  per press from the pointer, Enter or Space. The chrome beneath draws it. */
 function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickAffordanceProps) {
-  const [pressed] = useState(() => new Set<number | undefined>());
+  const [pressed] = useState(() => clickPresses<true>());
   const keyed = useRef<Partial<Record<'Enter' | ' ', KeyPress>>>({});
   const rendered = useRef(epoch);
   useLayoutEffect(() => {
@@ -752,11 +753,11 @@ function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickA
     if (Enter) Enter.spent = true;
     if (space) space.spent = true;
   }, [epoch, pressed]);
+  useLayoutEffect(() => pressed.clear, [pressed]);
   const press = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (event.detail > 0) {
       const pointer = (event.nativeEvent as Partial<PointerEvent>).pointerId;
-      // Older browsers deliver mouse clicks without a pointer ID.
-      if (!pressed.delete(pointer ?? pressed.values().next().value)) return;
+      if (!pressed.consume(pointer)) return;
     } else {
       const { Enter, ' ': space } = keyed.current;
       const keyPress = space?.released ? space : (Enter ?? space);
@@ -788,10 +789,7 @@ function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickA
       data-affordance={affordance.id}
       data-affordance-kind={affordance.kind}
       onPointerDown={(event) => {
-        if (event.button === 0) pressed.add(event.pointerId);
-      }}
-      onPointerCancel={(event) => {
-        pressed.delete(event.pointerId);
+        if (event.button === 0) pressed.start(event.currentTarget, event.pointerId, true);
       }}
       onKeyDown={(event) => {
         const { key, repeat } = event;
