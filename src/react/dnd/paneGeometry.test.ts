@@ -5,12 +5,12 @@ import { onScreen } from '../../space.js';
 import { IDENTITY_VIEW } from '../../view.js';
 import { childPointsIn } from './paneGeometry.js';
 
-it('scales displaced points in the turned pane’s own axes', () => {
+it.each([true, false])('scales displaced points on a turned pane (marked root: %s)', (marked) => {
   const container = document.body.appendChild(document.createElement('div'));
-  container.setAttribute('data-node-container-root', '');
+  if (marked) container.setAttribute('data-node-container-root', '');
   const child = container.appendChild(document.createElement('div'));
   const id = asNodeId('turned');
-  child.setAttribute('data-placement-box', id);
+  child.setAttribute(marked ? 'data-placement-box' : 'data-node', id);
   Object.assign(child.style, {
     position: 'absolute',
     left: '70px',

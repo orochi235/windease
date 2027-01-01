@@ -46,21 +46,27 @@ export function insertionIndexByMidpoint(
   return rects.length;
 }
 
+/** Match direct children, including chrome split across layers in the same root. */
+export function directChildMatcher(container: Element): (element: Element) => boolean {
+  const containerId = container.getAttribute('data-node-container');
+  const scope = container.closest('[data-node-container-root]');
+  return (element) => {
+    const parent = element.parentElement;
+    return (
+      parent === container ||
+      (containerId !== null &&
+        parent?.getAttribute('data-node-container') === containerId &&
+        parent.closest('[data-node-container-root]') === scope)
+    );
+  };
+}
+
 export function childElementsForContainer(container: Element): { id: string; element: Element }[] {
   const out: { id: string; element: Element }[] = [];
   const kids = container.querySelectorAll('[data-node]');
-  const containerId = container.getAttribute('data-node-container');
-  const scope = container.closest('[data-node-container-root]');
+  const isDirectChild = directChildMatcher(container);
   for (const element of Array.from(kids)) {
-    // Windease can split its direct chrome children across DOM layers.
-    const parent = element.parentElement;
-    if (
-      parent !== container &&
-      (containerId === null ||
-        parent?.getAttribute('data-node-container') !== containerId ||
-        parent.closest('[data-node-container-root]') !== scope)
-    )
-      continue;
+    if (!isDirectChild(element)) continue;
     const id = element.getAttribute('data-node');
     if (id === null) continue;
     out.push({ id, element });

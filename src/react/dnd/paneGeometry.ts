@@ -1,3 +1,4 @@
+import { directChildMatcher } from '../../dnd/insertionIndex.js';
 import { paneLayerAt } from '../../dnd/paneLayer.js';
 import type { ChildPoints } from '../../drag-engine/types.js';
 import { type ElementFrame, elementFrame, scrollClip, scrollOffset } from '../../element-frame.js';
@@ -43,8 +44,13 @@ function placementElement(container: Element, id: NodeId): HTMLElement | undefin
   const marked = container.querySelectorAll<HTMLElement>(
     `[data-placement-box="${key}"], [data-node="${key}"]`,
   );
+  const isDirectChild = directChildMatcher(container);
   for (const element of Array.from(marked)) {
-    if (element.parentElement?.closest('[data-node-container-root]') === container) return element;
+    if (
+      isDirectChild(element) ||
+      element.parentElement?.closest('[data-node-container-root]') === container
+    )
+      return element;
   }
   return undefined;
 }
