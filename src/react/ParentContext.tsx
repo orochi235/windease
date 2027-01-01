@@ -119,19 +119,17 @@ export function ChildRegistryScope({
 export function DetachedScope({ children }: { children: ReactNode }) {
   return (
     <ParentContext.Provider value={null}>
-      <InitialHideContext.Provider value={undefined}>
-        <ChildRegistryScope registry={NOOP_REGISTRY}>
-          <BuryArmContext.Provider value={null}>
-            <DragContext.Provider value={null}>
-              <FocusBindingContext.Provider value={null}>
-                <ResizeGestureContext.Provider value={false}>
-                  <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
-                </ResizeGestureContext.Provider>
-              </FocusBindingContext.Provider>
-            </DragContext.Provider>
-          </BuryArmContext.Provider>
-        </ChildRegistryScope>
-      </InitialHideContext.Provider>
+      <ChildRegistryScope registry={NOOP_REGISTRY}>
+        <BuryArmContext.Provider value={null}>
+          <DragContext.Provider value={null}>
+            <FocusBindingContext.Provider value={null}>
+              <ResizeGestureContext.Provider value={false}>
+                <LayoutScope value={EMPTY_LAYOUT}>{children}</LayoutScope>
+              </ResizeGestureContext.Provider>
+            </FocusBindingContext.Provider>
+          </DragContext.Provider>
+        </BuryArmContext.Provider>
+      </ChildRegistryScope>
     </ParentContext.Provider>
   );
 }
