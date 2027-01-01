@@ -207,12 +207,15 @@ export function matchesParticipants(
   view: StoreView,
   affordance: Affordance,
   panes: readonly BoundPane[],
+  count = panes.length,
 ): boolean {
   const ids = participantIds(affordance);
   const child = affordance.childId;
   return (
-    panes.length === (ids?.length ?? (child === undefined ? 0 : 1)) &&
-    panes.every((pane, index) => pane.id === (ids ? ids[index] : child) && paneIsLive(pane, view))
+    count === (ids?.length ?? (child === undefined ? 0 : 1)) &&
+    panes.every((pane, index) =>
+      (index >= count || pane.id === (ids ? ids[index] : child)) && paneIsLive(pane, view),
+    )
   );
 }
 
@@ -235,6 +238,8 @@ export interface PressBinding {
   readonly kind: string;
   /** What a click does. One id can minimize a window and then restore it. */
   readonly action: string | undefined;
+  readonly subject: string | undefined;
+  readonly participantCount: number;
   readonly buryAction: ReturnType<typeof buryActionOf>;
   readonly reveal: Affordance['reveal'];
   readonly panes: readonly BoundPane[];
@@ -256,20 +261,41 @@ export function bindPress(
 ): PressBinding {
   const { id, kind, childId, reveal } = affordance;
   const panes = affectedPanes(view, affordance);
+  const participantCount = panes.length;
+  const subject = kind === 'click' ? childId : undefined;
   const include = (pane: string) => {
     if (!panes.some((bound) => bound.id === pane)) panes.push(boundPane(view, pane));
   };
-  if (kind === 'click' && childId !== undefined) include(childId);
+  if (subject !== undefined) include(subject);
   if (reveal) include(reveal.id);
   return {
     container,
     id,
     kind,
     action: clickAction(affordance),
+    subject,
+    participantCount,
     buryAction: buryActionOf(affordance),
     reveal,
     panes,
   };
+}
+
+/** Check the invocation against the same identity used to keep a rendered press. */
+export function matchesLiveBinding(
+  binding: PressBinding,
+  view: StoreView,
+  affordance: Affordance,
+): boolean {
+  return (
+    binding.kind === affordance.kind &&
+    binding.action === clickAction(affordance) &&
+    binding.subject === (affordance.kind === 'click' ? affordance.childId : undefined) &&
+    signaturesMatch(binding.buryAction, buryActionOf(affordance)) &&
+    binding.reveal?.id === affordance.reveal?.id &&
+    binding.reveal?.direction === affordance.reveal?.direction &&
+    matchesParticipants(view, affordance, binding.panes, binding.participantCount)
+  );
 }
 
 const sameContainer = (a: readonly unknown[], b: readonly unknown[]) =>
@@ -287,6 +313,8 @@ export function sameBinding(a: PressBinding, b: PressBinding): boolean {
     (a.id === b.id &&
       a.kind === b.kind &&
       a.action === b.action &&
+      a.subject === b.subject &&
+      a.participantCount === b.participantCount &&
       signaturesMatch(a.buryAction, b.buryAction) &&
       a.reveal?.id === b.reveal?.id &&
       a.reveal?.direction === b.reveal?.direction &&

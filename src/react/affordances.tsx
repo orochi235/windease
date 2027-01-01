@@ -38,15 +38,12 @@ import {
 import { preventNativeDrag } from './dnd/nativeDrag.js';
 import {
   bindPress,
-  buryActionOf,
-  clickAction,
   containerBinding,
   isBound,
-  matchesParticipants,
+  matchesLiveBinding,
   type PressBinding,
   retainBinding,
   sameBinding,
-  signaturesMatch,
 } from './press-binding.js';
 import { RevealHandle } from './RevealHandle.js';
 import { useOptionalStrategyRegistry } from './strategies.js';
@@ -567,8 +564,7 @@ export function AffordanceLayer({
               held,
               // The live layout can already give this id another action.
               (live) =>
-                (live === undefined ||
-                  (live.childId === id && clickAction(live) === binding.action)) &&
+                (live === undefined || matchesLiveBinding(binding, store.truth, live)) &&
                 (permits?.(live) ?? true),
               (live) => {
                 if (raises && store.truth.getNode(id!)?.lifecycle === lifecycle) {
@@ -583,9 +579,7 @@ export function AffordanceLayer({
             const permits = rest[2];
             rest[2] = (live) =>
               live !== undefined &&
-              live.kind === binding.kind &&
-              signaturesMatch(binding.buryAction, buryActionOf(live)) &&
-              matchesParticipants(store.truth, live, binding.panes) &&
+              matchesLiveBinding(binding, store.truth, live) &&
               (permits?.(live) ?? true);
           }
           if (event.kind !== 'drag' || !event.payload.point || (offsetX === 0 && offsetY === 0)) {
