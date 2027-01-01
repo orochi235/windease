@@ -1,0 +1,493 @@
+{
+ "run": 727,
+ "areas": [
+  {
+   "area": "core.locks-machines",
+   "ledgerCommit": "d38d5708532860f223136880755a7fc2bc132195",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "eb07ee20910f90d3ad9131651b70dac893f9fe98",
+     "defects": [
+      {
+       "id": "D34",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D27",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D26",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D31",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D28",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D32",
+       "recurrent": false,
+       "files": [
+        "src/layout-types.ts"
+       ]
+      },
+      {
+       "id": "D35",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts",
+        "src/layout/same-cell.ts"
+       ]
+      },
+      {
+       "id": "D30",
+       "recurrent": false,
+       "files": [
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D24",
+       "recurrent": false,
+       "files": [
+        "src/guide/07-09-writing-a-strategy.stories.mdx",
+        "src/layout/grid/drop.ts",
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D33",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts",
+        "src/layout-types.stateful.test.ts"
+       ]
+      },
+      {
+       "id": "D29",
+       "recurrent": true,
+       "files": [
+        "src/drag-engine/accept/check.ts"
+       ]
+      },
+      {
+       "id": "D36",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts",
+        "src/layout/forward.ts",
+        "src/layout/page/strategy.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D34",
+       "verdict": "fixed",
+       "line": "[D34] Fixed extents below the strip slot floor (scour) | fixed 21c203e63",
+       "sha": "21c203e63"
+      },
+      {
+       "id": "D27",
+       "verdict": "fixed",
+       "line": "[D27] Collapse extents on shared grid tracks (scour) | fixed bc3247e1e",
+       "sha": "bc3247e1e"
+      },
+      {
+       "id": "D26",
+       "verdict": "fixed",
+       "line": "[D26] Free travel on bounded affordances (scour) | fixed 12cd46041",
+       "sha": "12cd46041"
+      },
+      {
+       "id": "D31",
+       "verdict": "fixed",
+       "line": "[D31] Bury actions without bounds (scour) | fixed 12cd46041",
+       "sha": "12cd46041"
+      },
+      {
+       "id": "D28",
+       "verdict": "fixed",
+       "line": "[D28] Store-managed pins in strategy placement patches (scour) | fixed efea87a49",
+       "sha": "efea87a49"
+      },
+      {
+       "id": "D32",
+       "verdict": "fixed",
+       "line": "[D32] Placement size restoration during docking (scour) | fixed 9710e47a0",
+       "sha": "9710e47a0"
+      },
+      {
+       "id": "D35",
+       "verdict": "fixed",
+       "line": "[D35] Coordinate-independent flow drop targets (scour) | fixed 6066758d5",
+       "sha": "6066758d5"
+      },
+      {
+       "id": "D30",
+       "verdict": "fixed",
+       "line": "[D30] Arrival versus reorder in direct previews (scour) | fixed 420640c4a",
+       "sha": "420640c4a"
+      },
+      {
+       "id": "D24",
+       "verdict": "fixed",
+       "line": "[D24] Split requests at the host boundary (scour) | fixed 72a74ba3e",
+       "sha": "72a74ba3e"
+      },
+      {
+       "id": "D33",
+       "verdict": "fixed",
+       "line": "[D33] Accidental state from stateless hooks (scour) | fixed 1b94ba32c",
+       "sha": "1b94ba32c"
+      },
+      {
+       "id": "D29",
+       "verdict": "fixed",
+       "line": "[D29] Admission flags for nested drops (scour) | fixed 3d3bc3b73",
+       "sha": "3d3bc3b73"
+      },
+      {
+       "id": "D36",
+       "verdict": "fixed",
+       "line": "[D36] Hidden slots in directional navigation (scour) | fixed f2236f1c3",
+       "sha": "f2236f1c3"
+      }
+     ],
+     "commits": 34,
+     "branch": "scour727-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 69,
+      "testFiles": {
+       "failed": 0,
+       "passed": 297,
+       "total": 297
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.40925225,
+     "minutes": 12.06304375
+    }
+   ]
+  },
+  {
+   "area": "core.gestures",
+   "ledgerCommit": "75d6a1fa729d36ea0b428733a76fa43b14a324c5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "eb07ee20910f90d3ad9131651b70dac893f9fe98",
+     "defects": [
+      {
+       "id": "D422",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D430",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D423",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D419",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D425",
+       "recurrent": false,
+       "files": [
+        "src/gesture-dom.ts"
+       ]
+      },
+      {
+       "id": "D421",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D429",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D426",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D427",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D424",
+       "recurrent": false,
+       "files": [
+        "src/gesture.ts"
+       ]
+      },
+      {
+       "id": "D347",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D342",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D343",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D348",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D420",
+       "recurrent": false,
+       "files": [
+        "src/gesture.test.ts"
+       ]
+      },
+      {
+       "id": "D346",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/deserialize.ts",
+        "src/store/transaction.ts"
+       ]
+      },
+      {
+       "id": "D344",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D341",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D345",
+       "recurrent": false,
+       "files": [
+        "src/history.ts"
+       ]
+      },
+      {
+       "id": "D340",
+       "recurrent": false,
+       "files": [
+        "src/layout/floating.ts",
+        "src/layout/inner-config.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D422",
+       "verdict": "fixed",
+       "line": "[D422] Wrapped native press identity and button (scour) | fixed 6bcf4cddf",
+       "sha": "6bcf4cddf"
+      },
+      {
+       "id": "D430",
+       "verdict": "fixed",
+       "line": "[D430] Native-event guards around slotted targets (scour) | fixed e5191dd8d",
+       "sha": "e5191dd8d"
+      },
+      {
+       "id": "D423",
+       "verdict": "fixed",
+       "line": "[D423] Capture loss after document adoption (scour) | fixed 834922682",
+       "sha": "834922682"
+      },
+      {
+       "id": "D419",
+       "verdict": "fixed",
+       "line": "[D419] Native-event guards after a refused capture (scour) | fixed 986af506a",
+       "sha": "986af506a"
+      },
+      {
+       "id": "D425",
+       "verdict": "fixed",
+       "line": "[D425] Stale shadow-root guards after capture transfer (scour) | fixed 986af506a",
+       "sha": "986af506a"
+      },
+      {
+       "id": "D421",
+       "verdict": "fixed",
+       "line": "[D421] Reentrant begin refusal checks (scour) | fixed c91c924c5",
+       "sha": "c91c924c5"
+      },
+      {
+       "id": "D429",
+       "verdict": "fixed",
+       "line": "[D429] Unbounded reentrant offer checks (scour) | fixed c91c924c5",
+       "sha": "c91c924c5"
+      },
+      {
+       "id": "D426",
+       "verdict": "fixed",
+       "line": "[D426] Publication retry for an abandoned arm (scour) | fixed b01792033",
+       "sha": "b01792033"
+      },
+      {
+       "id": "D427",
+       "verdict": "fixed",
+       "line": "[D427] Release result after denied admission (scour) | fixed 615ed10f7",
+       "sha": "615ed10f7"
+      },
+      {
+       "id": "D424",
+       "verdict": "fixed",
+       "line": "[D424] Release result after synchronous rollback (scour) | fixed d3e464310",
+       "sha": "d3e464310"
+      },
+      {
+       "id": "D347",
+       "verdict": "fixed",
+       "line": "[D347] Resize locks on the requested page under throttling (scour) | fixed 8d56b4657",
+       "sha": "8d56b4657"
+      },
+      {
+       "id": "D342",
+       "verdict": "not a defect",
+       "line": "[D342] Projected lock aliasing (scour) | not a defect (no longer applies). The frozen tree already copies the live lock into a detached layout item.",
+       "sha": null
+      },
+      {
+       "id": "D343",
+       "verdict": "fixed",
+       "line": "[D343] Stack overflow during deep limit projection (scour) | fixed f7a6cc1cd | Resource-cost: One temporary traversal frame per active nested limits container, growing with nesting depth during layout.",
+       "sha": "f7a6cc1cd"
+      },
+      {
+       "id": "D348",
+       "verdict": "fixed",
+       "line": "[D348] Mounted measurements in public child projections (scour) | fixed 90cae079e",
+       "sha": "90cae079e"
+      },
+      {
+       "id": "D420",
+       "verdict": "fixed",
+       "line": "[D420] Commit payload drift during admission (scour) | fixed e7a8365e7",
+       "sha": "e7a8365e7"
+      },
+      {
+       "id": "D346",
+       "verdict": "fixed",
+       "line": "[D346] History cursor rollback with store transactions (scour) | fixed 16f3efd21",
+       "sha": "16f3efd21"
+      },
+      {
+       "id": "D344",
+       "verdict": "not a defect",
+       "line": "[D344] Headless import without a global `URL` (scour) | not a defect (no longer applies). History and configuration comparison already guard the optional constructor.",
+       "sha": null
+      },
+      {
+       "id": "D341",
+       "verdict": "fixed",
+       "line": "[D341] History identity for built-in subclasses (scour) | fixed b4d9fb1a1",
+       "sha": "b4d9fb1a1"
+      },
+      {
+       "id": "D345",
+       "verdict": "fixed",
+       "line": "[D345] History comparison of foreign native error stacks (scour) | fixed b4d9fb1a1 | Resource-cost: Comparing a foreign native error accessor may construct a reference error to verify the getter.",
+       "sha": "b4d9fb1a1"
+      },
+      {
+       "id": "D340",
+       "verdict": "fixed",
+       "line": "[D340] Outer resize locks for fill-snapped floats (scour) | fixed 6790a245f | Resource-cost: Active fill wrappers scan their row and temporarily index tile IDs and linked floats during resize-lock projection.",
+       "sha": "6790a245f"
+      }
+     ],
+     "commits": 34,
+     "branch": "scour727-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 69,
+      "testFiles": {
+       "failed": 0,
+       "passed": 297,
+       "total": 297
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 2.34875375,
+     "minutes": 20.105072916666668
+    }
+   ]
+  }
+ ],
+ "commit": "eb07ee20910f90d3ad9131651b70dac893f9fe98",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T17:52:18.496Z"
+}
