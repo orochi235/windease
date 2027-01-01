@@ -268,7 +268,7 @@ export function setActiveChild(
   host = selected?.host ?? host;
   const selection = { activeId: childId };
   const patch = arrangement?.patch(selection) ?? selection;
-  const state = child && arrangement ? arrangement.pageStateFor(child) : node.container.state;
+  const state = child && arrangement ? arrangement.pageStateFor(child, patch) : node.container.state;
   c.captureRecentTab(node, host);
   if (state !== node.container.state) {
     c.store.setContainerState(id, state, { force: true });
