@@ -263,6 +263,7 @@ export function layoutInput<TState>(
 /**
  * `layoutItem` for a caller outside the library: `drag` is the drag in flight,
  * and `natural` the sizes measured for children that ask through `hints.sizing`.
+ * When omitted, the drawing host can supply the measurement.
  */
 export function childToLayoutItem(
   view: StoreView,
@@ -283,7 +284,10 @@ export function childToLayoutItem(
       readNatural:
         natural === undefined && parentId !== undefined
           ? (read, id) =>
-              read() ?? (id === child.id ? measuredSize(view.store, parentId, id) : undefined)
+              id === child.id &&
+              (drawnParentOf(view, id) ?? child.membership?.parentId) === parentId
+                ? measuredSize(view.store, parentId, id)
+                : read()
           : undefined,
     },
   );
