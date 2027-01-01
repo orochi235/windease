@@ -16,8 +16,8 @@ import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
 import {
-  composedContains,
   collectShadowRoots,
+  composedContains,
   composedParent,
   isElement,
   isNativeModal,
