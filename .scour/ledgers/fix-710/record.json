@@ -1,0 +1,475 @@
+{
+ "run": 710,
+ "areas": [
+  {
+   "area": "react.presets.panel",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "2c159ce092f8473f9e6c581410e1e0248c5c6f08",
+     "defects": [
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts",
+        "src/drag-log.ts",
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/layout-hooks.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/Panel.tsx"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts",
+        "src/react/ParentContext.tsx"
+       ]
+      },
+      {
+       "id": "D129",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/reconcile.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/AbsoluteWrapper.tsx",
+        "src/react/container/store.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] Locked flow order follows JSX reordering | scour | fixed c46ea269f, refined in 52ab20ee5",
+       "sha": "c46ea269f"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Rolled-back replacement cancels a pending resize | scour | fixed 805f07507. Resource-cost: Placement writes consult the mounted binding registry when a host has no explicit control.",
+       "sha": "805f07507"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] Store-owned replacement inherits JSX placement control | scour | fixed 805f07507. Resource-cost: Placement writes consult the mounted binding registry when a host has no explicit control.",
+       "sha": "805f07507"
+      },
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] Custom placement registrar runs before a move commits | scour | fixed 805f07507. Resource-cost: Placement writes consult the mounted binding registry when a host has no explicit control.",
+       "sha": "805f07507"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Replacement container loses declared strategy and options | scour | fixed 2ae828110",
+       "sha": "2ae828110"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] Explicitly parented hidden tab selects the wrong successor | scour | fixed e42cf74ba. Resource-cost: During a commit with pending first hides, layout effects can scan bindings still awaiting their first layout.",
+       "sha": "e42cf74ba"
+      },
+      {
+       "id": "D129",
+       "verdict": "fixed",
+       "line": "[D129] Move during mount skips the first hide | scour | fixed e42cf74ba. Resource-cost: During a commit with pending first hides, layout effects can scan bindings still awaiting their first layout.",
+       "sha": "e42cf74ba"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] Panel drops its child layout scope before demotion publishes | scour | fixed 980368269",
+       "sha": "980368269"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] Turned pane probes content at the wrong offscreen width | scour | fixed 49aa40190",
+       "sha": "49aa40190"
+      }
+     ],
+     "commits": 31,
+     "branch": "scour710-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.5882630107142859,
+     "minutes": 11.461923214285715
+    }
+   ]
+  },
+  {
+   "area": "react.dnd.drop",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "2c159ce092f8473f9e6c581410e1e0248c5c6f08",
+     "defects": [
+      {
+       "id": "D269",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D272",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D277",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D279",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropPreview.ts"
+       ]
+      },
+      {
+       "id": "D282",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/react/container/store.tsx",
+        "src/react/presets/shell/SplitPreview.tsx",
+        "src/react/presets/shell/imperative-children.tsx"
+       ]
+      },
+      {
+       "id": "D274",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D267",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/react/dnd/paneGeometry.ts"
+       ]
+      },
+      {
+       "id": "D275",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D278",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D270",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D271",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D273",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D281",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D268",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts",
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D284",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D280",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts",
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D283",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D276",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D269",
+       "verdict": "fixed",
+       "line": "[D269] Sticky source masks the pane painted above it | scour | fixed 9c7e5fb0c. Resource-cost: Paint-stack lookup now runs for overlapping stationary panes when a hit-testable sticky source leads the depth tie.",
+       "sha": "9c7e5fb0c"
+      },
+      {
+       "id": "D272",
+       "verdict": "fixed",
+       "line": "[D272] Guide overstates where a stack yields to an enclosing split | scour | fixed f1bf38b4e",
+       "sha": "f1bf38b4e"
+      },
+      {
+       "id": "D277",
+       "verdict": "fixed",
+       "line": "[D277] Empty source ID bypasses strict cell fitting | scour | fixed b5ec141e7",
+       "sha": "b5ec141e7"
+      },
+      {
+       "id": "D279",
+       "verdict": "fixed",
+       "line": "[D279] Empty source ID loses the incoming split shade | scour | fixed b5ec141e7",
+       "sha": "b5ec141e7"
+      },
+      {
+       "id": "D282",
+       "verdict": "fixed",
+       "line": "[D282] Copied placements lose single-column grid traversal | scour | fixed 2ac6b87f1. Resource-cost: Projected grid drop previews remap the root grid cells once per preview result.",
+       "sha": "2ac6b87f1"
+      },
+      {
+       "id": "D274",
+       "verdict": "fixed",
+       "line": "[D274] Frozen source slot targets scrolling cells underneath | scour | fixed 36dd1339f",
+       "sha": "36dd1339f"
+      },
+      {
+       "id": "D267",
+       "verdict": "fixed",
+       "line": "[D267] Oblique strip reads split bands in screen bounds | scour | fixed d29df1896, with type adjustment b16aeb730",
+       "sha": "d29df1896"
+      },
+      {
+       "id": "D275",
+       "verdict": "fixed",
+       "line": "[D275] Second view overrides the hovered view’s split preview | scour | fixed a630a81af",
+       "sha": "a630a81af"
+      },
+      {
+       "id": "D278",
+       "verdict": "fixed",
+       "line": "[D278] Wrapped flex lines ignore computed CSS order | scour | fixed d34b15382. Resource-cost: Wrapped flex hit tests stably sort the existing sampled pane array by CSS order.",
+       "sha": "d34b15382"
+      },
+      {
+       "id": "D270",
+       "verdict": "fixed",
+       "line": "[D270] Insertion hook docs misstate the published seam | scour | fixed af34ea1ad",
+       "sha": "af34ea1ad"
+      },
+      {
+       "id": "D271",
+       "verdict": "fixed",
+       "line": "[D271] Fallback shadow grip styles change structural selectors | scour | fixed ea0860f2c",
+       "sha": "ea0860f2c"
+      },
+      {
+       "id": "D273",
+       "verdict": "fixed",
+       "line": "[D273] Mounted hold grip loses suppression when moved between roots | scour | fixed 6a2f54d50. Resource-cost: A shared observer scans mounted hold grips on child-list mutations in their document and shadow roots.",
+       "sha": "6a2f54d50"
+      },
+      {
+       "id": "D281",
+       "verdict": "fixed",
+       "line": "[D281] Late shadow grip misses hold suppression | scour | fixed c3c4af130",
+       "sha": "c3c4af130"
+      },
+      {
+       "id": "D268",
+       "verdict": "not a defect",
+       "line": "[D268] Media query changes leave grip styles stale | scour | not a defect (no longer applies). The frozen tree already observes stylesheet media conditions through `watchStylesheetMedia`.",
+       "sha": null
+      },
+      {
+       "id": "D284",
+       "verdict": "fixed",
+       "line": "[D284] Lock taken during mount leaves touch scrolling blocked | scour | fixed 4a0529b9a, refined in 2165ba87b. Resource-cost: A multi-pane reorder host still scans its published child order for lock snapshots.",
+       "sha": "4a0529b9a"
+      },
+      {
+       "id": "D280",
+       "verdict": "fixed",
+       "line": "[D280] First touch on a late grip steals an inner scroller’s swipe | scour | fixed c34bda376",
+       "sha": "c34bda376"
+      },
+      {
+       "id": "D283",
+       "verdict": "fixed",
+       "line": "[D283] A visible toolbar lets a hidden grip begin a drag | scour | fixed 7230eccea",
+       "sha": "7230eccea"
+      },
+      {
+       "id": "D276",
+       "verdict": "not a defect",
+       "line": "[D276] Late shadow root on a plain element misses its first touch policy | scour | not a defect (no longer applies). The source already installs a non-passive touch listener, and the plain `div` regression case passed.",
+       "sha": null
+      }
+     ],
+     "commits": 31,
+     "branch": "scour710-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 3.1765260214285718,
+     "minutes": 22.92384642857143
+    }
+   ]
+  },
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "2c159ce092f8473f9e6c581410e1e0248c5c6f08",
+     "defects": [
+      {
+       "id": "D381",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/react/workspace-measure.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D381",
+       "verdict": "fixed",
+       "line": "[D381] Skewed Workspace root with automatic cross sizing loops | scour | fixed 61eef8c4a. Resource-cost: A transformed root with one driven dimension performs synchronous layout probes for derived limits and each descent step during measurement.",
+       "sha": "61eef8c4a"
+      }
+     ],
+     "commits": 31,
+     "branch": "scour710-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.17647366785714286,
+     "minutes": 1.2735470238095237
+    }
+   ]
+  }
+ ],
+ "commit": "2c159ce092f8473f9e6c581410e1e0248c5c6f08",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T04:07:36.131Z"
+}

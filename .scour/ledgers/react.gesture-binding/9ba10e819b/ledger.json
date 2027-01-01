@@ -6,6 +6,7 @@
   "src/react/Workspace.tsx",
   "src/react/affordance-hit.ts",
   "src/react/affordances.tsx",
+  "src/react/click-presses.ts",
   "src/react/container-controls.ts",
   "src/react/css-transitions.ts",
   "src/react/custom-element-upgrades.ts"
@@ -9895,7 +9896,7 @@
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+ "reviewAt": "d105290c4663501cdf5f868e00ad1e1de8e86491",
  "fixMoves": [
   {
    "run": 2,
@@ -10070,6 +10071,13 @@
    "after": 81,
    "from": "570ed6e5d9f0f079b34141b886560195f74d6be6",
    "to": "1a1503d1dc4123091620b679f9b01b1113f60c47",
+   "changed": true
+  },
+  {
+   "run": 706,
+   "after": 89,
+   "from": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+   "to": "d105290c4663501cdf5f868e00ad1e1de8e86491",
    "changed": true
   }
  ],
@@ -10270,6 +10278,33 @@
    "after": 81,
    "from": "1a1503d1dc4123091620b679f9b01b1113f60c47",
    "to": "1a1503d1dc4123091620b679f9b01b1113f60c47",
+   "changed": false
+  },
+  {
+   "id": "D365",
+   "run": null,
+   "verdict": "fixed",
+   "after": 89,
+   "from": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+   "to": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+   "changed": false
+  },
+  {
+   "id": "D369",
+   "run": null,
+   "verdict": "fixed",
+   "after": 89,
+   "from": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+   "to": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+   "changed": false
+  },
+  {
+   "id": "D364",
+   "run": null,
+   "verdict": "fixed",
+   "after": 89,
+   "from": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+   "to": "d105290c4663501cdf5f868e00ad1e1de8e86491",
    "changed": false
   }
  ],

@@ -689,6 +689,120 @@
    "at": "2026-12-30T16:56:44.029Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 0.7071054,
+   "minutes": 3.84785,
+   "at": "2026-12-31T05:35:31.831Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 0.9560996,
+   "minutes": 5.641383333333334,
+   "at": "2026-12-31T05:41:20.532Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 0.930432,
+   "minutes": 5.27235,
+   "at": "2026-12-31T05:46:43.887Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.9206044,
+   "minutes": 4.745433333333333,
+   "at": "2026-12-31T05:51:40.717Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 64,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/64-codex.md",
+   "costUsd": 0.7720100000000001,
+   "minutes": 4.101666666666667,
+   "at": "2026-12-31T05:55:50.604Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 65,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/65-codex.md",
+   "costUsd": 1.7003920000000001,
+   "minutes": 2.0745833333333334,
+   "at": "2027-01-01T02:15:33.808Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 66,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/66-codex.md",
+   "costUsd": 1.9319284,
+   "minutes": 1.8070666666666666,
+   "at": "2027-01-01T02:17:23.521Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 67,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/67-codex.md",
+   "costUsd": 2.7798512000000004,
+   "minutes": 3.2723,
+   "at": "2027-01-01T02:20:40.981Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
   }
  ],
  "defects": [
@@ -6803,6 +6917,432 @@
      59
     ]
    }
+  },
+  {
+   "id": "D267",
+   "claim": "Rotated strips choose split bands from the panes' screen bounding boxes, so the band picked does not match the rotated pane under the pointer",
+   "where": "src/react/dnd/useDropIntentTarget.ts:522 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Enable splitOnDrop on a horizontal strip whose surface is rotated 30 degrees. Hover a 100 by 100 pane at its local point (30, 95), inside the bottom split band and clear of both insertion bands. In the projected bounding box this point is about 21% from the left and 71% down, so intentInPane sees the insertion band and the resolver offers a reorder instead of a split at the pane's bottom. The inverse-mapped point is already available for insertion midpoint checks, but the split-band test still uses the screen point and box.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/dnd/paneGeometry.ts"
+   ],
+   "size": "function",
+   "cause": "inverse transform applied to midpoint checks only",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67
+   ],
+   "sources": {
+    "codex": [
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D268",
+   "claim": "Reorder handles miss display changes caused by non-viewport media queries, leaving their display and touch handling stale",
+   "where": "src/react/dnd/useReorderSources.ts:242 (gripDisplayWatch)",
+   "severity": "low",
+   "scenario": "A handle is block by default and switches to display: contents under a prefers-color-scheme media query. Change the OS theme while the page is open without changing the DOM or window size. The handle remains marked as the box that claims touch and its children receive no claim marks. The next touch starts on a child while the handle has no box, so a swipe scrolls instead of reordering. A deferred refresh on pointerdown cannot change the touch-action already sampled for that gesture.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts",
+    "src/react/stylesheet-watch.ts"
+   ],
+   "size": "design",
+   "cause": "display watcher receives no media-query change signal",
+   "confidence": "likely",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D269",
+   "claim": "A sticky drag source can mask the pane the browser paints above it in the drop hit-test",
+   "where": "src/react/dnd/useDropIntentTarget.ts:203 (frontPane)",
+   "severity": "low",
+   "scenario": "Start dragging a sticky grid pane and hover where its base box overlaps a nonsticky sibling painted above it at the same sampled depth, for example in a later stacking context. The sticky tie-break picks the source and returns immediately, skipping the browser paint-order lookup even with unchanged measured boxes. The resolver treats this as the source's sticky track and misses the covering pane's stack or split band.",
+   "size": "function",
+   "cause": "source shortcut bypasses paint-order resolution",
+   "confidence": "likely",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
+  },
+  {
+   "id": "D270",
+   "claim": "An unspecified insertion index can appear in hover state despite the hook's documentation",
+   "where": "src/react/dnd/useDropTarget.ts:88 (UseDropTargetOptions.getInsertionIndex)",
+   "severity": "low",
+   "scenario": "Return undefined from getInsertionIndex when reordering into a target whose final child is pinned. The implicit append can be routed before the held slot and published as a concrete hover.insertIndex, as in the pinned implicit-append engine test. The option's documentation says the field stays unset, so a caller using that field to distinguish an explicit seam from an implicit append gets the wrong answer.",
+   "fix": [
+    "src/dnd/DragController.ts"
+   ],
+   "size": "line",
+   "cause": "documented raw index as published effective index",
+   "confidence": "sure",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
+  },
+  {
+   "id": "D271",
+   "claim": "Installing fallback grip styles in a shadow root changes which elements its structural selectors match",
+   "where": "src/react/dnd/useReorderSources.ts:133 (retainGripStyles)",
+   "severity": "low",
+   "scenario": "In a shadow root without constructable stylesheet support, style its last direct child with :last-child, for example to set a handle's sizing or display. Binding the grip appends a style element, so the handle stops matching and switches appearance or layout while reorder is enabled. Releasing the grip removes the element and makes the authored selector match again.",
+   "size": "design",
+   "cause": "stylesheet inserted as a sibling of authored content",
+   "confidence": "sure",
+   "recurs": "D247",
+   "firstOccasion": 61,
+   "sightings": [
+    61,
+    64
+   ],
+   "sources": {
+    "codex": [
+     61,
+     64
+    ]
+   }
+  },
+  {
+   "id": "D272",
+   "claim": "The tab stacking guide overstates when a nested stack yields a drop to an enclosing split",
+   "where": "src/react/dnd/useDropIntentTarget.ts:344 (useDropIntentTarget, cedes)",
+   "severity": "low",
+   "scenario": "Hover the middle of the body of a small nested stack that does not split, with an enclosing target whose resolver asks for a split there. README.md's tab stacking section says the enclosing split takes a point over the shown pane. The nested stack keeps it unless the point is also in the outer quarter of its box. The hover stays on the stack and a release joins it, as the middle-of-stack regression test requires. The guide should describe the edge condition.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "guide omits the stack's own edge condition",
+   "confidence": "sure",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D273",
+   "claim": "A mounted hold grip loses its callout suppression when it is moved into a shadow root",
+   "where": "src/react/dnd/useReorderSources.ts:159 (bindHoldGrip)",
+   "severity": "low",
+   "scenario": "Spread the documented useDragHandle(id, { touchScroll: 'hold' }) handlers onto an element. Move that same mounted element from the document into a shadow-root overlay using the DOM, keeping the ref attached. The document stylesheet no longer applies. The grip retains only the stylesheet registration it took at ref attachment, so it loses the hold-specific user-select and touch-callout rules in the new root. The hold grip should retain those rules in its current root.",
+   "size": "function",
+   "cause": "hold stylesheet binding follows the initial root only",
+   "confidence": "sure",
+   "recurs": "D174",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
+  },
+  {
+   "id": "D274",
+   "claim": "A dragged frozen column heading can target the scrolling cells under it",
+   "where": "src/react/dnd/useDropIntentTarget.ts:508 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "In a row-major grid with a frozen first column, scroll horizontally until the second column passes under the first, then drag a first-column heading over its own frozen slot using insertion mode. Hit testing identifies the slot as held on x and excludes the source from the candidates. The layer filter then retains the scrolling cells because it checks y for row-major flow. The insertion scan can anchor to the covered second-column cell even though the sticky hit identified the frozen column.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "sticky layer selection ignores tracks on the main axis",
+   "confidence": "likely",
+   "recurs": "D251",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D275",
+   "claim": "A second view can override the default split preview of the preset under the pointer",
+   "where": "src/react/dnd/useDropIntentTarget.ts:576 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "Render a drop-enabled Zone with splitOnDrop and its default preview mode, then mount another Container for the same ID with splitPreview=\"none\" in another part of the page. Hover a valid split band in the Zone. Its resolver omits the mode because the preset prop was omitted, so the engine fills it from the last preview registration for the ID and suppresses the preview. The mode should come from the view that resolved the split, whose default is layout.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "line",
+   "cause": "implicit layout default falls through to a per-ID registration",
+   "confidence": "sure",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D276",
+   "claim": "A reorder handle added to a shadow root attached late on a standard (non-custom) element misses its first touch policy",
+   "where": "src/react/dnd/useReorderSources.ts:440 (bindHandlePolicy)",
+   "severity": "low",
+   "scenario": "In a scrollable reorder-by-handle pane, keep a plain div mounted, then attach an open shadow root and add its first handle from a React effect. Attaching the root does not produce a mutation in the observed light tree, so the handle still has no grip CSS when first pressed. The preinstalled touch guard covers defined custom elements only. The pointerdown fallback discovers the new grip and installs a guard, which is too late on browsers that already decided whether this touch could scroll. The first swipe can scroll and cancel the drag.",
+   "size": "design",
+   "cause": "late shadow-root detection only anticipates custom-element hosts",
+   "confidence": "likely",
+   "recurs": "D259",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "codex": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D277",
+   "claim": "An empty string source ID bypasses the required grid cell checks",
+   "where": "src/react/dnd/useDropIntentTarget.ts:427 (getDropIntent)",
+   "severity": "low",
+   "scenario": "Drag a pane named asNodeId('') onto an occupied grid cell with requireCell set to 'all'. Both sourceId guards skip the cell probe and rejection, so ordinary insertion is offered where a nonempty ID is refused. A custom resolver also gets null instead of the probe result.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "line",
+   "cause": "truthiness used for an optional NodeId",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    67
+   ],
+   "sources": {
+    "codex": [
+     65,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D278",
+   "claim": "Wrapped flex insertion uses stale line membership after a CSS order change",
+   "where": "src/react/dnd/useDropIntentTarget.ts:577 (getDropIntent)",
+   "severity": "medium",
+   "scenario": "In a flow Zone with flex-wrap and align-items flex-start, reorder DOM children A,B to B,A using the Zone's CSS order. Give each 100px width, B 30px height and A 100px height, both on the same line. Drop an external child at (10,80) below B. Although children are sorted at line 333, flexPanes remains in DOM order. flexLines sees x=100 then x=0 and starts a new line for B. seamInLines considers only tall A at that height and inserts before A instead of before B.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts"
+   ],
+   "size": "function",
+   "cause": "line detection receives DOM order instead of flex order",
+   "confidence": "sure",
+   "recurs": "D189",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    66,
+    67
+   ],
+   "sources": {
+    "codex": [
+     65,
+     66,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D279",
+   "claim": "The layout split shade ignores the computed slot when the source ID is an empty string",
+   "where": "src/react/dnd/useDropPreview.ts:230 (splitPreviewStyle), src/react/dnd/useDropPreview.ts:204 (splitPreviewPane)",
+   "severity": "low",
+   "scenario": "Split a pane with a source named asNodeId('') under layout preview. Even with both post-split placements present, the truthiness checks skip the source. The shade covers half of the remaining onto pane at its depth instead of the full incoming placement.",
+   "fix": [
+    "src/react/dnd/useDropPreview.ts"
+   ],
+   "size": "line",
+   "cause": "optional ID tested as a boolean",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    67
+   ],
+   "sources": {
+    "codex": [
+     65,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D280",
+   "claim": "A reorder handle in a late-attached shadow root steals the first swipe from an inner scroller",
+   "where": "src/react/dnd/useReorderSources.ts:346 (onPress)",
+   "severity": "medium",
+   "scenario": "With reorder set to 'handle', attach an open shadow root to an already mounted ordinary div and add a marked grip containing an overflow-auto list. The wrapper observer cannot see that attachment. On the first swipe inside the list, refresh is present and claimTouch forces pointerDrag's touchstart handler to skip boxlessTouchClaim, including its scroller check. The non-passive listener cancels the swipe. Once refreshed, the same list scrolls normally. The documented inner-scroller exemption should apply from the first press.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts",
+    "src/react/dnd/pointerDrag.ts"
+   ],
+   "size": "function",
+   "cause": "forced first-touch claim bypasses scroll boundary",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    67
+   ],
+   "sources": {
+    "codex": [
+     65,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D281",
+   "claim": "A reorder handle in a late-attached shadow root never gets the hold suppression styles",
+   "where": "src/react/dnd/useReorderSources.ts:197 (bindHandlePolicy), src/react/dnd/useReorderSources.ts:328 (onPress)",
+   "severity": "medium",
+   "scenario": "With reorder set to 'handle' and touchScroll set to 'hold', attach an open shadow root to an existing div after mount and put a text grip inside. No observed light DOM mutation or custom element definition occurs. The composed pointer path finds the handle, but only immediate mode registers and invokes refresh. Even after repeated presses the grip lacks its hold marker and shadow stylesheet, leaving text selection and long-press callout enabled during the hold.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "late grip discovery restricted to immediate touch",
+   "confidence": "sure",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    67
+   ],
+   "sources": {
+    "codex": [
+     65,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D282",
+   "claim": "A single-column Container chooses the insertion side by the pointer's horizontal position instead of its vertical one",
+   "where": "src/react/dnd/useDropIntentTarget.ts:462 (getDropIntent)",
+   "severity": "high",
+   "scenario": "Render three equal rows in a 300 by 300 store-driven Container with grid config { cols: 1 }. Drop an external pane at (290, 101), just inside the second row. readRenderedBaseLayout in src/react/container/store.tsx builds a fresh placements map, so the WeakMap lookup misses and layoutAxis falls back to x. The right half inserts after row two at index 2. With the original grid map the single track selects y and the same point inserts before row two at index 1, as tested in useDropIntentTarget.test.tsx:3616.",
+   "fix": [
+    "src/react/dnd/useDropIntentTarget.ts",
+    "src/react/container/store.tsx",
+    "src/react/presets/shell/SplitPreview.tsx",
+    "src/react/presets/shell/imperative-children.tsx"
+   ],
+   "size": "design",
+   "cause": "grid flow metadata keyed by discarded map identity",
+   "confidence": "sure",
+   "firstOccasion": 66,
+   "sightings": [
+    66,
+    67
+   ],
+   "sources": {
+    "codex": [
+     66,
+     67
+    ]
+   }
+  },
+  {
+   "id": "D283",
+   "claim": "A pending drag can start from a reorder handle that has been hidden, because a visible toolbar lets it pass the begin check",
+   "where": "src/react/dnd/useReorderSources.ts:359 (canBegin)",
+   "severity": "medium",
+   "scenario": "With reorder set to 'handle', press a marked button inside a visible toolbar. Hide just the button with visibility:hidden before the pointer crosses the threshold. The button remains connected and in the path. gripShows receives the whole path up to the pane wrapper, so the visible toolbar above the button satisfies its visibility test. Moving now starts a drag even though the handle and all its content are hidden. The same button directly under the wrapper correctly fails this check.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "line",
+   "cause": "grip visibility includes ancestors outside the handle",
+   "confidence": "sure",
+   "recurs": "D173",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "codex": [
+     66
+    ]
+   }
+  },
+  {
+   "id": "D284",
+   "claim": "A lock taken during mount can leave a locked reorder source blocking touch scroll",
+   "where": "src/react/dnd/useReorderSources.ts:252 (useReorderSources)",
+   "severity": "medium",
+   "scenario": "Use the Source component from reorder.test.tsx:190 with reorder true and a throttled store. Have a child chrome component take the child's move lock in its mount layout effect. React runs that effect before the source's layout effect subscribes to node.lockChanged, after claimsTouch rendered true. Neither external-store snapshot changes because they read only mode and touchScroll. The wrapper retains touch-action none even though onPress now refuses every drag. A lock taken just after subscription removes that style immediately.",
+   "fix": [
+    "src/react/dnd/useReorderSources.ts"
+   ],
+   "size": "function",
+   "cause": "no lock snapshot check when subscribing",
+   "confidence": "sure",
+   "firstOccasion": 67,
+   "sightings": [
+    67
+   ],
+   "sources": {
+    "codex": [
+     67
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -7036,7 +7576,7 @@
   "lines": 1096
  },
  "lines": 1150,
- "reviewAt": "9dc32313f2bc931b7f283c147e2e472667375c29",
+ "reviewAt": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
  "fixMoves": [
   {
    "run": 241,
@@ -7114,6 +7654,13 @@
    "from": "77e65325b3d9b290ce2d6ae4529081983af2eb29",
    "to": "9cf09c266bc4c0730ea9e1b7d672617944894388",
    "changed": true
+  },
+  {
+   "run": 623,
+   "after": 59,
+   "from": "9dc32313f2bc931b7f283c147e2e472667375c29",
+   "to": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "changed": true
   }
  ],
  "drifts": [
@@ -7177,6 +7724,18 @@
    "from": "9cf09c266bc4c0730ea9e1b7d672617944894388",
    "to": "9dc32313f2bc931b7f283c147e2e472667375c29",
    "kept": 0.917
+  },
+  {
+   "after": 59,
+   "from": "71206b1d28a40f6d9846b244ac5555f037cfed21",
+   "to": "1e843bad126d55f9ad9d4ac6b83b9153620ffc52",
+   "kept": 0.986
+  },
+  {
+   "after": 64,
+   "from": "1e843bad126d55f9ad9d4ac6b83b9153620ffc52",
+   "to": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+   "kept": 0.907
   }
  ],
  "spotFixes": [
