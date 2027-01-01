@@ -100,11 +100,11 @@ function moveOne(
       const visit = arrivalVisit(node.lifecycle);
       const select = (deferred: boolean) => {
         if (
-          keepsSelection() &&
+          keepsSelection(deferred) &&
           isLiveResident(c, node, newParent) &&
           arrivalVisit(node.lifecycle) === visit
         )
-          showArrival(c, newParentId, id, 'moved', true, deferred);
+          showArrival(c, newParentId, id, 'moved', true);
       };
       if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id], undefined, select);
       else select(false);
@@ -160,8 +160,12 @@ function moveOne(
   opts?.[PLACE_ARRIVAL]?.(id);
   if (!arrived(c, node, newParent, visit)) return;
   landOn(c, newParentId, [id], undefined, (deferred) => {
-    if (opts?.[STACK_ARRIVAL] !== false && keepsSelection() && arrived(c, node, newParent, visit)) {
-      showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL], deferred);
+    if (
+      opts?.[STACK_ARRIVAL] !== false &&
+      keepsSelection(deferred) &&
+      arrived(c, node, newParent, visit)
+    ) {
+      showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
     }
   });
 }

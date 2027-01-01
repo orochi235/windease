@@ -231,10 +231,8 @@ export function moveNodes(
       crossing.filter(currentVisit),
       promote ? first : undefined,
       (deferred) => {
-        if (!promote && keepsSelection())
-          crossing.some(
-            (id) => currentVisit(id) && showArrival(c, toParentId, id, 'moved', false, deferred),
-          );
+        if (!promote && keepsSelection(deferred))
+          crossing.some((id) => currentVisit(id) && showArrival(c, toParentId, id));
       },
     );
   }, 'moveNodes');
