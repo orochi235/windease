@@ -35,7 +35,7 @@ export interface GeometryRegistry {
   subscribe(fn: () => void): () => void;
   registerFlowMeasurement(measure: () => void): () => void;
   refreshFlowGeometry(): void;
-  registerSiblingReorder(id: NodeId, allowed: boolean, element?: Element): () => void;
+  registerSiblingReorder(id: NodeId, allowed: boolean | (() => boolean), element?: Element): () => void;
   allowsSiblingReorder(id: NodeId, origin?: Element, root?: HTMLElement): boolean;
 }
 
@@ -125,7 +125,7 @@ function createRegistry(): GeometryRegistry {
   const unplaced = new Map<NodeId, readonly NodeId[]>();
   const subscribers = new Set<() => void>();
   const flowMeasurements = new Set<() => void>();
-  const siblingReorders = new Map<NodeId, { allowed: boolean; element: Element | undefined }[]>();
+  const siblingReorders = new Map<NodeId, { allowed: boolean | (() => boolean); element: Element | undefined }[]>();
   let published = '';
   let framesChanged = false;
   const exclusions = new Map<NodeId, ReadonlyMap<NodeId, readonly DrawnFrame[]>>();
@@ -198,11 +198,15 @@ function createRegistry(): GeometryRegistry {
     },
     allowsSiblingReorder(id, origin, root) {
       const bindings = siblingReorders.get(id);
-      if (!origin && !root) return bindings?.at(-1)?.allowed ?? true;
+      const allows = (binding: { allowed: boolean | (() => boolean) } | undefined) => {
+        const allowed = binding?.allowed;
+        return typeof allowed === 'function' ? allowed() : (allowed ?? true);
+      };
+      if (!origin && !root) return allows(bindings?.at(-1));
       const newest = bindings?.slice().reverse();
       // Layout effects run child-first, so the newest view around the origin can be an outer one.
       let around: Element | undefined;
-      let owner: { allowed: boolean } | undefined;
+      let owner: { allowed: boolean | (() => boolean) } | undefined;
       for (const binding of (origin && newest) || []) {
         const { element } = binding;
         if (!element || element === around || !composedContains(element, origin!)) continue;
@@ -218,7 +222,7 @@ function createRegistry(): GeometryRegistry {
             (!root || inFocusScope(root, element)) &&
             isVisibleFocusTarget(element, true),
         );
-      return (owner || visible() || newest?.find(({ element }) => !element))?.allowed ?? true;
+      return allows(owner || visible() || newest?.find(({ element }) => !element));
     },
     refreshFlowGeometry() {
       // Effects attach deepest-first. A descendant composing against its

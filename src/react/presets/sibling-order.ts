@@ -4,11 +4,10 @@ import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
 import type { NodeId } from '../../index.js';
 import { reconcileChildOrder } from '../../index.js';
 import { useGeometryRegistry } from '../focus/useGeometrySource.js';
-import { useChildren, useNodeSelector } from '../hooks.js';
+import { useNodeSelector } from '../hooks.js';
 import type { ChildRegistryAPI } from '../ParentContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
-import { hasJSXOwner } from '../useNodeBinding.js';
 import { useForceRerenderOnLockChange } from './reconcile.js';
 
 /** Whether the container's config leaves its arrangement to the user. */
@@ -29,20 +28,23 @@ export function useSiblingOrder(
 ): void {
   const store = useStore();
   const container = useNodeSelector(id, (node) => node.container);
-  const children = useChildren(id);
   const geometryRegistry = useGeometryRegistry();
-  const userArranged = readUserArranged(container?.config);
-  const allowsSiblingReorder =
-    sort === preserveStoreOrder ||
-    (sort === undefined && (userArranged || !children.some((child) => hasJSXOwner(store, child))));
   const declares = container !== undefined && registry !== null;
   const bindSiblingReorder = useMemo(
     () =>
-      declares && geometryRegistry
+      declares && geometryRegistry && registry
         ? (element: Element) =>
-            geometryRegistry.registerSiblingReorder(id, allowsSiblingReorder, element)
+            geometryRegistry.registerSiblingReorder(
+              id,
+              () =>
+                sort === preserveStoreOrder ||
+                (sort === undefined &&
+                  (readUserArranged(store.truth.getNode(id)?.container?.config) ||
+                    !registry.snapshot().some(({ id: child }) => store.truth.getParent(child)?.id === id))),
+              element,
+            )
         : null,
-    [id, declares, allowsSiblingReorder, geometryRegistry],
+    [id, declares, geometryRegistry, registry, sort, store],
   );
   useElementBinding(elementRef, bindSiblingReorder);
   // Start this render's order observations; memoized children keep their entries.
