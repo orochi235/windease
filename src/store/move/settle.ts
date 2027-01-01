@@ -325,8 +325,8 @@ export function fallback(
       : left;
   if (departed.standings.size === 0) return;
   if (selectionWrite(parent.lifecycle) !== left.selection) {
-    const config = stack.options;
-      const tab = named === undefined ? undefined : c.nodes.get(named);
+    const named = configKey(stack.options, 'activeId') as NodeId | undefined;
+    const tab = named === undefined ? undefined : c.nodes.get(named);
     if (
       tab?.membership?.parentId === parentId &&
       tab.lifecycle.state !== 'destroyed' &&
@@ -373,7 +373,6 @@ export function departureSelection(
   const stack = effectiveStack(view, parent);
   if (!stack) return undefined;
   const config = stack.options;
-  const named = configKey(config, 'activeId') as NodeId | undefined;
   // A pager clamps to the pages left, so the tabs to choose from are those without the departing.
   const children = container.childOrder.flatMap((child) => {
     const node = departing.has(child) ? undefined : view.getNode(child);

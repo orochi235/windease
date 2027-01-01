@@ -209,6 +209,7 @@ function readDeparture(
   c: StoreCore,
   node: Node,
   replacedSlotTabs?: DepartureStanding,
+  captureLayouts = true,
 ): DepartureRecord | undefined {
   const parent = node.membership && c.nodes.get(node.membership.parentId);
   if (!parent?.container) return undefined;
@@ -218,23 +219,24 @@ function readDeparture(
       replacedSlotTabs && isSameRecord(c, parent.id, replacedSlotTabs.parent.lifecycle)
         ? replacedSlotTabs
         : captureRemovalTabs(c, parent, node),
-    layouts: captureDeparture(c, parent.id),
+    layouts: captureLayouts ? captureDeparture(c, parent.id) : undefined,
   };
 }
 
-/** Take a raw destroy's row before the transition removes the child from layout. */
+/** Capture the displayed tab before a lifecycle transition removes a child from layout. */
 export function withLifecycleDeparture(
   c: StoreCore,
   id: NodeId,
   machine: object,
   advance: () => void,
+  captureLayouts: boolean,
 ): void {
   const node = c.nodes.get(id);
   if (!node || node.lifecycle !== machine || departureRecords.has(node.lifecycle)) {
     advance();
     return;
   }
-  const departure = readDeparture(c, node);
+  const departure = readDeparture(c, node, undefined, captureLayouts);
   if (departure) departureRecords.set(node.lifecycle, departure);
   try {
     advance();
@@ -571,7 +573,8 @@ function unregisterSubtree(
     if (removal.departure) {
       const loss = removal.departure;
       const prior = stackLosses.get(loss.parent.lifecycle);
-      const captured = prior && prior.selection === loss.standings.selection ? prior : loss.standings;
+      const captured =
+        prior && prior.selection === loss.standings.selection ? prior : loss.standings;
       stackLosses.set(loss.parent.lifecycle, captured);
       tabLosses.push({ ...loss, standings: { ...loss.standings, from: captured.from } });
     }
