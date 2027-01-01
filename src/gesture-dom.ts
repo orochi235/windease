@@ -36,6 +36,19 @@ export interface PointerPress {
   button?: number | undefined;
 }
 
+function resolvePress(press: PointerPress): PointerPress {
+  const native = press.nativeEvent;
+  if (!native) return press;
+  return {
+    currentTarget: press.currentTarget ?? native.currentTarget,
+    target: press.target ?? native.target,
+    pointerId: press.pointerId ?? native.pointerId,
+    pointerType: press.pointerType ?? native.pointerType,
+    button: press.button ?? native.button,
+    composedPath: press.composedPath?.bind(press) ?? native.composedPath.bind(native),
+  };
+}
+
 /** The bit `buttons` holds for a `button`: the two count middle and right in opposite orders. */
 const buttonBit = (button: number): number => (button === 1 ? 4 : button === 2 ? 2 : 1 << button);
 
@@ -77,6 +90,7 @@ export function watchRelease(
         : window
       : options.targetWindow;
   if (!targetWindow) return () => {};
+  press = resolvePress(press);
   const capture = options?.capture ?? true;
   const ours = (e: PointerEvent) => {
     if (comesFrom(press, e)) return true;
@@ -235,6 +249,7 @@ export function startPointerSession(
   press: PointerPress,
   options: PointerSessionOptions,
 ): PointerSession {
+  press = resolvePress(press);
   const { pointerId, pointerType } = press;
   const button = Math.max(0, press.button ?? 0);
   const bit = buttonBit(button);
@@ -282,10 +297,10 @@ export function startPointerSession(
     }
   };
   if (guardNative) {
-    const path = press.composedPath?.() ?? press.nativeEvent?.composedPath();
+    const path = press.composedPath?.();
     if (path) for (const origin of path) guardOrigin(origin);
     guardOrigin(press.currentTarget);
-    guardOrigin(press.target ?? press.nativeEvent?.target);
+    guardOrigin(press.target);
     targetWindow.addEventListener('dragstart', refuseNative, true);
     targetWindow.addEventListener('selectstart', refuseNative, true);
   }

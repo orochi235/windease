@@ -256,6 +256,19 @@ describe('startPointerSession', () => {
     expect(unbound.move).toHaveBeenCalledOnce();
   });
 
+  it('follows the pointer and button of a wrapped press', () => {
+    const nativeEvent = new PointerEvent('pointerdown', { ...mouse, button: 2 });
+    const on = session({}, { nativeEvent });
+    const el = document.createElement('div');
+    el.setPointerCapture = vi.fn();
+    expect(on.held.capture(el)).toBe(true);
+    expect(el.setPointerCapture).toHaveBeenCalledWith(7);
+    send('pointerup', { pointerId: 9, button: 2 });
+    expect(on.held.active).toBe(true);
+    send('pointerup', { button: 2 });
+    expect(on.release).toHaveBeenCalledOnce();
+  });
+
   it('recognizes document capture loss after the capturing element is reparented', () => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
