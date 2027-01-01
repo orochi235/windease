@@ -11,9 +11,9 @@ import { DragContext } from './DragContext.js';
 import {
   type DropPreviewState,
   previewInLayout,
+  type SplitPreviewMode,
   splitPreviewPane,
   splitPreviewStyle,
-  type SplitPreviewMode,
   useDropPreview,
 } from './useDropPreview.js';
 
