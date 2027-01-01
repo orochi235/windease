@@ -108,7 +108,7 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
     current.push(element);
     const parent = element.parentElement;
     const at = path.indexOf(element);
-    const captured = at < 0 ? undefined : path[at + 1];
+    const captured = at < 0 ? undefined : path[at + 1] ?? grip;
     const slot =
       element.assignedSlot ??
       (captured?.localName === 'slot' &&

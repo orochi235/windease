@@ -1254,3 +1254,17 @@ it('ignores a visible toolbar above a hidden grip', () => {
     toolbar.remove();
   }
 });
+
+it('follows an assigned button to a closed slot used as the grip', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const slot = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('slot'));
+  const button = host.appendChild(document.createElement('button'));
+  try {
+    expect(button.assignedSlot).toBeNull();
+    expect(currentGripPath([button], slot)).toEqual([button]);
+    button.slot = 'other';
+    expect(currentGripPath([button], slot)).toBeNull();
+  } finally {
+    host.remove();
+  }
+});
