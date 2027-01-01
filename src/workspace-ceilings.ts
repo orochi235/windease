@@ -169,15 +169,21 @@ export function fitCeilings(
     const caps = columns.map(({ cap }) => cap);
     program.limit(budget - baseSum(caps), ...caps.map(({ variable }) => [variable, 1] as const));
     if (target <= EPSILON) return [];
+    // Shift the achievement variable so even the lowest supplier combination
+    // has a feasible origin. A negative footprint still reduces its coverage.
+    const shift = -columns.reduce(
+      (sum, { members }) => sum + members.reduce((base, member) => Math.min(base, member.base), 0),
+      0,
+    );
     const achievement = program.variable(1);
-    program.limit(target, [achievement, 1]);
-    return [{ columns, target, achievement, suppliers: caps }];
+    program.limit(target + shift, [achievement, 1]);
+    return [{ columns, target, achievement, shift, suppliers: caps }];
   });
 
   const withSuppliers = () => {
-    for (const { achievement, suppliers } of targets) {
+    for (const { achievement, shift, suppliers } of targets) {
       program.limit(
-        baseSum(suppliers),
+        baseSum(suppliers) + shift,
         [achievement, 1],
         ...suppliers.map(({ variable }) => [variable, -1] as const),
       );
@@ -200,13 +206,16 @@ export function fitCeilings(
     withSuppliers();
     const values = solve();
     program.constraints.length = first;
-    const upper = targets.reduce((sum, { achievement }) => sum + values[achievement]!, 0);
+    const upper = targets.reduce(
+      (sum, { achievement, shift }) => sum + values[achievement]! - shift,
+      0,
+    );
     if (upper <= score + EPSILON) return;
 
     let actual = 0;
     let branch: { column: Column; suppliers: Extent[]; index: number } | undefined;
     const actualSuppliers: Extent[][] = [];
-    for (const { columns, target, achievement, suppliers } of targets) {
+    for (const { columns, target, achievement, shift, suppliers } of targets) {
       const row: Extent[] = [];
       actualSuppliers.push(row);
       let held = 0;
@@ -222,7 +231,7 @@ export function fitCeilings(
           missing = { column, suppliers, index };
       }
       actual += Math.min(held, target);
-      if (held + EPSILON < values[achievement]!) branch ??= missing;
+      if (held + EPSILON < values[achievement]! - shift) branch ??= missing;
     }
     if (actual > score + EPSILON) {
       score = actual;
@@ -261,7 +270,7 @@ export function fitCeilings(
         return root.priority === 3 ? Math.max(0, change) : Math.abs(change);
       };
       const rank = [
-        -targets.reduce((sum, { achievement }) => sum + values[achievement]!, 0),
+        -targets.reduce((sum, { achievement, shift }) => sum + values[achievement]! - shift, 0),
         ...[1, 2, 3].map((tier) =>
           changes.reduce((sum, root) => sum + (root.priority === tier ? distanceAt(root) : 0), 0),
         ),
@@ -389,7 +398,8 @@ class Program {
       const row = new Float64Array(end + 1);
       for (const [id, coefficient] of terms) if (id !== undefined) row[id]! += coefficient;
       row[basic[i]!] = 1;
-      row[end] = Math.max(0, bound);
+      if (bound < -EPSILON) trace('workspace', 'ceiling constraint excludes the origin', bound);
+      row[end] = bound < 0 && bound >= -EPSILON ? 0 : bound;
       return row;
     });
     const objectives = this.objectives.map((terms) => {

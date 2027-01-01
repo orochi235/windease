@@ -135,3 +135,40 @@ it('bounds stacked reach by budgets from other rows', () => {
     restore();
   }
 });
+
+it('counts a negative margin before ranking a ceiling fit', () => {
+  const a = asNodeId('a');
+  const b = asNodeId('b');
+  const member = (id: NodeId, measured: number, outside: number) => ({
+    id,
+    measured,
+    outside,
+    after: false,
+    along: id === a ? 0 : 20,
+    start: 0,
+    end: 1,
+  });
+  const root = (size: number): SizedRoot => ({
+    size,
+    min: 0,
+    max: 100,
+    savedAtZero: false,
+    locked: false,
+  });
+  const result = fitCeilings(
+    [
+      { columns: [[member(a, 10, -20)], [member(b, 50, 0)]], held: 50, target: 100, budget: 100 },
+      { columns: [[member(a, 10, -20)]], held: 0, target: 0, budget: 0 },
+    ],
+    new Map([
+      [a, root(10)],
+      [b, root(50)],
+    ]),
+    new Map([
+      [a, 10],
+      [b, 50],
+    ]),
+  );
+  expect(result.get(b)).toBeCloseTo(100);
+  expect(Math.max(0, result.get(a)! - 20)).toBe(0);
+});
