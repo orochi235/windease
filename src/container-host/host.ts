@@ -321,8 +321,9 @@ export class ContainerHost {
 
   /**
    * The drop cell under `point` in this container’s layout pixels. A strategy
-   * can return a displacement priority for an occupied cell. Undefined before
-   * measurement, without a cell hook, or where the strategy offers no cell.
+   * can return a displacement priority for an occupied cell. Returns null
+   * for a strategy without a cell hook, so callers can fall back to insertion.
+   * Returns undefined before measurement or where the strategy offers no cell.
    */
   cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutDropCell | null | undefined {
     return cellAt(this.#s, point, sourceId);
