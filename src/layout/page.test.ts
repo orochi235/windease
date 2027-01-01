@@ -542,7 +542,8 @@ describe('pageStrategy — drops under assigned', () => {
       sourceId: 'b',
       state: state(0),
     });
-    const items = [occupant, { id: 'b', placement: { cell: dropped! } }];
+    if (!dropped || dropped.flowBefore !== undefined) throw new Error('expected a reserved cell');
+    const items = [occupant, { id: 'b', placement: { cell: dropped } }];
     const { placements } = s.layout({ items, container, options, state: state(0) });
     expect(placements.get('b')?.y).toBe(0);
     expect(placements.get('a')?.y).toBeGreaterThan(0);
