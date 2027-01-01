@@ -23,6 +23,7 @@ import { scopedSheet } from '../scoped-sheet.js';
 import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import { isEditable, preventNativeDrag } from './nativeDrag.js';
 import {
+  bindGripPresses,
   blockedByPendingPress,
   claimPointerDown,
   currentGripPath,
@@ -30,6 +31,7 @@ import {
   gripShows,
   insideGrip,
   replaceTrackedPress,
+  retainGripPresses,
   type TrackedPress,
 } from './pointerDrag.js';
 import { useStoreDragController } from './useStoreDragController.js';
@@ -174,7 +176,7 @@ function followHoldGripStyles(grip: Element): GripStyles {
 }
 
 /** Retain hold suppression CSS in a shadow root and its document's touch guard. */
-export function bindHoldGrip(grip: Element | null): (() => void) | undefined {
+export const bindHoldGrip = bindGripPresses((grip) => {
   if (!grip) return;
   const styles = followHoldGripStyles(grip);
   const releaseGuard = retainGripTouchGuard(grip);
@@ -182,7 +184,7 @@ export function bindHoldGrip(grip: Element | null): (() => void) | undefined {
     styles.release();
     releaseGuard?.();
   };
-}
+});
 
 function watchGripTree(
   observer: MutationObserver | undefined,
@@ -466,11 +468,12 @@ export function useReorderSources(
 
   const bindSource = useMemo(() => {
     if (mode === 'handle' && touchScroll !== true) {
-      return (source: Element | null) =>
-        bindHandlePolicy(source, touchScroll === 'hold' ? 'hold' : 'claim');
+      return bindGripPresses((source) =>
+        bindHandlePolicy(source, touchScroll === 'hold' ? 'hold' : 'claim'),
+      );
     }
     if (touchScroll === 'hold') return bindHoldGrip;
-    return mode === true && !touchScroll ? listenForGripTouch : undefined;
+    return mode === true && !touchScroll ? bindGripPresses(listenForGripTouch) : retainGripPresses;
   }, [mode, touchScroll]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: lock changes rebuild the per-child props for memoized consumers.
@@ -494,7 +497,7 @@ export function useReorderSources(
               }
             },
             'data-windease-reorder': mode === true ? 'true' : 'handle',
-            ...(claimsTouch && bindSource ? { ref: bindSource } : {}),
+            ref: claimsTouch ? bindSource : retainGripPresses,
             ...(touchScroll === true || (touchScroll === 'hold' && claimsTouch)
               ? { 'data-windease-touch-scroll': touchScroll === true ? 'true' : 'hold' }
               : !touchScroll && mode === true && claimsTouch

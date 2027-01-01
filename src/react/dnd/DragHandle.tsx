@@ -2,9 +2,12 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
 import { listenForGripTouch } from '../../dnd/touchHold-dom.js';
 import type { NodeId } from '../../index.js';
+import { bindGripPresses } from './pointerDrag.js';
 import { useDragHandle } from './useDragHandle.js';
 
 /** Props for {@link DragHandle}. */
+const bindClaimingGrip = bindGripPresses(listenForGripTouch);
+
 export interface DragHandleProps {
   nodeId: NodeId;
   children: ReactNode;
@@ -54,7 +57,7 @@ export function DragHandle({
       style={enabled ? gripStyle : { display: 'contents', ...style }}
       data-node-container={ownsChildren ? nodeId : undefined}
       {...handlers}
-      ref={claimsTouch ? listenForGripTouch : handlers.ref}
+      ref={claimsTouch ? bindClaimingGrip : handlers.ref}
     >
       {children}
     </div>

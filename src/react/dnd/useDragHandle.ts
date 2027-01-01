@@ -23,6 +23,7 @@ import {
   gripEventPath,
   gripShows,
   replaceTrackedPress,
+  retainGripPresses,
   type TrackedPress,
 } from './pointerDrag.js';
 import { bindHoldGrip } from './useReorderSources.js';
@@ -203,7 +204,12 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
 
   if (!available) {
     return enabled
-      ? { ...NOOP_HANDLERS, onPointerDown, 'data-windease-drag-handle': nodeId }
+      ? {
+          ...NOOP_HANDLERS,
+          onPointerDown,
+          ref: retainGripPresses,
+          'data-windease-drag-handle': nodeId,
+        }
       : NOOP_HANDLERS;
   }
   return {
@@ -211,6 +217,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
     onPointerDown,
     draggable: false,
     'data-windease-drag-handle': nodeId,
-    ...(holds ? { ref: bindHoldGrip, 'data-windease-touch-scroll': 'hold' } : {}),
+    ref: holds ? bindHoldGrip : retainGripPresses,
+    ...(holds ? { 'data-windease-touch-scroll': 'hold' } : {}),
   };
 }

@@ -490,6 +490,23 @@ export function retainPointerPresses(view: Window): () => void {
   };
 }
 
+/** Retain press tracking in the document where this grip mounts. */
+export function retainGripPresses(grip: Element | null): (() => void) | undefined {
+  const view = grip?.ownerDocument.defaultView;
+  return view ? retainPointerPresses(view) : undefined;
+}
+
+export function bindGripPresses(bind: typeof retainGripPresses): typeof retainGripPresses {
+  return (grip) => {
+    const release = retainGripPresses(grip);
+    const unbind = bind(grip);
+    return () => {
+      unbind?.();
+      release?.();
+    };
+  };
+}
+
 /**
  * Follow one press on `window` and turn it into a drag of `nodeId` once it has
  * traveled `threshold` pixels; a release before that leaves the click alone.

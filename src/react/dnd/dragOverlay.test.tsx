@@ -1,9 +1,11 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { StrictMode, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pointerDragSource } from '../../dnd/DragController.js';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
+import { DragHandle } from './DragHandle.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { useDropPreview } from './useDropPreview.js';
 import { useDropTarget } from './useDropTarget.js';
@@ -327,6 +329,45 @@ describe('DragProvider overlay', () => {
       }
     },
   );
+
+  it('tracks an iframe pointer pressed before the first grip press', () => {
+    const { store, source } = dragScene();
+    const iframe = document.body.appendChild(document.createElement('iframe'));
+    const doc = iframe.contentDocument!;
+    const win = iframe.contentWindow! as Window & typeof globalThis;
+    const view = render(
+      <Provider store={store}>
+        <DragProvider>
+          {createPortal(
+            <>
+              <div id="editor" />
+              <DragHandle nodeId={source} touchScroll>
+                <span id="grip">Grip</span>
+              </DragHandle>
+            </>,
+            doc.body,
+          )}
+        </DragProvider>
+      </Provider>,
+    );
+    const editor = doc.querySelector('#editor')!;
+    const grip = doc.querySelector('#grip')!;
+    const press = (target: Element, pointerId: number, pointerType: string) => {
+      const event = new win.MouseEvent('pointerdown', { bubbles: true, button: 0, buttons: 1 });
+      Object.assign(event, { pointerId, pointerType, isPrimary: true });
+      fireEvent(target, event);
+    };
+    try {
+      press(editor, 1, 'mouse');
+      press(grip, 2, 'pen');
+      expect(
+        editor.dispatchEvent(new win.Event('selectstart', { bubbles: true, cancelable: true })),
+      ).toBe(true);
+    } finally {
+      view.unmount();
+      iframe.remove();
+    }
+  });
 
   it('renders an imperative iframe drag in the controller’s document', () => {
     const store = new Store();
