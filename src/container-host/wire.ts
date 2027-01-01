@@ -110,13 +110,12 @@ export function wire(s: HostState, identity: object): boolean {
    */
   const previewParticipant = (id: string) => {
     if (!s.preview) return false;
-    if (id === s.preview.insertId) return true;
+    const nodeId = id as NodeId;
+    if (nodeId === s.preview.insertId) return true;
     const outcome = s.shownOutcome ?? s.preview.outcome;
-    return (
-      outcome !== undefined &&
-      (outcome.touched.has(id as NodeId) ||
-        outcome.reader.getNode(id as NodeId)?.membership?.parentId === s.parentId)
-    );
+    return outcome
+      ? outcome.touched.has(nodeId) || nestedLayoutDependency(outcome.reader, s.parentId, nodeId)
+      : nestedLayoutDependency(store.truth, s.preview.insertId, nodeId);
   };
   unsubs.push(
     registerFloatHost(store, s.parentId, {
