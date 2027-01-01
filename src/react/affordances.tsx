@@ -110,7 +110,7 @@ export interface AffordanceLayerProps {
   onBuryArmChange?: (victimId: NodeId | null) => void;
   permitsBury?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
   permitsBuryCommit?: ((affordance: Affordance, victim: NodeId) => boolean) | undefined;
-  permitsReveal?: (affordance: Affordance) => boolean;
+  permitsReveal?: (affordance: Affordance, travel?: number) => boolean;
   gestureIdentity?: (affordance: Affordance) => string;
   clipHitArea?: (affordance: Affordance, hit: Rect) => Rect;
   /** The part of the layout in view, which a sticky seam is held against. */
@@ -538,12 +538,13 @@ export function AffordanceLayer({
         // The store can hold a replacement for what this control still shows.
         const isLive = () =>
           isBound(binding, containerBinding(store, store.truth, parentId, registry), store.truth);
-        const canCommit = () =>
+        const canCommit = (travel?: number) =>
           isLive() &&
           reveal !== undefined &&
           (parentId === undefined ||
             store.truth.getNode(reveal.id as NodeId)?.membership?.parentId === parentId) &&
-          (permitsReveal?.(aff) ?? true);
+          (permitsReveal?.(aff, travel) ??
+            (travel === undefined || travel * reveal.direction > reveal.threshold));
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
@@ -764,7 +765,8 @@ function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickA
       if (keyPress?.spent) return;
       if (keyPress) keyPress.spent = true;
     }
-    if (!event.defaultPrevented) dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
+    if (!event.defaultPrevented)
+      dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
   };
   const { rect } = affordance;
   const style: CSSProperties = {

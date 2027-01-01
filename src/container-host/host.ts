@@ -276,8 +276,8 @@ export class ContainerHost {
     return hasLiveBury(this.#s, affordance, victim);
   }
 
-  [permitsLiveReveal](affordance: Affordance): boolean {
-    return hasLiveReveal(this.#s, affordance);
+  [permitsLiveReveal](affordance: Affordance, travel?: number): boolean {
+    return hasLiveReveal(this.#s, affordance, travel);
   }
 
   /**

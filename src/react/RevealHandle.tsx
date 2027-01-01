@@ -32,7 +32,7 @@ export interface RevealHandleProps {
   hitPad: number;
   clipHitArea?: ((hit: Rect) => Rect) | undefined;
   /** Whether the live layout still offers this reveal, for the pane this was rendered for. */
-  canCommit?: (() => boolean) | undefined;
+  canCommit?: ((travel?: number) => boolean) | undefined;
   tabStop: boolean;
   label: string | undefined;
   onActiveChange: (active: boolean) => void;
@@ -70,22 +70,25 @@ export function RevealHandle({
   } | null>(null);
   const travel = useRef(0);
   const name = reveal ? accessibleName(store.published, reveal.id as NodeId) : '';
-  const show = useCallback(() => {
-    if (canCommit?.() ?? true) commitReveal(store, affordance, parentId);
-  }, [store, affordance, parentId, canCommit]);
+  const show = useCallback(
+    (distance?: number) => {
+      if (canCommit?.(distance) ?? true) commitReveal(store, affordance, parentId);
+    },
+    [store, affordance, parentId, canCommit],
+  );
   const revealWithKeyboard = useCallback(
     (button: HTMLButtonElement) => {
       const id = reveal?.id as NodeId | undefined;
       if (id === undefined || store.truth.getNode(id)?.lifecycle.state !== 'hidden') return;
-      revealAndFocus(store, id, button, show, holdHandoff);
+      revealAndFocus(store, id, button, () => show(), holdHandoff);
     },
     [store, reveal, show, holdHandoff],
   );
   const [gesture, { armed, message }] = useGesture<PressBinding>({
     name: `reveal ${affordance.id}`,
-    permits: (held) => sameBinding(held, binding) && (canCommit?.() ?? true),
+    permits: (held) => sameBinding(held, binding) && (canCommit?.(travel.current) ?? true),
     commit: (held) => {
-      if (sameBinding(held, binding)) show();
+      if (sameBinding(held, binding)) show(travel.current);
     },
     settle: (done) => whenTransactionSettles(store, done),
     show: () => reveal?.id ?? affordance.id,
@@ -105,7 +108,7 @@ export function RevealHandle({
   );
 
   const step = useCallback(
-    (at: ScreenPoint) => {
+    (at: ScreenPoint, releasing = false) => {
       const held = press.current;
       if (!last.current || !reveal || !held) return;
       // Measured per sample: the view can be rescaled while the handle is held.
@@ -117,9 +120,10 @@ export function RevealHandle({
         delta: affordance.kind === 'resize-y' ? dy : dx,
       });
       travel.current = state.travel;
-      gesture.offer(state.armed ? held.binding : null);
+      const armed = releasing ? (canCommit?.(state.travel) ?? state.armed) : state.armed;
+      gesture.offer(armed ? held.binding : null);
     },
-    [reveal, affordance.kind, gesture],
+    [reveal, affordance.kind, gesture, canCommit],
   );
   const latestStep = useRef(step);
   useLayoutEffect(() => {
@@ -187,7 +191,7 @@ export function RevealHandle({
         onLostCapture: 'continue',
         move: (move) => latestStep.current(screenPoint(move)),
         release: (up) => {
-          latestStep.current(screenPoint(up));
+          latestStep.current(screenPoint(up), true);
           trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
           latestFinish.current(true);
         },

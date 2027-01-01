@@ -275,11 +275,15 @@ function liveAffordance(s: HostState, held: Affordance, revealId?: NodeId): Affo
   return live;
 }
 
-export function hasLiveReveal(s: HostState, held: Affordance): boolean {
+export function hasLiveReveal(s: HostState, held: Affordance, travel?: number): boolean {
   const reveal = held.reveal;
   if (!reveal) return false;
   const live = liveAffordance(s, held, reveal.id as NodeId);
-  return live?.reveal?.id === reveal.id && live.reveal.direction === reveal.direction;
+  return (
+    live?.reveal?.id === reveal.id &&
+    live.reveal.direction === reveal.direction &&
+    (travel === undefined || travel * live.reveal.direction > live.reveal.threshold)
+  );
 }
 
 export function hasLiveBury(s: HostState, held: Affordance, victim: NodeId): boolean {

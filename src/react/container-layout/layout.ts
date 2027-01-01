@@ -164,7 +164,7 @@ export function useDropContainerLayout(
   layout: ContainerLayout;
   readBaseLayout: () => HostLayout | undefined;
   permitsBuryCommit: (affordance: Affordance, victim: NodeId) => boolean;
-  permitsReveal: (affordance: Affordance) => boolean;
+  permitsReveal: (affordance: Affordance, travel?: number) => boolean;
 } {
   const store = useStore();
   const registry = useOptionalStrategyRegistry();
@@ -402,7 +402,8 @@ export function useDropContainerLayout(
     [host],
   );
   const permitsReveal = useCallback(
-    (affordance: Affordance) => host?.[permitsLiveReveal](affordance) ?? false,
+    (affordance: Affordance, travel?: number) =>
+      host?.[permitsLiveReveal](affordance, travel) ?? false,
     [host],
   );
 
