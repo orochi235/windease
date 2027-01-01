@@ -30,7 +30,7 @@ export function frontRecentTab(
   view: StoreView,
   parent: Node,
   host?: AttachedHost,
-  stack = recentStack(view, parent, host),
+  stack: Pick<Stack, 'host' | 'includes'> | undefined = recentStack(view, parent, host),
 ): NodeId | undefined {
   if (!stack) return undefined;
   const drawing = stack.host ?? host;

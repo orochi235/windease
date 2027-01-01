@@ -308,7 +308,15 @@ function readStandings(
     const standing = standings.get(id)?.standing;
     return standing === 'unshown' ? id === named : tabs.has(id);
   };
-  const drawn = frontRecentTab(view, parent, stack.host, stack.drawn);
+  // Views can filter out different children, so ask one that draws the selected tab.
+  const active = named && (shown.get(named) ?? view.getNode(named));
+  const drawing = active ? stack.drawn.selectIncluded(active) : undefined;
+  const drawn = frontRecentTab(
+    view,
+    parent,
+    drawing?.host ?? stack.host,
+    drawing?.arrangement ?? stack.drawn,
+  );
   const effective = effectiveStackActive(stack.options, order, wasTab, zoomOpen);
   // A mounted arrival may already be named even before a host can draw it.
   const namedArrival = named !== undefined && standings.get(named)?.standing === 'unshown';
