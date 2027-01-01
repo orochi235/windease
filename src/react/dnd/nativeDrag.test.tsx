@@ -538,3 +538,20 @@ it('keeps the last shadow grip as the last child when installing styles', () => 
   }
   expect(root.adoptedStyleSheets).toHaveLength(0);
 });
+
+it('keeps shadow child selectors and restores authored styles without constructable sheets', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({ mode: 'open' });
+  const grip = root.appendChild(document.createElement('button'));
+  grip.style.setProperty('user-select', 'text', 'important');
+  const release = bindHoldGrip(grip)!;
+  try {
+    expect(root.lastElementChild).toBe(grip);
+    expect(grip.style.userSelect).toBe('none');
+  } finally {
+    release();
+    host.remove();
+  }
+  expect(grip.style.userSelect).toBe('text');
+  expect(grip.style.getPropertyPriority('user-select')).toBe('important');
+});

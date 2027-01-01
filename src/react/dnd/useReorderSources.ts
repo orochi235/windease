@@ -88,14 +88,33 @@ const retainShadowGripStyles = scopedSheet(`
         user-select: none;
       }
 `);
-function retainGripStyles(grip: Element): GripStyles {
-  return retainShadowGripStyles(grip, true);
+const HOLD_STYLE_PROPERTIES = ['-webkit-touch-callout', '-webkit-user-select', 'user-select'];
+const CLAIM_STYLE_PROPERTIES = ['touch-action'];
+
+function retainGripStyles(grip: Element, policy: 'claim' | 'hold'): GripStyles {
+  return retainShadowGripStyles(grip, true, () => {
+    const { style } = grip as HTMLElement;
+    if (!style) return () => {};
+    const properties = policy === 'hold' ? HOLD_STYLE_PROPERTIES : CLAIM_STYLE_PROPERTIES;
+    const previous = properties.map((property) => ({
+      property,
+      value: style.getPropertyValue(property),
+      priority: style.getPropertyPriority(property),
+    }));
+    for (const property of properties) style.setProperty(property, 'none');
+    return () => {
+      for (const { property, value, priority } of previous) {
+        if (style.getPropertyValue(property) === 'none' && !style.getPropertyPriority(property))
+          style.setProperty(property, value, priority);
+      }
+    };
+  });
 }
 
 /** Retain hold suppression CSS in a shadow root and its document's touch guard. */
 export function bindHoldGrip(grip: Element | null): (() => void) | undefined {
   if (!grip) return;
-  const styles = retainGripStyles(grip);
+  const styles = retainGripStyles(grip, 'hold');
   const releaseGuard = retainGripTouchGuard(grip);
   return () => {
     styles.release();
@@ -180,7 +199,7 @@ function bindHandlePolicy(
       if (bound?.root === root) continue;
       gripPolicyOwners.get(handle)?.();
       handle.setAttribute(GRIP_POLICY, policy);
-      const styles = retainGripStyles(handle);
+      const styles = retainGripStyles(handle, policy);
       marked.set(handle, styles);
       gripPolicyOwners.set(handle, () => unmark(handle, styles));
     }
