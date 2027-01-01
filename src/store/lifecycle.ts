@@ -57,7 +57,6 @@ import {
   type MutateOptions,
   REHOME_NESTED_BINDINGS,
   REPLACED_SLOT_TABS,
-  REQUIRE_EMPTY_REHOME,
 } from './options.js';
 import { captureDeparture, departFrom, departOwed } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
@@ -357,7 +356,6 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       ? [id]
       : (node.container?.childOrder ?? []).filter((child) => !leaving.has(child));
   remaining.forEach(assertDestroyable);
-  const kidRecords = kids.map((kid) => requireNode(c, kid));
   const doomed = (remove ?? []).flatMap((child) => c.nodes.get(child) ?? []);
   const removeBranch = () => {
     const nested = opts?.[REHOME_NESTED_BINDINGS];
@@ -395,37 +393,40 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       assertDestroyable(child);
       unregisterNodeInner(c, child, requireNode(c, child), opts);
     }
-    // A hook that has run since can have moved a pane elsewhere, or removed it.
-    const staying = kidRecords
-      .filter((kid) => isStillIn(c, kid, node) && kid.lifecycle.state !== 'destroyed')
-      .map((kid) => kid.id);
-    if (rehome !== undefined && staying.length > 0) {
-      // The node is this operation's to remove, so its parent settles once, after it has gone.
+    if (rehome !== undefined) {
+      const moved = new Set<LifecycleCap>();
       const keepSource: GroupReplacementMoveOptions = {
         ...opts,
         [KEEP_REPLACED_SLOT_PARENT]: new Set([id]),
       };
-      c.store.moveNodes(staying, rehome, undefined, keepSource);
-      trace('store', `rehome: ${staying.length} children of ${id} → ${rehome}`);
+      for (let pass = 0; isSameRecord(c, id, node.lifecycle); pass++) {
+        const current = requireNode(c, id);
+        const staying = (current.container?.childOrder ?? []).flatMap((child) => {
+          const record = c.nodes.get(child);
+          return record && record.lifecycle.state !== 'destroyed' ? [record] : [];
+        });
+        const children = staying.map((child) => child.id);
+        assertRehome(c, id, rehome, children, opts);
+        if (staying.length === 0) break;
+        if (pass > RESPONSE_LIMIT || staying.some((child) => moved.has(child.lifecycle))) {
+          throw new InvariantViolationError(
+            'rehome-not-empty',
+            `rehome hooks keep adding children to ${id}`,
+            { id, rehome },
+          );
+        }
+        for (const child of staying) moved.add(child.lifecycle);
+        c.store.moveNodes(children, rehome, undefined, keepSource);
+        trace('store', `rehome: ${children.length} children of ${id} → ${rehome}`);
+      }
     }
-    // A strategy hook the rehome ran can have removed it, or registered another under its ID.
+    // A strategy hook can remove the source, or register another under its ID.
     const live = c.nodes.get(id);
     if (!live || !isSameRecord(c, id, node.lifecycle)) {
       trace('store', `unregister: ${id} already removed during the rehome`);
       return;
     }
-    // A hook can also have moved a pane in, whose lock nothing has checked.
-    if (rehome !== undefined) {
-      assertRehomeTopology(c, id, rehome);
-      if (opts?.[REQUIRE_EMPTY_REHOME] && live.container?.childOrder.length) {
-        throw new InvariantViolationError(
-          'rehome-not-empty',
-          `a rehome hook left children in ${id}`,
-          { id, rehome },
-        );
-      }
-      assertDestroyable(id);
-    }
+    if (rehome !== undefined) assertDestroyable(id);
     // Where it was when it went: a hook can have moved it since the call began.
     const wasIn = unregisterNodeInner(c, id, live, opts)?.parent;
     if (!wasIn || !isSameRecord(c, wasIn.id, wasIn.lifecycle)) return;

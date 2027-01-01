@@ -11,7 +11,6 @@ import {
   KEEP_REPLACED_SLOT_PARENT,
   REPLACE_GROUP_SLOT,
   REPLACED_SLOT_TABS,
-  REQUIRE_EMPTY_REHOME,
 } from '../store/options.js';
 import { captureSlot } from '../store/replace-slot.js';
 import { prepareWrapDock } from '../tear.js';
@@ -262,7 +261,6 @@ export function unsplitNode(c: StoreCore, groupId: NodeId, opts?: MutateOptions)
       const removal: BindingRehomeOptions = {
         force: true,
         rehome: parentId,
-        [REQUIRE_EMPTY_REHOME]: true,
         ...(tabs && { [REPLACED_SLOT_TABS]: tabs }),
       };
       store.unregisterNode(groupId, removal);

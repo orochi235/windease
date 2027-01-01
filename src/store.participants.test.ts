@@ -373,30 +373,38 @@ describe('Store departure hooks that change membership', () => {
     mounted.destroy();
   });
 
-  it('refuses a rehome whose landing hook puts a destroy-locked pane in the node removed', () => {
-    const store = build();
-    const locked = asNodeId('locked');
-    store.registerNode(createNode({ id: locked, parentId: TO }));
-    store.setLock(locked, { destroy: true });
-    const target = host(
-      store,
-      TO,
-      holding({
-        land: ({ ids, state }) => {
-          if (ids.includes(PANE)) store.moveNode(locked, FROM);
-          return state;
-        },
-      }),
-    );
+  it.each(['destroy', 'move'] as const)(
+    'respects a late arrival with a %s lock during rehome',
+    (lock) => {
+      const store = build();
+      const locked = asNodeId('locked');
+      store.registerNode(createNode({ id: locked, parentId: TO }));
+      store.setLock(locked, { [lock]: true });
+      const target = host(
+        store,
+        TO,
+        holding({
+          land: ({ ids, state }) => {
+            if (ids.includes(PANE)) store.moveNode(locked, FROM, undefined, { force: true });
+            return state;
+          },
+        }),
+      );
 
-    expect(() => store.unregisterNode(FROM, { rehome: TO })).toThrow(LockedError);
+      if (lock === 'move') {
+        expect(() => store.unregisterNode(FROM, { rehome: TO })).toThrow(LockedError);
+        expect(store.truth.getContainerView(FROM)?.childOrder).toEqual([PANE, PEER]);
+        expect(store.truth.getContainerView(TO)?.childOrder).toEqual([locked]);
+        target.destroy();
+        return;
+      }
+      store.unregisterNode(FROM, { rehome: TO });
 
-    expect(store.truth.getContainerView(FROM)?.childOrder).toEqual([PANE, PEER]);
-    expect(store.truth.getContainerView(TO)?.childOrder).toEqual([locked]);
-    store.unregisterNode(FROM, { rehome: TO, force: true });
-    expect(store.truth.getNode(locked)).toBeUndefined();
-    target.destroy();
-  });
+      expect(store.truth.getNode(FROM)).toBeUndefined();
+      expect(store.truth.getContainerView(TO)?.childOrder).toEqual([PANE, PEER, locked]);
+      target.destroy();
+    },
+  );
 
   it.each([
     ['root', 'move'],
