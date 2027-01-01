@@ -100,3 +100,27 @@ describe('Store container observers', () => {
     expect(store.truth.getNode(parent)?.lock).toEqual({ resize: true });
   });
 });
+
+it.each(['register', 'ensure'] as const)('merges a first plain config patch after %s', (how) => {
+  const store = new Store();
+  store.registerNode(
+    createNode({
+      id: parent,
+      ...(how === 'register' ? { container: { strategyId: 'strip' } } : {}),
+    }),
+  );
+  if (how === 'ensure') store.ensureContainer(parent, 'strip', undefined);
+  const config = recordEvents(store, 'container.configChanged');
+  store.updateContainerConfig(parent, { gap: undefined });
+  expect(config.of('container.configChanged')).toEqual([]);
+
+  const patch = { gap: 4, padding: undefined };
+  store.updateContainerConfig(parent, patch);
+  patch.gap = 8;
+  expect(store.truth.getNode(parent)?.container?.config).toEqual({ gap: 4 });
+  store.updateContainerConfig(parent, patch);
+  expect(config.of('container.configChanged')).toEqual([
+    { id: parent, from: undefined, to: { gap: 4 } },
+    { id: parent, from: { gap: 4 }, to: { gap: 8 } },
+  ]);
+});
