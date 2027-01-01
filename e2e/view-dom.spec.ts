@@ -201,3 +201,29 @@ test('SVG hit clipping agrees with rendered view boxes and nested graphic bounds
     ],
   ]);
 });
+
+test('samples motion paths locally without mutating the observed document', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (source) => {
+    const view: typeof import('../src/view-dom.js') = await import(source);
+    document.documentElement.style.transform = 'rotate(90deg)';
+    const slot = document.body.appendChild(document.createElement('div'));
+    slot.style.cssText =
+      'position:absolute;width:40px;height:40px;offset-path:path("M 0 0 L 120 0");offset-distance:50%';
+    const matrix = view.linearTransform(slot);
+    view.drawnBoxTransform(slot);
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+    });
+    for (let i = 0; i < 3; i++) view.drawnBoxTransform(slot);
+    const mutations = observer.takeRecords().length;
+    observer.disconnect();
+    return { a: matrix.a, b: matrix.b, mutations };
+  }, source);
+  expect(result.a).toBeCloseTo(0);
+  expect(result.b).toBeCloseTo(1);
+  expect(result.mutations).toBe(0);
+});

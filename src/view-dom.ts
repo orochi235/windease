@@ -489,19 +489,38 @@ function supportedMotionPath(el: Element, path: string): boolean {
 }
 
 function createMotionProbe(doc: Document) {
-  const wrapper = doc.createElement('div');
+  const host = doc.createElement('div');
+  host.style.cssText =
+    'all:initial;position:fixed;visibility:hidden;pointer-events:none;width:0;height:0';
+  const root = host.attachShadow({ mode: 'closed' });
+  const wrapper = root.appendChild(doc.createElement('div'));
   const probe = doc.createElement('div');
   wrapper.style.cssText =
     'all:initial;display:block;position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;border-style:solid;border-color:transparent;border-width:0';
   probe.style.cssText =
     'all:initial;display:block;position:absolute;box-sizing:border-box;border-style:solid;border-color:transparent;border-width:0';
-  const marker = () => {
+  const marker = (parent: Element) => {
     const point = doc.createElement('span');
     point.style.cssText = 'all:initial;display:block;position:absolute;width:0;height:0';
-    return probe.appendChild(point);
+    return parent.appendChild(point);
   };
   wrapper.append(probe);
-  return { wrapper, probe, origin: marker(), xAxis: marker(), yAxis: marker() };
+  const base = marker(wrapper);
+  const baseX = marker(wrapper);
+  const baseY = marker(wrapper);
+  base.style.left = base.style.top = baseX.style.top = baseY.style.left = '0';
+  baseX.style.left = baseY.style.top = '64px';
+  return {
+    host,
+    wrapper,
+    probe,
+    base,
+    baseX,
+    baseY,
+    origin: marker(probe),
+    xAxis: marker(probe),
+    yAxis: marker(probe),
+  };
 }
 
 const motionProbes = new WeakMap<Document, ReturnType<typeof createMotionProbe>>();
@@ -522,7 +541,7 @@ function motionFrame(
     sample = createMotionProbe(doc);
     motionProbes.set(doc, sample);
   }
-  const { wrapper, probe, origin, xAxis, yAxis } = sample;
+  const { host, wrapper, probe, base, baseX, baseY, origin, xAxis, yAxis } = sample;
   if (container) {
     const style = doc.defaultView!.getComputedStyle(container);
     copyProperties(wrapper.style, style, BOX_DECORATION);
@@ -555,23 +574,31 @@ function motionFrame(
   origin.style.top = xAxis.style.top = `${-top}px`;
   xAxis.style.left = `${64 - left}px`;
   yAxis.style.top = `${64 - top}px`;
-  doc.documentElement.append(wrapper);
-  try {
-    const from = origin.getBoundingClientRect();
-    const right = xAxis.getBoundingClientRect();
-    const down = yAxis.getBoundingClientRect();
-    const root = wrapper.getBoundingClientRect();
+  if (host.parentNode !== doc.documentElement) doc.documentElement.append(host);
+  const frame = (start: Element, x: Element, y: Element): ElementTransform => {
+    const from = start.getBoundingClientRect();
+    const right = x.getBoundingClientRect();
+    const down = y.getBoundingClientRect();
     return {
       a: (right.x - from.x) / 64,
       b: (right.y - from.y) / 64,
       c: (down.x - from.x) / 64,
       d: (down.y - from.y) / 64,
-      x: from.x - root.x - wrapper.clientLeft - rect.x,
-      y: from.y - root.y - wrapper.clientTop - rect.y,
+      x: from.x,
+      y: from.y,
     };
-  } finally {
-    wrapper.remove();
-  }
+  };
+  const reference = frame(base, baseX, baseY);
+  const inverse = inverseFrame(reference);
+  if (!inverse) return { ...IDENTITY_MATRIX, x: 0, y: 0 };
+  const moved = frame(origin, xAxis, yAxis);
+  const x = moved.x - reference.x;
+  const y = moved.y - reference.y;
+  return {
+    ...composed(inverse, moved),
+    x: inverse.a * x + inverse.c * y - rect.x,
+    y: inverse.b * x + inverse.d * y - rect.y,
+  };
 }
 
 interface MotionTurn {
