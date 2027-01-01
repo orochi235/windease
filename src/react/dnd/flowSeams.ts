@@ -38,10 +38,18 @@ export function gridFlow(css: CSSStyleDeclaration | undefined) {
   if (!isGrid(css)) return undefined;
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
-  // A used auto-fit track that collapsed holds nothing.
   let tracks = 0;
-  for (const size of template.split(/\s+/)) {
-    if (Number.parseFloat(size) > 0 && ++tracks === 2) break;
+  if (template.startsWith('subgrid ')) {
+    // A used subgrid serializes one line-name list per edge, even for unnamed lines.
+    for (let line = template.indexOf('['); line !== -1 && tracks < 2; ) {
+      line = template.indexOf('[', line + 1);
+      if (line !== -1) tracks++;
+    }
+  } else {
+    // A used auto-fit track that collapsed holds nothing.
+    for (const size of template.split(/\s+/)) {
+      if (Number.parseFloat(size) > 0 && ++tracks === 2) break;
+    }
   }
   const block = isVerticalWriting(css) ? 'x' : 'y';
   return { preferred: columns ? block : otherAxis(block), tracks };

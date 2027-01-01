@@ -27,7 +27,7 @@ import { containerControl } from '../container-controls.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
-import { type DropChild, seamInLines } from './flowSeams.js';
+import { type DropChild, flowAxis, gridFlow, seamInLines } from './flowSeams.js';
 import {
   type DropIntentContext,
   type DropIntentTargetOptions,
@@ -3068,6 +3068,16 @@ it.each([
     expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
   },
 );
+
+it('uses the block axis in a one-column CSS subgrid', () => {
+  const element = document.createElement('div');
+  Object.assign(element.style, {
+    display: 'grid',
+    gridAutoFlow: 'row',
+    gridTemplateColumns: 'subgrid [] [named line]',
+  });
+  expect(flowAxis([], element.style, false, gridFlow(element.style))).toBe('y');
+});
 
 it.each(['inline-block', 'ruby'])(
   'reads a lone %s box in a display-contents pane for its seams',
