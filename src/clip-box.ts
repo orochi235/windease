@@ -263,7 +263,7 @@ export function clippingBoxes(
   parent: Element,
   style: CSSStyleDeclaration | undefined,
   { w, h }: { w: number; h: number },
-): { content: Box; edge: Box } {
+): { padding: Box; edge: Box } {
   const nested =
     parent.namespaceURI === SVG_NS &&
     parent.localName === 'svg' &&
@@ -279,7 +279,7 @@ export function clippingBoxes(
     h: Math.max(0, padding.h - top - px(style?.paddingBottom)),
   };
   return {
-    content,
+    padding,
     edge: clipEdge(style, {
       'border-box': { x: 0, y: 0, w, h },
       'padding-box': padding,
