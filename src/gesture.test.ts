@@ -1102,3 +1102,19 @@ it.each([
   expect(g.release()).toBe(stood);
   expect(onEnd).toHaveBeenCalledExactlyOnceWith(stood ? 'commit' : 'cancel');
 });
+
+it('keeps the published payload stable while an interruptible commit checks admission', () => {
+  const g = new Gesture<{ id: string; offset: number }>({
+    name: 'edit',
+    same: (a, b) => a.id === b.id,
+    interruptibleCommit: true,
+    commit: (target, admit) => {
+      expect(g.offer({ id: 'a', offset: 2 })).toBe(true);
+      expect(g.state().armed).toEqual(target);
+      expect(admit()).toBe(true);
+    },
+  });
+  g.begin();
+  g.offer({ id: 'a', offset: 1 });
+  expect(g.release()).toBe(true);
+});

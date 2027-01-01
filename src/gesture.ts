@@ -29,7 +29,8 @@ export interface GestureOptions<T> {
   /** Let `cancel` end the gesture while `commit` is still running its own checks. Such a commit
    *  must call `admit` before it writes, and write nothing if that answers false: the gesture was
    *  canceled first. From then on `cancel` is ignored, so a listener that hears of the write
-   *  cannot report it as canceled. */
+   *  cannot report it as canceled. An equivalent offer keeps the target
+   *  already supplied to `commit`. */
   interruptibleCommit?: boolean;
   /** Make the commit one undo step. A `label` that answers undefined for a
    *  target leaves the commit to be one already, through the store call it
@@ -166,6 +167,7 @@ export class Gesture<T> {
     const was = initial.armed;
     const changed = next === null || was === null ? next !== was : !matches(was, next, same);
     if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.committing === generation && !changed && next !== null) return true;
     const message = this.describe(next);
     if (this.current !== initial || this.sealed(generation)) return false;
     if (changed) this.trace(next, was);
@@ -295,13 +297,7 @@ export class Gesture<T> {
         const admit = () => (admission = checkAdmission());
         const checkAdmission = () => {
           if (this.committing !== generation || !this.isCurrent(generation)) return false;
-          const current = this.current;
-          if (
-            current.armed === null ||
-            !matches(armed, current.armed, same) ||
-            this.current !== current
-          )
-            return false;
+          if (this.current !== current) return false;
           this.admitted = generation;
           return true;
         };
