@@ -10,7 +10,7 @@ import {
   layoutAdmissions,
   type VisibilityProjection,
 } from '../../focus/strategy-visibility.js';
-import { observeTransitions } from '../../fsm.js';
+import { observeTransitions, viewOf } from '../../fsm.js';
 import { itemSize } from '../../layout/item-place.js';
 import { assignedPage } from '../../layout/page.js';
 import { layoutItem } from '../../layout-node-adapter.js';
@@ -230,11 +230,7 @@ function rankLayer(
   if (sourceItem && !desktop?.projected(source) && !itemSize(sourceItem)) return null;
   const isPeer = (node: Node) => {
     if (!desktop || !stack) return true;
-    if (
-      desktop.inputs.includeChild?.(node) === false ||
-      (node.membership?.placement.layer === 'top') !== layer
-    )
-      return false;
+    if ((node.membership?.placement.layer === 'top') !== layer) return false;
     const owner = desktop.owner(node);
     const projected = desktop.projected(node);
     const hiddenShade = owner === undefined && shaded && node.lifecycle.state !== 'visible';
@@ -251,6 +247,7 @@ function rankLayer(
       (projected || itemSize(item) !== null)
     );
   };
+  const include = admits ?? desktop?.inputs.includeChild;
   let highest = -Infinity;
   let topRank = -Infinity;
   let top: NodeId | undefined;
@@ -261,8 +258,8 @@ function rankLayer(
       (departing && departure?.removeSlot) ||
       !node ||
       node.lifecycle.state === 'destroyed' ||
-      admits?.(node) === false ||
-      !isPeer(node)
+      !isPeer(node) ||
+      !admitsHeldRank(node, include)
     )
       continue;
     const rank = paintRankOf(node);
@@ -273,6 +270,15 @@ function rankLayer(
     }
   }
   return { top, highest };
+}
+
+/** A hidden sibling can return with its rank if this same view would admit it. */
+function admitsHeldRank(node: Node, include: ((node: Node) => boolean) | undefined): boolean {
+  if (!include || include(node)) return true;
+  return (
+    node.lifecycle.state === 'hidden' &&
+    include({ ...node, lifecycle: viewOf(node.lifecycle, 'visible') })
+  );
 }
 
 const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.length - 1 });

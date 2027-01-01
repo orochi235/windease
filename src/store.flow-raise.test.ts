@@ -782,3 +782,18 @@ it('does not reorder around a pin for a pane filtered out of every view', () => 
   expect(order(store)).toEqual(['a', 'b', 'c']);
   host.destroy();
 });
+
+it('clears the held rank of a desktop window filtered while hidden', () => {
+  const store = seeded({}, 'placed');
+  const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy()]]), {
+    includeChild: (child) => child.lifecycle.state === 'visible',
+  });
+  host.setViewport({ w: 500, h: 400 });
+  store.patchPlacement(id('c'), { rank: 10 });
+  store.hideNode(id('c'));
+
+  store.raise(id('a'));
+
+  expect(rankOf(store, 'a')).toBe(11);
+  host.destroy();
+});
