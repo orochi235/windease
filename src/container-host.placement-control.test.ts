@@ -1766,4 +1766,31 @@ it('finishes an admitted controlled seam when the first owner locks the arrangem
     h.destroy();
   }
 });
+it('logs an admitted seam before a placement listener dispatches another step', () => {
+  const store = build({ resizeMode: 'neighbor' });
+  const h = host(store);
+  const log = createDragLog();
+  for (const id of [P1, P2]) store.patchPlacement(id, { size: { h: 100 } });
+  const step = () =>
+    h.dispatchAffordance(
+      { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: 10 } },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      log,
+    );
+  const off = store.events.on('node.placementChanged', () => {
+    off();
+    step();
+  });
+  try {
+    step();
+    expect(sizeOf(store, P1)).toBe(120);
+    undoDrag(store, Z, log);
+    expect(sizeOf(store, P1)).toBe(100);
+  } finally {
+    h.destroy();
+  }
+});
 

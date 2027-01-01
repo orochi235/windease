@@ -492,12 +492,12 @@ export function dispatchAffordance(
       currentHolds,
       step,
     );
+    if (written && currentWrites) for (const id of currentWrites) noteDragWrite(s.store, written, id);
+    if (held && currentHolds) for (const id of currentHolds) noteDragWrite(s.store, held, id);
+    if (log && step) mergeDragLog(log, step, s.store);
     return configChanged || stateChanged;
   });
   if (changed === undefined) return false;
-  if (written && currentWrites) for (const id of currentWrites) noteDragWrite(s.store, written, id);
-  if (held && currentHolds) for (const id of currentHolds) noteDragWrite(s.store, held, id);
-  if (log && step) mergeDragLog(log, step, s.store);
   if (handOff) afterCommit(c, 'node.placementChanged', handOff);
   if (
     onDispatched &&
