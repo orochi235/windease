@@ -330,3 +330,17 @@ describe('seam.resized', () => {
     expect(seen).toBeCloseTo(230, 6);
   });
 });
+
+it.each([
+  ['180deg', 'ArrowLeft'],
+  ['90deg', 'ArrowDown'],
+])('steps along the screen arrow with a %s turn', async (rotate, key) => {
+  const { store, seam } = renderRow();
+  const el = seam('a');
+  el.style.rotate = rotate;
+  await act(async () => {
+    expect(fireEvent.keyDown(el, { key })).toBe(false);
+    fireEvent.keyUp(el, { key });
+  });
+  expect(width(store, 'a')).toBeGreaterThan(200);
+});

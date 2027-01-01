@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { elementFrame, layoutArrow } from '../../element-frame.js';
 import { hasReachableRect } from '../../focus/navigable.js';
 import { isFocusable } from '../../focus/successor.js';
 import {
@@ -740,7 +741,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
       intent = e.shiftKey ? 'cyclePrev' : 'cycleNext';
     } else if (arrow && target?.matches('[data-affordance-hit][aria-orientation]')) {
       const orientation = target.getAttribute('aria-orientation');
-      const horizontal = arrow === 'left' || arrow === 'right';
+      const horizontal = layoutArrow(e.key, () => elementFrame(target))?.axis === 'x';
       if (orientation === (horizontal ? 'horizontal' : 'vertical')) intent = arrow;
     } else if (wrapperId != null) {
       if (arrow) intent = arrow;

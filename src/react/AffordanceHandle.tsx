@@ -25,7 +25,7 @@ import {
   watchDragAnswers,
   watchResizeAnswers,
 } from '../drag-log.js';
-import { elementFrame } from '../element-frame.js';
+import { elementFrame, layoutArrow } from '../element-frame.js';
 import { changeStands } from '../errors.js';
 import { type PointerSession, startPointerSession } from '../gesture-dom.js';
 import {
@@ -999,10 +999,11 @@ export function AffordanceHandle({
         e.preventDefault();
         return;
       }
+      const arrow = layoutArrow(e.key, () => elementFrame(e.currentTarget));
       if (travel) {
         const step = travel.step ?? keyStep;
-        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
-        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        const dx = arrow?.axis === 'x' ? arrow.sign * step : 0;
+        const dy = arrow?.axis === 'y' ? arrow.sign * step : 0;
         // An arrow on an axis this handle does not move on bubbles, as the
         // perpendicular arrows do on a seam.
         if ((dx === 0 || !travel.x) && (dy === 0 || !travel.y)) return;
@@ -1062,15 +1063,12 @@ export function AffordanceHandle({
         return;
       }
       const horizontal = bounds.orientation === 'horizontal';
-      const back = horizontal ? 'ArrowLeft' : 'ArrowUp';
-      const fwd = horizontal ? 'ArrowRight' : 'ArrowDown';
       // A strategy whose units are not pixels says how far one press goes;
       // 8 of something is meaningless in cell counts.
       const step = bounds.step ?? keyStep;
       const endpoint = e.key === 'Home' ? 'min' : e.key === 'End' ? 'max' : undefined;
       let delta = 0;
-      if (e.key === back) delta = -step;
-      else if (e.key === fwd) delta = step;
+      if (arrow?.axis === (horizontal ? 'x' : 'y')) delta = arrow.sign * step;
       else if (endpoint) {
         const end = endpoint === 'min' ? bounds.valueMin : bounds.valueMax;
         if (Number.isFinite(end)) delta = end - bounds.valueNow;

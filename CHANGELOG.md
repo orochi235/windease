@@ -10,6 +10,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ## Unreleased
 
+- Arrow keys on transformed move and resize handles follow the screen direction.
+
 - A `renameChild` placement patch takes over floating position only when it writes a key declared by the float hook.
 
 ### Breaking changes

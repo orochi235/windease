@@ -57,6 +57,19 @@ export interface ElementFrame {
   toScreen(rect: PlacedRect, own?: ElementTransform): ScreenRect;
 }
 
+/** Map a screen arrow into the layout axis it most directly moves along. */
+export function layoutArrow(
+  key: string,
+  frame: () => Pick<ElementFrame, 'toLayoutDelta'>,
+): { axis: 'x' | 'y'; sign: number } | undefined {
+  const x = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
+  const y = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+  if (!x && !y) return undefined;
+  const { dx, dy } = frame().toLayoutDelta({ dx: x, dy: y });
+  const horizontal = x ? Math.abs(dx) >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy);
+  return horizontal ? { axis: 'x', sign: Math.sign(dx) } : { axis: 'y', sign: Math.sign(dy) };
+}
+
 /** How far an element's content is scrolled. */
 export function scrollOffset(el: Element): ScrollOffset {
   return { x: el.scrollLeft ?? 0, y: el.scrollTop ?? 0 } as ScrollOffset;

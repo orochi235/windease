@@ -1,3 +1,4 @@
+import { layoutArrow } from '../../element-frame.js';
 import { STRIP_REACH_PROBE } from '../../layout/strip/reach.js';
 export default { title: 'Custom seam' };
 
@@ -365,7 +366,8 @@ function GripSeam({ affordance, dispatch, onArm, onActive }: AffordanceRenderArg
       }
       return;
     }
-    const dx = e.key === 'ArrowLeft' ? -KEY_STEP : e.key === 'ArrowRight' ? KEY_STEP : 0;
+    const arrow = layoutArrow(e.key, () => elementFrame(e.currentTarget));
+    const dx = arrow?.axis === 'x' ? arrow.sign * KEY_STEP : 0;
     if (dx !== 0 && pointer.current === null) {
       e.preventDefault();
       if (!gesture.state().active && !gesture.begin()) return;
