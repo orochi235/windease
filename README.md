@@ -1527,6 +1527,8 @@ itself. See the **Reorder / Touch Hold** story.
 `touch-action: none` yourself for an immediate touch drag, or leave it alone
 under `'hold'`. A scrollable element inside a grip still scrolls by touch.
 Give that element `touch-action: none` to make a swipe there drag.
+The hook returns a touch-listener ref for immediate touch dragging and hold
+mode. Compose that ref with any ref you already attach to the grip.
 
 ### Drop intent
 

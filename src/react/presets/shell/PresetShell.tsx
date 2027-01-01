@@ -1,6 +1,5 @@
 import { type CSSProperties, useCallback, useContext, useLayoutEffect, useRef } from 'react';
 import { readDropConfig } from '../../../container-config.js';
-import { listenForGripTouch } from '../../../dnd/touchHold-dom.js';
 import { accessibleName } from '../../../index.js';
 import { declaresNoStrategy } from '../../../store/options.js';
 import { buryArmed, clickRaiseHandler } from '../../affordance-hit.js';
@@ -168,15 +167,13 @@ export function PresetShell({
       if (!element) return;
       const unbind = holdRef?.(element);
       const unbindRegistry = registry.bind(element);
-      const unbindTouch = claimsTouch ? listenForGripTouch(element) : undefined;
       return () => {
-        unbindTouch?.();
         unbindRegistry();
         unbind?.();
         wrapperRef.current = null;
       };
     },
-    [claimsTouch, holdRef, registry, wrapperRef],
+    [holdRef, registry, wrapperRef],
   );
   const clickRaise = clickRaiseHandler(store, parentId, id);
 
