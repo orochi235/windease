@@ -38,7 +38,11 @@ export function watchUpgrades(view: Window | null, update: () => void) {
             }
           },
           // A name no element can be defined under, such as `is="Bad Name"`.
-          () => {},
+          () => {
+            names.delete(name);
+            for (const settled of waiting) settled.joined.delete(waiting);
+            waiting.clear();
+          },
         );
       }
       watchers.add(watcher);
