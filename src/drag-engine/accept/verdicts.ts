@@ -57,7 +57,7 @@ export class AcceptVerdicts {
     }
     if (!this.#settling && !this.inOperation()) {
       const kept = this.#kept.get(targetId);
-      if (kept && this.current(targetId, kept.verdict)) return kept.verdict;
+      if (kept?.held && this.current(targetId, false)) return false;
       return this.resolve(
         () => this.#kept.get(targetId)?.verdict ?? false,
         new Map([[targetId, ask]]),

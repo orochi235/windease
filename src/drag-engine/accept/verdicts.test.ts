@@ -174,3 +174,18 @@ it.each([false, true])('settles an alternating cycle to refusal (reverse order: 
   expect(sample()).toEqual([false, false]);
   expect(ask).not.toHaveBeenCalled();
 });
+
+it('keeps acceptance answers across independent layout and trial readers', () => {
+  const store = new Store();
+  const a = asNodeId('tray-a');
+  const b = asNodeId('tray-b');
+  const onKept = vi.fn();
+  const verdicts = new AcceptVerdicts(store, () => false, () => {}, onKept);
+  expect(verdicts.answer(a, () => true)).toBe(true);
+  expect(verdicts.answer(b, () => true)).toBe(true);
+  expect(onKept).toHaveBeenCalledTimes(2);
+  verdicts.settle(() => undefined);
+  expect(verdicts.answer(a, () => true)).toBe(true);
+  expect(verdicts.answer(b, () => true)).toBe(true);
+  expect(onKept).toHaveBeenCalledTimes(2);
+});
