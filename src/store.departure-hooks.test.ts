@@ -1235,3 +1235,31 @@ it('selects the next tab after a hook finishes unregistering the active tab', ()
   store.unregisterNode(id('b'));
   expect(activeOf(store, 'root')).toBe('c');
 });
+
+it.each(['hide', 'shift'] as const)(
+  'uses the settled successor row after a hook can %s',
+  (kind) => {
+    const store = new Store();
+    if (kind === 'shift') {
+      box(store, 'root');
+      for (const name of ['a', 'b', 'c', 'd']) pane(store, name, 'root');
+      store.focusNode(id('b'));
+      onDepart(store, 'root', 'b', () => store.unregisterNode(id('a')));
+      store.unregisterNode(id('b'));
+      expect(store.truth.focusedId).toBe('c');
+      return;
+    }
+    box(store, 'root');
+    pane(store, 'first', 'root');
+    box(store, 'group', 'root');
+    pane(store, 'a', 'group');
+    pane(store, 'next', 'root');
+    pane(store, 'trigger', 'root');
+    store.focusNode(id('a'));
+    if (kind === 'hide') {
+      onDepart(store, 'root', 'trigger', () => store.hideNode(id('group')));
+      store.unregisterNode(id('trigger'));
+      expect(store.truth.focusedId).toBe('next');
+    }
+  },
+);

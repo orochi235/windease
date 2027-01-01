@@ -185,7 +185,7 @@ export function chooseSuccessorForDeparture(
 interface FormerSlot {
   readonly parent: Node | undefined;
   readonly child: Node;
-  readonly index: number;
+  readonly predecessors: readonly Node[];
 }
 
 /** Capture the slots along the departing branch while those positions still exist. */
@@ -195,7 +195,9 @@ export function captureSuccessorPlace(view: TruthView, node: Node) {
   for (;;) {
     const parent = view.getParent(child.id);
     const order = parent?.container?.childOrder ?? view.rootIds;
-    slots.push({ parent, child, index: order.indexOf(child.id) });
+    const index = order.indexOf(child.id);
+    const predecessors = order.slice(0, Math.max(0, index)).flatMap((id) => view.getNode(id) ?? []);
+    slots.push({ parent, child, predecessors });
     if (!parent) break;
     child = parent;
   }
@@ -219,12 +221,23 @@ export function chooseSettledSuccessor(
     const leaf = firstLeafDepthFirst(view, [promoted.id], undefined, usable);
     if (leaf !== null) return leaf;
   }
-  for (const { parent, child, index } of slots) {
+  for (const { parent, child, predecessors } of slots) {
     if (parent && !same(parent)) continue;
     const live = parent && view.getNode(parent.id);
-    const order = live?.container?.childOrder ?? view.rootIds;
-    const stillInSlot = same(child) && view.getParent(child.id)?.id === parent?.id;
-    const at = stillInSlot ? order.indexOf(child.id) : Math.min(index, order.length);
+    if (
+      live &&
+      (!rendersSubtree(live) ||
+        view.getAncestors(live.id).some((ancestor) => !rendersSubtree(ancestor)))
+    )
+      continue;
+    const order = live ? (live.container?.childOrder ?? []) : view.rootIds;
+    const index = same(child) ? order.indexOf(child.id) : -1;
+    const stillInSlot = index >= 0;
+    const at = stillInSlot
+      ? index
+      : predecessors.filter(
+          (sibling) => same(sibling) && view.getParent(sibling.id)?.id === parent?.id,
+        ).length;
     const neighbors = [...order.slice(at + (stillInSlot ? 1 : 0)), ...order.slice(0, at).reverse()];
     const sibling =
       neighbors.find(usable) ?? firstLeafDepthFirst(view, neighbors, undefined, usable);
