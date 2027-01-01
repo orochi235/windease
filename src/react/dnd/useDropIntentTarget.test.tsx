@@ -2002,15 +2002,23 @@ it.each([false, true])(
   },
 );
 
-it.each([undefined, null])(
-  'routes strict-fit drops when the cell probe returns %s',
-  async (noCell) => {
+it.each([
+  { noCell: undefined, source: SOURCE },
+  { noCell: null, source: SOURCE },
+  { noCell: undefined, source: asNodeId('') },
+])(
+  'routes strict-fit drops when the cell probe returns $noCell for $source',
+  async ({ noCell, source }) => {
     const store = storeWithNodes();
     const from = asNodeId('from');
     store.registerNode(
       createNode({ kind: 'zone', id: from, container: { strategyId: 'strip', config: {} } }),
     );
-    store.moveNode(SOURCE, from);
+    if (source !== SOURCE) {
+      store.registerNode(createNode({ id: source, parentId: Z }));
+      store.showNode(source);
+    }
+    store.moveNode(source, from);
     let c!: DragController;
     const { getByTestId } = render(
       <Provider store={store}>
@@ -2031,7 +2039,7 @@ it.each([undefined, null])(
     bounds(getByTestId('inner'), 0, 100, 100);
     bounds(getByTestId('target'), 0, 100, 100);
     act(() => {
-      expect(c.tryBegin(SOURCE)).toBe(true);
+      expect(c.tryBegin(source)).toBe(true);
     });
     await sample(c, 20, 25);
     expect(c.state()?.hover).toMatchObject({ accepted: true, intent: { kind: 'cell' } });
@@ -2042,7 +2050,7 @@ it.each([undefined, null])(
       intent: { kind: accepted ? 'insert' : 'reject' },
     });
     act(() => c.drop());
-    expect(store.truth.getNode(SOURCE)?.membership?.parentId).toBe(accepted ? Z : from);
+    expect(store.truth.getNode(source)?.membership?.parentId).toBe(accepted ? Z : from);
   },
 );
 

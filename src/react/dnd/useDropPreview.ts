@@ -201,7 +201,7 @@ export function splitPreviewPane(
   hasLayoutPreview: boolean,
 ): NodeId | undefined {
   if (!state.drawSplit) return undefined;
-  if (hasLayoutPreview && state.laidOut && state.sourceId && placements.has(state.sourceId)) {
+  if (hasLayoutPreview && state.laidOut && state.sourceId !== undefined && placements.has(state.sourceId)) {
     return state.sourceId;
   }
   return state.drawSplit.ontoId as NodeId;
@@ -226,7 +226,7 @@ export function splitPreviewStyle(
 ): CSSProperties | null {
   const { drawSplit, sourceId, laidOut } = state;
   if (!drawSplit) return null;
-  const half = hasLayoutPreview && laidOut && sourceId ? placements.get(sourceId) : undefined;
+  const half = hasLayoutPreview && laidOut && sourceId !== undefined ? placements.get(sourceId) : undefined;
   if (half && sourceId !== undefined) {
     const rect = layout?.visible
       ? stuckRect(half, layout.sticky?.get(sourceId), layout.visible)

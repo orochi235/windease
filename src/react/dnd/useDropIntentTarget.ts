@@ -424,7 +424,7 @@ export function useDropIntentTarget(
         const gap = stickyArrangement?.options.gap;
         const stickyGap = typeof gap === 'number' ? Math.max(0, gap) : 0;
         let cell: LayoutDropCell | null | undefined = null;
-        if (cellAt && sourceId) {
+        if (cellAt && sourceId !== undefined) {
           const local = frame.toLayout(point);
           const probe = base
             ? cellProbePoint(local, base, members, scroller, sourceId, stickyGap)
@@ -432,7 +432,7 @@ export function useDropIntentTarget(
           cell = cellAt(probe, sourceId);
         }
         // A custom hit-test decides what a cell, or the lack of one, means.
-        if (cellAt && sourceId && !dropIntent) {
+        if (cellAt && sourceId !== undefined && !dropIntent) {
           if (cell) return { kind: 'cell', cell };
           if (
             cell === undefined &&
