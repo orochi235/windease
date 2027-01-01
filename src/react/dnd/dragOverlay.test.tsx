@@ -728,6 +728,18 @@ describe('DragProvider overlay', () => {
       },
     );
 
+    it('leaves the fallback host zero-sized inside a transformed scrollable modal', () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const dialog = modalDialog(document.body);
+      dialog.open = true;
+      Object.assign(dialog.style, { transform: 'scale(1.25)', overflow: 'auto' });
+      const { begin } = dragging();
+      begin(attach(dialog, document.createElement('button')));
+      const host = dialog.querySelector('[data-testid="windease-drag-overlay"]')?.parentElement;
+      expect(host?.style.width).toBe('0px');
+      expect(host?.style.height).toBe('0px');
+    });
+
     it('starts a fresh fallback host when drags hand off in one batch', () => {
       const { begin, controller } = dragging();
       begin();

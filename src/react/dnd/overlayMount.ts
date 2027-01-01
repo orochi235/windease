@@ -59,10 +59,8 @@ function publishVisibleBox(host: HTMLElement, document: Document): void {
 }
 
 /** Keep the fallback portal's fixed coordinate system aligned to the viewport. */
-function alignFallback(host: HTMLElement, view: Window): void {
+function alignFallback(host: HTMLElement): void {
   host.style.transform = '';
-  host.style.width = '0';
-  host.style.height = '0';
   // CSS zoom scales fixed descendants even when their containing block is the viewport.
   let needsAlignment = false;
   for (const { element, holds, style } of holdingAncestors(host)) {
@@ -77,8 +75,6 @@ function alignFallback(host: HTMLElement, view: Window): void {
     }
   }
   if (!needsAlignment) return;
-  host.style.width = `${view.innerWidth}px`;
-  host.style.height = `${view.innerHeight}px`;
   host.style.transformOrigin = '0 0';
   const { matrix, origin } = elementFrame(host);
   const { a, b, c, d } = matrix;
@@ -236,7 +232,7 @@ export function useOverlayMount(
         ? (shadowOf(front) ?? htmlMount(front, controller.dragSourceElement))
         : target.body;
       if (mount && host.parentNode !== mount) mount.append(host);
-      if (!frameOnly && view) alignFallback(host, view);
+      if (!frameOnly && view) alignFallback(host);
     };
     const openPopover = () => {
       try {
@@ -404,7 +400,7 @@ export function useOverlayMount(
     const follow = () => {
       if (!view) return;
       resolveMount(undefined, true);
-      alignFallback(host, view);
+      alignFallback(host);
       frame = view.requestAnimationFrame(follow);
     };
     const startFallback = () => {
