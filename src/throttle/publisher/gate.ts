@@ -100,7 +100,7 @@ function quietAt(entry: DirtyEntry, dwell: { touched: number; dwellMs: number })
  * removal waives the focus dwell of its handoff partners, and only that: a
  * partner's own lifecycle or transit dwell still holds it.
  */
-function settledAt(s: PublisherState, entry: DirtyEntry, focus: FocusGate): number {
+export function settledAt(s: PublisherState, entry: DirtyEntry, focus: FocusGate): number {
   if (bypassesDwell(s, entry)) return entry.since;
   return quietAt(entry, focus.structural && focus.links.has(entry.id) ? entry.unfocused : entry);
 }

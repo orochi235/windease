@@ -19,6 +19,7 @@ import {
 } from '../response-limit.js';
 import type { MachineName } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
+import type { DirtyEntry } from '../throttle/publisher/state.js';
 import { trace } from '../trace.js';
 import { beginHistoryEvent } from './changes.js';
 import { coreOf, type StoreCore, type SynchronousCallback } from './core.js';
@@ -67,7 +68,7 @@ export interface Transaction {
   touched: boolean;
   globals: boolean;
   flush: boolean;
-  reset: boolean;
+  reset: boolean | ReadonlyMap<DirtyEntry, number>;
   duePublication: (() => void) | undefined;
   /** Who to tell whether the change stood, once the outermost call settles. */
   settling: Settlement[] | null;
@@ -307,7 +308,7 @@ function commit(c: StoreCore, tx: Transaction): void {
     if (session.queue.length === 0) session.queue = tx.queue;
     else for (const queued of tx.queue) session.queue.push(queued);
     if (tx.touched) tell(c, tx);
-    if (tx.reset) c.publisher.reset();
+    if (tx.reset) c.publisher.reset(tx.reset === true ? undefined : tx.reset);
     else if (tx.flush) c.publisher.flushNow();
   });
 }
@@ -681,10 +682,11 @@ export function flushNow(c: StoreCore): void {
   else c.publisher.flushNow();
 }
 
-export function resetPublished(c: StoreCore): void {
+export function resetPublished(c: StoreCore, settled?: ReadonlyMap<DirtyEntry, number>): void {
   assertMayChange(c);
-  if (c.transaction) c.transaction.reset = true;
-  else c.publisher.reset();
+  const tx = c.transaction;
+  if (!tx) c.publisher.reset(settled);
+  else if (!tx.reset || tx.reset === true) tx.reset = settled ?? true;
 }
 
 /** @internal Whether a live registration can still be rolled back. */

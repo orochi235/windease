@@ -102,8 +102,11 @@ export function navigationHost(
   parentId: NodeId,
   sourceHost?: object,
   registry?: StrategyRegistry,
+  flow?: boolean,
 ): AttachedHost | undefined {
-  if (!sourceHost && !registry) return focusHost(store, parentId);
+  const fallback = () =>
+    flow === undefined ? focusHost(store, parentId) : focusHostForRender(store, parentId, flow);
+  if (!sourceHost && !registry) return fallback();
   let matchingRegistry: AttachedHost | undefined;
   let measuredMatch: AttachedHost | undefined;
   for (const host of attached.get(store)?.get(parentId)?.hosts ?? []) {
@@ -113,7 +116,7 @@ export function navigationHost(
       if (host.viewport()) measuredMatch = host;
     }
   }
-  return measuredMatch ?? matchingRegistry ?? focusHost(store, parentId);
+  return measuredMatch ?? matchingRegistry ?? fallback();
 }
 
 /** Hear when the host `find` names for this container changes, or its `inputs` do. */
@@ -128,6 +131,7 @@ export function watchHost(
   let live = true;
   let pending = false;
   const watcher = () => {
+    if (!live) return;
     const next = find();
     if (next === host) {
       if (host || pending) return;
@@ -229,12 +233,28 @@ export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefi
   return host;
 }
 
-function defaultHost(store: Store, parentId: NodeId): AttachedHost | undefined {
+/** Select a renderer for the record being read, which may still be published. */
+export function focusHostForRender(
+  store: Store,
+  parentId: NodeId,
+  flow: boolean,
+): AttachedHost | undefined {
+  const host = defaultHost(store, parentId, flow);
+  if (capturingTrialInputs(store))
+    recordTrialInputOnce(
+      store,
+      `default-host:${parentId}:${flow}`,
+      () => () => defaultHost(store, parentId, flow) === host,
+    );
+  return host;
+}
+
+function defaultHost(store: Store, parentId: NodeId, flow?: boolean): AttachedHost | undefined {
   const group = attached.get(store)?.get(parentId);
   if (!group) return undefined;
   const { latest, measured } = group;
   if (!measured || measured === latest) return latest;
-  return store.truth.getNode(parentId)?.hints?.render === 'flow' ? latest : measured;
+  return (flow ?? store.truth.getNode(parentId)?.hints?.render === 'flow') ? latest : measured;
 }
 
 export function hasMultipleFocusHosts(store: Store, parentId: NodeId): boolean {
@@ -336,7 +356,6 @@ export interface HeadlessInputs {
   storedState: unknown;
   natural: ReadonlyMap<string, Size> | undefined;
   includeChild: ((node: Node) => boolean) | undefined;
-  filterSource?: HeadlessInputs['includeChild'];
   pointer: LayoutPoint | undefined;
   drag: CollapseDrag | undefined;
   registry?: StrategyRegistry | undefined;
@@ -381,11 +400,46 @@ function dragCallback(drag: CollapseDrag): CollapseDrag['accepts'] {
   return bound;
 }
 
-function sameHeadlessInputs(a: HeadlessInputs | undefined, b: HeadlessInputs | undefined): boolean {
+interface HeadlessSample {
+  values: Record<string, unknown>;
+  registry: StrategyRegistry | undefined;
+  admitted: ReadonlyMap<NodeId, { lifecycle: object; included: boolean }> | undefined;
+}
+
+function sampleHeadlessInputs(
+  view: StoreView,
+  parent: NodeId,
+  inputs: HeadlessInputs,
+): HeadlessSample {
+  const { includeChild, state, storedState, registry, ...measurements } = inputs;
+  const admitted =
+    includeChild &&
+    new Map(
+      view
+        .getChildren(parent)
+        .map((child) => [
+          child.id,
+          { lifecycle: machineIdentity(child.lifecycle), included: includeChild(child) },
+        ]),
+    );
+  return {
+    values: { ...measurements, ...snapshotConfig({ state, storedState }) },
+    registry: registry && new Map(registry),
+    admitted,
+  };
+}
+
+function sameHeadlessSample(a: HeadlessSample | undefined, b: HeadlessSample | undefined): boolean {
   if (!a || !b) return a === b;
-  const { includeChild: aFilter, filterSource: aSource, ...aInputs } = a;
-  const { includeChild: bFilter, filterSource: bSource, ...bInputs } = b;
-  return (aSource ?? aFilter) === (bSource ?? bFilter) && sameConfig(aInputs, bInputs);
+  return (
+    sameEntries(a.registry, b.registry, Object.is) &&
+    sameEntries(
+      a.admitted,
+      b.admitted,
+      (x, y) => x.lifecycle === y.lifecycle && x.included === y.included,
+    ) &&
+    sameConfig(a.values, b.values)
+  );
 }
 
 /** Snapshot mutable measurements and keep adapter methods on their original receiver. */
@@ -410,6 +464,7 @@ export interface HeadlessLayout {
   isCurrent: () => boolean;
   inputs?: HeadlessInputs;
   inputIdentity?: object;
+  sample?: HeadlessSample;
 }
 
 const headless = new WeakMap<Store, WeakMap<object, HeadlessLayout>>();
@@ -513,12 +568,14 @@ export function noteHeadlessStrategy(
     }
   });
   const saved = inputs && (core.trial ? inputs : rememberInputs(inputs, measured));
-  const unchanged = current?.strategy === strategy && sameHeadlessInputs(current.inputs, saved);
+  const sample = saved && !core.trial ? sampleHeadlessInputs(view, parent.id, saved) : undefined;
+  const unchanged = current?.strategy === strategy && sameHeadlessSample(current.sample, sample);
   const noted: HeadlessLayout = {
     strategyId,
     installation,
     strategy,
     isCurrent: current?.isCurrent ?? captureContainerStrategy(store, parent.id),
+    ...(sample ? { sample } : {}),
     ...(saved
       ? { inputs: saved, inputIdentity: (unchanged && current?.inputIdentity) || saved }
       : {}),
@@ -825,7 +882,7 @@ export function containerStrategy(
 ): AnyStrategy | undefined {
   const id = node.container?.strategyId;
   if (id === undefined || node.hints?.render === 'flow') return undefined;
-  const host = lookup.drawnBy ? undefined : focusHost(store, node.id);
+  const host = lookup.drawnBy ? undefined : focusHostForRender(store, node.id, false);
   const registry = lookup.drawnBy ?? host?.registry;
   const noted = registry ? undefined : notedLayout(store, node);
   if (!lookup.drawnBy) recordLayoutSource(store, node, host, noted);
@@ -866,7 +923,12 @@ export function focusLayoutInputs(
 ) {
   const past = retired !== undefined;
   if (past) host = undefined;
-  else host ??= trackSource ? focusHost(store, parent.id) : defaultHost(store, parent.id);
+  else {
+    const flow = parent.hints?.render === 'flow';
+    host ??= trackSource
+      ? focusHostForRender(store, parent.id, flow)
+      : defaultHost(store, parent.id, flow);
+  }
   const noted = past ? (retired ?? undefined) : host ? undefined : notedLayout(store, parent);
   // An inherited registry answers only for a container without its own rendering.
   if (inheritedRegistry && noted?.inputs) {
@@ -908,7 +970,7 @@ export function focusLayoutInputs(
 
 /** The registry of the parent rendering, without reading unrelated layout inputs. */
 export function focusLayoutRegistry(store: Store, parent: Node): StrategyRegistry | undefined {
-  const host = focusHost(store, parent.id);
+  const host = focusHostForRender(store, parent.id, parent.hints?.render === 'flow');
   const noted = host ? undefined : notedLayout(store, parent);
   recordLayoutSource(store, parent, host, noted);
   return capturingTrialInputs(store)

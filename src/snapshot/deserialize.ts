@@ -3,6 +3,7 @@ import { asNodeId, type LifecycleCap, type NodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { unregisterRoots } from '../store/lifecycle.js';
+import { resetPublished } from '../store/transaction.js';
 import { writeIdentity } from '../store/write.js';
 import { registerSnapshotTree } from './build-node.js';
 import { parseSnapshot } from './parse.js';
@@ -94,6 +95,10 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
   const store = target ?? new Store();
 
   const restore = () => {
+    const core = coreOf(store);
+    // The replacement repopulates truth and bypasses dwell. Keep the old
+    // episodes' gates in this transaction before any of its hooks can run.
+    if (target) resetPublished(core, core.publisher.captureResetDwells());
     const previous = new Map<NodeId, RestoreLineage>();
     let omitted = omittedByStore.get(store);
     if (target) {
@@ -101,7 +106,6 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
         omitted = new Map();
         omittedByStore.set(store, omitted);
       }
-      const core = coreOf(store);
       for (const node of target.truth.nodes.values()) {
         const identity = machineIdentity(node.lifecycle);
         let lineage = lineages.get(identity);
@@ -144,10 +148,7 @@ function hydrate(snap: SerializedStore, target?: Store): Store {
       if (store.truth.getNode(id)?.focus) store.restoreFocus(id);
     }
 
-    // Hydration is a wholesale replacement, not an incremental change — the
-    // published view must match immediately and any in-flight timers from the
-    // pre-hydrate store are meaningless.
-    store.resetPublished();
+    if (!target) resetPublished(core);
   };
   if (target) target.transact(restore, 'deserialize');
   else restore();

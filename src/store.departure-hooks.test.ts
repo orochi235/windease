@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { CycleError, LockedError } from './errors.js';
+import { accessibleName } from './focus/name.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
@@ -11,7 +12,7 @@ import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type ContainerCap, type NodeId } from './node.js';
 import { RESPONSE_LIMIT } from './response-limit.js';
 import { serialize } from './snapshot/index.js';
-import { parentBeforeRemoval } from './store/events.js';
+import { departedNameOf, parentBeforeRemoval } from './store/events.js';
 import { Store } from './store/index.js';
 import {
   type BindingRehomeOptions,
@@ -1171,3 +1172,202 @@ it.each(['depart', 'land'] as const)(
     );
   },
 );
+
+it.each([false, true])(
+  'does not defer coalescence after rollback with an enclosing commit: %s',
+  (nested) => {
+    const store = new Store();
+    box(store, 'from');
+    box(store, 'to', undefined, { autoPrune: true });
+    box(store, 'group', 'from');
+    pane(store, 'a', 'group');
+    onDepart(store, 'group', 'a', () => store.moveNode(id('group'), id('to')));
+    const defer = vi.fn();
+    const rollback = () =>
+      store.transact(() => {
+        store.unregisterNode(id('group'), {
+          [DEFER_PARENT_COALESCENCE]: defer,
+        } as BindingRehomeOptions);
+        throw new Error('rollback');
+      });
+    if (nested) store.transact(() => expect(rollback).toThrow('rollback'));
+    else expect(rollback).toThrow('rollback');
+    expect(defer).not.toHaveBeenCalled();
+    expect(parentOf(store, 'group')).toBe('from');
+  },
+);
+
+it('registers a container from a rolled-back record without inheriting its children', () => {
+  const store = new Store();
+  box(store, 'from');
+  pane(store, 'a', 'from');
+  const target = createNode({ id: id('to'), container: { strategyId: 'strip', config: {} } });
+  let saved = target;
+  expect(() =>
+    store.transact(() => {
+      store.registerNode(target);
+      store.moveNode(id('a'), id('to'));
+      saved = store.truth.getNode(id('to'))!;
+      throw new Error('rollback');
+    }),
+  ).toThrow('rollback');
+  store.registerNode(saved);
+  store.unregisterNode(id('to'));
+  expect(parentOf(store, 'a')).toBe('from');
+});
+
+it('clears hidden focus before returning to a departure hook', () => {
+  const store = new Store();
+  box(store, 'root');
+  pane(store, 'a', 'root');
+  pane(store, 'b', 'root');
+  store.focusNode(id('a'));
+  let during: NodeId | null | undefined;
+  onDepart(store, 'root', 'b', () => {
+    store.hideNode(id('a'));
+    during = store.truth.focusedId;
+  });
+  store.unregisterNode(id('b'));
+  expect(during).toBeNull();
+});
+
+it('selects the next tab after a hook finishes unregistering the active tab', () => {
+  const store = new Store();
+  box(store, 'root', undefined, { strategyId: 'stack', config: { fallback: 'next' } });
+  for (const name of ['a', 'b', 'c']) pane(store, name, 'root');
+  store.setActiveChild(id('root'), id('b'));
+  onDepart(store, 'root', 'b', () => store.unregisterNode(id('b')), stackStrategy);
+  store.unregisterNode(id('b'));
+  expect(activeOf(store, 'root')).toBe('c');
+});
+
+it.each(['hide', 'shift'] as const)(
+  'uses the settled successor row after a hook can %s',
+  (kind) => {
+    const store = new Store();
+    if (kind === 'shift') {
+      box(store, 'root');
+      for (const name of ['a', 'b', 'c', 'd']) pane(store, name, 'root');
+      store.focusNode(id('b'));
+      onDepart(store, 'root', 'b', () => store.unregisterNode(id('a')));
+      store.unregisterNode(id('b'));
+      expect(store.truth.focusedId).toBe('c');
+      return;
+    }
+    box(store, 'root');
+    pane(store, 'first', 'root');
+    box(store, 'group', 'root');
+    pane(store, 'a', 'group');
+    pane(store, 'next', 'root');
+    pane(store, 'trigger', 'root');
+    store.focusNode(id('a'));
+    if (kind === 'hide') {
+      onDepart(store, 'root', 'trigger', () => store.hideNode(id('group')));
+      store.unregisterNode(id('trigger'));
+      expect(store.truth.focusedId).toBe('next');
+    }
+  },
+);
+
+it('focuses a surviving parent that loses its container capability during removal', () => {
+  const store = new Store();
+  for (const name of ['first', 'parent', 'next']) {
+    store.registerNode(
+      createNode({
+        id: id(name),
+        focus: true,
+        ...(name === 'parent' ? { container: { strategyId: 'strip', config: {} } } : {}),
+      }),
+    );
+    store.showNode(id(name));
+  }
+  pane(store, 'a', 'parent');
+  store.focusNode(id('a'));
+  onDepart(store, 'parent', 'a', () => store.removeContainer(id('parent')));
+
+  store.unregisterNode(id('a'));
+
+  expect(store.truth.focusedId).toBe('parent');
+});
+
+it('gives focus to the branch promoted out of a split when its sibling subtree closes', () => {
+  const store = new Store();
+  box(store, 'root');
+  box(store, 'split', 'root', { autoUnsplit: true });
+  box(store, 'outgoing', 'split');
+  box(store, 'remaining', 'split');
+  pane(store, 'a', 'outgoing');
+  pane(store, 'b', 'remaining');
+  pane(store, 'next', 'root');
+  store.focusNode(id('a'));
+
+  store.unregisterNode(id('outgoing'));
+
+  expect(store.truth.focusedId).toBe('b');
+});
+
+it.each(['replacement id', 'refill', 'policy', 'prune'] as const)(
+  'settles deferred focus after %s',
+  (mode) => {
+    const store = new Store({ successorPolicy: () => (mode === 'policy' ? id('new') : undefined) });
+    box(store, 'root');
+    box(store, 'outer', 'root', { autoPrune: mode !== 'replacement id' });
+    box(store, 'group', 'outer', { autoPrune: mode !== 'replacement id' });
+    pane(store, 'a', 'group');
+    pane(store, 'next', 'root');
+    store.focusNode(id('a'));
+    if (mode === 'replacement id') {
+      onDepart(store, 'group', 'a', () => {
+        store.unregisterNode(id('a'));
+        pane(store, 'a', 'group');
+        store.focusNode(id('a'));
+      });
+    } else if (mode === 'refill' || mode === 'policy') {
+      onDepart(store, 'group', 'a', () => pane(store, 'new', 'group'));
+    }
+
+    store.unregisterNode(id('a'), { [DEFER_PARENT_COALESCENCE]: () => {} } as BindingRehomeOptions);
+
+    expect(store.truth.focusedId).toBe(
+      mode === 'replacement id' ? 'a' : mode === 'prune' ? 'next' : 'new',
+    );
+  },
+);
+
+it('announces the ordinal a pane held before its siblings were cascaded', () => {
+  const store = new Store();
+  box(store, 'root');
+  box(store, 'group', 'root');
+  for (const name of ['a', 'b']) {
+    store.registerNode(
+      createNode({ id: id(name), parentId: id('group'), kind: 'panel', focus: true }),
+    );
+    store.showNode(id(name));
+  }
+  store.focusNode(id('b'));
+  const expected = accessibleName(store.truth, id('b'));
+  expect(expected).toContain('2');
+  const names: (string | undefined)[] = [];
+  store.events.on('focus.successor', (event) => names.push(departedNameOf(event)));
+
+  store.unregisterNode(id('group'));
+
+  expect(names).toEqual([expected]);
+});
+
+it('rehomes a pane brought in by a binding-owned child’s departure hook', () => {
+  const store = new Store();
+  for (const name of ['source', 'home', 'other']) box(store, name);
+  pane(store, 'owned', 'source');
+  pane(store, 'kept', 'source');
+  pane(store, 'arrival', 'other');
+  onDepart(store, 'source', 'owned', () => store.moveNode(id('arrival'), id('source')));
+
+  store.unregisterNode(id('source'), {
+    rehome: id('home'),
+    [DESTROY_BEFORE_REHOME]: [id('owned')],
+  } as BindingRehomeOptions);
+
+  expect(childrenOf(store, 'home')).toEqual(['kept', 'arrival']);
+  expect(store.truth.getNode(id('owned'))).toBeUndefined();
+});

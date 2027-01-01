@@ -706,3 +706,125 @@ it.each([
   expect(depth('a')).toBeGreaterThan(depth('b'));
   host.destroy();
 });
+
+it('raises a pane that enters the desktop when it receives focus', () => {
+  const store = seeded({ raise: 'focus' }, 'placed');
+  const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy()]]), {
+    includeChild: (child) => child.id !== 'a' || child.focus?.state === 'focused',
+  });
+  host.setViewport({ w: 320, h: 240 });
+
+  store.focusNode(id('a'));
+
+  expect(rankOf(store, 'a')).toBe(1);
+  host.destroy();
+});
+
+it('raises the successor above the held rank of the pane being hidden', () => {
+  const store = seeded({ raise: 'focus' });
+  store.patchPlacement(id('a'), { rank: 10 });
+  store.patchPlacement(id('c'), { rank: 1 });
+  store.focusNode(id('a'));
+
+  store.hideNode(id('a'));
+
+  expect(store.truth.focusedId).toBe('b');
+  expect(rankOf(store, 'b')).toBe(11);
+});
+
+it('does not open a raise transaction when the layout would lose the focused pane', () => {
+  const store = seeded({ maxItems: 1, raise: 'focus' }, 'placed', new Store(), 'grid');
+  const host = new ContainerHost(store, Z, new Map([['grid', gridStrategy]]));
+  host.setViewport({ w: 500, h: 400 });
+  const events = recordEvents(store, 'transaction.begin');
+  store.focusNode(id('a'));
+  expect(store.truth.focusedId).toBe('a');
+  expect(order(store)).toEqual(['a', 'b', 'c']);
+  expect(events.log).toEqual([]);
+  host.destroy();
+});
+
+it.each([false, true])(
+  'raises in an order-based floating view and a desktop filtered=%s',
+  (filtered) => {
+    const store = seeded({}, 'placed');
+    for (const pane of ['a', 'b', 'c']) store.patchPlacement(id(pane), { floating: true });
+    const desktop = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy()]]), {
+      includeChild: (child) => !filtered || child.id !== id('a'),
+    });
+    const floating = new ContainerHost(
+      store,
+      Z,
+      new Map([['desktop', floatingStrategy(desktopStrategy())]]),
+    );
+    desktop.setViewport({ w: 500, h: 400 });
+    floating.setViewport({ w: 500, h: 400 });
+
+    store.raise(id('a'));
+
+    expect(order(store)).toEqual(['b', 'c', 'a']);
+    expect(rankOf(store, 'a')).toBe(filtered ? undefined : 1);
+    floating.destroy();
+    desktop.destroy();
+  },
+);
+
+it('does not reorder around a pin for a pane filtered out of every view', () => {
+  const store = seeded({}, 'placed', new Store(), 'strip');
+  store.setPinned(id('b'), 1);
+  const host = new ContainerHost(store, Z, new Map([['strip', stripStrategy]]), {
+    includeChild: (child) => child.id !== id('a'),
+  });
+  host.setViewport({ w: 500, h: 400 });
+
+  store.raise(id('a'));
+
+  expect(order(store)).toEqual(['a', 'b', 'c']);
+  host.destroy();
+});
+
+it('clears the held rank of a desktop window filtered while hidden', () => {
+  const store = seeded({}, 'placed');
+  const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy()]]), {
+    includeChild: (child) => child.lifecycle.state === 'visible',
+  });
+  host.setViewport({ w: 500, h: 400 });
+  store.patchPlacement(id('c'), { rank: 10 });
+  store.hideNode(id('c'));
+
+  store.raise(id('a'));
+
+  expect(rankOf(store, 'a')).toBe(11);
+  host.destroy();
+});
+
+it('does not raise a window against peers on other flowed pages', () => {
+  const store = seeded({ mode: 'flowed' }, 'placed');
+  store.setHints(id('b'), { preferredSize: undefined, sizing: { w: 'content' } });
+  const strategy = pageStrategy(desktopStrategy());
+  const host = new ContainerHost(store, Z, new Map([['desktop', strategy]]));
+  host.setViewport({ w: 500, h: 400 });
+
+  store.raise(id('a'));
+
+  expect(rankOf(store, 'a')).toBeUndefined();
+  host.destroy();
+});
+
+it('ignores a hidden rank that belongs to another filtered flow view', () => {
+  const store = seeded({});
+  const subset = new ContainerHost(store, Z, new Map(), {
+    includeChild: (pane) => pane.id !== id('c'),
+  });
+  const other = new ContainerHost(store, Z, new Map(), {
+    includeChild: (pane) => pane.id === id('c'),
+  });
+  store.patchPlacement(id('c'), { rank: 10 });
+  store.hideNode(id('c'));
+
+  store.raise(id('a'));
+
+  expect(rankOf(store, 'a')).toBe(1);
+  other.destroy();
+  subset.destroy();
+});

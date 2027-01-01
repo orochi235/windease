@@ -2025,7 +2025,11 @@ describe('Store structural observers', () => {
 
   it('hands focus on again when a raise begin listener hides the successor', () => {
     const store = new Store();
-    const root = zone('root', { raise: 'focus' });
+    // A strip keeps the successor shown when raised; a stack would not, and so would not raise it.
+    const root = createNode({
+      id: id('root'),
+      container: { strategyId: 'strip', config: { raise: 'focus' } },
+    });
     store.registerNode(root);
     store.showNode(root.id);
     const next = panel(store, 'next', root.id);

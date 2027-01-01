@@ -9,7 +9,13 @@ import {
 } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { isDescendantOf, replaceContainer, type StoreCore, withinDeparture } from '../core.js';
+import {
+  isDescendantOf,
+  isSameRecord,
+  replaceContainer,
+  type StoreCore,
+  withinDeparture,
+} from '../core.js';
 import { emitSuccessor } from '../events.js';
 import { askPolicy } from '../transaction.js';
 import { writeIdentity } from '../write.js';
@@ -33,8 +39,6 @@ interface OwedFocus {
   readonly reason: 'destroyed' | 'hidden';
   readonly choice: NodeId | null | undefined;
   readonly place: ReturnType<typeof captureSuccessorPlace>;
-  readonly projection: FocusDeparture | undefined;
-  readonly projectedChoice: NodeId | null | undefined;
 }
 
 const removalFocus = new WeakMap<StoreCore, object>();
@@ -58,53 +62,61 @@ export function captureRemovalFocus(
   c: StoreCore,
   from: Node,
   reason: OwedFocus['reason'],
-  projection?: FocusDeparture,
+  name?: string,
 ): boolean {
   const frame = removalFocus.get(c);
   if (!frame) return false;
   if (!owedFocus.has(frame)) {
     writeIdentity(c, owedFocus, frame, {
       from,
-      name: accessibleName(c.store.truth, from.id),
+      name: name ?? accessibleName(c.store.truth, from.id),
       reason,
       choice: policyChoice(c, from.id, reason),
-      place: captureSuccessorPlace(c.store.truth, from),
-      projection,
-      projectedChoice:
-        projection &&
-        chooseSuccessorForDeparture(c.store.truth, projection, (id) => !isDeparting(c, id)),
+      place: captureSuccessorPlace(
+        c.store.truth,
+        from,
+        outerDeparture(c, { departing: from.id, removeSlot: reason === 'destroyed' }).departing,
+      ),
     });
   }
   return true;
 }
 
+interface DeferredFocusDeparture extends FocusDeparture {
+  lifecycle: Node['lifecycle'];
+}
+
 /** Share one handoff across the removal, its hooks, and the coalescence they trigger. */
-export function withRemovalFocus(c: StoreCore, remove: () => void): void {
+export function withRemovalFocus(
+  c: StoreCore,
+  remove: () => DeferredFocusDeparture | undefined,
+): void {
   if (removalFocus.has(c)) {
     remove();
     return;
   }
   const frame = {};
   removalFocus.set(c, frame);
+  let deferred: DeferredFocusDeparture | undefined;
   try {
-    remove();
+    deferred = remove();
   } finally {
     removalFocus.delete(c);
   }
   const owed = owedFocus.get(frame);
   if (!owed) return;
   const { store } = c;
+  const liveDeparture = () =>
+    deferred && isSameRecord(c, deferred.departing, deferred.lifecycle) ? deferred : undefined;
   const usable = (id: NodeId) =>
-    !isDeparting(c, id) && isShownSuccessor(store.truth, id, owed.projection);
+    !isDeparting(c, id) && isShownSuccessor(store.truth, id, liveDeparture());
   if (c.focusedId !== null && !usable(c.focusedId)) store.blurAll();
   if (c.focusedId === null && owed.choice !== null) {
     const successor =
       owed.choice !== undefined && usable(owed.choice)
         ? owed.choice
-        : owed.projectedChoice && usable(owed.projectedChoice)
-          ? owed.projectedChoice
-          : chooseSettledSuccessor(store.truth, owed.place, usable);
-    if (successor !== null) focusNode(c, successor, owed.projection);
+        : chooseSettledSuccessor(store.truth, owed.place, usable, liveDeparture());
+    if (successor !== null) focusNode(c, successor, liveDeparture());
   }
   const to = c.focusedId;
   emitSuccessor(
@@ -131,7 +143,10 @@ export function succeedFocusLeaving(
   const node = c.nodes.get(root);
   if (!node || focused === null || !isWithin(c.store.truth, focused, root)) return;
   const from = c.nodes.get(focused);
-  if (from && captureRemovalFocus(c, from, reason)) return;
+  if (from && captureRemovalFocus(c, from, reason)) {
+    c.store.blurAll();
+    return;
+  }
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
   c.focusDepartures.push({ departing: root, removeSlot, lifecycle: node.lifecycle });
@@ -140,6 +155,18 @@ export function succeedFocusLeaving(
   } finally {
     c.focusDepartures.pop();
   }
+}
+
+function outerDeparture(c: StoreCore, departure: FocusDeparture): FocusDeparture {
+  for (const pending of c.focusDepartures) {
+    if (!withinDeparture(c, departure.departing, pending)) continue;
+    if (pending.departing === departure.departing) {
+      if (pending.removeSlot) departure = pending;
+    } else {
+      departure = pending;
+    }
+  }
+  return departure;
 }
 
 /** `scope` is the subtree that is departing: `from` itself, or an ancestor
@@ -152,15 +179,7 @@ function succeedFocus(
   removeSlot: boolean,
 ): void {
   const store = c.store;
-  let departure = { departing: scope, removeSlot };
-  for (const pending of c.focusDepartures) {
-    if (!withinDeparture(c, departure.departing, pending)) continue;
-    if (pending.departing === departure.departing) {
-      if (pending.removeSlot) departure = pending;
-    } else {
-      departure = pending;
-    }
-  }
+  const departure = outerDeparture(c, { departing: scope, removeSlot });
   const accepts = (id: NodeId) => !isDeparting(c, id);
   let chosen = policyChoice(c, from, reason);
   const usable = (id: NodeId) => accepts(id) && isShownSuccessor(store.truth, id, departure);

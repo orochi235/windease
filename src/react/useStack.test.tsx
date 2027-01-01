@@ -687,3 +687,56 @@ describe('useStack', () => {
     expect(mount(seeded()).current?.band).toBeUndefined();
   });
 });
+
+it('watches the host for the published render mode through a held change in either direction', () => {
+  const store = new Store({ throttle: { notifyMs: 20, dwell: { lifecycle: 100 } } });
+  const parent = id('s1');
+  const a = id('a');
+  const b = id('b');
+  store.registerNode(
+    createNode({
+      id: parent,
+      container: { strategyId: 'stack', config: { activeId: b } },
+    }),
+  );
+  for (const child of [a, b]) {
+    store.registerNode(createNode({ id: child, parentId: parent }));
+    store.showNode(child);
+  }
+  store.flushNow();
+  const measured = new ContainerHost(store, parent, new Map([['stack', stackStrategy]]));
+  measured.setViewport({ w: 300, h: 100 });
+  let admitted = a;
+  const latest = new ContainerHost(store, parent, new Map(), {
+    includeChild: (node) => node.id === admitted,
+  });
+  const model = mount(store);
+  expect(model.current?.activeId).toBe(b);
+
+  act(() => {
+    store.showNode(parent);
+    store.setHints(parent, { render: 'flow' });
+    measured.setViewport({ w: 320, h: 100 });
+  });
+  expect(model.current?.activeId).toBe(b);
+  act(() => store.flushNow());
+  expect(model.current?.activeId).toBe(a);
+
+  // An input change on the newly chosen host must reach the external strip.
+  act(() => {
+    admitted = b;
+    latest.setPointer({ x: 1, y: 1 });
+  });
+  expect(model.current?.activeId).toBe(b);
+  act(() => {
+    store.hideNode(parent);
+    store.setHints(parent, { render: 'placed' });
+    admitted = a;
+    latest.setPointer(null);
+  });
+  expect(model.current?.activeId).toBe(a);
+  act(() => store.flushNow());
+  expect(model.current?.activeId).toBe(b);
+  latest.destroy();
+  measured.destroy();
+});

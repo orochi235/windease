@@ -2525,3 +2525,24 @@ it('ignores a renderer frame captured by a rolled-back arrangement change', () =
   });
   expect(adapter.spoken).toEqual([]);
 });
+
+it.each([false, true])(
+  'compares a reorder to the previous lifecycle states with geometry %s',
+  (measured) => {
+    const store = row('source', ['notes', 'editor', 'logs']);
+    store.updateContainerConfig(id('source'), { fill: true });
+    store.hideNode(id('notes'));
+    store.setMeta(id('editor'), { title: 'Editor' });
+    store.focusNode(id('editor'));
+    const adapter = spyAdapter();
+    bindAnnouncer(store, adapter, measured ? { rectOf: () => BOX } : undefined);
+
+    store.transact(() => {
+      store.showNode(id('notes'));
+      store.hideNode(id('logs'));
+      store.reorderInParent(id('editor'), 2);
+    });
+
+    expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
+  },
+);

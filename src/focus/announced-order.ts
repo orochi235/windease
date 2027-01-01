@@ -15,22 +15,25 @@ import {
   withGeometry,
 } from '../showing.js';
 import type { Store } from '../store/index.js';
+import type { StoreView } from '../store/view.js';
+import { DrawnView } from './revealed.js';
 import { focusLayoutInputs, layoutDrag, type VisibilityProjection } from './strategy-visibility.js';
 import type { GeometrySource } from './types.js';
 
 /** Project the visible siblings for a particular structural order. */
 export function visibleOrder(
-  store: Store,
+  view: StoreView,
   parent: Node | undefined,
   projection: VisibilityProjection = { navigation: { drag: undefined } },
 ): NodeId[] {
   const order = projection.order ?? parent?.container?.childOrder ?? [];
-  const shown = parent && childrenShowing(store.truth, parent, projection);
-  return order.filter(
-    (cid) =>
-      ENTERABLE[shown?.get(cid) ?? 'hidden'] &&
-      store.truth.getNode(cid)?.lifecycle.state === 'visible',
-  );
+  const shown = parent && childrenShowing(view, parent, projection);
+  return order.filter((cid) => {
+    const node = view.getNode(cid);
+    return (
+      node && view.stateOf(node.lifecycle) === 'visible' && ENTERABLE[shown?.get(cid) ?? 'hidden']
+    );
+  });
 }
 
 /** An announcement describes the tree just written, which a throttle has yet to publish. */
@@ -48,7 +51,7 @@ export function reachableArrivals(
   parent: Node,
   geometry: GeometrySource | undefined,
 ): NodeId[] {
-  if (!geometry) return visibleOrder(store, parent);
+  if (!geometry) return visibleOrder(store.truth, parent);
   const query = truthQuery(store, geometry);
   const answers = childrenShowing(store.truth, parent, { navigation: { drag: query.drag } });
   return (parent.container?.childOrder ?? []).filter(
@@ -66,26 +69,35 @@ export function reachableArrivals(
  * one shows, it counts where the difference between the two does not already
  * explain what it says.
  */
+type PriorProjection = VisibilityProjection & {
+  order: readonly NodeId[];
+  lifecycle?: ReadonlyMap<object, string>;
+};
+
 function projectPeers(
   store: Store,
   parent: Node,
-  previous: (Required<Pick<VisibilityProjection, 'order'>> & VisibilityProjection) | undefined,
+  previous: PriorProjection | undefined,
   geometry: GeometrySource | undefined,
   previousParent = parent,
   currentOrder = parent.container?.childOrder ?? [],
 ): { order: NodeId[]; oldOrder: NodeId[] | undefined } {
+  const priorView = previous ? new DrawnView(store, previous) : store.truth;
   if (!geometry)
     return {
-      order: visibleOrder(store, parent, { order: currentOrder, navigation: { drag: undefined } }),
+      order: visibleOrder(store.truth, parent, {
+        order: currentOrder,
+        navigation: { drag: undefined },
+      }),
       oldOrder:
         previous &&
-        visibleOrder(store, previousParent, { ...previous, navigation: { drag: undefined } }),
+        visibleOrder(priorView, previousParent, { ...previous, navigation: { drag: undefined } }),
     };
   const query = truthQuery(store, geometry);
   const navigation = { drag: query.drag };
   const now = childrenShowing(store.truth, parent, { order: currentOrder, navigation });
   const before =
-    previous && childrenShowing(store.truth, previousParent, { ...previous, navigation });
+    previous && childrenShowing(priorView, previousParent, { ...previous, navigation });
   const shows = (answers: typeof now | undefined, id: NodeId) =>
     inScope(geometry, id) && ENTERABLE[answers?.get(id) ?? 'hidden'];
   const measured = (answers: typeof now, id: NodeId) =>
@@ -100,8 +112,8 @@ function projectPeers(
   const heldNow = (id: NodeId) =>
     heldShut((drag) => resolveCollapse(store.truth, { id, ...(drag ? { drag } : {}) }));
   const heldBefore = (id: NodeId) => {
-    const ask = collapseProjection(store.truth, (key) => {
-      const node = previous?.records?.get(key) ?? store.truth.getNode(key);
+    const ask = collapseProjection(priorView, (key) => {
+      const node = priorView.getNode(key);
       if (key === parent.id && previousParent.container && previous)
         return {
           ...previousParent,
@@ -167,8 +179,7 @@ export function reorderedPeers(
   store: Store,
   parent: Node,
   previous:
-    | (VisibilityProjection & {
-        order: readonly NodeId[];
+    | (PriorProjection & {
         peers?: ReadonlyMap<NodeId, Node> | undefined;
       })
     | undefined,

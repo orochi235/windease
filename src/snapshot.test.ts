@@ -2584,3 +2584,46 @@ it('restores the original root order when an in-place teardown fails after a rea
     override.mockRestore();
   }
 });
+
+it('rolls back an in-place restore when departure hooks keep replenishing roots', () => {
+  const store = new Store();
+  const first = asNodeId('first');
+  const second = asNodeId('second');
+  let departures = 0;
+  const open = (parent: typeof first) => {
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'stack', config: {} } }));
+    store.showNode(parent);
+    store.setContainerState(parent, { original: true });
+    const child = asNodeId(`${parent}-child`);
+    store.registerNode(createNode({ id: child, parentId: parent, focus: true }));
+    store.showNode(child);
+    store.focusNode(child);
+  };
+  const hosts = [first, second].map(
+    (parent) =>
+      new ContainerHost(
+        store,
+        parent,
+        new Map([
+          [
+            'stack',
+            {
+              ...stackStrategy,
+              depart: (_id: unknown, state: unknown) => {
+                if (++departures > 1002) throw new Error('test bound');
+                open(parent === first ? second : first);
+                return state;
+              },
+            } as never,
+          ],
+        ]),
+      ),
+  );
+  open(first);
+  const before = serialize(store);
+
+  expect(() => deserialize(store, before)).toThrow(expect.objectContaining({ code: 'event-loop' }));
+  expect(serialize(store)).toEqual(before);
+  expect(coreOf(store).rootRemovalBatch).toBeUndefined();
+  for (const host of hosts) host.destroy();
+});

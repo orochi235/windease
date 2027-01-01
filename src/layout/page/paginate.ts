@@ -17,10 +17,17 @@ import { placementOf } from '../placement-of.js';
 import { innerOptions, type PageConfig, type PageState } from './config.js';
 
 export function assignedPage(item: LayoutItem): number {
-  const page = placementOf(item).page;
+  return placementPage(item.id, placementOf(item));
+}
+
+export function placementPage(
+  id: string,
+  placement: Readonly<Record<string, unknown>> | undefined,
+): number {
+  const page = placement?.page;
   if (page === undefined) return 0;
   if (typeof page === 'number' && Number.isInteger(page) && page >= 0) return page;
-  trace('layout', `page: ${item.id} has page ${JSON.stringify(page)}, shown on page 0`);
+  trace('layout', `page: ${id} has page ${JSON.stringify(page)}, shown on page 0`);
   return 0;
 }
 

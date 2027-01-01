@@ -88,16 +88,15 @@ export function schedule(s: PublisherState, recheckStagger = true): void {
   const now = s.clock.now();
   const deadline = notifyDeadline(s, now);
   const scheduled = s.scheduled;
-  if (
-    scheduled &&
-    (scheduled.at <= deadline ||
-      (scheduled.kind === 'stagger' && (!recheckStagger || hasStaggerBoundary(s, now))))
-  ) {
+  if (now < s.staggerUntil && recheckStagger) {
+    scheduleNextWave(s, undefined);
+    return;
+  }
+  if (scheduled && (scheduled.at <= deadline || scheduled.kind === 'stagger')) {
     keepScheduled(s, scheduled, feedback);
     return;
   }
-  cancelScheduled(s);
-  arm(s, 'notify', deadline, s.policy?.notifyMs === undefined, feedback);
+  reconcileWake(s, 'notify', deadline, now, feedback);
 }
 
 function keepScheduled(s: PublisherState, scheduled: ScheduledFlush, feedback: number): void {
@@ -316,7 +315,16 @@ function publishWave(
 
       // Records install before their announcements can throw.
       publishedCount += group.length;
-      publishGroup(s, published, dirty, group, focus);
+      if (publishGroup(s, published, dirty, group, focus, !full)) {
+        focus = focusGate(s);
+        // A new projection can change the answer for entries already visited.
+        for (const entry of checked) retries.push(entry);
+        for (const waiters of waiting.values()) for (const entry of waiters) retries.push(entry);
+        checked.clear();
+        waiting.clear();
+        retries.sort((a, b) => compare(b, a));
+        continue;
+      }
       let unblocked = false;
       for (const [key] of group) {
         const waiters = waiting.get(key);
@@ -351,7 +359,8 @@ function publishGroup(
   dirty: Map<NodeId, DirtyEntry>,
   group: [NodeId, DirtyEntry][],
   focus: ReturnType<typeof focusGate>,
-): void {
+  trackLinks: boolean,
+): boolean {
   const publishedAt = s.clock.now();
   const affectedOrders = new Set<NodeId>();
   const notices = group.map(([id, entry]) => ({
@@ -360,8 +369,21 @@ function publishGroup(
     forced: forcedAt(s, entry, publishedAt, focus),
     removed: !s.truth.has(id),
   }));
+  let layoutParents: Set<NodeId> | undefined;
   for (const [id] of group) {
     const node = s.truth.get(id);
+    if (trackLinks && s.shown) {
+      const previous = published.get(id)?.membership?.parentId;
+      const next = node?.membership?.parentId;
+      if (next !== undefined && dirty.has(next)) {
+        layoutParents ??= new Set();
+        layoutParents.add(next);
+      }
+      if (previous !== undefined && previous !== next && dirty.has(previous)) {
+        layoutParents ??= new Set();
+        layoutParents.add(previous);
+      }
+    }
     syncPublishedRecord(published, id, node, affectedOrders);
     if (node) s.publishedLifecycles?.set(id, node.lifecycle);
     else {
@@ -378,6 +400,8 @@ function publishGroup(
       emitPublished(s, id, entry, publishedAt, removed, forced);
     }
   });
+  if (layoutParents) for (const id of layoutParents) if (dirty.has(id)) return true;
+  return false;
 }
 
 /**
@@ -454,14 +478,6 @@ function* groupTimings(
   }
 }
 
-function hasStaggerBoundary(s: PublisherState, now: number): boolean {
-  if (!s.dirty) return false;
-  for (const { due, stagger, waitsForParent } of groupTimings(s, s.dirty, focusGate(s))) {
-    if (!waitsForParent && isStaggerBoundary(due, stagger, now)) return true;
-  }
-  return false;
-}
-
 function isStaggerBoundary(due: number, stagger: number, now: number): boolean {
   return stagger >= due && stagger > now;
 }
@@ -511,11 +527,12 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
       for (const [, member] of timing.group) {
         if (!readyNow && !overflow.has(member)) continue;
         member.staggerAt = staggerAt;
+        s.staggerUntil = staggerAt;
         timing.stagger = Math.max(timing.stagger, staggerAt);
       }
     }
   }
-  let earliest = Infinity;
+  let earliest = s.globalsDirty && dirty.size === 0 ? notifyDeadline(s, now) : Infinity;
   let staggerBoundary = Infinity;
   for (const { due, stagger, waitsForParent } of timings) {
     if (waitsForParent) continue;
@@ -526,19 +543,24 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
   }
   const staggered = Number.isFinite(staggerBoundary);
   if (staggered) earliest = Math.max(earliest, staggerBoundary);
-  if (!Number.isFinite(earliest)) return;
   const feedback = Math.max(s.waveFeedback, s.publicationFeedback());
+  const kind = staggered ? 'stagger' : earliest > (s.notifyAt ?? now) ? 'dwell' : 'notify';
+  reconcileWake(s, kind, earliest, now, feedback);
+}
+
+function reconcileWake(
+  s: PublisherState,
+  kind: ScheduledFlush['kind'],
+  at: number,
+  now: number,
+  feedback: number,
+): void {
   const scheduled = s.scheduled;
-  if (scheduled && (scheduled.kind === 'stagger' || scheduled.at <= earliest)) {
+  if (scheduled?.kind === kind && scheduled.at === at) {
     keepScheduled(s, scheduled, feedback);
     return;
   }
   cancelScheduled(s);
-  arm(
-    s,
-    staggered ? 'stagger' : 'dwell',
-    earliest,
-    earliest <= now && s.policy?.notifyMs === undefined,
-    feedback,
-  );
+  if (Number.isFinite(at))
+    arm(s, kind, at, at <= now && s.policy?.notifyMs === undefined, feedback);
 }

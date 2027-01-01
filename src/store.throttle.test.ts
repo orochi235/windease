@@ -11,6 +11,7 @@ import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { shownChildren } from './showing.js';
 import { deserialize, type SerializedStore, serialize } from './snapshot/index.js';
+import { coreOf } from './store/core.js';
 import { Store } from './store/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -1919,9 +1920,9 @@ describe('Store pending set survives deserialize', () => {
     expect(store.getNode(second)?.container?.childOrder).toEqual([added]);
   });
 
-  it('balances pending/published across an in-place hydrate', () => {
+  it.each([0, 150])('balances pending episodes at hydrate after %i ms', (elapsed) => {
     const clock = new FakeClock();
-    const store = new Store({ throttle: { dwell: { lifecycle: 150 } }, clock });
+    const store = new Store({ throttle: { notifyMs: 200, dwell: { lifecycle: 150 } }, clock });
     store.registerNode(zone('z'));
     store.registerNode(panel('p', 'z'));
     store.flushNow();
@@ -1930,18 +1931,22 @@ describe('Store pending set survives deserialize', () => {
     // Capture only — an expect inside a store.events handler can never
     // fail a test, because TypedEmitter swallows listener throws.
     const open = new Set<string>();
+    const forced: boolean[] = [];
     store.events.on('throttle.pending', (p) => {
       open.add(p.id);
     });
     store.events.on('throttle.published', (p) => {
       open.delete(p.id);
+      if (p.id === 'p') forced.push(p.forced);
     });
 
     store.showNode(nid('p'));
     expect(open.size).toBeGreaterThan(0);
 
+    clock.advance(elapsed);
     deserialize(store, snap);
     expect([...open]).toEqual([]);
+    expect(forced).toEqual([elapsed < 150]);
   });
 });
 
@@ -2702,6 +2707,85 @@ describe('a container publishes with the child its layout has chosen', () => {
     expect(fronts).toEqual(['b', 'd']);
   });
 
+  it('rechecks the chosen child after another child publishes in the same wave', () => {
+    const clock = new FakeClock();
+    const strategy: LayoutStrategy = {
+      ...stackStrategy,
+      shownChildren: ({ items, options }) => {
+        if (!options.single) return items.map(({ id }) => id);
+        const priority = (item: (typeof items)[number]) => Number(item.placement?.priority);
+        const chosen = items.reduce<(typeof items)[number] | undefined>(
+          (best, item) => (!best || priority(item) > priority(best) ? item : best),
+          undefined,
+        );
+        return chosen ? [chosen.id] : [];
+      },
+    };
+    const store = new Store({
+      clock,
+      throttle: { notifyMs: 10, dwell: { lifecycle: 100 } },
+      strategies: { priority: strategy },
+    });
+    store.registerNode(
+      createNode({ id: region, container: { strategyId: 'priority', config: {} } }),
+    );
+    for (const [id, priority] of [
+      [a, 2],
+      [b, 1],
+    ] as const) {
+      store.registerNode(panel(id, region));
+      store.patchPlacement(id, { priority });
+      store.showNode(id);
+    }
+    store.showNode(region);
+    store.flushNow();
+
+    store.patchPlacement(b, { priority: 3 });
+    clock.advance(2);
+    store.updateContainerConfig(region, { single: true });
+    store.hideNode(a);
+    store.showNode(a);
+    store.patchPlacement(a, { priority: 4 });
+    clock.advance(8);
+
+    expect(store.published.getNode(b)?.membership?.placement.priority).toBe(3);
+    expect(store.published.getNode(region)?.container?.config).toEqual({});
+    clock.advance(92);
+    expect(store.published.getNode(region)?.container?.config).toEqual({ single: true });
+    expect(store.published.getNode(a)?.membership?.placement.priority).toBe(4);
+  });
+
+  it('reports a pending focus handoff as forced when restoring the original selection', () => {
+    const { store, choose } = shown(layouts[0], { notifyMs: 10, dwell: { focus: 100 } });
+    const snapshot = serialize(store);
+    const forced = new Set<NodeId>();
+    store.events.on('throttle.published', (episode) => {
+      if (episode.forced) forced.add(episode.id);
+    });
+    store.updateContainerConfig(region, choose(a));
+    store.focusNode(a);
+
+    deserialize(store, snapshot);
+
+    expect(forced).toEqual(new Set([a, b]));
+    expect(store.published.focusedId).toBe(b);
+  });
+
+  it('releases the old layout link inputs when resetting publication', () => {
+    const { store, choose } = shown(layouts[0], { notifyMs: 10, dwell: { focus: 100 } });
+    const snapshot = serialize(store);
+    store.updateContainerConfig(region, choose(a));
+    store.focusNode(a);
+    store.getPending(a);
+    // biome-ignore lint/complexity/useLiteralKeys: Inspect cache lifetime without exposing publisher internals.
+    const state = coreOf(store).publisher['state'];
+    expect(state.links?.layouts.length).toBeGreaterThan(0);
+
+    deserialize(store, snapshot);
+
+    expect(state.links).toBeUndefined();
+  });
+
   function responsiveRegion(stagger?: { batch: number; ms: number }) {
     const clock = new FakeClock();
     const strategy: LayoutStrategy = {
@@ -2803,6 +2887,32 @@ describe('a container publishes with the child its layout has chosen', () => {
     expect(store.published.getNode(region)?.container?.config).toEqual({});
     clock.advance(1);
     expect(store.published.getNode(region)?.container?.config).toEqual({ edited: true });
+    host.destroy();
+  });
+
+  it.each([false, true])('reconciles a stagger boundary when widening again is %s', (reopen) => {
+    const { clock, store, host, independent } = responsiveRegion({ batch: 1, ms: 40 });
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other }));
+    store.flushNow();
+    host.setViewport({ w: 300, h: 100 });
+    store.setMeta(independent, { title: 'first' });
+    store.showNode(b);
+    store.updateContainerConfig(region, { edited: true });
+    clock.advance(20);
+
+    if (reopen) {
+      host.setViewport({ w: 100, h: 100 });
+      store.setMeta(other, { title: 'waiting' });
+      host.setViewport({ w: 300, h: 100 });
+    } else {
+      store.setMeta(other, { title: 'waiting' });
+      host.setViewport({ w: 100, h: 100 });
+    }
+    clock.advance(10);
+    expect(store.published.getNode(other)?.meta?.title).toBe(reopen ? undefined : 'waiting');
+    clock.advance(reopen ? 60 : 20);
+    expect(store.published.getNode(other)?.meta?.title).toBe('waiting');
     host.destroy();
   });
 

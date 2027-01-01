@@ -10,7 +10,7 @@ import {
   wrappedStrategy,
 } from '../layout/inner-config.js';
 import { pageFrame } from '../layout/page/config.js';
-import { paginate } from '../layout/page/paginate.js';
+import { paginate, placementPage } from '../layout/page/paginate.js';
 import { initialPageState } from '../layout/page/state.js';
 import {
   areaOf,
@@ -92,6 +92,7 @@ export interface DesktopLayer {
   strategy: object;
   options: Record<string, unknown>;
   assigned: boolean;
+  flowed: boolean;
   icons: boolean;
   holds: (child: Node) => boolean;
 }
@@ -103,6 +104,7 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
   let strategy: object | undefined = containerStrategy(view.store, node, { drawnBy: registry });
   let options = strategyOptions(container.config);
   let assigned = false;
+  let flowed = false;
   let filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const desktops: DesktopLayer[] = [];
   while (strategy) {
@@ -113,6 +115,7 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
         strategy,
         options,
         assigned,
+        flowed,
         icons,
         holds: (child) =>
           admissions.length === 0 ||
@@ -129,6 +132,7 @@ export function desktopArrangement(view: StoreView, node: Node, registry?: Strat
     const layer = layerInside(strategy, options);
     if (!layer) break;
     assigned ||= layer.assigned;
+    flowed ||= layer.kind === 'pager' && !layer.assigned;
     const { items } = layer;
     if (items) {
       const current = options;
@@ -157,11 +161,16 @@ export function desktopStacking(
     node.membership?.placement.icon !== true &&
     isIcon(node.membership?.placement, outer.options, outer.icons);
   let shades: ReturnType<typeof desktopShades> | undefined;
+  let arrangedRow: ReturnType<typeof layoutRow> | undefined;
+  const layout = () => {
+    arrangedRow ??= layoutRow(view, parent.id, inputs, { departing });
+    return arrangedRow;
+  };
   if (projected(child) && viewport && strategy) {
     try {
       const options = strategyOptions(parent.container?.config);
       const drawn = drawnContainerState(view.getContainerState(parent.id), inputs.noted);
-      const row = layoutRow(view, parent.id, inputs, { departing });
+      const row = layout();
       const state = strategyStateFor({ state: drawn }, strategy, row.items, options);
       shades = desktopShades(
         strategy.layout(layoutInput(row, inputs, { state, options, container: viewport })),
@@ -184,6 +193,22 @@ export function desktopStacking(
   };
   const stack = owner(child);
   if (stack === null) return undefined;
+  const sourcePage = stack?.assigned
+    ? placementPage(child.id, child.membership?.placement)
+    : undefined;
+  const pagePeers =
+    stack?.flowed && strategy && viewport
+      ? flowedDesktopPeers(
+          stack,
+          child.id,
+          strategy,
+          strategyOptions(parent.container?.config),
+          drawnContainerState(view.getContainerState(parent.id), inputs.noted),
+          layout().items,
+          viewport,
+          inputs.pointer,
+        )
+      : undefined;
   const fallback =
     !viewport && projected(child)
       ? [...desktops].reverse().find((layer) => layer !== outer && layer.holds(child))
@@ -194,8 +219,86 @@ export function desktopStacking(
     shaded,
     projected,
     inputs,
+    onSamePage: (peer: Node) => {
+      if (
+        sourcePage !== undefined &&
+        placementPage(peer.id, peer.membership?.placement) !== sourcePage
+      )
+        return false;
+      return !pagePeers || view.stateOf(peer.lifecycle) !== 'visible' || pagePeers.has(peer.id);
+    },
     mode: readRaiseConfig(stack?.options ?? fallback?.options) ?? readRaiseConfig(outer.options),
   };
+}
+
+function flowedPage(
+  inner: AnyLayoutStrategy,
+  child: Node['id'],
+  candidates: LayoutItem[],
+  size: Size,
+  options: Record<string, unknown>,
+  state: Record<string, unknown>,
+  pointer: LayoutPoint | undefined,
+) {
+  const { pages } = paginate(
+    inner,
+    candidates,
+    size,
+    {
+      page: 0,
+      inner: 'inner' in state ? state.inner : initialPageState(inner, candidates, options).inner,
+    },
+    options,
+    undefined,
+    pointer,
+  );
+  const index = pages.findIndex((items) => items.some((item) => item.id === child));
+  return index < 0 ? undefined : { index, items: pages[index]! };
+}
+
+function flowedDesktopPeers(
+  desktop: DesktopLayer,
+  child: Node['id'],
+  strategy: object,
+  options: Record<string, unknown>,
+  state: unknown,
+  items: LayoutItem[],
+  size: Size,
+  pointer: LayoutPoint | undefined,
+): ReadonlySet<string> | undefined {
+  while (strategy !== desktop.strategy) {
+    const layer = layerInside(strategy, options);
+    if (!layer) return undefined;
+    const bag = isRecord(state) ? state : {};
+    if (layer.pointer) pointer = layer.pointer(pointer, { items, options, container: size, state });
+    if (layer.kind === 'pager') {
+      size = areaOf(size, options).size;
+      if (layer.assigned) {
+        const source = items.find(({ id }) => id === child);
+        if (!source) return undefined;
+        const page = assignedPage(source);
+        items = items.filter((item) => assignedPage(item) === page);
+      } else {
+        const page = flowedPage(
+          layer.strategy as AnyLayoutStrategy,
+          child,
+          items,
+          size,
+          options,
+          bag,
+          pointer,
+        );
+        if (!page) return undefined;
+        items = page.items;
+      }
+    } else {
+      items = layer.items?.(items, options) ?? items;
+    }
+    if (layer.kind !== 'shared') state = bag.inner;
+    strategy = layer.strategy;
+    options = layer.options;
+  }
+  return new Set(items.map(({ id }) => id));
 }
 
 export function raiseModeFor(
@@ -470,24 +573,18 @@ function buildArrangement(
             page = assignedPage(nodeToLayoutItem(child));
             nextItems = candidates.filter((item) => assignedPage(item) === page);
           } else if (size && candidates.some((item) => item.id === child.id)) {
-            const inner = layer.strategy as AnyLayoutStrategy;
-            const { pages } = paginate(
-              inner,
+            const selected = flowedPage(
+              layer.strategy as AnyLayoutStrategy,
+              child.id,
               candidates,
               size,
-              {
-                page: 0,
-                inner:
-                  'inner' in bag ? bag.inner : initialPageState(inner, candidates, options).inner,
-              },
               options,
-              undefined,
+              bag,
               pointer,
             );
-            const index = pages.findIndex((items) => items.some((item) => item.id === child.id));
-            if (index >= 0) {
-              page = index;
-              nextItems = pages[index]!;
+            if (selected) {
+              page = selected.index;
+              nextItems = selected.items;
             }
           }
         }

@@ -13,6 +13,8 @@ import { projectedDepartures } from '../store/participants.js';
 import { captureTrialInputs, trialInputsCurrent } from '../store/trial.js';
 import {
   focusHost,
+  focusLayoutInputs,
+  headlessLayoutSnapshot,
   layoutAdmissions,
   navigationHost,
   notedNaturalSizes,
@@ -319,3 +321,92 @@ it.each(['registry', 'scroll', 'page'] as const)(
     host?.destroy();
   },
 );
+
+it('keeps a watcher disposed when another watcher removes it during attachment', () => {
+  const store = new Store();
+  const parent = asNodeId('root');
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  const find = () => focusHost(store, parent);
+  const listener = vi.fn();
+  const stopFirst = watchHost(store, parent, find, () => stopSecond());
+  const stopSecond = watchHost(store, parent, find, listener);
+  const host = new ContainerHost(store, parent, new Map([['strip', stripStrategy]]));
+  host.setViewport({ w: 100, h: 100 });
+  expect(listener).not.toHaveBeenCalled();
+  stopFirst();
+  host.destroy();
+});
+
+it.each(['filter', 'state', 'registry'] as const)(
+  'publishes a changed headless %s once',
+  async (changedInput) => {
+    const store = new Store();
+    const parent = asNodeId('root');
+    const a = asNodeId('a');
+    const b = asNodeId('b');
+    const registry = new Map<string, LayoutStrategy>([['stack', stackStrategy as LayoutStrategy]]);
+    store.registerNode(createNode({ id: parent, container: { strategyId: 'stack', config: {} } }));
+    for (const id of [a, b]) {
+      store.registerNode(createNode({ id, parentId: parent }));
+      store.showNode(id);
+    }
+    let admitted = a;
+    const filter = (node: { id: typeof a }) => node.id === admitted;
+    const state = { page: 0 };
+    const draw = () =>
+      runStrategyForContainer(
+        store,
+        parent,
+        { w: 200, h: 100 },
+        stackStrategy as LayoutStrategy<unknown, string, unknown>,
+        state,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        filter,
+        registry,
+      );
+    const changed = vi.fn();
+    const stop = watchHost(store, parent, () => focusHost(store, parent), changed);
+    draw();
+    await Promise.resolve();
+    const initial = headlessLayoutSnapshot(store, store.truth.getNode(parent));
+
+    if (changedInput === 'filter') admitted = b;
+    if (changedInput === 'state') state.page = 1;
+    if (changedInput === 'registry') registry.set('stack', { ...stackStrategy } as LayoutStrategy);
+    draw();
+    await Promise.resolve();
+    expect(headlessLayoutSnapshot(store, store.truth.getNode(parent))).not.toBe(initial);
+    expect(changed).toHaveBeenCalledTimes(2);
+
+    draw();
+    await Promise.resolve();
+    expect(changed).toHaveBeenCalledTimes(2);
+    stop();
+  },
+);
+
+it('uses the renderer for the render mode in the view being read', () => {
+  const store = new Store({ throttle: { dwell: { lifecycle: 100 } } });
+  const parent = asNodeId('root');
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'strip', config: {} } }));
+  store.flushNow();
+  const measured = new ContainerHost(store, parent, new Map([['strip', stripStrategy]]));
+  measured.setViewport({ w: 100, h: 100 });
+  const latest = new ContainerHost(store, parent, new Map());
+
+  store.showNode(parent);
+  store.setHints(parent, { render: 'flow' });
+
+  expect(focusLayoutInputs(store, store.truth.getNode(parent)!).viewport).toBeNull();
+  expect(focusLayoutInputs(store, store.published.getNode(parent)!).viewport).toEqual({
+    w: 100,
+    h: 100,
+  });
+  store.flushNow();
+  expect(focusLayoutInputs(store, store.published.getNode(parent)!).viewport).toBeNull();
+  latest.destroy();
+  measured.destroy();
+});
