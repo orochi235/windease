@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, openStory, settledBox } from './fixtures.js';
+import { boxOf, holdKey, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'strip--sticky-tabs';
 const tab = (page: Page, name: string) => page.locator(`[data-node="sticky-${name}"]`);
@@ -34,7 +34,7 @@ test.describe('strip placement.sticky', () => {
     await openStory(page, STORY);
     const region = page.getByRole('region', { name: 'Scrollable tabs' });
     await expect(region).toHaveAttribute('tabindex', '0');
-    await region.press('ArrowRight');
+    await holdKey(region, 'ArrowRight');
     await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   });
 

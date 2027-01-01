@@ -160,3 +160,9 @@ export async function expectStill<T>(
     await page.waitForTimeout(40);
   } while (Date.now() < end);
 }
+
+/** Presses `key` on `locator` and holds it a moment. WebKit on macOS scrolls by arrow key for as long as the key is down,
+ *  so one let go at once, as `press` does by default, scrolls nothing. */
+export async function holdKey(locator: Locator, key: string): Promise<void> {
+  await locator.press(key, { delay: 250 });
+}

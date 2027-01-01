@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf, openStory, settledBox } from './fixtures.js';
+import { boxOf, holdKey, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'strip--oversized-first-pane';
 const pane = (page: Page, name: string) => page.locator(`[data-node="oversize-${name}"]`);
@@ -22,7 +22,7 @@ test.describe("strip overflowMode 'unplaced' with a first pane taller than the z
     await expect.poll(() => scrolls(page)).toBe(true);
     const region = page.getByRole('region', { name: 'Oversized pane' });
     await expect(region).toHaveAttribute('tabindex', '0');
-    await region.press('ArrowDown');
+    await holdKey(region, 'ArrowDown');
     await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   });
 });

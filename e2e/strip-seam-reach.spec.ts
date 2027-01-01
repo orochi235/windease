@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { centerOf, openStory, settledBox } from './fixtures.js';
+import { centerOf, holdKey, openStory, settledBox } from './fixtures.js';
 
 const STORY = 'strip--seam-reach';
 const SEAMS = ['files', 'editor', 'docs'] as const;
@@ -106,7 +106,7 @@ test.describe('strip seam reach', () => {
     await page.getByTestId('overflowMode').selectOption('scroll');
     await expect.poll(hiddenWidth).toBeGreaterThan(0);
     expect((await settledBox(row)).w).toBe(510);
-    await row.press('ArrowRight');
+    await holdKey(row, 'ArrowRight');
     await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   });
 
