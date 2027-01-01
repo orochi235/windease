@@ -164,6 +164,8 @@ const SIBLING_FOOTPRINT = [
   'position',
 ] as const;
 
+const footprintsByParent = new WeakMap<Element, Set<Footprint>>();
+
 class Footprint {
   private readonly overlay: StyleOverlay;
   /** The wrapper the container renders around its box, `display: contents` until this needs it. */
@@ -177,6 +179,7 @@ class Footprint {
   private readonly siblingStyles: MutationObserver | undefined;
   private readonly siblingFootprints = new Map<Element, readonly string[]>();
   private parent: Element | null = null;
+  private groupParent: Element | null = null;
   private item = false;
   private topologyDirty = true;
   private readonly observedBoxes = new Set<Element>();
@@ -248,19 +251,86 @@ class Footprint {
     return `${x},${y},${scale}|${this.el.className}|${this.el.style.cssText}|${this.frame.style.cssText}`;
   }
 
-  settle(): void {
-    if (this.styles.takePending()) {
-      this.topologyDirty = true;
-      this.transitionsDirty = true;
-    } else if (this.key() === this.settled) return;
-    const { el, overlay, frame } = this;
-    const { x, y, scale } = this.view.current;
-    overlay.strip();
+  private acceptStyleChanges(): boolean {
+    if (!this.styles.takePending()) return false;
+    this.topologyDirty = true;
+    this.transitionsDirty = true;
+    return true;
+  }
+
+  private strip(): void {
+    this.overlay.strip();
     this.frameOverlay.strip();
-    const own = this.css(el);
-    const parent = layoutParent(el, this.css);
+  }
+
+  private leaveGroup(): Footprint | undefined {
+    const parent = this.groupParent;
+    if (!parent) return;
+    this.groupParent = null;
+    const group = footprintsByParent.get(parent)!;
+    group.delete(this);
+    if (group.size === 0) footprintsByParent.delete(parent);
+    return group.values().next().value;
+  }
+
+  settle(): void {
+    if (!this.acceptStyleChanges() && this.key() === this.settled) return;
+    this.strip();
+    const parent = layoutParent(this.el, this.css);
     const outer = parent ? this.css(parent) : undefined;
     const item = /flex|grid/.test(outer?.display ?? '');
+    const groupParent = item && parent !== this.frame ? parent : null;
+    let previous: Footprint | undefined;
+    if (groupParent !== this.groupParent) {
+      previous = this.leaveGroup();
+      if (groupParent) {
+        let group = footprintsByParent.get(groupParent);
+        if (!group) {
+          group = new Set();
+          footprintsByParent.set(groupParent, group);
+        }
+        group.add(this);
+        this.groupParent = groupParent;
+      }
+    }
+    const group = groupParent ? footprintsByParent.get(groupParent) : undefined;
+    if (!group || group.size === 1) {
+      this.measure(parent, outer, item)?.(false);
+      this.finish();
+    } else {
+      for (const peer of group) {
+        if (peer !== this) {
+          peer.acceptStyleChanges();
+          peer.strip();
+        }
+      }
+      const writes: ((coupled: boolean) => void)[] = [];
+      for (const peer of group) {
+        const peerParent = layoutParent(peer.el, peer.css);
+        const peerStyle =
+          peerParent === parent ? outer : peerParent ? peer.css(peerParent) : undefined;
+        const write = peer.measure(
+          peerParent,
+          peerStyle,
+          /flex|grid/.test(peerStyle?.display ?? ''),
+        );
+        if (write) writes.push(write);
+      }
+      for (const write of writes) write(writes.length > 1);
+      for (const peer of group) peer.finish();
+    }
+    previous?.remeasure();
+  }
+
+  /** Take the natural measurements before any sibling in the group reserves less space. */
+  private measure(
+    parent: Element | null,
+    outer: CSSStyleDeclaration | undefined,
+    item: boolean,
+  ): ((coupled: boolean) => void) | undefined {
+    const { el, overlay, frame } = this;
+    const { x, y, scale } = this.view.current;
+    const own = this.css(el);
     this.watch(parent, item);
     // Only an in-flow box adds its untransformed bounds to the scroll range.
     // A frame with a box of its own is a hidden container's.
@@ -311,108 +381,118 @@ class Footprint {
       const corner = anchorAlign || anchorJustify ? elementFrame(el).origin : undefined;
       const natural = borderBoxSize(el);
       const css = { w: own.width, h: own.height };
-      if (item) {
-        // An `auto` start margin would take up the room the end margin frees.
-        overlay.put('margin-top', `${margin.top}px`);
-        overlay.put('margin-left', `${margin.left}px`);
-      } else {
-        // Firefox counts a block's child at its full size, negative margin or
-        // not, each time something inside the child moves. A grid's it does not.
-        this.frameOverlay.put('display', inline ? 'inline-grid' : 'grid');
-        this.frameOverlay.put(
-          'grid-template-columns',
-          inline || float !== 'none' ? 'max-content' : '100%',
-        );
-        if (float !== 'none') {
-          this.frameOverlay.put('float', float);
-          overlay.put('float', 'none');
-        }
-        if (own.clear && own.clear !== 'none') {
-          this.frameOverlay.put('clear', own.clear);
-          overlay.put('clear', 'none');
-        }
-        if (own.position === 'sticky') {
-          this.frameOverlay.put('position', 'sticky');
-          for (const side of ['top', 'right', 'bottom', 'left'] as const) {
-            this.frameOverlay.put(side, own[side] || 'auto');
-            overlay.put(side, 'auto');
+      return (coupled) => {
+        if (item) {
+          // An `auto` start margin would take up the room the end margin frees.
+          overlay.put('margin-top', `${margin.top}px`);
+          overlay.put('margin-left', `${margin.left}px`);
+        } else {
+          // Firefox counts a block's child at its full size, negative margin or
+          // not, each time something inside the child moves. A grid's it does not.
+          this.frameOverlay.put('display', inline ? 'inline-grid' : 'grid');
+          this.frameOverlay.put(
+            'grid-template-columns',
+            inline || float !== 'none' ? 'max-content' : '100%',
+          );
+          if (float !== 'none') {
+            this.frameOverlay.put('float', float);
+            overlay.put('float', 'none');
           }
-          this.frameOverlay.put('z-index', own.zIndex || 'auto');
-          overlay.put('position', 'relative');
-          overlay.put('z-index', 'auto');
+          if (own.clear && own.clear !== 'none') {
+            this.frameOverlay.put('clear', own.clear);
+            overlay.put('clear', 'none');
+          }
+          if (own.position === 'sticky') {
+            this.frameOverlay.put('position', 'sticky');
+            for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+              this.frameOverlay.put(side, own[side] || 'auto');
+              overlay.put(side, 'auto');
+            }
+            this.frameOverlay.put('z-index', own.zIndex || 'auto');
+            overlay.put('position', 'relative');
+            overlay.put('z-index', 'auto');
+          }
+          if (inline) this.frameOverlay.put('vertical-align', own.verticalAlign || 'baseline');
+          this.frameOverlay.put('align-items', 'start');
+          // On the frame these still collapse with the margins around it.
+          for (const side of vertical
+            ? (['left', 'right'] as const)
+            : (['top', 'bottom'] as const)) {
+            this.frameOverlay.put(`margin-${side}`, `${margin[side]}px`);
+            overlay.put(`margin-${side}`, '0px');
+            margin[side] = 0;
+          }
         }
-        if (inline) this.frameOverlay.put('vertical-align', own.verticalAlign || 'baseline');
-        this.frameOverlay.put('align-items', 'start');
-        // On the frame these still collapse with the margins around it.
-        for (const side of vertical ? (['left', 'right'] as const) : (['top', 'bottom'] as const)) {
-          this.frameOverlay.put(`margin-${side}`, `${margin[side]}px`);
-          overlay.put(`margin-${side}`, '0px');
-          margin[side] = 0;
+        // Elsewhere an end margin would undo `margin: auto` centering.
+        const pullY =
+          inline ||
+          float !== 'none' ||
+          !vertical ||
+          item ||
+          fromBottom ||
+          margin.top + natural.h > room.h + 0.5;
+        if (pullY) {
+          overlay.put('margin-bottom', `${pulledMargin(margin.bottom, natural.h, y, scale)}px`);
+          // An inline or floated frame shrink-wraps its track. Keep the width read before
+          // a percentage switched from the containing block to that track.
+          if (!coupled && !inline && float === 'none') {
+            // With less to scroll, a scrollbar may have gone and left more width.
+            natural.w = borderBoxSize(el).w;
+            css.w = this.css(el).width;
+          }
         }
-      }
-      // Elsewhere an end margin would undo `margin: auto` centering.
-      const pullY =
-        inline ||
-        float !== 'none' ||
-        !vertical ||
-        item ||
-        fromBottom ||
-        margin.top + natural.h > room.h + 0.5;
-      if (pullY) {
-        overlay.put('margin-bottom', `${pulledMargin(margin.bottom, natural.h, y, scale)}px`);
-        // An inline or floated frame shrink-wraps its track. Keep the width read before
-        // a percentage switched from the containing block to that track.
-        if (!inline && float === 'none') {
-          // With less to scroll, a scrollbar may have gone and left more width.
-          natural.w = borderBoxSize(el).w;
-          css.w = this.css(el).width;
+        const pullX =
+          inline ||
+          float !== 'none' ||
+          vertical ||
+          item ||
+          fromRight ||
+          margin.left + natural.w > room.w + 0.5;
+        if (pullX) {
+          overlay.put('margin-right', `${pulledMargin(margin.right, natural.w, x, scale)}px`);
         }
-      }
-      const pullX =
-        inline ||
-        float !== 'none' ||
-        vertical ||
-        item ||
-        fromRight ||
-        margin.left + natural.w > room.w + 0.5;
-      if (pullX) {
-        overlay.put('margin-right', `${pulledMargin(margin.right, natural.w, x, scale)}px`);
-      }
-      // A share of the line, or a percentage of a height the frame does not have.
-      const now = borderBoxSize(el);
-      const movedX = Math.abs(now.w - natural.w) > 0.01;
-      const movedY = Math.abs(now.h - natural.h) > 0.01;
-      const freezeFlex = flex && (mainIsX ? movedX : movedY);
-      if (movedX) overlay.put('width', css.w);
-      if (movedY) overlay.put('height', css.h);
-      if (freezeFlex) {
-        overlay.put('flex-grow', '0');
-        overlay.put('flex-shrink', '0');
-        overlay.put('flex-basis', 'auto');
-      }
-      if (corner) {
-        if (anchorAlign) overlay.put('align-self', 'start');
-        if (anchorJustify) overlay.put('justify-self', 'start');
-        const moved = elementFrame(el).origin;
-        const { dx, dy } = elementFrame(parent).toLayoutDelta(screenDelta(moved, corner));
-        // A self-aligned axis can hold its corner independently of the other items.
-        const pinX = (anchorAlign && (flex ? !mainIsX : vertical)) || (anchorJustify && !vertical);
-        const pinY = (anchorAlign && (flex ? mainIsX : !vertical)) || (anchorJustify && vertical);
-        const offset = (side: keyof typeof margin, distance: number) => {
-          const property = `margin-${side}`;
-          const placed = el.style.getPropertyValue(property);
-          overlay.put(property, `${(placed ? px(placed) : margin[side]) + distance}px`);
-        };
-        if (pinX) offset(fromRight ? 'right' : 'left', fromRight ? -dx : dx);
-        if (pinY) offset(fromBottom ? 'bottom' : 'top', fromBottom ? -dy : dy);
-      }
-      trace(
-        'layout',
-        `zoomed footprint: ${natural.w}×${natural.h} at ${scale} → margin-right ${el.style.marginRight}, margin-bottom ${el.style.marginBottom}`,
-      );
+        // A share of the line, or a percentage of a height the frame does not have.
+        // A later sibling write can redistribute a coupled layout again.
+        const now = coupled ? undefined : borderBoxSize(el);
+        const movedX = now === undefined || Math.abs(now.w - natural.w) > 0.01;
+        const movedY = now === undefined || Math.abs(now.h - natural.h) > 0.01;
+        const freezeFlex = flex && (mainIsX ? movedX : movedY);
+        if (movedX) overlay.put('width', css.w);
+        if (movedY) overlay.put('height', css.h);
+        if (freezeFlex) {
+          overlay.put('flex-grow', '0');
+          overlay.put('flex-shrink', '0');
+          overlay.put('flex-basis', 'auto');
+        }
+        if (corner) {
+          if (anchorAlign) overlay.put('align-self', 'start');
+          if (anchorJustify) overlay.put('justify-self', 'start');
+          const moved = elementFrame(el).origin;
+          const { dx, dy } = elementFrame(parent).toLayoutDelta(screenDelta(moved, corner));
+          // A self-aligned axis can hold its corner independently of the other items.
+          const pinX =
+            (anchorAlign && (flex ? !mainIsX : vertical)) || (anchorJustify && !vertical);
+          const pinY = (anchorAlign && (flex ? mainIsX : !vertical)) || (anchorJustify && vertical);
+          const offset = (side: keyof typeof margin, distance: number) => {
+            const property = `margin-${side}`;
+            const placed = el.style.getPropertyValue(property);
+            overlay.put(property, `${(placed ? px(placed) : margin[side]) + distance}px`);
+          };
+          if (pinX) offset(fromRight ? 'right' : 'left', fromRight ? -dx : dx);
+          if (pinY) offset(fromBottom ? 'bottom' : 'top', fromBottom ? -dy : dy);
+        }
+        trace(
+          'layout',
+          `zoomed footprint: ${natural.w}×${natural.h} at ${scale} → margin-right ${el.style.marginRight}, margin-bottom ${el.style.marginBottom}`,
+        );
+      };
     } else if (this.heldTransitions) {
       this.restoreTransitions();
     }
+    return undefined;
+  }
+
+  private finish(): void {
     for (const sibling of this.siblingFootprints.keys()) {
       const css = this.css(sibling);
       this.siblingFootprints.set(
@@ -526,9 +606,10 @@ class Footprint {
     for (const slot of this.observedSlots)
       slot.removeEventListener('slotchange', this.layoutChanged);
     this.el.removeEventListener('transitionend', this.transitioned);
-    this.overlay.strip();
-    this.frameOverlay.strip();
+    const peer = this.leaveGroup();
+    this.strip();
     this.restoreTransitions();
+    peer?.remeasure();
   }
 
   private restoreTransitions(): void {

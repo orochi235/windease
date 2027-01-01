@@ -271,3 +271,44 @@ it('preserves an authored flex basis when only the cross size changes', () => {
   expect(box.style.flexBasis).toBe('200px');
   expect(box.style.flexGrow).toBe('1');
 });
+
+it.each([false, true])('measures zoomed flex siblings together (reverse mount: %s)', (reverse) => {
+  const { row, box: first, ref } = fixture('flex');
+  const frame = row.appendChild(document.createElement('div'));
+  frame.style.display = 'contents';
+  const second = frame.appendChild(document.createElement('div'));
+  for (const box of [first, second]) box.style.cssText = 'height: 100px; flex: 1 1 0px';
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = computed(element, pseudo);
+    if (element !== first && element !== second) return style;
+    return new Proxy(style, {
+      get(target, key) {
+        if (key === 'width') {
+          if (element.style.getPropertyPriority('width')) return element.style.width;
+          const peer = element === first ? second : first;
+          const own = Number.parseFloat(element.style.marginRight) || 0;
+          const other = Number.parseFloat(peer.style.marginRight) || 0;
+          if (peer.style.getPropertyPriority('width')) return `${200 - own - other}px`;
+          return `${(400 - own - other) / 2}px`;
+        }
+        return Reflect.get(target, key);
+      },
+    });
+  });
+  const bind = (target: { current: HTMLElement }, initialScale: number) =>
+    renderHook(
+      ({ scale }: { scale: number }) => useZoomedFootprint(target, { x: 0, y: 0, scale }, true),
+      { initialProps: { scale: initialScale } },
+    );
+  const otherRef = { current: second };
+  if (reverse) bind(otherRef, 0.75);
+  const firstZoom = bind(ref, 0.5);
+  if (!reverse) bind(otherRef, 0.75);
+  expect([first.style.width, second.style.width]).toEqual(['200px', '200px']);
+  expect([first.style.marginRight, second.style.marginRight]).toEqual(['-100px', '-50px']);
+  firstZoom.rerender({ scale: 1 });
+  expect(first.style.width).toBe('');
+  expect(second.style.width).toBe('200px');
+  expect(second.style.marginRight).toBe('-50px');
+});
