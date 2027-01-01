@@ -160,13 +160,13 @@ export function PresetShell({
     parentId !== undefined && lifecycle === undefined && !node && parentHostsChildren !== true;
   const hidden = waitingForParent || removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
   const reorderSource = useReorderSources(parentId, id)(id);
-  const holdRef = grip ? grip.ref : reorderSource.ref;
-  const claimsTouch = grip?.draggable === false && !grip['data-windease-touch-scroll'];
+  const sourceRef = grip ? grip.ref : reorderSource.ref;
+  const claimsTouch = grip?.ref !== undefined && !grip['data-windease-touch-scroll'];
   const bindWrapper = useCallback(
     (element: HTMLDivElement | null) => {
       wrapperRef.current = element;
       if (!element) return;
-      const unbind = holdRef?.(element);
+      const unbind = sourceRef?.(element);
       const unbindRegistry = registry.bind(element);
       return () => {
         unbindRegistry();
@@ -174,7 +174,7 @@ export function PresetShell({
         wrapperRef.current = null;
       };
     },
-    [holdRef, registry, wrapperRef],
+    [sourceRef, registry, wrapperRef],
   );
   const clickRaise = clickRaiseHandler(store, parentId, id);
 

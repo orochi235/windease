@@ -150,6 +150,8 @@ export function layoutGrid(
       preferred: columns ? 'y' : 'x',
       tracks: columns ? y.count : x.count,
       gap: cfg.gap ?? 0,
+      gapX: x.gap,
+      gapY: y.gap,
       cells,
     },
   };

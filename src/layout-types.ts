@@ -543,6 +543,9 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
     preferred: 'x' | 'y';
     tracks: number;
     gap: number;
+    /** Laid-out gutters, including space distributed between tracks. */
+    gapX?: number;
+    gapY?: number;
     cells: ReadonlyMap<TId, { col: number; row: number }>;
   };
   /** Wrapping widths for offscreen measurement of withheld children, in layout pixels. */

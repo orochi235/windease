@@ -177,6 +177,15 @@ it.each([
   },
 );
 
+function InlineGrip() {
+  const grip = useDragHandle(asNodeId('a'));
+  return (
+    <span className="grip" {...grip}>
+      <b data-testid="content" />
+    </span>
+  );
+}
+
 describe('an immediate touch drag', () => {
   it.each([
     {
@@ -185,6 +194,14 @@ describe('an immediate touch drag', () => {
       touchAction: 'none',
       overflowY: 'visible',
       claims: true,
+    },
+    {
+      name: 'a custom inline grip',
+      display: 'inline',
+      touchAction: 'none',
+      overflowY: 'visible',
+      claims: true,
+      custom: true,
     },
     {
       name: 'a contents grip',
@@ -214,14 +231,18 @@ describe('an immediate touch drag', () => {
       overflowY: 'auto',
       claims: false,
     },
-  ])('claims its touch from scrolling: $name, $claims', ({ claims, overflowY, ...css }) => {
+  ])('claims its touch from scrolling: $name, $claims', ({ claims, overflowY, custom, ...css }) => {
     const store = makeStore(false);
     const { getByTestId } = render(
       <Provider store={store}>
         <DragProvider dragOverlay={null}>
-          <DragHandle nodeId={asNodeId('a')} className="grip">
-            <b data-testid="content" />
-          </DragHandle>
+          {custom ? (
+            <InlineGrip />
+          ) : (
+            <DragHandle nodeId={asNodeId('a')} className="grip">
+              <b data-testid="content" />
+            </DragHandle>
+          )}
         </DragProvider>
       </Provider>,
     );

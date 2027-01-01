@@ -56,7 +56,8 @@ function dispatch<TState, TMeta>(
       ...(context.event.layoutPointer ? { pointer: context.event.layoutPointer } : {}),
     });
     const proposals = strategy.dispatchAffordance?.(resolved) ?? [];
-    if (!isRunning() || realStore.truth.isLocked(parentId, 'arrange')) return;
+    if (!isRunning() || (!proposals.length && realStore.truth.isLocked(parentId, 'arrange')))
+      return;
     // The hook's own config write is part of the dispatch; a later one supersedes it.
     const config = parent()?.container?.config;
     applyPlacements(

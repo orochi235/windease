@@ -1512,3 +1512,52 @@ it.each(['companion', 'new wrapper', 'promoted wrapper'] as const)(
     expect(projection.includeChild?.(trial.reader.getNode(created)!)).toBe(true);
   },
 );
+
+it('refreshes an incoming group’s size when a descendant reports a measurement', () => {
+  const store = new Store();
+  const [target, source, group, measured, unrelated] = ids(
+    'target',
+    'source',
+    'group',
+    'measured',
+    'unrelated',
+  );
+  container(store, target);
+  container(store, source);
+  container(store, group, source);
+  pane(store, measured, group);
+  pane(store, unrelated, source);
+  store.setStrategy(group, 'measured');
+  store.setHints(measured, { sizing: { w: 'content' } });
+  const strategies = new Map(registry).set('measured', {
+    ...stripStrategy,
+    limits: ({ items }: Parameters<NonNullable<LayoutStrategy['limits']>>[0]) => ({
+      min: { w: items[0]?.natural?.w ?? 0 },
+    }),
+  } as never);
+  const destination = new ContainerHost(store, target, strategies);
+  const incoming = new ContainerHost(store, group, strategies);
+  const origin = new ContainerHost(store, source, strategies);
+  destination.setViewport(viewport);
+  incoming.setNaturalSize(measured, { w: 70, h: 25 });
+  try {
+    const trial = runTrial(store, () => store.moveNode(group, target));
+    expect(trial.ok).toBe(true);
+    if (!trial.ok) return;
+    destination.setPreview({
+      insertId: group,
+      cursor: { x: 0, y: 0 },
+      outcome: { ...trial, targetId: target, hoveredId: target },
+    });
+    const first = destination.layout();
+    expect(first.isPreview).toBe(true);
+    origin.setNaturalSize(unrelated, { w: 80, h: 25 });
+    expect(destination.layout()).toBe(first);
+    incoming.setNaturalSize(measured, { w: 500, h: 25 });
+    expect(destination.layout().placements.get(group)?.w).toBe(500);
+  } finally {
+    origin.destroy();
+    incoming.destroy();
+    destination.destroy();
+  }
+});

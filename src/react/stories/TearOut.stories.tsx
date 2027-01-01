@@ -140,15 +140,19 @@ function Tab({
   tabRef: RefCallback<HTMLButtonElement>;
 }) {
   const { ref: gripRef, ...drag } = useDragHandle(id);
-  const bindTab: RefCallback<HTMLButtonElement> = (element) => {
-    const unbindTab = tabRef(element);
-    const unbindGrip = gripRef?.(element);
-    return () => {
-      if (typeof unbindTab === 'function') unbindTab();
-      else tabRef(null);
-      unbindGrip?.();
-    };
-  };
+  const bindTab = useCallback<RefCallback<HTMLButtonElement>>(
+    (element) => {
+      const unbindTab = tabRef(element);
+      const unbindGrip = gripRef?.(element);
+      if (!element) return;
+      return () => {
+        unbindGrip?.();
+        if (typeof unbindTab === 'function') unbindTab();
+        else tabRef(null);
+      };
+    },
+    [tabRef, gripRef],
+  );
   return (
     <button
       type="button"

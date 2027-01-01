@@ -12,7 +12,6 @@ import type {
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import type { LayoutPoint } from '../space.js';
-import { coreOf, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { notifyNaturalSizeChange } from '../tear.js';
 import type { View } from '../view.js';
@@ -38,7 +37,14 @@ import {
   writeNatural,
 } from './inputs.js';
 import { registerPlacementControl, writePlacement } from './placement.js';
-import { createHostState, type HostState, invalidate, NO_SCROLL } from './state.js';
+import {
+  createHostState,
+  type HostState,
+  invalidate,
+  NO_SCROLL,
+  notifyListeners,
+  subscribeListener,
+} from './state.js';
 import {
   cellAt,
   command,
@@ -73,7 +79,6 @@ export const updatePointerObservation = Symbol('updatePointerObservation');
  */
 export class ContainerHost {
   readonly #s: HostState;
-  readonly #core: StoreCore;
   readonly #dom: DomBindings = createDomBindings();
 
   constructor(
@@ -82,7 +87,6 @@ export class ContainerHost {
     registry: StrategyRegistry,
     options?: { detached?: boolean; includeChild?: (node: import('../node.js').Node) => boolean },
   ) {
-    this.#core = coreOf(store);
     this.#s = createHostState(
       store,
       parentId,
@@ -108,7 +112,7 @@ export class ContainerHost {
     if (!wire(this.#s, this)) return;
     const wasDirty = this.#s.dirty;
     invalidate(this.#s);
-    if (wasDirty) for (const listener of this.#s.listeners) listener();
+    if (wasDirty) notifyListeners(this.#s, this.#s.listeners);
   }
 
   /** Measure `el` and keep measuring it. Returns a teardown.
@@ -131,9 +135,7 @@ export class ContainerHost {
    * that cycle would never settle.
    */
   setNaturalSize(id: NodeId, size: { w: number; h: number } | null): void {
-    // A report inside a transaction can arrive before the old pane’s removal event.
-    const owner = this.#core.transaction ? this.#core.nodes.get(id)?.lifecycle : undefined;
-    writeNatural(this.#s, String(id), size, owner);
+    writeNatural(this.#s, String(id), size);
   }
 
   /** The latest content measurement for this child, in layout pixels. */
@@ -287,10 +289,7 @@ export class ContainerHost {
    * "changed" to report before then.
    */
   subscribe = (fn: () => void): (() => void) => {
-    this.#s.listeners.add(fn);
-    return () => {
-      this.#s.listeners.delete(fn);
-    };
+    return subscribeListener(this.#s.listeners, fn);
   };
 
   /**
@@ -321,8 +320,9 @@ export class ContainerHost {
 
   /**
    * The drop cell under `point` in this container’s layout pixels. A strategy
-   * can return a displacement priority for an occupied cell. Undefined before
-   * measurement, without a cell hook, or where the strategy offers no cell.
+   * can return a displacement priority for an occupied cell. Returns null
+   * for a strategy without a cell hook, so callers can fall back to insertion.
+   * Returns undefined before measurement or where the strategy offers no cell.
    */
   cellAt(point: { x: number; y: number }, sourceId?: NodeId): LayoutDropCell | null | undefined {
     return cellAt(this.#s, point, sourceId);

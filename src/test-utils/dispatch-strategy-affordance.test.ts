@@ -258,7 +258,7 @@ it('checks the parent arrange lock again after the hook returns', () => {
     store.setLock(root, { arrange: true });
     return seam();
   });
-  expect(store.isLocked(root, 'arrange')).toBe(true);
+  expect(store.isLocked(root, 'arrange')).toBe(false);
   expect(store.getPlacement(left).size).toEqual({ w: 100 });
   expect(store.getPlacement(right).size).toEqual({ w: 100 });
 });

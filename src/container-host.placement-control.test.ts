@@ -7,6 +7,7 @@ import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
+import { HAND_OFF_COMMITTED_PLACEMENT } from './layout/placement-proposal.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { bow, type Pass, swell, tilt, warp } from './layout/warp.js';
@@ -16,7 +17,7 @@ import { asNodeId, type NodeId } from './node.js';
 import { layoutTree } from './nuts/tree-scenarios/layout-tree.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { Store } from './store/index.js';
-import { captureTrialInputs, trialInputsCurrent } from './store/trial.js';
+import { captureTrialInputs, runTrial, trialInputsCurrent } from './store/trial.js';
 import { FakeClock } from './test-utils/fake-clock.js';
 
 const REGISTRY: StrategyRegistry = new Map([['stack', stripStrategy as never]]);
@@ -1726,4 +1727,353 @@ it('leaves a replacement container’s matching config alone on cancel', () => {
   expect(undoDrag(store, Z, log)).toBe(true);
   expect(store.truth.getNode(Z)?.container?.config).toMatchObject({ track: 120 });
   h.destroy();
+});
+it('rolls back a direct placement owner that throws after writing', () => {
+  const store = build();
+  const h = host(store);
+  const error = new Error('owner failed');
+  const changed = vi.fn();
+  store.events.on('node.placementChanged', changed);
+  h.registerPlacementControl(P1, (placement) => {
+    store.patchPlacement(P1, placement);
+    throw error;
+  });
+  try {
+    expect(() => h.writePlacement(P1, { size: { h: 125 } }, 'resize')).toThrow(error);
+    expect(sizeOf(store, P1)).toBeUndefined();
+    expect(changed).not.toHaveBeenCalled();
+  } finally {
+    h.destroy();
+  }
+});
+it('finishes an admitted controlled seam when the first owner locks the arrangement', () => {
+  const store = build({ resizeMode: 'neighbor' });
+  const h = host(store);
+  const first = vi.fn((placement) => {
+    store.patchPlacement(P1, placement);
+    store.setLock(Z, { arrange: true });
+  });
+  const second = vi.fn((placement) => store.patchPlacement(P2, placement));
+  h.registerPlacementControl(P1, first);
+  h.registerPlacementControl(P2, second);
+  try {
+    drag(h, 20);
+    expect(second).toHaveBeenCalledOnce();
+    expect([sizeOf(store, P1), sizeOf(store, P2)]).toEqual([220, 180]);
+    drag(h, 20);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+  } finally {
+    h.destroy();
+  }
+});
+it('logs an admitted seam before a placement listener dispatches another step', () => {
+  const store = build({ resizeMode: 'neighbor' });
+  const h = host(store);
+  const log = createDragLog();
+  for (const id of [P1, P2]) store.patchPlacement(id, { size: { h: 100 } });
+  const step = () =>
+    h.dispatchAffordance(
+      { affordanceId: 'resize-y-p1', kind: 'drag', payload: { dx: 0, dy: 10 } },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      log,
+    );
+  const off = store.events.on('node.placementChanged', () => {
+    off();
+    step();
+  });
+  try {
+    step();
+    expect(sizeOf(store, P1)).toBe(120);
+    undoDrag(store, Z, log);
+    expect(sizeOf(store, P1)).toBe(100);
+  } finally {
+    h.destroy();
+  }
+});
+
+it.each(['measure', 'replace'] as const)(
+  'revalidates a permitted affordance after %s',
+  (change) => {
+    const store = build({ fill: false });
+    const strategy: LayoutStrategy = {
+      name: 'permitted handle',
+      layout: ({ items }) => ({
+        placements: new Map(),
+        affordances: items.slice(0, 1).map((item) => ({
+          id: 'handle',
+          kind: 'gutter',
+          childId: item.id,
+          affects: [item.id],
+          rect: { x: 0, y: 0, z: 0, w: 2, h: 2 },
+        })),
+      }),
+      dispatchAffordance: ({ affordance, items }) => [
+        { id: affordance!.childId as NodeId, patch: { size: { h: items[0]!.natural?.h } } },
+      ],
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    store.setHints(P1, { sizing: { h: 'content' } });
+    h.setNaturalSize(P1, { w: 100, h: 100 });
+    const permit = vi.fn(() => {
+      if (change === 'measure') h.setNaturalSize(P1, { w: 100, h: 160 });
+      else store.hideNode(P1);
+      return true;
+    });
+    const dispatched = vi.fn();
+    try {
+      h.dispatchAffordance(
+        { affordanceId: 'handle', kind: 'drag', payload: { dx: 0, dy: 20 } },
+        undefined,
+        undefined,
+        permit,
+        dispatched,
+      );
+      expect(permit).toHaveBeenCalledOnce();
+      expect(dispatched).toHaveBeenCalledTimes(change === 'measure' ? 1 : 0);
+      expect(sizeOf(store, P1)).toBe(change === 'measure' ? 160 : undefined);
+    } finally {
+      h.destroy();
+    }
+  },
+);
+
+it.each(['lock', 'replace', 'lock only'] as const)(
+  'settles an affordance hook that can %s',
+  (kind) => {
+    const store = build();
+    const strategy: LayoutStrategy = {
+      name: 'settled handle',
+      layout: () => ({
+        placements: new Map(),
+        affordances: [{ id: 'handle', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+      }),
+      dispatchAffordance: () => {
+        if (kind === 'replace') store.setStrategy(Z, 'other');
+        else store.setLock(Z, { arrange: true });
+        return kind === 'lock only' ? [] : [{ id: P1, patch: { size: { h: 125 } } }];
+      },
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const dispatched = vi.fn();
+    try {
+      store.transact(() => {
+        h.dispatchAffordance(
+          { affordanceId: 'handle', kind: 'click', payload: {} },
+          undefined,
+          undefined,
+          undefined,
+          dispatched,
+        );
+        expect(dispatched).not.toHaveBeenCalled();
+      });
+      expect(dispatched).toHaveBeenCalledTimes(kind === 'lock only' ? 1 : 0);
+      expect(store.isLocked(Z, 'arrange')).toBe(kind === 'lock only');
+      expect(store.truth.getNode(Z)?.container?.strategyId).toBe(
+        kind === 'replace' ? 'other' : 'stack',
+      );
+      expect(sizeOf(store, P1)).toBeUndefined();
+    } finally {
+      h.destroy();
+    }
+  },
+);
+
+it('projects controlled writes in a trial without calling the owner', () => {
+  const store = build();
+  const h = host(store);
+  const commit = vi.fn();
+  h.registerPlacementControl(P1, commit);
+  try {
+    const trial = runTrial(store, () => h.writePlacement(P1, { size: { h: 125 } }, 'trial'));
+    expect(trial.reader.getPlacement(P1).size).toEqual({ h: 125 });
+    expect(sizeOf(store, P1)).toBeUndefined();
+    expect(commit).not.toHaveBeenCalled();
+  } finally {
+    h.destroy();
+  }
+});
+
+it.each([false, true])(
+  'reports an unlocked size hold separately (controlled: %s)',
+  (controlled) => {
+    const store = build();
+    const h = host(store);
+    const rendered = h.layout().placements.get(P2)!.h;
+    const strategy: LayoutStrategy = {
+      name: 'size hold',
+      layout: () => ({
+        placements: new Map([[P2, { x: 0, y: 0, z: 0, w: 200, h: rendered }]]),
+        affordances: [{ id: 'hold', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+      }),
+      dispatchAffordance: () => [
+        { id: P1, patch: { size: { h: rendered + 20 } } },
+        { id: P2, patch: { size: { h: rendered } } },
+      ],
+    };
+    h.destroy();
+    const custom = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    custom.setViewport({ w: 200, h: 400 });
+    if (controlled) custom.registerPlacementControl(P2, (patch) => store.patchPlacement(P2, patch));
+    const written = new Set<NodeId>();
+    const held = new Set<NodeId>();
+    try {
+      custom.dispatchAffordance(
+        { affordanceId: 'hold', kind: 'click', payload: {} },
+        written,
+        held,
+      );
+      expect(written).toEqual(new Set([P1]));
+      expect(held).toEqual(new Set([P2]));
+    } finally {
+      custom.destroy();
+    }
+  },
+);
+
+it.each([false, true])(
+  'cancels a partly synchronous offer after explicit acknowledgement (repeat: %s)',
+  (repeat) => {
+    const store = build();
+    store.patchPlacement(P1, { x: 0, size: { h: 100 } });
+    const strategy: LayoutStrategy = {
+      name: 'split answer',
+      layout: () => ({
+        placements: new Map(),
+        affordances: [{ id: 'resize', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+      }),
+      dispatchAffordance: () => [{ id: P1, patch: { x: 20, size: { h: 125 } } }],
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const log = createDragLog();
+    const offers: PlacementChange[] = [];
+    h.registerPlacementControl(P1, (patch, offer) => {
+      offers.push(offer);
+      if (offers.length === 1) store.patchPlacement(P1, { x: patch.x });
+    });
+    const step = () =>
+      h.dispatchAffordance(
+        { affordanceId: 'resize', kind: 'click', payload: {} },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        log,
+      );
+    try {
+      step();
+      if (repeat) step();
+      store.patchPlacement(P1, { x: 25, size: { h: 115 } });
+      offers.at(-1)!.acknowledge?.(store.getPlacement(P1));
+      undoDrag(store, Z, log);
+      expect(store.getPlacement(P1)).toMatchObject({ x: 0, size: { h: 100 } });
+    } finally {
+      h.destroy();
+    }
+  },
+);
+
+it('does not draw a replacement pane with its predecessor’s measurement during removal delivery', () => {
+  const store = build({ fill: false });
+  const h = host(store);
+  store.setHints(P1, { sizing: { h: 'content' } });
+  h.setNaturalSize(P1, { w: 100, h: 120 });
+  const height = () => h.layout().placements.get(P1)?.h;
+  expect(height()).toBe(120);
+  const during: (number | undefined)[] = [];
+  store.events.on('node.unregistered', ({ id }) => {
+    if (id === P1) during.push(height());
+  });
+  try {
+    store.transact(() => {
+      store.unregisterNode(P1);
+      store.registerNode(createNode({ id: P1, parentId: Z, hints: { sizing: { h: 'content' } } }));
+      store.showNode(P1);
+    });
+    expect(during).toEqual([height()]);
+    expect(height()).not.toBe(120);
+  } finally {
+    h.destroy();
+  }
+});
+
+it('hands a committed placement to the owner installed by an observer that locks arrange', () => {
+  const store = build();
+  const strategy: LayoutStrategy = {
+    name: 'committed hold',
+    layout: () => ({
+      placements: new Map(),
+      affordances: [{ id: 'hold', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+    }),
+    dispatchAffordance: () =>
+      Object.assign([{ id: P1, patch: { x: 15 } }], { [HAND_OFF_COMMITTED_PLACEMENT]: true }),
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+  h.setViewport({ w: 200, h: 400 });
+  const owner = vi.fn();
+  const off = store.events.on('node.placementChanged', ({ id }) => {
+    if (id !== P1) return;
+    off();
+    h.registerPlacementControl(P1, owner);
+    store.setLock(Z, { arrange: true });
+  });
+  try {
+    h.dispatchAffordance({ affordanceId: 'hold', kind: 'click', payload: {} });
+    expect(owner).toHaveBeenCalledExactlyOnceWith({ x: 15 }, { affordanceId: 'hold', parentId: Z });
+  } finally {
+    off();
+    h.destroy();
+  }
+});
+
+it('rolls back a deferred placement owner’s writes when it throws during drag cancel', () => {
+  const store = build();
+  const h = host(store);
+  const log = createDragLog();
+  const node = store.truth.getNode(P1)!;
+  const patch = { size: { h: 125 } };
+  logPlacement(log, P1, node.lifecycle, node.membership!.placement, patch, { hold: false });
+  store.patchPlacement(P1, patch);
+  const error = new Error('deferred owner failed');
+  const changed = vi.fn();
+  store.events.on('node.placementChanged', changed);
+  h.registerPlacementControl(P1, (placement) => {
+    store.patchPlacement(P1, { ...placement, size: placement.size });
+    throw error;
+  });
+  try {
+    expect(() =>
+      undoDrag(store, Z, log, (id, next, opts) => h.writePlacement(id, next, 'cancel', opts)),
+    ).toThrow(error);
+    expect(sizeOf(store, P1)).toBe(125);
+    expect(changed).not.toHaveBeenCalled();
+  } finally {
+    h.destroy();
+  }
+});
+
+it('invalidates a read of an unmeasured replacement after a same-size report', () => {
+  const store = build({ fill: false });
+  const h = host(store);
+  store.setHints(P1, { sizing: { h: 'content' } });
+  h.setNaturalSize(P1, { w: 100, h: 120 });
+  const height = () => h.layout().placements.get(P1)?.h;
+  try {
+    store.transact(() => {
+      store.unregisterNode(P1);
+      store.registerNode(createNode({ id: P1, parentId: Z, hints: { sizing: { h: 'content' } } }));
+      store.showNode(P1);
+      expect(height()).toBe(0);
+      h.setNaturalSize(P1, { w: 100, h: 120 });
+      expect(height()).toBe(120);
+    });
+  } finally {
+    h.destroy();
+  }
 });

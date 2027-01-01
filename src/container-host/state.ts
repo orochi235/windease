@@ -17,7 +17,7 @@ import type {
   Size,
   StrategyRegistry,
 } from '../layout-types.js';
-import type { ContainerCap, LifecycleCap, Node, NodeId } from '../node.js';
+import { asNodeId, type ContainerCap, type LifecycleCap, type Node, type NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint, ScrollOffset } from '../space.js';
@@ -55,6 +55,42 @@ export class NaturalMeasurement {
   }
 }
 
+/** Keep a sample available to older published or trial views of the same pane. */
+class NaturalMeasurements extends Map<string, NaturalMeasurement> {
+  #byOwner = new WeakMap<LifecycleCap, NaturalMeasurement>();
+
+  constructor(private readonly store: Store) {
+    super();
+  }
+
+  override get(key: string, pane?: Node): NaturalMeasurement | undefined {
+    const latest = this.stored(key);
+    if (!pane && !latest?.owner) return latest;
+    const owner = (pane ?? this.store.truth.getNode(asNodeId(key)))?.lifecycle;
+    if (latest && (!latest.owner || latest.owner === owner)) return latest;
+    return owner && this.#byOwner.get(owner);
+  }
+
+  stored(key: string): NaturalMeasurement | undefined {
+    return super.get(key);
+  }
+
+  override set(key: string, measurement: NaturalMeasurement): this {
+    if (measurement.owner) this.#byOwner.set(measurement.owner, measurement);
+    return super.set(key, measurement);
+  }
+
+  override delete(key: string, owner?: LifecycleCap): boolean {
+    if (owner) this.#byOwner.delete(owner);
+    return super.delete(key);
+  }
+
+  override clear(): void {
+    this.#byOwner = new WeakMap();
+    super.clear();
+  }
+}
+
 export const NO_SCROLL = Object.freeze({ x: 0, y: 0 }) as ScrollOffset;
 
 /**
@@ -72,14 +108,14 @@ export interface HostState {
     | Map<StoreView, Map<NodeId, Map<(node: Node) => boolean, readonly NodeId[]>>>
     | undefined;
   readonly includeChild: ((node: Node) => boolean) | undefined;
-  readonly listeners: Set<() => void>;
-  readonly inputListeners: Set<() => void>;
+  readonly listeners: HostListeners;
+  readonly inputListeners: HostListeners;
   /** Replaced by `inputsChanged`, so a reader outside the host can tell its copy is old. */
   inputs: object;
   unsubs: Array<() => void>;
   readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
   readonly controlsForLayout: Pick<ReadonlySet<NodeId>, 'has'>;
-  readonly natural: Map<string, NaturalMeasurement>;
+  readonly natural: NaturalMeasurements;
   /** Per measured child key, how the adapter that measures it lets go. */
   readonly naturalReleases: Map<string, () => void>;
   viewport: { w: number; h: number } | null;
@@ -110,6 +146,7 @@ export interface HostState {
   holdingNotices: boolean;
   /** The layout went stale while notices were held. */
   noticeOwed: boolean;
+  inputNoticeOwed: boolean;
   containerRef: ContainerCap | undefined;
   destroyed: boolean;
   placementControlsClosed: boolean;
@@ -128,15 +165,15 @@ export function createHostState(
     parentId,
     registry,
     includeChild: guardChildFilter(store, includeChild),
-    listeners: new Set(),
-    inputListeners: new Set(),
+    listeners: new Map(),
+    inputListeners: new Map(),
     inputs: {},
     unsubs: [],
     placementControls,
     controlsForLayout: {
       has: (id) => placementControls.has(id) || placementBinding(store, parentId, id) !== undefined,
     },
-    natural: new Map(),
+    natural: new NaturalMeasurements(store),
     naturalReleases: new Map(),
     viewport: null,
     scroll: NO_SCROLL,
@@ -159,10 +196,32 @@ export function createHostState(
     dirty: false,
     holdingNotices: false,
     noticeOwed: false,
+    inputNoticeOwed: false,
     containerRef: undefined,
     destroyed,
     placementControlsClosed: false,
   };
+}
+
+type HostListeners = Map<() => void, { listener: () => void }>;
+
+export function subscribeListener(listeners: HostListeners, listener: () => void): () => void {
+  const registration = listeners.get(listener) ?? { listener };
+  listeners.set(listener, registration);
+  return () => {
+    if (listeners.get(listener) === registration) listeners.delete(listener);
+  };
+}
+
+export function notifyListeners(s: HostState, listeners: HostListeners): void {
+  if (s.destroyed || listeners.size === 0) return;
+  if (listeners.size === 1) {
+    listeners.keys().next().value?.();
+    return;
+  }
+  for (const registration of [...listeners.values()]) {
+    if (listeners.get(registration.listener) === registration) registration.listener();
+  }
 }
 
 // Coalesces: a mutation fires a synchronous `node.*` event and then, later,
@@ -177,7 +236,7 @@ export function invalidate(s: HostState): void {
   }
   s.dirty = true;
   if (s.holdingNotices) s.noticeOwed = true;
-  else if (!s.destroyed) for (const fn of s.listeners) fn();
+  else notifyListeners(s, s.listeners);
 }
 
 /** The viewport, a natural size, or the pointer changed. Unlike `invalidate`, this
@@ -187,7 +246,8 @@ export function inputsChanged(s: HostState): void {
   const core = coreOf(s.store);
   if (!core.trial) core.publisher.layoutInputsChanged(s.parentId);
   invalidate(s);
-  for (const fn of s.inputListeners) fn();
+  if (s.holdingNotices) s.inputNoticeOwed = true;
+  else notifyListeners(s, s.inputListeners);
 }
 
 /** Run `mark`, leaving the notice it may owe to `payNotice`. */
@@ -202,9 +262,12 @@ export function holdNotices(s: HostState, mark: () => void): void {
 }
 
 export function payNotice(s: HostState): void {
-  if (!s.noticeOwed || s.holdingNotices) return;
+  if (s.holdingNotices) return;
+  const { noticeOwed, inputNoticeOwed } = s;
   s.noticeOwed = false;
-  if (!s.destroyed) for (const fn of s.listeners) fn();
+  s.inputNoticeOwed = false;
+  if (noticeOwed) notifyListeners(s, s.listeners);
+  if (inputNoticeOwed) notifyListeners(s, s.inputListeners);
 }
 
 /** Hand listeners the cached layout with the current scroll and view, without
@@ -214,7 +277,7 @@ export function republish(s: HostState): void {
     const { scroll, view, viewport, clip } = s;
     s.cache = { ...s.cache, visible: visibleRect(scroll, view, viewport, clip), view };
     if (s.holdingNotices) s.noticeOwed = true;
-    else if (!s.destroyed) for (const fn of s.listeners) fn();
+    else notifyListeners(s, s.listeners);
     return;
   }
   invalidate(s);

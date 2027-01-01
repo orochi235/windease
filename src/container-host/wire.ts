@@ -19,6 +19,7 @@ import {
   inputsChanged,
   invalidate,
   payNotice,
+  subscribeListener,
 } from './state.js';
 import { depart, departureLayout, holdRaisedPlacement, land } from './strategy-calls.js';
 
@@ -56,6 +57,7 @@ export function wire(s: HostState, identity: object): boolean {
   };
   unsubs.push(() => {
     s.noticeOwed = false;
+    s.inputNoticeOwed = false;
   });
   s.containerRef = store.published.getNode(s.parentId)?.container;
   s.inputs = {};
@@ -92,10 +94,7 @@ export function wire(s: HostState, identity: object): boolean {
     },
     undone: () => markStale(() => invalidate(s)),
     inputs: () => s.inputs,
-    watchInputs: (listener) => {
-      s.inputListeners.add(listener);
-      return () => s.inputListeners.delete(listener);
-    },
+    watchInputs: (listener) => subscribeListener(s.inputListeners, listener),
   };
   s.stateWrites = {
     normal: { [STATE_DRAWING_HOST]: drawingHost },
@@ -108,13 +107,12 @@ export function wire(s: HostState, identity: object): boolean {
    */
   const previewParticipant = (id: string) => {
     if (!s.preview) return false;
-    if (id === s.preview.insertId) return true;
+    const nodeId = id as NodeId;
+    if (nodeId === s.preview.insertId) return true;
     const outcome = s.shownOutcome ?? s.preview.outcome;
-    return (
-      outcome !== undefined &&
-      (outcome.touched.has(id as NodeId) ||
-        outcome.reader.getNode(id as NodeId)?.membership?.parentId === s.parentId)
-    );
+    return outcome
+      ? outcome.touched.has(nodeId) || nestedLayoutDependency(outcome.reader, s.parentId, nodeId)
+      : nestedLayoutDependency(store.truth, s.preview.insertId as NodeId, nodeId);
   };
   unsubs.push(
     registerFloatHost(store, s.parentId, {
@@ -135,7 +133,7 @@ export function wire(s: HostState, identity: object): boolean {
     }),
   );
   const captureBinding = (id: NodeId) => {
-    const size = s.natural.get(id);
+    const size = s.natural.stored(id);
     return {
       control: s.placementControls.get(id),
       release: s.naturalReleases.get(id),
@@ -155,7 +153,7 @@ export function wire(s: HostState, identity: object): boolean {
       binding.release();
     }
     if (!s.naturalReleases.has(id)) {
-      const size = s.natural.get(id);
+      const size = s.natural.stored(id);
       if (publishedMove || (size === binding.size && size?.revision === binding.revision)) {
         writeNatural(s, id, null);
       }
@@ -265,6 +263,8 @@ export function wire(s: HostState, identity: object): boolean {
       }
       case 'node.registered': {
         const { id } = change.payload;
+        const sample = s.natural.stored(id);
+        if (sample && !sample.owner) writeNatural(s, id, sample);
         occupancyChanged();
         if (concerns(id) || nestedDependency(id)) invalidate(s);
         return;
@@ -334,7 +334,11 @@ export function wire(s: HostState, identity: object): boolean {
         if (change.name === 'throttle.published') holdNotices(s, finishPublishedMoves);
         payNotice(s);
       },
-      undone: () => holdNotices(s, () => invalidate(s)),
+      undone: () =>
+        markStale(() => {
+          if (s.inputNoticeOwed) s.inputs = {};
+          invalidate(s);
+        }),
     }),
   );
   unsubs.push(

@@ -449,11 +449,13 @@ export function useDropIntentTarget(
         const stickyArrangement = hasSticky ? arrangement() : undefined;
         const gap = stickyArrangement?.options.gap;
         const stickyGap = typeof gap === 'number' ? Math.max(0, gap) : 0;
+        const gapX = base?.gridFlow?.gapX ?? stickyGap;
+        const gapY = base?.gridFlow?.gapY ?? stickyGap;
         let cell: LayoutDropCell | null | undefined = null;
         if (cellAt && sourceId !== undefined) {
           const local = frame.toLayout(point);
           const probe = base
-            ? cellProbePoint(local, base, members, scroller, sourceId, stickyGap)
+            ? cellProbePoint(local, base, members, scroller, sourceId, gapX, gapY)
             : local;
           cell = cellAt(probe, sourceId);
         }
@@ -570,8 +572,8 @@ export function useDropIntentTarget(
                 heldPanes,
                 point,
                 quarter,
-                stickyGap * Math.abs(sign('x')),
-                stickyGap * Math.abs(sign('y')),
+                (quarter ? gapY : gapX) * Math.abs(sign('x')),
+                (quarter ? gapX : gapY) * Math.abs(sign('y')),
               ));
         const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
         const atSeam = ({ id, rect, layoutRect, flowInline }: DropChild) =>

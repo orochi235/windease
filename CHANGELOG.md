@@ -21,6 +21,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
+- Custom immediate-touch grips that already own a ref must compose it with the ref from `useDragHandle`.
+
 - Stateless strategy hooks accept only `undefined` as a state result.
 
 - Direct strategy previews require `reorder` to distinguish an arrival from a local reorder.

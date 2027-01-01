@@ -1,3 +1,4 @@
+import { directChildMatcher } from '../../dnd/insertionIndex.js';
 import { paneLayerAt } from '../../dnd/paneLayer.js';
 import type { ChildPoints } from '../../drag-engine/types.js';
 import { type ElementFrame, elementFrame, scrollClip, scrollOffset } from '../../element-frame.js';
@@ -43,8 +44,13 @@ function placementElement(container: Element, id: NodeId): HTMLElement | undefin
   const marked = container.querySelectorAll<HTMLElement>(
     `[data-placement-box="${key}"], [data-node="${key}"]`,
   );
+  const isDirectChild = directChildMatcher(container);
   for (const element of Array.from(marked)) {
-    if (element.parentElement?.closest('[data-node-container-root]') === container) return element;
+    if (
+      isDirectChild(element) ||
+      element.parentElement?.closest('[data-node-container-root]') === container
+    )
+      return element;
   }
   return undefined;
 }
@@ -145,7 +151,8 @@ export function cellProbePoint(
   order: readonly NodeId[],
   scroller: Element,
   source: NodeId,
-  gap: number,
+  gapX: number,
+  gapY: number,
 ): LayoutPoint {
   if (!layout.sticky?.size) return point;
   const { placements, sticky } = layout;
@@ -154,7 +161,7 @@ export function cellProbePoint(
     const rect = shownRect(live, id);
     return rect ? [{ id, rect }] : [];
   });
-  const layer = paneLayerAt(panes, layout.sticky, point, gap, source);
+  const layer = paneLayerAt(panes, layout.sticky, point, gapX, source, false, gapY);
   // The strategy counts a gutter as part of the cell before it, so the point moves with that pane.
   const held = layer && ('pane' in layer ? layer.pane : layer.before);
   return held === undefined ? point : restingPoint(live, held, point);

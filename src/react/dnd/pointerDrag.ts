@@ -108,7 +108,7 @@ export function currentGripPath(path: readonly Element[], grip: Element): Elemen
     current.push(element);
     const parent = element.parentElement;
     const at = path.indexOf(element);
-    const captured = at < 0 ? undefined : path[at + 1];
+    const captured = at < 0 ? undefined : (path[at + 1] ?? grip);
     const slot =
       element.assignedSlot ??
       (captured?.localName === 'slot' &&
@@ -182,13 +182,12 @@ function watchModals(
     w: doc.documentElement.clientWidth || view?.innerWidth || 0,
     h: doc.documentElement.clientHeight || view?.innerHeight || 0,
   });
-  // A closed-root backdrop can retarget every viewport hit to an ancestor.
+  // A closed-root backdrop can retarget every viewport hit to its host.
   const cornerHost = (root: Document | ShadowRoot, w: number, h: number) => {
     if (!root.elementFromPoint || !w || !h) return undefined;
     const hit = root.elementFromPoint(0, 0);
     return hit &&
-      hit !== grip &&
-      composedContains(hit, grip) &&
+      !hitsGrip(hit) &&
       root.elementFromPoint(w - 1, 0) === hit &&
       root.elementFromPoint(0, h - 1) === hit &&
       root.elementFromPoint(w - 1, h - 1) === hit
@@ -207,32 +206,42 @@ function watchModals(
   let pressBox = grip.getBoundingClientRect();
   const fallbackBox = fallback === grip ? pressBox : fallback.getBoundingClientRect();
   const pressedBox = pressed?.getBoundingClientRect();
-  const baseline = new Map<Document | ShadowRoot, { host?: Element; proven: boolean }>();
+  const baseline = new Map<
+    Document | ShadowRoot,
+    { host?: Element; proven: boolean; stack: boolean }
+  >();
   const initial = viewport();
   for (const root of rootsAroundGrip()) {
     if (!root.elementFromPoint) continue;
+    const stack = root.elementsFromPoint?.(at.clientX, at.clientY).some(hitsGrip) ?? false;
     const host = cornerHost(root, initial.w, initial.h);
     baseline.set(root, {
       ...(host ? { host } : {}),
-      proven: hitsGrip(root.elementFromPoint(at.clientX, at.clientY)),
+      proven: stack || hitsGrip(root.elementFromPoint(at.clientX, at.clientY)),
+      stack,
     });
   }
-  const hitAtPress = (root: Document | ShadowRoot) => {
+  const pressPoint = () => {
     const { w, h } = viewport();
     const usePressed = pressed?.isConnected && pressedBox;
     const now = (usePressed ? pressed : grip)!.getBoundingClientRect();
     const then = usePressed || pressBox;
     const x = at.clientX + now.x - then.x;
     const y = at.clientY + now.y - then.y;
-    return x >= 0 && x < w && y >= 0 && y < h ? root.elementFromPoint?.(x, y) : undefined;
+    return x >= 0 && x < w && y >= 0 && y < h ? { x, y } : undefined;
   };
-  const closedModalAt = (root: Document | ShadowRoot) => {
+  const closedModalAt = (
+    root: Document | ShadowRoot,
+    point: { x: number; y: number } | undefined,
+  ) => {
     const { w, h } = viewport();
     const host = cornerHost(root, w, h);
     if (!host) return false;
     const prior = baseline.get(root);
+    const hit = point && root.elementFromPoint?.(point.x, point.y);
+    if (prior?.stack) return hit === host && host !== prior.host;
+    if (!composedContains(host, grip)) return false;
     if (prior?.proven) {
-      const hit = hitAtPress(root);
       if (hitsGrip(hit)) return false;
       if (hit === host) return true;
     }
@@ -246,8 +255,9 @@ function watchModals(
   };
   let around: Element | null = grip;
   while (around && !isNativeModal(around)) around = composedParent(around);
-  // Only a grip inside a modal can have other modals open behind it.
-  const behind = new Set(around ? elsewhere(rootsAroundGrip()) : []);
+  // A grip hit at press time can have a rear modal even when its slot is closed.
+  const reachable = around || [...baseline.values()].some(({ stack }) => stack);
+  const behind = new Set(reachable ? elsewhere(rootsAroundGrip()) : []);
   const Observer = grip.ownerDocument.defaultView?.MutationObserver;
   const forgetReopened = (changes: MutationRecord[]) => {
     for (const change of changes)
@@ -269,18 +279,21 @@ function watchModals(
       const front = nativeModalAt(grip.ownerDocument, at.clientX, at.clientY, (host) =>
         shadows.get(host),
       );
-      if (front && !composedContains(front, grip)) return true;
-      const ownRoot = grip.getRootNode();
-      const directHit =
-        'elementFromPoint' in ownRoot && hitsGrip(hitAtPress(ownRoot as Document | ShadowRoot));
+      const point = pressPoint();
+      const ownRoot = grip.getRootNode() as Document | ShadowRoot;
+      const inStack =
+        point !== undefined &&
+        [...roots].some((root) => root.elementsFromPoint?.(point.x, point.y).some(hitsGrip));
+      const directHit = point && hitsGrip(ownRoot.elementFromPoint?.(point.x, point.y));
+      if (front && !composedContains(front, grip) && !(inStack && behind.has(front))) return true;
       for (const root of roots) {
-        if (!directHit && closedModalAt(root)) return true;
+        if (!inStack && !directHit && closedModalAt(root, point)) return true;
         // Some roots provide their own hit test without a document-level hit.
         const local =
           !front && root !== grip.ownerDocument
             ? nativeModalAt(root, at.clientX, at.clientY)
             : undefined;
-        if (local && !composedContains(local, grip)) return true;
+        if (local && !composedContains(local, grip) && !(inStack && behind.has(local))) return true;
       }
       for (const modal of elsewhere(roots)) if (!behind.has(modal)) return true;
       return false;
@@ -555,14 +568,7 @@ export function trackPress(
       : source;
   };
   const anotherPointer = (target: EventTarget | null) => {
-    if (
-      !grip ||
-      !isElement(target) ||
-      target === grip ||
-      start.path?.includes(target) ||
-      composedContains(grip, target)
-    )
-      return false;
+    if (!grip || !isElement(target)) return false;
     const paths = activePointers.get(targetWindow)?.paths;
     if (paths) {
       for (const [id, path] of paths) {
@@ -767,9 +773,13 @@ export function trackPress(
   };
 
   const onUp = (e: PointerRelease) => {
-    if (!begun && !hold && crossedThreshold(e)) begin(e);
-    const dragging = ours();
-    stop('pointer released');
+    let dragging: boolean;
+    try {
+      if (!begun && !hold && crossedThreshold(e)) begin(e);
+      dragging = ours();
+    } finally {
+      stop('pointer released');
+    }
     if (!dragging && startSession) swallowNextClick(targetWindow, start, e, touchId);
     if (!begun) {
       if (!hold) trace('dnd', `press on ${nodeId} released under the threshold — left as a click`);

@@ -3167,71 +3167,96 @@ it.each([
     covered: true,
     at: { x: 105, y: 20 },
   },
+  {
+    name: 'the distributed gutter in a frozen row',
+    x: 150,
+    floating: false,
+    distributed: true,
+    at: { x: 150, y: 20 },
+  },
   { name: 'the gutter after a frozen heading', x: 105, floating: false, at: { x: 105, y: 20 } },
   { name: 'a frozen heading', x: 50, floating: false, at: { x: 50, y: 20 } },
   { name: 'past the last heading', x: 250, floating: false, at: { x: 250, y: 140 } },
   { name: 'a pane floating over a heading', x: 50, floating: true, at: { x: 50, y: 140 } },
-])('probes the cell under $name of a scrolled grid', async ({ x, floating, at, covered }) => {
-  const store = storeWithNodes();
-  store.setStrategy(Z, 'grid');
-  store.updateContainerConfig(Z, { gap: 10 });
-  let controller!: DragController;
-  const cellAt = vi.fn(() => ({ col: 0, row: 0 }));
-  if (floating || covered) {
-    store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
-    store.showNode(THIRD);
-  }
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(ctl) => {
-            controller = ctl;
-          }}
-          preview={false}
-          observe={() => {}}
-          retarget={false}
-          cellAt={cellAt}
-          strategyId="grid"
-          readBaseLayout={() => ({
-            placements: new Map([
-              [HEADER, { x: 0, y: 0, w: 100, h: 40, z: covered ? 3 : 2 }],
-              [BODY, { x: 110, y: 0, w: 100, h: 40, z: 2 }],
-              [
-                THIRD,
-                covered
-                  ? { x: 220, y: 0, w: 100, h: 40, z: 2 }
-                  : { x: 30, y: 130, w: 60, h: 60, z: 10 },
-              ],
-            ]),
-            sticky: new Map([
-              [HEADER, covered ? { x: 0, y: 0 } : { y: 0 }],
-              [BODY, { y: 0 }],
-              ...(covered ? ([[THIRD, { y: 0 }]] as const) : []),
-            ]),
-            affordances: [],
-            unplaced: [],
-            isPreview: false,
-            mode: 'placed',
-            viewport: { w: 300, h: 200 },
-            visible: { x: 0, y: 120, w: 300, h: 200 },
-            view: IDENTITY_VIEW,
-          })}
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  bounds(getByTestId('inner'), 0, 300, 200);
-  bounds(getByTestId('target'), -120, 300, 600);
-  getByTestId('inner').scrollTop = 120;
-  if (covered) {
-    getByTestId('inner').scrollLeft = 110;
-    getByTestId('target').getBoundingClientRect = () => new DOMRect(-110, -120, 300, 600);
-  }
-  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-  await sample(controller, x, 20);
-  expect(cellAt).toHaveBeenLastCalledWith(at, SOURCE);
-});
+])(
+  'probes the cell under $name of a scrolled grid',
+  async ({ x, floating, at, covered, distributed }) => {
+    const store = storeWithNodes();
+    store.setStrategy(Z, 'grid');
+    store.updateContainerConfig(Z, { gap: 10 });
+    let controller!: DragController;
+    const cellAt = vi.fn(() => ({ col: 0, row: 0 }));
+    if (floating || covered) {
+      store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+      store.showNode(THIRD);
+    }
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(ctl) => {
+              controller = ctl;
+            }}
+            preview={false}
+            observe={() => {}}
+            retarget={false}
+            cellAt={cellAt}
+            strategyId="grid"
+            readBaseLayout={() => ({
+              placements: new Map([
+                [HEADER, { x: 0, y: 0, w: 100, h: 40, z: covered ? 3 : 2 }],
+                [BODY, { x: distributed ? 200 : 110, y: 0, w: 100, h: 40, z: 2 }],
+                [
+                  THIRD,
+                  covered
+                    ? { x: 220, y: 0, w: 100, h: 40, z: 2 }
+                    : { x: 30, y: 130, w: 60, h: 60, z: 10 },
+                ],
+              ]),
+              ...(distributed
+                ? {
+                    gridFlow: {
+                      preferred: 'x' as const,
+                      tracks: 2,
+                      gap: 10,
+                      gapX: 100,
+                      gapY: 10,
+                      cells: new Map([
+                        [HEADER, { col: 0, row: 0 }],
+                        [BODY, { col: 1, row: 0 }],
+                      ]),
+                    },
+                  }
+                : {}),
+              sticky: new Map([
+                [HEADER, covered ? { x: 0, y: 0 } : { y: 0 }],
+                [BODY, { y: 0 }],
+                ...(covered ? ([[THIRD, { y: 0 }]] as const) : []),
+              ]),
+              affordances: [],
+              unplaced: [],
+              isPreview: false,
+              mode: 'placed',
+              viewport: { w: 300, h: 200 },
+              visible: { x: 0, y: 120, w: 300, h: 200 },
+              view: IDENTITY_VIEW,
+            })}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    bounds(getByTestId('inner'), 0, 300, 200);
+    bounds(getByTestId('target'), -120, 300, 600);
+    getByTestId('inner').scrollTop = 120;
+    if (covered) {
+      getByTestId('inner').scrollLeft = 110;
+      getByTestId('target').getBoundingClientRect = () => new DOMRect(-110, -120, 300, 600);
+    }
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, x, 20);
+    expect(cellAt).toHaveBeenLastCalledWith(at, SOURCE);
+  },
+);
 
 it('inserts beside the content over a sticky pane, not beside the pane it covers', async () => {
   const store = storeWithNodes();

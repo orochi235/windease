@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type CollapseDrag, type CollapsePolicy, collapse } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { focusHost } from './focus/strategy-visibility.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { asNodeId, type Node } from './node.js';
@@ -613,4 +614,26 @@ it('reads published collapse inputs during an unrelated node’s publication', (
   store.flushNow();
   expect(seen).toEqual([80]);
   host.destroy();
+});
+
+it('holds input notifications for a collapse that is rolled back', () => {
+  const { store, host } = scene(collapse({ to: 24 }));
+  const original = widths(host);
+  const seen: (number | undefined)[][] = [];
+  const stop = focusHost(store, ROOT)!.watchInputs(() => seen.push(widths(host)));
+  try {
+    expect(() =>
+      store.transact(() => {
+        store.hideNode(TOOL);
+        expect(widths(host)[0]).toBe(24);
+        expect(seen).toEqual([]);
+        throw new Error('rollback collapse');
+      }),
+    ).toThrow('rollback collapse');
+    expect(widths(host)).toEqual(original);
+    expect(seen).toEqual([original]);
+  } finally {
+    stop();
+    host.destroy();
+  }
 });
