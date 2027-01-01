@@ -5,6 +5,7 @@ import { elementFrame, holdingAncestors } from '../../element-frame.js';
 import {
   composedContains,
   composedParent,
+  cumulativeZoom,
   isFullscreen,
   isNativeModal,
   isTopLayer,
@@ -224,7 +225,14 @@ export function useOverlayMount(
         enter(hit);
         // Moving the pointer can reveal a previously unobserved layer.
       }
-      front = layers.findLast(open);
+      front = undefined;
+      for (let index = layers.length - 1; index >= 0; index--) {
+        const layer = layers[index]!;
+        if (open(layer)) {
+          front = layer;
+          break;
+        }
+      }
       // A shadow host counts as fullscreen for the element inside it that really is.
       if (front && fullscreen && !isNativeModal(front) && composedContains(front, fullscreen))
         front = fullscreen;
@@ -235,6 +243,8 @@ export function useOverlayMount(
       if (!frameOnly && view) alignFallback(host);
     };
     const openPopover = () => {
+      const zoom = host.parentElement ? cumulativeZoom(host.parentElement) : 1;
+      host.style.zoom = zoom === 1 ? '' : String(1 / zoom);
       try {
         host.showPopover();
       } catch {
@@ -406,6 +416,7 @@ export function useOverlayMount(
     const startFallback = () => {
       popover = false;
       host.removeAttribute('popover');
+      host.style.zoom = '';
       resolveMount('start');
       if (view) frame = view.requestAnimationFrame(follow);
     };

@@ -728,6 +728,15 @@ describe('DragProvider overlay', () => {
       },
     );
 
+    it('compensates document zoom on the native overlay host', () => {
+      popovers();
+      define(document.body, 'currentCSSZoom', { value: 1.25 });
+      const { begin } = dragging();
+      begin();
+      const host = document.querySelector<HTMLElement>('[popover]');
+      expect(host?.style.zoom).toBe('0.8');
+    });
+
     it('leaves the fallback host zero-sized inside a transformed scrollable modal', () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const dialog = modalDialog(document.body);
