@@ -387,7 +387,7 @@ function stripOver(
     strategy,
     ctx.headlessRegistry ? null : undefined,
     sameTree ? ctx.options : undefined,
-    sameTree ? ctx.stateNote : undefined,
+    sameStrategy ? ctx.stateNote : undefined,
   );
   if (!selection) return undefined;
   const axis = axisOf(selection.options);

@@ -288,18 +288,22 @@ describe('a resize lock while locks are suspended', () => {
 });
 
 describe('consistent projections for nested strip locks and collapse', () => {
-  it('uses the requested assigned page with a mounted host on another page', () => {
+  it.each([false, true])('uses the requested assigned page under throttling=%s', (throttled) => {
     const paged = pageStrategy(stripStrategy);
     const group: Row = { id: GROUP, in: ROOT, as: 'strip' };
-    const store = tree([
-      { ...root, as: 'paged', config: { mode: 'assigned' } },
-      group,
-      side,
-      { id: A, in: GROUP, locked: true },
-      { id: B, in: ROOT },
-    ]);
+    const store = tree(
+      [
+        { ...root, as: 'paged', config: { mode: 'assigned' } },
+        group,
+        side,
+        { id: A, in: GROUP, locked: true },
+        { id: B, in: ROOT },
+      ],
+      throttled ? { throttle: { notifyMs: 120 } } : undefined,
+    );
     store.patchPlacement(GROUP, { page: 1 });
     store.patchPlacement(SIDE, { page: 1 });
+    store.flushNow();
     const strategies = new Map(registry('strip'));
     strategies.set('paged', paged as AnyStrategy);
     const host = mount(store, ROOT, strategies);
