@@ -52,7 +52,7 @@ function mount() {
   return { store, handle, scope: getByTestId('scope'), outside: getByTestId('outside') };
 }
 
-function revealRoot(bound = false) {
+function setupRoot(bound = false, container?: HTMLElement) {
   const store = new Store();
   store.registerNode(
     createNode({ id: ROOT, kind: 'zone', container: { strategyId: 'strip', config: {} } }),
@@ -69,15 +69,23 @@ function revealRoot(bound = false) {
       </div>
       <div data-testid="portal" />
     </div>,
+    { container },
   );
   const button = getByRole('button') as HTMLButtonElement;
   const root = getByTestId('root');
   const portal = getByTestId('portal').attachShadow({ mode: 'open' });
   const unbind = bound ? bindFocusRoot(getByTestId('binding'), store) : () => {};
   button.focus();
+  return { store, root, portal, unbind, button };
+}
+
+async function revealRoot(bound = false) {
+  const fixture = setupRoot(bound);
+  const { store, button, root } = fixture;
   revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+  await settle();
   expect(document.activeElement).toBe(root);
-  return { store, root, portal, unbind };
+  return fixture;
 }
 
 function mountPane(parent: Node): HTMLElement {
@@ -94,8 +102,8 @@ afterEach(() => {
 });
 
 describe('keyboard reveal focus handoff', () => {
-  it('returns the borrowed tabindex when a provisional root loses focus', () => {
-    const { root } = revealRoot();
+  it('returns the borrowed tabindex when a provisional root loses focus', async () => {
+    const { root } = await revealRoot();
     expect(root.tabIndex).toBe(-1);
     expect(root.hasAttribute('tabindex')).toBe(true);
     root.blur();
@@ -134,6 +142,28 @@ describe('keyboard reveal focus handoff', () => {
       }),
     ).toThrow('rollback');
     expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the button focused when a reveal with mounted DOM rolls back', async () => {
+    const { store, button } = setupRoot();
+    expect(() =>
+      store.transact(() => {
+        revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    await settle();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('does not take provisional focus after a show listener blurs the button', async () => {
+    const { store, button } = setupRoot();
+    store.events.on('node.transitioned', ({ id, to }) => {
+      if (id === ROOT && to === 'visible') button.blur();
+    });
+    revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+    await settle();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('ends when show briefly gives the caret to the host', async () => {
@@ -212,7 +242,7 @@ describe('keyboard reveal focus handoff', () => {
   });
 
   it('retries when a bound wrapper gains height without a mutation', async () => {
-    const { store, root, unbind } = revealRoot(true);
+    const { store, root, unbind } = await revealRoot(true);
     const pane = mountPane(root);
     let height = 0;
     vi.spyOn(pane, 'getClientRects').mockImplementation(
@@ -254,7 +284,7 @@ describe('keyboard reveal focus handoff', () => {
   });
 
   it('finds a pane in a shadow root attached to an existing host', async () => {
-    const { store, root } = revealRoot();
+    const { store, root } = await revealRoot();
     const host = root.appendChild(document.createElement('div'));
     await settle();
     expect(store.truth.focusedId).toBeNull();
@@ -352,7 +382,7 @@ describe('keyboard reveal focus handoff', () => {
 
   it.each(['same binding', 'foreign binding'] as const)(
     'takes provisional focus in the owning workspace under a %s',
-    (kind) => {
+    async (kind) => {
       const store = new Store();
       const foreign = new Store();
       store.registerNode(
@@ -380,6 +410,7 @@ describe('keyboard reveal focus handoff', () => {
         const button = getByRole('button') as HTMLButtonElement;
         button.focus();
         revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+        await settle();
         expect(document.activeElement).toBe(own);
       } finally {
         unbind();
@@ -388,7 +419,7 @@ describe('keyboard reveal focus handoff', () => {
   );
 
   it('stops using a provisional root moved out of its workspace', async () => {
-    const { store, root } = revealRoot();
+    const { store, root } = await revealRoot();
     const foreign = document.body.appendChild(document.createElement('div'));
     foreign.className = 'windease-workspace';
     try {
@@ -404,7 +435,7 @@ describe('keyboard reveal focus handoff', () => {
   });
 
   it('keeps watching a binding’s portal after the provisional root takes focus', async () => {
-    const { store, portal, unbind } = revealRoot(true);
+    const { store, portal, unbind } = await revealRoot(true);
     try {
       await settle();
       markRenderer(mountPane(portal), store);
@@ -415,7 +446,7 @@ describe('keyboard reveal focus handoff', () => {
   });
 
   it('does not end a workspace handoff on another store’s pane', async () => {
-    const { store, root } = revealRoot();
+    const { store, root } = await revealRoot();
     markRenderer(mountPane(root), new Store());
     await settle();
     expect(store.truth.focusedId).toBeNull();
@@ -425,7 +456,7 @@ describe('keyboard reveal focus handoff', () => {
   });
 
   it('moves the caret to the pane when a hidden provisional root lost focus', async () => {
-    const { store, root } = revealRoot();
+    const { store, root } = await revealRoot();
     await settle();
     root.style.display = 'none';
     document.body.tabIndex = -1;

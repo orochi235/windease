@@ -193,8 +193,9 @@ export function revealAndFocus(
     for (const tree of next) if (!trees.has(tree)) listen(tree);
     trees = next;
   };
+  let started = false;
   const retry = () => {
-    if (cancelled) return;
+    if (!started || cancelled) return;
     if (
       !scope.isConnected ||
       workspaceScope?.isConnected === false ||
@@ -259,14 +260,19 @@ export function revealAndFocus(
       cancel();
     }
   };
-  whenTransactionSettles(store, (stood) => {
-    if (!stood) cancel();
+  const start = () => {
+    started = true;
+    retry();
+  };
+  const waits = whenTransactionSettles(store, (stood) => {
+    if (stood) queueMicrotask(start);
+    else cancel();
   });
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
   track();
   releases.push(store.subscribe(() => queueMicrotask(retry)));
-  retry();
+  if (!waits) queueMicrotask(start);
 }
 
 function takeCaret(element: HTMLElement): void {
