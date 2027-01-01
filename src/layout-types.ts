@@ -525,6 +525,13 @@ export interface LayoutResult<TId extends string = string, TMeta = unknown> {
   withheld?: ReadonlySet<TId>;
   /** @internal Children admitted to the innermost pager’s shown page. */
   pageMembers?: ReadonlySet<TId>;
+  /** @internal The resolved grid traversal and each pane's starting track. */
+  gridFlow?: {
+    preferred: 'x' | 'y';
+    tracks: number;
+    gap: number;
+    cells: ReadonlyMap<TId, { col: number; row: number }>;
+  };
   /** Wrapping widths for offscreen measurement of withheld children, in layout pixels. */
   unplacedMeasureWidths?: ReadonlyMap<TId, number>;
   /**

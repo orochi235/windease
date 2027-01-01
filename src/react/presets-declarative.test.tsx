@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
-import { memo, Suspense, startTransition, useState } from 'react';
+import { memo, Suspense, startTransition, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -22,9 +22,8 @@ import {
   useGeometrySource,
 } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
-import { LayoutScope } from './LayoutContext.js';
+import { LayoutScope, useLayoutContext } from './LayoutContext.js';
 import { Context, Provider } from './Provider.js';
-import { registerPlacementHost } from './placement-hosts.js';
 import { dropBag } from './presets/drop-bag.js';
 import { Panel, Zone } from './presets/index.js';
 import { usePresetReconciler } from './presets/reconcile.js';
@@ -36,6 +35,60 @@ afterEach(() => {
 });
 
 describe('declarative presets', () => {
+  it.each([false, true])(
+    'batches explicitly parented first hides by store parent (nested: %s)',
+    (nested) => {
+      const store = new Store();
+      const stack = asNodeId('explicit-stack');
+      const tabs = ['tab-a', 'tab-b', 'tab-c'].map(asNodeId);
+      const panes = tabs.map((id, index) => (
+        <Panel key={id} id={id} parentId={stack} hidden={index === 1} />
+      ));
+      render(
+        <Provider store={store}>
+          <Zone id={stack} strategyId="stack" config={{ activeId: tabs[1], fallback: 'next' }} />
+          {nested ? <Zone strategyId="grid">{panes}</Zone> : panes}
+        </Provider>,
+      );
+      expect(store.truth.getNode(stack)?.container?.config).toMatchObject({ activeId: tabs[2] });
+    },
+  );
+
+  it('commits a first hide even when showing the pane moves it to another parent', () => {
+    const store = new Store();
+    const destination = asNodeId('hide-destination');
+    const pane = asNodeId('moving-hidden-pane');
+    const observe = vi.fn();
+    function InitialLayout() {
+      useLayoutEffect(() => {
+        const node = store.truth.getNode(pane);
+        observe(node?.membership?.parentId, node?.lifecycle.state);
+      }, []);
+      return (
+        <>
+          <Zone id={destination} strategyId="grid" />
+          <Zone strategyId="grid">
+            <Panel id={pane} hidden />
+          </Zone>
+        </>
+      );
+    }
+    store.events.on('node.transitioned', ({ id, to }) => {
+      if (
+        id === pane &&
+        to === 'visible' &&
+        store.truth.getNode(id)?.membership?.parentId !== destination
+      )
+        store.moveNode(id, destination);
+    });
+    render(
+      <Provider store={store}>
+        <InitialLayout />
+      </Provider>,
+    );
+    expect(observe).toHaveBeenCalledWith(destination, 'hidden');
+  });
+
   it('rejects a placement on a root Zone', () => {
     expect(() =>
       render(
@@ -246,6 +299,32 @@ describe('declarative presets', () => {
     expect(replacement.value).toBe('second document');
   });
 
+  it('keeps the committed flow order when JSX reverses under an arrange lock', () => {
+    const store = new Store();
+    const root = asNodeId('locked-flow');
+    const a = asNodeId('locked-a');
+    const b = asNodeId('locked-b');
+    const view = (ids: readonly ReturnType<typeof asNodeId>[], locked: boolean) => (
+      <Provider store={store}>
+        <Zone
+          id={root}
+          hints={{ render: 'flow' }}
+          lock={{ arrange: locked }}
+          style={{ display: 'flex' }}
+        >
+          {ids.map((id) => (
+            <Panel key={id} id={id} data-testid={id} />
+          ))}
+        </Zone>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(view([a, b], false));
+    rerender(view([a, b], true));
+    rerender(view([b, a], true));
+    expect(store.getContainerView(root)?.childOrder).toEqual([a, b]);
+    expect([getByTestId(a).style.order, getByTestId(b).style.order]).toEqual(['0', '1']);
+  });
+
   it('positions flow children from committed order props and pinned slots', () => {
     const store = new Store();
     const root = asNodeId('flow-slots');
@@ -302,6 +381,78 @@ describe('declarative presets', () => {
     expect(getByTestId('local').style.order).toBe('5');
   });
 
+  it('registers custom placement controls only after a move stands', () => {
+    const store = new Store();
+    const source = asNodeId('custom-source');
+    const target = asNodeId('custom-target');
+    const pane = asNodeId('custom-controlled');
+    const release = vi.fn();
+    const register = vi.fn(() => release);
+    render(
+      <Provider store={store}>
+        <Zone id={source} hints={{ render: 'flow' }} />
+        <Zone id={target} hints={{ render: 'flow' }} />
+        <LayoutScope
+          value={{
+            containerId: target,
+            placements: new Map(),
+            unplaced: [],
+            settleMs: 0,
+            registerPlacementControl: register,
+          }}
+        >
+          <Panel id={pane} parentId={source} onPlacementChange={() => {}} />
+        </LayoutScope>
+      </Provider>,
+    );
+    act(() => {
+      expect(() =>
+        store.transact(() => {
+          store.moveNode(pane, target);
+          throw new Error('abort custom move');
+        }),
+      ).toThrow('abort custom move');
+    });
+    expect(register).not.toHaveBeenCalled();
+    const seenDuringMove = vi.fn();
+    store.events.on('node.moved', ({ id }) => {
+      if (id === pane) seenDuringMove(register.mock.calls.length);
+    });
+    act(() => store.moveNode(pane, target));
+    expect(seenDuringMove).toHaveBeenCalledWith(0);
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(release).not.toHaveBeenCalled();
+  });
+
+  it('does not divert writes to a store-owned pane reusing a controlled ID', () => {
+    const store = new Store();
+    const parentId = asNodeId('replacement-parent');
+    const id = asNodeId('replacement-pane');
+    const changed = vi.fn();
+    render(
+      <Provider store={store}>
+        <Zone id={parentId} hints={{ render: 'flow' }}>
+          <Panel id={id} onPlacementChange={changed} />
+        </Zone>
+      </Provider>,
+    );
+    const host = new ContainerHost(store, parentId, new Map([['strip', stripStrategy as never]]));
+    try {
+      act(() => {
+        store.transact(() => {
+          store.unregisterNode(id);
+          store.registerNode(createNode({ id, parentId }));
+          store.showNode(id);
+        });
+        host.writePlacement(id, { size: { w: 75 } }, 'resize');
+      });
+      expect(changed).not.toHaveBeenCalled();
+      expect(store.truth.getNode(id)?.membership?.placement).toMatchObject({ size: { w: 75 } });
+    } finally {
+      host.destroy();
+    }
+  });
+
   it.each(['commit', 'rollback', 'savepoint'])(
     'keeps placement controlled during a batched move and %s',
     async (outcome) => {
@@ -321,12 +472,6 @@ describe('declarative presets', () => {
       const registry = new Map([['strip', stripStrategy as never]]);
       const from = new ContainerHost(store, source, registry);
       const to = new ContainerHost(store, target, registry);
-      const offFrom = registerPlacementHost(
-        store,
-        source,
-        from.registerPlacementControl.bind(from),
-      );
-      const offTo = registerPlacementHost(store, target, to.registerPlacementControl.bind(to));
       try {
         const moveAndWrite = () => {
           store.moveNode(pane, target);
@@ -349,8 +494,6 @@ describe('declarative presets', () => {
         );
         expect(store.truth.getNode(pane)?.membership?.placement).not.toHaveProperty('size');
       } finally {
-        offFrom();
-        offTo();
         from.destroy();
         to.destroy();
       }
@@ -1021,6 +1164,73 @@ describe('declarative presets', () => {
       expect(getByRole('textbox', { name: 'Waiting pane' })).toBeTruthy();
     },
   );
+
+  it('keeps the published child scope until an imperative Panel demotion publishes', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          this.callback(
+            [{ target, contentRect: { width: 80, height: 90 } } as ResizeObserverEntry],
+            this as never,
+          );
+        }
+        disconnect() {}
+      },
+    );
+    const store = new Store({ throttle: { notifyMs: 100 } });
+    const root = asNodeId('demotion-root');
+    const panel = asNodeId('demotion-host');
+    const child = asNodeId('published-child');
+    const strategy: typeof stripStrategy = {
+      ...stripStrategy,
+      layout: ({ items }) => ({
+        placements: new Map(items.map(({ id }) => [id, { x: 0, y: 0, w: 80, h: 45, z: 3 }])),
+        sticky: new Map(items.map(({ id }) => [id, { y: 0 }])),
+        affordances: [],
+      }),
+    };
+    function Probe() {
+      const layout = useLayoutContext();
+      return (
+        <span data-testid="demotion-probe">
+          {JSON.stringify([
+            layout.sticky?.get(child),
+            layout.placedDepth?.get(child),
+            layout.settleMs,
+          ])}
+        </span>
+      );
+    }
+    const view = (title: string) => (
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={{ sample: strategy as never }}>
+          <Zone id={root} hints={{ render: 'flow' }}>
+            <Panel id={panel} title={title} settleMs={71} renderImperative={() => <Probe />} />
+          </Zone>
+        </StrategyRegistryProvider>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(view('before'));
+    act(() => {
+      store.ensureContainer(panel, 'sample', {});
+      store.registerNode(createNode({ id: child, parentId: panel }));
+      store.showNode(child);
+      store.flushNow();
+    });
+    const before = getByTestId('demotion-probe').textContent;
+    expect(before).toContain('"y":0');
+    act(() => {
+      store.transact(() => {
+        store.moveNode(child, root);
+        store.removeContainer(panel);
+      });
+      rerender(view('after'));
+    });
+    expect(store.published.getNode(panel)?.container).toBeDefined();
+    expect(getByTestId('demotion-probe').textContent).toBe(before);
+  });
 
   it('demotes a Panel after its declared children unmount', () => {
     const store = new Store();
@@ -1896,6 +2106,59 @@ describe('declarative presets', () => {
     rerender(<Tree cols={4} />);
     expect(store.getNode(asNodeId('p1'))?.container?.config).toMatchObject({ cols: 4 });
   });
+
+  it.each([
+    { kind: 'zone', locked: false },
+    { kind: 'zone', locked: true },
+    { kind: 'panel', locked: false },
+    { kind: 'panel', locked: true },
+  ])(
+    'reapplies $kind declarations after container replacement (locked: $locked)',
+    ({ kind, locked }) => {
+      const store = new Store();
+      const id = asNodeId('replaceable');
+      const view = (arrange: boolean) => (
+        <Provider store={store}>
+          {kind === 'zone' ? (
+            <Zone
+              id={id}
+              strategyId="grid"
+              config={{ cols: 3 }}
+              allowsPinning={false}
+              lock={{ arrange }}
+            />
+          ) : (
+            <Zone strategyId="grid">
+              <Panel
+                id={id}
+                container={{ strategyId: 'grid', config: { cols: 3 } }}
+                lock={{ arrange }}
+              />
+            </Zone>
+          )}
+        </Provider>
+      );
+      const { rerender } = render(view(locked));
+      act(() => {
+        store.transact(() => {
+          store.removeContainer(id, { force: true });
+          store.ensureContainer(id, 'strip', { cols: 1 }, { force: true });
+          store.setLock(id, { arrange: locked });
+        });
+      });
+      rerender(view(locked));
+      if (locked) expect(store.truth.getNode(id)?.container?.strategyId).toBe('strip');
+      rerender(view(false));
+      expect(store.truth.getNode(id)?.container).toMatchObject({
+        strategyId: 'grid',
+        config: { cols: 3 },
+        ...(kind === 'zone' ? { allowsPinning: false } : {}),
+      });
+      act(() => store.setStrategy(id, 'strip'));
+      rerender(view(false));
+      expect(store.truth.getNode(id)?.container?.strategyId).toBe('strip');
+    },
+  );
 
   it('skips the config reconcile while the container is arrange-locked', () => {
     const store = new Store();

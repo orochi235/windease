@@ -16,6 +16,7 @@ import {
   lifecycleFor,
   reconcilePresetConfig,
   reconcileStrategy,
+  useContainerDeclarationTarget,
   useForceRerenderOnLockChange,
   usePresetReconciler,
 } from '../reconcile.js';
@@ -87,8 +88,9 @@ export function Zone({ fit, ...props }: ZoneProps) {
     autoPrune: props.autoPrune,
     autoUnsplit: props.autoUnsplit,
   };
-  const declaredPolicies = useRef(policies);
-  const declaredStrategy = useRef(props.strategyId ?? FLOW_STRATEGY_ID);
+  const declaredPolicies = useRef<typeof policies | undefined>(policies);
+  const changedContainer = useContainerDeclarationTarget();
+  const declaredStrategy = useRef<string | undefined>(props.strategyId ?? FLOW_STRATEGY_ID);
   const declaredKind = useRef(props.kind ?? 'zone');
   const validateStrategy = (id: NodeId) => {
     if (!props.strategyId && props.hints?.render !== 'flow') {
@@ -136,6 +138,12 @@ export function Zone({ fit, ...props }: ZoneProps) {
         store.setKind(id, kind);
         declaredKind.current = kind;
       }
+      const live = store.truth.getNode(id);
+      if (live?.container && changedContainer(live)) {
+        declaredStrategy.current = undefined;
+        declaredConfig.current = undefined;
+        declaredPolicies.current = undefined;
+      }
       declaredStrategy.current = reconcileStrategy(
         store,
         id,
@@ -152,20 +160,20 @@ export function Zone({ fit, ...props }: ZoneProps) {
       );
       const previous = declaredPolicies.current;
       const changed =
-        previous.allowsPinning !== policies.allowsPinning ||
-        previous.autoPrune !== policies.autoPrune ||
-        previous.autoUnsplit !== policies.autoUnsplit;
+        previous?.allowsPinning !== policies.allowsPinning ||
+        previous?.autoPrune !== policies.autoPrune ||
+        previous?.autoUnsplit !== policies.autoUnsplit;
       if (changed && !store.truth.isLocked(id, 'arrange')) {
         // Recorded first and written together: a listener may lock this zone, or render it.
         declaredPolicies.current = policies;
         store.transact(() => {
-          if (previous.allowsPinning !== policies.allowsPinning) {
+          if (previous?.allowsPinning !== policies.allowsPinning) {
             store.setAllowsPinning(id, policies.allowsPinning ?? true);
           }
-          if (previous.autoPrune !== policies.autoPrune) {
+          if (previous?.autoPrune !== policies.autoPrune) {
             store.setAutoPrune(id, policies.autoPrune ?? false);
           }
-          if (previous.autoUnsplit !== policies.autoUnsplit) {
+          if (previous?.autoUnsplit !== policies.autoUnsplit) {
             store.setAutoUnsplit(id, policies.autoUnsplit ?? false);
           }
         });

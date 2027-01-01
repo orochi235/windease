@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ReactNode, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -187,6 +187,39 @@ describe('config.reorder on <Container>', () => {
     },
   );
 
+  it.each(['move', 'dragOut'] as const)('observes a %s lock taken during mount', (axis) => {
+    const store = makeStore(
+      true,
+      new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }),
+    );
+    store.flushNow();
+    const child = asNodeId('a');
+    const locked = axis === 'move' ? child : Z;
+    function Lock() {
+      useLayoutEffect(() => {
+        store.setLock(locked, { [axis]: true });
+      }, []);
+      return null;
+    }
+    function Source() {
+      const props = useReorderSources(Z)(child);
+      return (
+        <div {...props} data-testid="source">
+          <Lock />
+        </div>
+      );
+    }
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Source />
+        </DragProvider>
+      </Provider>,
+    );
+    expect(store.published.isLocked(locked, axis)).toBe(false);
+    expect(getByTestId('source').style.touchAction).toBe('');
+  });
+
   it('updates child and parent touch policy before throttled publication', async () => {
     const store = makeStore(
       true,
@@ -369,7 +402,7 @@ describe('config.reorder on <Container>', () => {
     for (const { shadowRoot } of hosts) {
       const grip = shadowRoot?.querySelector('button');
       expect(grip?.getAttribute('data-windease-grip-policy')).toBe('claim');
-      expect(shadowRoot?.querySelector('style')?.textContent).toContain('touch-action: none');
+      expect(shadowRoot?.lastElementChild).toBe(grip);
     }
   });
 
@@ -386,10 +419,12 @@ describe('config.reorder on <Container>', () => {
       const home = grip.parentElement!;
       const root = getByTestId('label-a').attachShadow({ mode: 'open' });
       await act(async () => root.append(grip));
-      expect(root.querySelector('style')?.textContent).toContain('data-windease-grip-policy');
+      expect(root.lastElementChild).toBe(grip);
+      if (touchScroll === 'hold') expect(grip.style.userSelect).toBe('none');
       expect(grip.getAttribute('data-windease-grip-policy')).toBe(touchScroll ?? 'claim');
       await act(async () => home.append(grip));
-      expect(root.querySelector('style')).toBeNull();
+      expect(root.childElementCount).toBe(0);
+      if (touchScroll === 'hold') expect(grip.style.userSelect).toBe('');
     },
   );
 

@@ -430,10 +430,9 @@ export function Workspace({
     const frame =
       root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId) : undefined;
     setZoomFrame((prev) => (sameZoomFrame(frame, prev) ? prev : frame));
-    setRects((prev) => {
-      const next = measure(wrapper, els);
-      return sameRects(prev, next) ? prev : next;
-    });
+    const { input, layout } = latest.current;
+    const next = measure(wrapper, els, { store: input.store, roots: layout.roots });
+    setRects((prev) => (sameRects(prev, next) ? prev : next));
   }, [els, zoomId, zoomed]);
 
   // Every commit: a root moved by a sibling's new size reports no resize of
@@ -787,8 +786,23 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
         : norm && (x.cross * size.w + y.factor * size.h) / norm,
     );
   } else {
-    if (size?.w !== undefined) writeDraggedSize(sized, 'w', size.w, measured);
-    if (size?.h !== undefined) writeDraggedSize(sized, 'h', size.h, measured);
+    const drive = measured?.singleDrive;
+    if (size?.w !== undefined)
+      writeDraggedSize(
+        sized,
+        'w',
+        size.w,
+        measured,
+        drive?.key === 'w' && drive.extent === size.w ? drive.local : undefined,
+      );
+    if (size?.h !== undefined)
+      writeDraggedSize(
+        sized,
+        'h',
+        size.h,
+        measured,
+        drive?.key === 'h' && drive.extent === size.h ? drive.local : undefined,
+      );
   }
   const concealed = state === 'hidden' || state === 'withheld';
   if (concealed) sized.display = 'none';

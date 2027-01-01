@@ -39,7 +39,6 @@ import { bindingElement, type ElementInput } from '../../view-dom.js';
 import { previewInLayout, type ScreenDropPreview } from '../dnd/useDropPreview.js';
 import { useStoreDragController } from '../dnd/useStoreDragController.js';
 import { useStore } from '../Provider.js';
-import { registerPlacementHost } from '../placement-hosts.js';
 import { notifyOrHold } from '../renderWrites.js';
 import { useOptionalStrategyRegistry } from '../strategies.js';
 import { layoutBoxHosts, noBinding, scopeHosts, useElementBinding } from './binding.js';
@@ -199,13 +198,7 @@ export function useDropContainerLayout(
     // instance this cleanup destroyed. Re-attach rather than assume a fresh one.
     host.attach();
     savedView.current = { store, parentId, view: host.view(), host };
-    const unregister = registerPlacementHost(store, parentId, (id, commit) =>
-      host.registerPlacementControl(id, commit),
-    );
-    return () => {
-      unregister();
-      host[detachLayoutHost]();
-    };
+    return () => host[detachLayoutHost]();
   }, [host, store, parentId]);
 
   const dragController = useStoreDragController();

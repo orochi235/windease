@@ -159,7 +159,7 @@ export function PresetShell({
   const waitingForParent =
     parentId !== undefined && lifecycle === undefined && !node && parentHostsChildren === false;
   const hidden = waitingForParent || removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
-  const reorderSource = useReorderSources(parentId)(id);
+  const reorderSource = useReorderSources(parentId, id)(id);
   const holdRef = grip ? grip.ref : reorderSource.ref;
   const claimsTouch = grip?.draggable === false && !grip['data-windease-touch-scroll'];
   const bindWrapper = useCallback(

@@ -105,7 +105,7 @@ export function wrapsFlex(css: CSSStyleDeclaration | undefined): css is CSSStyle
 }
 
 export function flexLines(
-  panes: readonly DropChild[],
+  panes: DropChild[],
   element: Element,
   css: CSSStyleDeclaration,
   axis: 'x' | 'y',
@@ -129,6 +129,10 @@ export function flexLines(
   const lines = new Map<DropChild, CrossLine>();
   let edge = -Infinity;
   let line: CrossLine | undefined;
+  // Flex fills its lines in order-modified document order. The input array
+  // belongs to this sample, and a stable sort preserves the DOM ties.
+  const orderOf = (pane: DropChild) => Number(styles.get(pane.id)?.order) || 0;
+  panes.sort((a, b) => orderOf(a) - orderOf(b));
   for (const pane of panes) {
     if (pane.flowInline === undefined) continue;
     const rect = rectOf(pane);

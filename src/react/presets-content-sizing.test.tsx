@@ -321,6 +321,49 @@ describe('content sizing in the declarative path', () => {
     }
   });
 
+  it.each(['container', 'zone'] as const)(
+    'keeps the upright probe width when a custom strategy withholds a turned pane in a %s',
+    (mode) => {
+      const store = new Store();
+      const strategy = {
+        ...stripStrategy,
+        layout: ({ container }: Parameters<typeof stripStrategy.layout>[0]) =>
+          container.h < 100
+            ? { placements: new Map(), affordances: [], unplaced: [B] }
+            : {
+                placements: new Map([[B, { x: 0, y: 0, w: 80, h: 45, z: 0 }]]),
+                affordances: [],
+                channels: new Map([[B, { rotation: 90 }]]),
+              },
+      };
+      if (mode === 'container') {
+        store.registerNode(createNode({ id: Z, container: { strategyId: 'turn', config: {} } }));
+        store.showNode(Z);
+      }
+      const content = () => <p>Content whose height depends on wrapping.</p>;
+      const view = (w: number, h: number) => (
+        <Provider store={store}>
+          <StrategyRegistryProvider strategies={{ turn: strategy as never }}>
+            {mode === 'container' ? (
+              <Container parentId={Z} viewport={{ w, h }} chrome={content} />
+            ) : (
+              <Zone id={Z} strategyId="turn" viewport={{ w, h }} renderImperative={content} />
+            )}
+          </StrategyRegistryProvider>
+        </Provider>
+      );
+      const { container, rerender } = render(view(100, 100));
+      act(() => {
+        store.registerNode(createNode({ id: B, parentId: Z, hints: { sizing: { h: 'content' } } }));
+        store.showNode(B);
+      });
+      expect(container.querySelector('.windease-measure')?.closest('[inert]')).toBeNull();
+      rerender(view(120, 80));
+      const probe = container.querySelector('.windease-measure')?.closest<HTMLElement>('[inert]');
+      expect(probe?.style.width).toBe('45px');
+    },
+  );
+
   it.each(['container', 'imperative', 'declarative'] as const)(
     'keeps an offscreen height probe at its wrapping width in a %s',
     (mode) => {

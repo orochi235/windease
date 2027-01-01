@@ -1,6 +1,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { SPLIT_PREVIEW } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { elementFrame } from '../../element-frame.js';
 import {
@@ -26,6 +27,7 @@ import { containerControl } from '../container-controls.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
+import { type DropChild, flexLines } from './flowSeams.js';
 import {
   type DropIntentContext,
   type DropIntentTargetOptions,
@@ -482,16 +484,23 @@ it('reads a grid’s frozen row apart from the row scrolled under it', async () 
   }
 });
 
-it.each(['row', 'column', 'turned row'] as const)(
+it.each([
+  'row',
+  'column',
+  'turned row',
+  'row flow with a frozen column',
+  'column flow with a frozen row',
+] as const)(
   'keeps cell probes and insertion on a frozen %s over the source slot',
   async (track) => {
     const store = storeWithNodes();
     store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
     store.showNode(THIRD);
     store.setStrategy(Z, 'grid');
-    const column = track === 'column';
+    const column = track === 'column' || track === 'row flow with a frozen column';
+    const mainTrack = track.includes('flow with');
     const turned = track === 'turned row';
-    store.updateContainerConfig(Z, { gap: 20, flow: column ? 'column' : 'row' });
+    store.updateContainerConfig(Z, { gap: 20, flow: column !== mainTrack ? 'column' : 'row' });
     const held = column ? 'x' : 'y';
     const rect = (x: number, y: number) => ({
       x: column ? y : x,
@@ -1430,6 +1439,41 @@ it.each([
   },
 );
 
+it('supplies the target default when a second view disables split previews', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow="inferred"
+          splitOnDrop
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  bounds(getByTestId('header'), 0, 100, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+  const off = controller.registerSplitPreview(Z, 'none');
+  try {
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 50, 95);
+    const intent = controller.state()?.hover?.intent;
+    expect(intent?.kind).toBe('split');
+    expect(intent?.kind === 'split' && intent[SPLIT_PREVIEW]).toBe('layout');
+  } finally {
+    off();
+  }
+});
+
 it.each([
   { cssScale: '-1 1', point: { x: 2, y: 30 }, expected: { kind: 'insert', index: 2 } },
   {
@@ -1441,13 +1485,13 @@ it.each([
   {
     cssScale: '1 -1',
     point: { x: 55, y: 5 },
-    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
+    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end', [SPLIT_PREVIEW]: 'layout' },
   },
   {
     cssScale: '1 -1',
     custom: true,
     point: { x: 55, y: 5 },
-    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
+    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end', [SPLIT_PREVIEW]: 'layout' },
   },
 ])(
   'uses layout direction for a $cssScale reflection (custom $custom)',
@@ -1540,6 +1584,7 @@ it('resolves stack and split bands on a pane spanning an empty grid track', asyn
     ontoId: HEADER,
     axis: 'y',
     edge: 'end',
+    [SPLIT_PREVIEW]: 'layout',
   });
 });
 
@@ -1729,6 +1774,40 @@ it('uses a wrapped flex row’s declared axis when every pane fills its line', a
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
+it.each([false, true])(
+  'groups a CSS-reordered short pane with its tall neighbor (reverse: %s)',
+  (reverse) => {
+    const element = document.createElement('div');
+    element.style.display = 'flex';
+    element.style.flexWrap = 'wrap';
+    element.style.columnGap = '0px';
+    const tall: DropChild = {
+      id: HEADER,
+      rect: { x: reverse ? 0 : 100, y: 0, w: 100, h: 100, z: 0 } as DropChild['rect'],
+      flowInline: false,
+    };
+    const short: DropChild = {
+      id: BODY,
+      rect: { x: reverse ? 100 : 0, y: 0, w: 100, h: 30, z: 0 } as DropChild['rect'],
+      flowInline: false,
+    };
+    const shortElement = document.createElement('div');
+    shortElement.style.order = '-1';
+    const lines = flexLines(
+      [tall, short],
+      element,
+      element.style,
+      'x',
+      'x',
+      1,
+      reverse,
+      new Map([[BODY, shortElement.style]]),
+    );
+    expect(lines.get(tall)).toBe(lines.get(short));
+    expect(lines.get(short)).toEqual({ start: 0, end: 100 });
+  },
+);
+
 it('returns the seam between rows when the cursor is in a wrapped cross-axis gap', async () => {
   const store = storeWithNodes();
   let c!: DragController;
@@ -1813,6 +1892,7 @@ it.each([false, true])(
       ontoId: THIRD,
       axis: 'y',
       edge: 'start',
+      [SPLIT_PREVIEW]: 'layout',
     });
   },
 );
@@ -2002,15 +2082,23 @@ it.each([false, true])(
   },
 );
 
-it.each([undefined, null])(
-  'routes strict-fit drops when the cell probe returns %s',
-  async (noCell) => {
+it.each([
+  { noCell: undefined, source: SOURCE },
+  { noCell: null, source: SOURCE },
+  { noCell: undefined, source: asNodeId('') },
+])(
+  'routes strict-fit drops when the cell probe returns $noCell for $source',
+  async ({ noCell, source }) => {
     const store = storeWithNodes();
     const from = asNodeId('from');
     store.registerNode(
       createNode({ kind: 'zone', id: from, container: { strategyId: 'strip', config: {} } }),
     );
-    store.moveNode(SOURCE, from);
+    if (source !== SOURCE) {
+      store.registerNode(createNode({ id: source, parentId: Z }));
+      store.showNode(source);
+    }
+    store.moveNode(source, from);
     let c!: DragController;
     const { getByTestId } = render(
       <Provider store={store}>
@@ -2031,7 +2119,7 @@ it.each([undefined, null])(
     bounds(getByTestId('inner'), 0, 100, 100);
     bounds(getByTestId('target'), 0, 100, 100);
     act(() => {
-      expect(c.tryBegin(SOURCE)).toBe(true);
+      expect(c.tryBegin(source)).toBe(true);
     });
     await sample(c, 20, 25);
     expect(c.state()?.hover).toMatchObject({ accepted: true, intent: { kind: 'cell' } });
@@ -2042,7 +2130,7 @@ it.each([undefined, null])(
       intent: { kind: accepted ? 'insert' : 'reject' },
     });
     act(() => c.drop());
-    expect(store.truth.getNode(SOURCE)?.membership?.parentId).toBe(accepted ? Z : from);
+    expect(store.truth.getNode(source)?.membership?.parentId).toBe(accepted ? Z : from);
   },
 );
 
@@ -2190,68 +2278,81 @@ it('keeps a drop in the middle of a nested stack, however near the outer split b
   expect(c.state()?.hover).toMatchObject({ targetId: Z, intent: outer });
 });
 
-it.each([30, 100, 150])('finds both ends of a placed strip turned %s degrees', async (angle) => {
-  const store = storeWithNodes();
-  store.updateContainerConfig(Z, { axis: 'x' });
-  let controller!: DragController;
-  const size = { w: 300, h: 100 };
-  const base: ContainerLayout = {
-    placements: new Map([
-      [HEADER, { x: 50, y: 0, w: 70, h: 100, z: 0 }],
-      [BODY, { x: 180, y: 0, w: 70, h: 100, z: 0 }],
-    ]),
-    affordances: [],
-    unplaced: [],
-    isPreview: false,
-    mode: 'placed',
-    viewport: size,
-    visible: { ...size, x: 0, y: 0 },
-    view: IDENTITY_VIEW,
-  };
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <DragProvider dragOverlay={null}>
-        <Fixture
-          capture={(value) => {
-            controller = value;
-          }}
-          preview={false}
-          retarget={false}
-          observe={() => {}}
-          strategyId="strip"
-          readBaseLayout={() => base}
-          stickyAxis={false}
-          useBuiltin
-        />
-      </DragProvider>
-    </Provider>,
-  );
-  const target = getByTestId('target');
-  target.style.rotate = `${angle}deg`;
-  const radians = (angle * Math.PI) / 180;
-  const cos = Math.abs(Math.cos(radians));
-  const sin = Math.abs(Math.sin(radians));
-  const w = size.w * cos + size.h * sin;
-  const h = size.w * sin + size.h * cos;
-  bounds(target, 0, w, h);
-  bounds(getByTestId('inner'), 0, w, h);
-  Object.defineProperties(target, {
-    offsetWidth: { value: size.w },
-    offsetHeight: { value: size.h },
-    clientWidth: { value: size.w },
-    clientHeight: { value: size.h },
-  });
-  const frame = elementFrame(target);
-  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-  for (const [x, index] of [
-    [10, 0],
-    [290, 2],
-  ] as const) {
-    const at = frame.toScreen({ x, y: 50, z: 0, w: 0, h: 0 });
-    await sample(controller, at.x, at.y);
-    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
-  }
-});
+it.each([30, 100, 150])(
+  'finds ends and split bands on a placed strip turned %s degrees',
+  async (angle) => {
+    const store = storeWithNodes();
+    store.updateContainerConfig(Z, { axis: 'x' });
+    let controller!: DragController;
+    const size = { w: 300, h: 100 };
+    const base: ContainerLayout = {
+      placements: new Map([
+        [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+        [BODY, { x: 180, y: 0, w: 70, h: 100, z: 0 }],
+      ]),
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: size,
+      visible: { ...size, x: 0, y: 0 },
+      view: IDENTITY_VIEW,
+    };
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            preview={false}
+            retarget={false}
+            observe={() => {}}
+            strategyId="strip"
+            readBaseLayout={() => base}
+            stickyAxis={false}
+            useBuiltin
+            splitOnDrop
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    target.style.rotate = `${angle}deg`;
+    const radians = (angle * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(radians));
+    const sin = Math.abs(Math.sin(radians));
+    const w = size.w * cos + size.h * sin;
+    const h = size.w * sin + size.h * cos;
+    bounds(target, 0, w, h);
+    bounds(getByTestId('inner'), 0, w, h);
+    Object.defineProperties(target, {
+      offsetWidth: { value: size.w },
+      offsetHeight: { value: size.h },
+      clientWidth: { value: size.w },
+      clientHeight: { value: size.h },
+    });
+    const frame = elementFrame(target);
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    for (const [x, index] of [
+      [0, 0],
+      [290, 2],
+    ] as const) {
+      const at = frame.toScreen({ x, y: 50, z: 0, w: 0, h: 0 });
+      await sample(controller, at.x, at.y);
+      expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index });
+    }
+    const edge = frame.toScreen({ x: 30, y: 95, z: 0, w: 0, h: 0 });
+    await sample(controller, edge.x, edge.y);
+    expect(controller.state()?.hover?.intent).toEqual({
+      kind: 'split',
+      ontoId: HEADER,
+      axis: 'y',
+      edge: 'end',
+      [SPLIT_PREVIEW]: 'layout',
+    });
+  },
+);
 
 it.each([30, 100, 150].flatMap((angle) => ['flex', 'grid'].map((layout) => ({ angle, layout }))))(
   'uses the local midpoint of a $layout pane turned $angle degrees',
@@ -3553,13 +3654,22 @@ it('keeps the inline insertion axis with one pane', async () => {
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
 
-it('uses placed paint order only while overlapping panes match their base rects', async () => {
+it.each([false, true])('uses paint order at rest (sticky source: %s)', async (stickySource) => {
   let controller!: DragController;
   const readBaseLayout = (): ContainerLayout => ({
     placements: new Map([
       [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
       [BODY, { x: 0, y: 0, w: 100, h: 100, z: 1 }],
     ]),
+    ...(stickySource
+      ? {
+          placements: new Map([
+            [HEADER, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+            [SOURCE, { x: 0, y: 0, w: 100, h: 100, z: 0 }],
+          ]),
+          sticky: new Map([[SOURCE, { y: 0 }]]),
+        }
+      : {}),
     affordances: [],
     unplaced: [],
     isPreview: false,
@@ -3581,6 +3691,7 @@ it('uses placed paint order only while overlapping panes match their base rects'
           observe={() => {}}
           preview={false}
           retarget={false}
+          measureSource={stickySource}
           stackOnDrop
         />
       </DragProvider>
@@ -3590,15 +3701,23 @@ it('uses placed paint order only while overlapping panes match their base rects'
   const target = getByTestId('target');
   const header = getByTestId('header');
   const body = getByTestId('body');
+  const source = stickySource ? getByTestId('source') : body;
+  if (stickySource) bounds(source, 0, 100, 100);
   const old = Object.getOwnPropertyDescriptor(document, 'elementsFromPoint');
   Object.defineProperty(document, 'elementsFromPoint', {
     configurable: true,
-    value: () => [header, body, target],
+    value: () => [header, source, target],
   });
   try {
     act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
     await sample(controller, 50, 50);
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: HEADER });
+    if (stickySource) {
+      source.style.pointerEvents = 'none';
+      await sample(controller, 51, 50);
+      expect(controller.state()?.hover?.intent?.kind).toBe('insert');
+      return;
+    }
     target.setAttribute('data-preview', 'true');
     await sample(controller, 51, 50);
     expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: BODY });
@@ -3635,7 +3754,8 @@ it.each([
       container: size,
     });
     const base: ContainerLayout = {
-      placements: result.placements as ContainerLayout['placements'],
+      placements: new Map(result.placements) as ContainerLayout['placements'],
+      ...(result.gridFlow ? { gridFlow: result.gridFlow } : {}),
       affordances: [],
       unplaced: [],
       isPreview: false,
@@ -3703,6 +3823,7 @@ it.each(['CSS', 'placed'])(
     });
     const base: ContainerLayout = {
       placements: result.placements as ContainerLayout['placements'],
+      ...(result.gridFlow ? { gridFlow: result.gridFlow } : {}),
       affordances: [],
       unplaced: [],
       isPreview: false,

@@ -109,6 +109,7 @@ export const RESULT_FIELDS = {
   unplaced: 'free',
   withheld: 'free',
   pageMembers: 'free',
+  gridFlow: 'free',
   unplacedMeasureWidths: 'free',
   overflow: 'overflow',
   channels: 'channels',

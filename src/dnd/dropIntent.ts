@@ -103,8 +103,8 @@ export function resolveDropIntent(
 
 /** Read drop bands after the caller has resolved the painted pane. */
 export function intentInPane(
-  { id, rect }: { id: ItemId; rect: ScreenRectInput },
-  cursor: ScreenPointInput,
+  { id, rect }: { id: ItemId; rect: Pick<ScreenRectInput, 'x' | 'y' | 'w' | 'h'> },
+  cursor: Pick<ScreenPointInput, 'x' | 'y'>,
   axis: 'x' | 'y',
   options: DropIntentOptions,
   hit: number,

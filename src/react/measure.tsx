@@ -1,6 +1,8 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { CHROME_HEIGHT, CHROME_WIDTH } from '../container-host/dom.js';
 import { machineIdentity } from '../fsm.js';
+import { drawnSize } from '../layout/sticky.js';
+import type { PlacedRect } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { useLayoutContext } from './LayoutContext.js';
 import type { ContainerLayout } from './useContainerLayout.js';
@@ -70,7 +72,7 @@ export function MeasuredContent({
   const upright = (across: number, chrome: string) =>
     includeChrome ? `calc(${across}px - var(${chrome}, 0px))` : across;
   const size: CSSProperties = {
-    ...(turned ? { width: upright(placed.h, CHROME_WIDTH) } : {}),
+    ...(turned ? { width: upright(placedMeasureWidth(placed, true), CHROME_WIDTH) } : {}),
     ...(!heightByContent && (placed || layout.mode !== 'placed')
       ? { height: turned ? upright(placed.w, CHROME_HEIGHT) : '100%', minHeight: 0 }
       : {}),
@@ -109,7 +111,13 @@ export function MeasuredContent({
   );
 }
 
+/** Wrapping follows the pane's upright inline extent. */
+export function placedMeasureWidth(placed: PlacedRect, turned: boolean): number {
+  return turned ? placed.h : drawnSize(placed).w;
+}
+
 export interface PlacedMeasureWidth {
+  turned: boolean;
   width: number;
   viewportWidth: number | undefined;
 }
@@ -122,6 +130,7 @@ export function unplacedMeasureWidth(
 ): number | undefined {
   if (strategyWidth !== undefined && Number.isFinite(strategyWidth) && strategyWidth >= 0)
     return strategyWidth;
+  if (last?.turned) return last.width;
   if (!last || viewportWidth === undefined || last.viewportWidth === undefined) {
     return viewportWidth ?? last?.width;
   }

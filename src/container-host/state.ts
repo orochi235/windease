@@ -28,6 +28,7 @@ import type { StoreView } from '../store/view.js';
 import { containerStateFor } from '../tear.js';
 import { trace } from '../trace.js';
 import { IDENTITY_VIEW, type View, visibleRect } from '../view.js';
+import { hasPlacementBindings, placementBinding } from './placement-bindings.js';
 import type { ContainerLayout, PlacementCommit } from './types.js';
 
 /** Ownership can advance within the deadband without changing the projected size. */
@@ -77,6 +78,7 @@ export interface HostState {
   inputs: object;
   unsubs: Array<() => void>;
   readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
+  readonly controlsForLayout: Pick<ReadonlySet<NodeId>, 'has'>;
   readonly natural: Map<string, NaturalMeasurement>;
   /** Per measured child key, how the adapter that measures it lets go. */
   readonly naturalReleases: Map<string, () => void>;
@@ -120,6 +122,7 @@ export function createHostState(
   destroyed: boolean,
   includeChild?: (node: Node) => boolean,
 ): HostState {
+  const placementControls = new Map<NodeId, { commit: PlacementCommit }>();
   return {
     store,
     parentId,
@@ -129,7 +132,10 @@ export function createHostState(
     inputListeners: new Set(),
     inputs: {},
     unsubs: [],
-    placementControls: new Map(),
+    placementControls,
+    controlsForLayout: {
+      has: (id) => placementControls.has(id) || placementBinding(store, parentId, id) !== undefined,
+    },
     natural: new Map(),
     naturalReleases: new Map(),
     viewport: null,
@@ -218,8 +224,8 @@ export function republish(s: HostState): void {
 export function contextOf(s: HostState): LayoutContext {
   const strategyId = s.store.truth.getNode(s.parentId)?.container?.strategyId;
   return {
-    ...(s.placementControls.size
-      ? { placementControls: { parent: s.parentId, children: s.placementControls } }
+    ...(s.placementControls.size || hasPlacementBindings(s.store)
+      ? { placementControls: { parent: s.parentId, children: s.controlsForLayout } }
       : {}),
     natural: s.natural,
     drag: s.drag ?? undefined,

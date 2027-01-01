@@ -611,6 +611,14 @@ export function previewLayout(
     }
     declareChannelRects(frame);
   }
+  // The root's grid defines the tracks. Nested frames have their own grids.
+  const gridCells = result.gridFlow && new Map<NodeId, { col: number; row: number }>();
+  if (gridCells && result.gridFlow) {
+    for (const [id, cell] of result.gridFlow.cells) {
+      const drawn = drawnAs(id);
+      if (drawn !== undefined) gridCells.set(drawn, cell);
+    }
+  }
   // Every result field must be accounted for when leaving the trial's ID space.
   const projected = {
     placements,
@@ -618,6 +626,7 @@ export function previewLayout(
     ...(unplaced ? { unplaced: [...unplaced] } : {}),
     ...(withheld ? { withheld } : {}),
     ...(pageMembers ? { pageMembers } : {}),
+    ...(gridCells && result.gridFlow ? { gridFlow: { ...result.gridFlow, cells: gridCells } } : {}),
     ...(unplacedMeasureWidths ? { unplacedMeasureWidths } : {}),
     ...(isPreview !== undefined ? { isPreview } : {}),
     ...(channels.size ? { channels } : {}),

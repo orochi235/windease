@@ -1219,3 +1219,18 @@ it.each([false, true])('accepts visible text in a boxless grip, nested: %s', (ne
     grip.remove();
   }
 });
+
+it('ignores a visible toolbar above a hidden grip', () => {
+  const toolbar = document.body.appendChild(document.createElement('div'));
+  const grip = toolbar.appendChild(document.createElement('button'));
+  vi.spyOn(toolbar, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 40));
+  vi.spyOn(grip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 40, 40));
+  try {
+    grip.style.visibility = 'hidden';
+    expect(gripShows([grip, toolbar], grip)).toBe(false);
+    grip.style.visibility = 'visible';
+    expect(gripShows([grip, toolbar], grip)).toBe(true);
+  } finally {
+    toolbar.remove();
+  }
+});

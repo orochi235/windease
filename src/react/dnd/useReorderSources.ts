@@ -7,7 +7,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useReducer,
   useRef,
   useSyncExternalStore,
 } from 'react';
@@ -89,14 +88,95 @@ const retainShadowGripStyles = scopedSheet(`
         user-select: none;
       }
 `);
-function retainGripStyles(grip: Element): GripStyles {
-  return retainShadowGripStyles(grip, true);
+const HOLD_STYLE_PROPERTIES = ['-webkit-touch-callout', '-webkit-user-select', 'user-select'];
+const CLAIM_STYLE_PROPERTIES = ['touch-action'];
+
+function retainGripStyles(grip: Element, policy: 'claim' | 'hold'): GripStyles {
+  return retainShadowGripStyles(grip, true, () => {
+    const { style } = grip as HTMLElement;
+    if (!style) return () => {};
+    const properties = policy === 'hold' ? HOLD_STYLE_PROPERTIES : CLAIM_STYLE_PROPERTIES;
+    const previous = properties.map((property) => ({
+      property,
+      value: style.getPropertyValue(property),
+      priority: style.getPropertyPriority(property),
+    }));
+    for (const property of properties) style.setProperty(property, 'none');
+    return () => {
+      for (const { property, value, priority } of previous) {
+        if (style.getPropertyValue(property) === 'none' && !style.getPropertyPriority(property))
+          style.setProperty(property, value, priority);
+      }
+    };
+  });
+}
+
+const holdStyleWatches = new WeakMap<
+  Document,
+  {
+    add(grip: Element, sync: () => void): () => void;
+  }
+>();
+
+function watchHoldStyleRoots(doc: Document, Observer: typeof MutationObserver) {
+  const grips = new Map<() => void, Element>();
+  let roots = new Set<Node>();
+  const follow = () => {
+    const next = new Set<Node>();
+    if (grips.size) next.add(doc);
+    for (const grip of grips.values()) next.add(grip.getRootNode());
+    if (roots.size === next.size && [...next].every((root) => roots.has(root))) return;
+    observer.disconnect();
+    for (const root of next) observer.observe(root, { childList: true, subtree: true });
+    roots = next;
+  };
+  const observer = new Observer(() => {
+    for (const sync of grips.keys()) sync();
+    follow();
+  });
+  return {
+    add(grip: Element, sync: () => void) {
+      grips.set(sync, grip);
+      follow();
+      return () => {
+        if (!grips.delete(sync)) return;
+        follow();
+        if (grips.size === 0) holdStyleWatches.delete(doc);
+      };
+    },
+  };
+}
+
+function followHoldGripStyles(grip: Element): GripStyles {
+  let styles = retainGripStyles(grip, 'hold');
+  const doc = grip.ownerDocument;
+  const Observer = doc.defaultView?.MutationObserver;
+  if (!Observer) return styles;
+  let watch = holdStyleWatches.get(doc);
+  if (!watch) {
+    watch = watchHoldStyleRoots(doc, Observer);
+    holdStyleWatches.set(doc, watch);
+  }
+  const stop = watch.add(grip, () => {
+    if (grip.getRootNode() === styles.root) return;
+    styles.release();
+    styles = retainGripStyles(grip, 'hold');
+  });
+  return {
+    get root() {
+      return styles.root;
+    },
+    release() {
+      stop();
+      styles.release();
+    },
+  };
 }
 
 /** Retain hold suppression CSS in a shadow root and its document's touch guard. */
 export function bindHoldGrip(grip: Element | null): (() => void) | undefined {
   if (!grip) return;
-  const styles = retainGripStyles(grip);
+  const styles = followHoldGripStyles(grip);
   const releaseGuard = retainGripTouchGuard(grip);
   return () => {
     styles.release();
@@ -181,7 +261,8 @@ function bindHandlePolicy(
       if (bound?.root === root) continue;
       gripPolicyOwners.get(handle)?.();
       handle.setAttribute(GRIP_POLICY, policy);
-      const styles = retainGripStyles(handle);
+      const styles =
+        policy === 'hold' ? followHoldGripStyles(handle) : retainGripStyles(handle, policy);
       marked.set(handle, styles);
       gripPolicyOwners.set(handle, () => unmark(handle, styles));
     }
@@ -194,7 +275,7 @@ function bindHandlePolicy(
   const observer = view?.MutationObserver && new view.MutationObserver(update);
   const upgrades = watchUpgrades(view, update);
   update();
-  if (policy === 'claim') refreshHandlePolicy.set(source, update);
+  refreshHandlePolicy.set(source, update);
   const releaseTouch =
     policy === 'hold' ? retainGripTouchGuard(source) : listenForGripTouch(source);
   return () => {
@@ -238,6 +319,7 @@ function reorderGrip(
  */
 export function useReorderSources(
   parentId: NodeId | undefined,
+  sourceId?: NodeId,
 ): (childId: NodeId) => ReorderSourceProps {
   const store = useStore();
   const controller = useStoreDragController();
@@ -248,20 +330,37 @@ export function useReorderSources(
     parentId === undefined ? undefined : store.published.getNode(parentId)?.container?.config;
   const readMode = () => readReorderConfig(config());
   const readScroll = () => readTouchScroll(config());
-  const [lockVersion, locksChanged] = useReducer((version: number) => version + 1, 0);
-  useLayoutEffect(() => {
-    if (parentId === undefined) return;
-    return watchDragLocks(
-      store,
-      (id) =>
-        id === parentId ||
-        store.published.getNode(id)?.membership?.parentId === parentId ||
-        store.truth.getNode(id)?.membership?.parentId === parentId,
-      locksChanged,
-    );
-  }, [parentId, store]);
   const mode = useSyncExternalStore(subscribe, readMode, readMode);
   const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
+  const watchesLocks = !!mode && !!controller;
+  const subscribeLocks = useCallback(
+    (changed: () => void) => {
+      if (!watchesLocks || parentId === undefined) return () => {};
+      return watchDragLocks(
+        store,
+        (id) =>
+          id === parentId ||
+          (sourceId === undefined
+            ? store.published.getNode(id)?.membership?.parentId === parentId ||
+              store.truth.getNode(id)?.membership?.parentId === parentId
+            : sourceId === id),
+        changed,
+      );
+    },
+    [parentId, sourceId, store, watchesLocks],
+  );
+  const readLocks = () => {
+    if (!watchesLocks || parentId === undefined) return '';
+    const { truth, published } = store;
+    if (truth.isLocked(parentId, 'dragOut')) return 'blocked';
+    if (sourceId !== undefined) return truth.isLocked(sourceId, 'move') ? 'locked' : '';
+    const locked: NodeId[] = [];
+    for (const child of published.getNode(parentId)?.container?.childOrder ?? []) {
+      if (truth.isLocked(child, 'move')) locked.push(child);
+    }
+    return JSON.stringify(locked);
+  };
+  const lockVersion = useSyncExternalStore(subscribeLocks, readLocks, readLocks);
   const press = useRef<TrackedPress | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changes to the reorder owner dispose its outstanding press.
@@ -326,10 +425,7 @@ export function useReorderSources(
       const identity = machineIdentity(drawn.lifecycle);
       if (identity !== machineIdentity(live.lifecycle)) return;
       const refresh =
-        mode === 'handle' &&
-        e.pointerType === 'touch' &&
-        !touchScroll &&
-        !handle.hasAttribute(GRIP_POLICY)
+        mode === 'handle' && touchScroll !== true && !handle.hasAttribute(GRIP_POLICY)
           ? refreshHandlePolicy.get(grip)
           : undefined;
       const at = screenPoint(e);
@@ -343,7 +439,9 @@ export function useReorderSources(
         {
           ...(touchScroll === 'hold' ? { touchHold } : {}),
           modalGrip: mode === 'handle' ? handle : target,
-          ...(refresh ? { claimTouch: true } : {}),
+          ...(refresh && !touchScroll && e.pointerType === 'touch'
+            ? { lateTouchGrip: handle }
+            : {}),
           canBegin: () => {
             const child = store.truth.getNode(childId);
             const current = currentGripPath(path, grip);

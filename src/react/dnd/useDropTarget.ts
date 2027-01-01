@@ -85,8 +85,9 @@ export interface UseDropTargetOptions {
   /** Map a cursor point (viewport coords) to a prospective insertion index
    *  among all the target's lifecycle-visible children, excluding the dragged
    *  node. Include children that a strategy withholds from the DOM, such as
-   *  those on other pages. Returning undefined leaves `insertIndex` unset
-   *  on the drag state (the strategy then falls back to "append"). */
+   *  those on other pages. Return undefined to request an append. The drag
+   *  state reports the effective insertion seam when routing changes that
+   *  append, for example to keep a pinned child in its slot. */
   getInsertionIndex?: NonNullable<DropTargetOptions['getInsertionIndex']>;
   /** Map a cursor point to what kind of drop it is asking for. Takes
    *  precedence over `getInsertionIndex`. */

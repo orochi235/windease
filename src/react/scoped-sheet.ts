@@ -1,7 +1,11 @@
 /** Reference-count one ruleset in each document or shadow root that uses it. */
 export function scopedSheet(rules: string) {
   const entries = new WeakMap<Document | ShadowRoot, { count: number; remove: () => void }>();
-  return (element: Element, shadowOnly = false): { root: Node; release(): void } => {
+  return (
+    element: Element,
+    shadowOnly = false,
+    inlineFallback?: () => () => void,
+  ): { root: Node; release(): void } => {
     const tree = element.getRootNode();
     const root =
       'host' in tree
@@ -23,6 +27,7 @@ export function scopedSheet(rules: string) {
           root.adoptedStyleSheets = root.adoptedStyleSheets.filter((value) => value !== sheet);
         };
       } else {
+        if (inlineFallback) return { root, release: inlineFallback() };
         const style = doc.createElement('style');
         style.textContent = rules;
         ('host' in root ? root : doc.head).append(style);

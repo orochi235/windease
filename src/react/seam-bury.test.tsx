@@ -1055,7 +1055,7 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
     return { store, host, seam };
   }
 
-  it.each(['none', 'blur', 'press'])(
+  it.each(['none', 'blur', 'press', 'rolled-back replacement'])(
     'reports a delayed controlled resize after %s',
     async (end) => {
       const answers: (() => void)[] = [];
@@ -1068,6 +1068,19 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
       fireEvent.keyUp(seam, { key: 'ArrowRight' });
       expect(reports).toEqual([]);
       if (end === 'blur') fireEvent.blur(seam);
+      if (end === 'rolled-back replacement') {
+        const id = asNodeId('a');
+        const parentId = store.truth.getNode(id)?.membership?.parentId;
+        act(() => {
+          expect(() =>
+            store.transact(() => {
+              store.unregisterNode(id);
+              store.registerNode(createNode({ id, parentId: parentId! }));
+              throw new Error('undo replacement');
+            }),
+          ).toThrow('undo replacement');
+        });
+      }
       if (end === 'press') {
         down(seam);
         up(seam, 200);

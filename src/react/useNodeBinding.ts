@@ -19,7 +19,7 @@ import {
 import { rehomeKeepsTarget } from '../store/reads.js';
 import { mutate, whenTransactionSettles } from '../store/transaction.js';
 import { useNodeSelector } from './hooks.js';
-import { useChildRegistryFromContext, useDeferInitialHide, useParentId } from './ParentContext.js';
+import { useChildRegistryFromContext, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
 import { releaseHeld, writeDuringRender } from './renderWrites.js';
 
@@ -42,6 +42,8 @@ interface BindingScope {
     }
   >;
   pendingRecovery: Set<Register>;
+  awaitingLayout: Map<NodeId, LifecycleCap>;
+  initialHides: Map<NodeId, Register>;
   rehomedParents: Map<NodeId, NodeId>;
   routingRehomes: boolean;
   /** Teardowns waiting out the other deletions of their commit, by the node leaving. */
@@ -60,6 +62,8 @@ function scopeFor(store: Store): BindingScope {
       pendingParents: new Map(),
       mounted: new Map(),
       pendingRecovery: new Set(),
+      awaitingLayout: new Map(),
+      initialHides: new Map(),
       rehomedParents: new Map(),
       routingRehomes: false,
       pendingTeardown: new Map(),
@@ -67,6 +71,29 @@ function scopeFor(store: Store): BindingScope {
     bindingsByStore.set(store, scope);
   }
   return scope;
+}
+
+/** A first hide sees every sibling shown in this commit under its current store parent. */
+function flushInitialHides(store: Store, scope: BindingScope, fallback = false): void {
+  if (!scope.initialHides.size) return;
+  const blockers = new Set<NodeId>();
+  if (!fallback) {
+    for (const [id, lifecycle] of scope.awaitingLayout) {
+      const live = store.truth.getNode(id);
+      if (live?.lifecycle === lifecycle && live.membership) blockers.add(live.membership.parentId);
+    }
+  }
+  for (const [id, hide] of scope.initialHides) {
+    const parent = store.truth.getNode(id)?.membership?.parentId;
+    if (parent !== undefined && blockers.has(parent)) continue;
+    scope.initialHides.delete(id);
+    hide();
+  }
+}
+
+function queueInitialHide(store: Store, scope: BindingScope, id: NodeId, hide: Register): void {
+  if (scope.initialHides.size === 0) queueMicrotask(() => flushInitialHides(store, scope, true));
+  scope.initialHides.set(id, hide);
 }
 
 /**
@@ -269,6 +296,7 @@ export interface NodeBindingOptions {
 
 export interface NodeBindingResult {
   id: NodeId;
+  ownerToken: string;
   elementRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -288,7 +316,6 @@ export function hasJSXOwner(store: Store, node: Node): boolean {
 export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   const store = useStore();
   const parentIdFromCtx = useParentId();
-  const deferInitialHide = useDeferInitialHide();
   const parentId = opts.parentId ?? parentIdFromCtx ?? null;
   const reactId = useId();
   const elementRef = useRef<HTMLDivElement | null>(null);
@@ -315,11 +342,11 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
   lastIdRef.current = id;
 
   const ownerToken = `jsx:${reactId}`;
-  const latest = useRef({ opts, parentId, jsxParent: parentIdFromCtx, deferInitialHide });
+  const latest = useRef({ opts, parentId, jsxParent: parentIdFromCtx });
   const retryParent = useRef<Register | null>(null);
   useInsertionEffect(() => {
     const changedParent = latest.current.parentId !== parentId;
-    latest.current = { opts, parentId, jsxParent: parentIdFromCtx, deferInitialHide };
+    latest.current = { opts, parentId, jsxParent: parentIdFromCtx };
     if (changedParent) retryParent.current?.();
   });
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -367,6 +394,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       if (mounted.current === store) mounted.current = null;
       if (mountedLifecycle.current === registered) mountedLifecycle.current = null;
       if (scope.mounted.get(id)?.owner === ownerToken) scope.mounted.delete(id);
+      if (scope.awaitingLayout.get(id) === registered) scope.awaitingLayout.delete(id);
       registered = null;
     };
     const attempt = (recovery: boolean): void => {
@@ -460,6 +488,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             recover: () => attempt(true),
           });
           const claimed = registered;
+          scope.awaitingLayout.set(id, claimed);
           whenTransactionSettles(store, (stood) => {
             if (stood || !live || registered !== claimed || owns(store.truth.getNode(id))) return;
             releaseClaim();
@@ -504,11 +533,14 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             const node = store.truth.getNode(id);
             if (!live || !owns(node) || node.lifecycle !== originallyRecovered) return;
             retryParent.current = null;
-            const { opts, deferInitialHide } = latest.current;
+            const { opts } = latest.current;
             asOneWrite(store, () => {
               if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
-              opts.lifecycle?.(store, id, deferInitialHide);
+              opts.lifecycle?.(store, id, (hide) => queueInitialHide(store, scope, id, hide));
             });
+            if (scope.awaitingLayout.get(id) === originallyRecovered)
+              scope.awaitingLayout.delete(id);
+            flushInitialHides(store, scope);
           } catch (error) {
             registrationError.current = { error };
           }
@@ -519,6 +551,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     writeDuringRender(() => attempt(false));
     return () => {
       live = false;
+      if (scope.awaitingLayout.get(id) === registered) scope.awaitingLayout.delete(id);
       departed = latest.current;
       cancelWait?.();
       if (mounted.current === store) mounted.current = null;
@@ -685,8 +718,10 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     asOneWrite(store, () => {
       opts.reconcile?.(store, id);
       if (opts.pinned !== undefined) reconcilePinned(store, id, opts.pinned);
-      opts.lifecycle?.(store, id, deferInitialHide);
+      opts.lifecycle?.(store, id, (hide) => queueInitialHide(store, scope, id, hide));
     });
+    if (scope.awaitingLayout.get(id) === before.lifecycle) scope.awaitingLayout.delete(id);
+    flushInitialHides(store, scope);
     if (!owns(store.truth.getNode(id))) return;
     // The initial render had no store record for this preset even if its
     // lifecycle and options left the factory record untouched.
@@ -694,5 +729,5 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     didLayout.current = true;
   });
 
-  return { id, elementRef };
+  return { id, ownerToken, elementRef };
 }

@@ -26,6 +26,7 @@ import type { MutateOptions, Store } from '../store/index.js';
 import { isResizePatch } from '../store/patches.js';
 import { mutate } from '../store/transaction.js';
 import { trace } from '../trace.js';
+import { placementBinding } from './placement-bindings.js';
 import { type HostState, inputsChanged } from './state.js';
 import type { PlacementCommit } from './types.js';
 
@@ -89,6 +90,10 @@ export function registerPlacementControl(
   };
 }
 
+function controlFor(s: HostState, id: NodeId) {
+  return s.placementControls.get(id) ?? placementBinding(s.store, s.parentId, id);
+}
+
 export function writePlacement(
   s: HostState,
   id: NodeId,
@@ -106,7 +111,7 @@ export function writePlacement(
     | (MutateOptions & DeferredPlacementOptions & { [TRACK_PLACEMENT_OFFER]?: DragLog })
     | undefined;
   const deferred = delivery?.[DEFER_PLACEMENT_OWNERS];
-  const control = s.placementControls.get(id);
+  const control = controlFor(s, id);
   if (!control) {
     s.store.patchPlacement(id, patch, opts);
     return;
@@ -114,7 +119,7 @@ export function writePlacement(
   const node = s.store.truth.getNode(id)!;
   s.store.assertPlacementPatch(id, patch, opts);
   const notify = () => {
-    if (s.destroyed || s.placementControls.get(id) !== control) return;
+    if (s.destroyed || controlFor(s, id) !== control) return;
     const live = s.store.truth.getNode(id);
     if (live?.lifecycle !== node.lifecycle || live.membership?.parentId !== s.parentId) return;
     const current = delivery?.[REFRESH_PLACEMENT_PATCH]?.(live.membership.placement) ?? patch;
@@ -235,7 +240,7 @@ export function applyPlacements(
   const deliverNotices = () => {
     for (const { id, control, patch, hold, lifecycle } of notices) {
       if (!mayArrange()) return;
-      if (s.placementControls.get(id) !== control) continue;
+      if (controlFor(s, id) !== control) continue;
       const membership = currentMembership(id, lifecycle);
       if (!membership) continue;
       const resizing = isResizePatch(patch);
@@ -277,7 +282,7 @@ export function applyPlacements(
       if (hold && !holdsRenderedSize(membership.placement, patch, rendered(id))) return;
       if (placementEqual(membership.placement, patchedPlacement(membership.placement, patch)))
         continue;
-      const control = s.placementControls.get(id);
+      const control = controlFor(s, id);
       if (control) {
         if (atomic || hold) return;
         notices.push({ ...entry, hold, control });
@@ -317,7 +322,7 @@ export function applyPlacements(
       if (s.destroyed || !isCurrent()) return;
       const membership = currentMembership(id, lifecycle);
       if (membership) {
-        s.placementControls.get(id)?.commit(membership.placement, {
+        controlFor(s, id)?.commit(membership.placement, {
           affordanceId,
           parentId: s.parentId,
         });

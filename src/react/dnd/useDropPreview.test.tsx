@@ -12,6 +12,8 @@ import {
   type DropPreviewState,
   previewInLayout,
   type SplitPreviewMode,
+  splitPreviewPane,
+  splitPreviewStyle,
   useDropPreview,
 } from './useDropPreview.js';
 
@@ -239,4 +241,20 @@ it('settles while an animation moves the hovered container between two commits',
   expect(errors).not.toHaveBeenCalled();
   expect(container.querySelector(`[data-node-container="${T}"]`)).toBe(box);
   act(() => controller.cancel());
+});
+
+it('draws the full incoming split placement for an empty source ID', () => {
+  const sourceId = asNodeId('');
+  const placements = new Map([
+    [sourceId, { x: 0, y: 0, w: 40, h: 80, z: 2 }],
+    [A, { x: 40, y: 0, w: 60, h: 80, z: 1 }],
+  ]);
+  const state: DropPreviewState = {
+    drawSplit: { ontoId: A, edge: 'start', axis: 'x' },
+    preview: undefined,
+    sourceId,
+    laidOut: true,
+  };
+  expect(splitPreviewPane(placements, state, true)).toBe(sourceId);
+  expect(splitPreviewStyle(placements, state)).toMatchObject({ left: 0, width: 40, zIndex: 2 });
 });
