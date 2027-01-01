@@ -223,13 +223,13 @@ export function registerFocusStrategies(
 }
 
 export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
-  const flow = store.truth.getNode(parentId)?.hints?.render === 'flow';
-  const host = defaultHost(store, parentId, flow);
+  const host = defaultHost(store, parentId);
   if (capturingTrialInputs(store))
-    recordTrialInputOnce(store, `default-host:${parentId}`, () => () => {
-      const currentFlow = store.truth.getNode(parentId)?.hints?.render === 'flow';
-      return defaultHost(store, parentId, currentFlow) === host;
-    });
+    recordTrialInputOnce(
+      store,
+      `default-host:${parentId}`,
+      () => () => defaultHost(store, parentId) === host,
+    );
   return host;
 }
 
@@ -249,11 +249,12 @@ export function focusHostForRender(
   return host;
 }
 
-function defaultHost(store: Store, parentId: NodeId, flow: boolean): AttachedHost | undefined {
+function defaultHost(store: Store, parentId: NodeId, flow?: boolean): AttachedHost | undefined {
   const group = attached.get(store)?.get(parentId);
   if (!group) return undefined;
   const { latest, measured } = group;
-  return flow || !measured ? latest : measured;
+  if (!measured || measured === latest) return latest;
+  return (flow ?? store.truth.getNode(parentId)?.hints?.render === 'flow') ? latest : measured;
 }
 
 export function hasMultipleFocusHosts(store: Store, parentId: NodeId): boolean {
