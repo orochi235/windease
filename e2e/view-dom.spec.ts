@@ -18,6 +18,8 @@ const placements = [
     'content box',
     'padding:20px;border:2px solid;transform-box:content-box;translate:50% 0;rotate:20deg',
   ],
+  ['SVG path', 'offset-path:url(#track-path);offset-distance:50%;offset-rotate:auto'],
+  ['SVG rect', 'offset-path:url(#track-rect);offset-distance:40%;offset-rotate:auto'],
   ['path', 'offset-path:path("M 0 0 L 0 100");offset-distance:50%;offset-rotate:auto'],
   [
     'before a corner',
@@ -46,6 +48,13 @@ for (const [name, declarations] of placements) {
     const result = await page.evaluate(
       async ({ source, declarations, noTypedOM }) => {
         const view: typeof import('../src/view-dom.js') = await import(source);
+        if (declarations.includes('url(')) {
+          if (!CSS.supports('offset-path', 'url(#track-path)')) return null;
+          document.body.insertAdjacentHTML(
+            'beforeend',
+            '<svg width="0" height="0" style="position:absolute"><path id="track-path" d="M0 0 V120"/><rect id="track-rect" x="10" y="20" width="60" height="100"/></svg>',
+          );
+        }
         const frame = document.body.appendChild(document.createElement('div'));
         frame.style.cssText =
           'position:relative;width:300px;height:240px;border:8px solid;padding:12px';
@@ -80,6 +89,8 @@ for (const [name, declarations] of placements) {
       },
       { source, declarations, noTypedOM: name === 'origin without Typed OM' },
     );
+    test.skip(result === null, 'SVG references in CSS motion paths are unavailable');
+    if (!result) return;
     for (const [index, value] of result.linear.entries())
       expect(value).toBeCloseTo(result.measured[index]!, 3);
     for (const [index, value] of result.projected.entries())

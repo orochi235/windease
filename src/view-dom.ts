@@ -482,6 +482,82 @@ function copyProperties(
   for (const name of properties) target.setProperty(name, source.getPropertyValue(name));
 }
 
+/** Resolve a same-tree SVG motion path before moving it into the sample's shadow tree. */
+function motionPath(el: Element, value: string | undefined): string | undefined {
+  if (!value || !/url\(/i.test(value)) return value;
+  const match = /^url\(\s*(?:"([^"]+)"|'([^']+)'|([^\s)]+))\s*\)(.*)$/i.exec(value);
+  const scope = el.getRootNode() as Document | ShadowRoot;
+  if (!match || !scope.getElementById) return value;
+  let shape: Element | null;
+  try {
+    const document = new URL(el.ownerDocument.URL);
+    const url = new URL(match[1] ?? match[2] ?? match[3]!, el.ownerDocument.baseURI);
+    const id = decodeURIComponent(url.hash.slice(1));
+    url.hash = document.hash = '';
+    if (!id || url.href !== document.href) return value;
+    shape = scope.getElementById(id);
+  } catch {
+    return value;
+  }
+  if (shape?.namespaceURI !== SVG_NS) return value;
+  const data = motionShapeData(shape);
+  return data ? `path("${data}")${match[4]}` : value;
+}
+
+function motionShapeData(shape: Element): string | undefined {
+  if (shape.localName === 'path') return shape.getAttribute('d') ?? undefined;
+  if (shape.localName === 'polyline' || shape.localName === 'polygon') {
+    const { animatedPoints: points } = shape as SVGPolygonElement;
+    if (!points?.numberOfItems) return;
+    let data = 'M';
+    for (let i = 0; i < points.numberOfItems; i++) {
+      const { x, y } = points.getItem(i);
+      data += `${i ? ' L' : ''}${x} ${y}`;
+    }
+    return data + (shape.localName === 'polygon' ? ' Z' : '');
+  }
+  const css = shape.ownerDocument.defaultView!.getComputedStyle(shape);
+  const length = (key: string) => {
+    const cssValue = pixels(css.getPropertyValue(key));
+    if (Number.isFinite(cssValue)) return cssValue;
+    return (
+      (shape as unknown as Record<string, SVGAnimatedLength | undefined>)[key]?.animVal.value ?? 0
+    );
+  };
+  switch (shape.localName) {
+    case 'line':
+      return `M${length('x1')} ${length('y1')} L${length('x2')} ${length('y2')}`;
+    case 'rect': {
+      const x = length('x');
+      const y = length('y');
+      const w = length('width');
+      const h = length('height');
+      const rx = Math.min(
+        w / 2,
+        css.getPropertyValue('rx') === 'auto' ? length('ry') : length('rx'),
+      );
+      const ry = Math.min(
+        h / 2,
+        css.getPropertyValue('ry') === 'auto' ? length('rx') : length('ry'),
+      );
+      if (!(w > 0 && h > 0)) return;
+      if (!(rx > 0 && ry > 0)) return `M${x} ${y} H${x + w} V${y + h} H${x} Z`;
+      const arc = `A${rx} ${ry} 0 0 1`;
+      return `M${x + rx} ${y} H${x + w - rx} ${arc} ${x + w} ${y + ry} V${y + h - ry} ${arc} ${x + w - rx} ${y + h} H${x + rx} ${arc} ${x} ${y + h - ry} V${y + ry} ${arc} ${x + rx} ${y} Z`;
+    }
+    case 'circle':
+    case 'ellipse': {
+      const x = length('cx');
+      const y = length('cy');
+      const rx = length(shape.localName === 'circle' ? 'r' : 'rx');
+      const ry = shape.localName === 'circle' ? rx : length('ry');
+      if (!(rx > 0 && ry > 0)) return;
+      const arc = `A${rx} ${ry} 0 0 1`;
+      return `M${x + rx} ${y} ${arc} ${x - rx} ${y} ${arc} ${x + rx} ${y} Z`;
+    }
+  }
+}
+
 function supportedMotionPath(el: Element, path: string): boolean {
   // A path from an external resource cannot be measured in the isolated reference box.
   return (
@@ -533,6 +609,7 @@ const motionProbes = new WeakMap<Document, ReturnType<typeof createMotionProbe>>
 function motionFrame(
   el: Element,
   css: CSSStyleDeclaration,
+  path: string,
   container: Element | null,
   rect: { x: number; y: number; w: number; h: number },
   placement?: { transform: string; origin: string },
@@ -561,6 +638,7 @@ function motionFrame(
   probe.style.height = `${rect.h}px`;
   copyProperties(probe.style, css, BOX_DECORATION);
   copyProperties(probe.style, css, OFFSET_PROPERTIES);
+  probe.style.setProperty('offset-path', path);
   if (placement) {
     copyProperties(probe.style, css, ['translate', 'rotate', 'scale', 'transform-box']);
   } else {
@@ -676,7 +754,7 @@ function motionRotation(el: Element, css: CSSStyleDeclaration, path: string): Li
         prior.y === y
       )
         return prior.matrix;
-      const { a, b, c, d } = motionFrame(el, css, box, { x, y, w: 0, h: 0 });
+      const { a, b, c, d } = motionFrame(el, css, path, box, { x, y, w: 0, h: 0 });
       const matrix = { a, b, c, d };
       motionTurns.set(el, {
         path,
@@ -776,7 +854,7 @@ function withOwnTransform(
       ? new win.DOMMatrixReadOnly(transform)
       : IDENTITY_MATRIX;
   // The path's turn falls between the element's transform and its scale.
-  const path = css.getPropertyValue?.('offset-path');
+  const path = motionPath(el, css.getPropertyValue?.('offset-path'));
   if (path && path !== 'none') outer = composed(motionRotation(el, css, path), outer);
   const [x, y = x] = css.scale?.trim().split(/\s+/) ?? [];
   const sx = fraction(x);
@@ -929,7 +1007,7 @@ export function placementTransform(
 ): ElementTransform | undefined {
   if (!css) return undefined;
   const { transform, translate, scale, rotate } = css;
-  const path = css.getPropertyValue?.('offset-path');
+  const path = motionPath(slot, css.getPropertyValue?.('offset-path'));
   const active = (value: string | undefined) => value && value !== 'none';
   if (!(active(transform) || active(translate) || active(scale) || active(rotate) || active(path)))
     return;
@@ -945,6 +1023,7 @@ export function placementTransform(
     return motionFrame(
       slot,
       css,
+      path!,
       motionContainer(slot, css),
       {
         x: rect.x + (rect.w - w) / 2,
