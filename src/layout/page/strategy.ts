@@ -540,7 +540,7 @@ export function pageStrategy<TInner>(
 
     navigate(input) {
       if (!inner.navigate) return undefined;
-      const { items, options, container, pointer, state, from: id } = input;
+      const { items, options, container, pointer, state, hidden, from: id, ...rest } = input;
       const from = items.find((item) => item.id === id);
       if (!from) return undefined;
       const cfg = options as PageConfig;
@@ -549,17 +549,33 @@ export function pageStrategy<TInner>(
         pointer && container ? carryPoint(pointer, inward(pageFrame(cfg, container))) : pointer;
       const pageState = state ?? initialState(items, options);
       let onPage: LayoutItem[] | undefined;
+      const page = assignedPage(from);
       if (cfg.mode === 'flowed') {
         if (!size) return undefined;
-        const { pages } = paginate(inner, items, size, pageState, options, undefined, localPointer);
+        const { pages } = paginate(
+          inner,
+          items,
+          size,
+          pageState,
+          options,
+          undefined,
+          localPointer,
+          hidden,
+        );
         onPage = pages.find((page) => page.includes(from));
       } else {
-        const page = assignedPage(from);
         onPage = items.filter((item) => assignedPage(item) === page);
       }
       if (!onPage) return undefined;
+      const localHidden =
+        hidden &&
+        (cfg.mode === 'flowed'
+          ? flowedHidden(hidden, items, onPage)
+          : innerHidden(hidden, items, onPage, (item) => assignedPage(item) === page));
       return inner.navigate({
-        ...input,
+        ...rest,
+        from: id,
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
         items: onPage,
         options: innerOptions(options, inner),
         ...(size ? { container: size } : {}),

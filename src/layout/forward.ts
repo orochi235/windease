@@ -510,11 +510,14 @@ export function forwardInner<TState, TInner>(
   }
   if (navigate && has('navigate')) {
     out.navigate = (input) => {
-      const { pointer: outerPointer, ...rest } = input;
+      const { hidden, pointer: outerPointer, ...rest } = input;
+      const shown = items(input);
+      const localHidden = hidden && (view.hidden?.(hidden, input, shown) ?? hidden);
       const pointer = hover(outerPointer, input);
       return navigate.call(inner, {
         ...rest,
-        items: items(input),
+        items: shown,
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
         options: options(input.options),
         direction: view.direction?.(input.direction, input.options) ?? input.direction,
         ...(input.container ? { container: container(input.container, input.options) } : {}),

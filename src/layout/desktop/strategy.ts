@@ -259,7 +259,7 @@ export function desktopStrategy<TInner>(
   }
   if (navigate) {
     strategy.navigate = (input) => {
-      const { items, from, options, container, state, pointer } = input;
+      const { items, from, options, container, state, pointer, hidden } = input;
       const source = items.find((item) => item.id === from);
       if (!source || !isIcon(source.placement, options, hasInner)) return undefined;
       if (source.placement?.icon !== true && container) {
@@ -268,6 +268,7 @@ export function desktopStrategy<TInner>(
           options,
           container,
           state: state ?? initialState(items, options),
+          ...(hidden?.length ? { hidden } : {}),
           ...(pointer ? { pointer } : {}),
         });
         if (resolved.shaded.has(from)) return undefined;

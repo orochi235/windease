@@ -910,6 +910,8 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    */
   navigate?: (input: {
     items: LayoutItem[];
+    /** Hidden children in the same slots as the layout. */
+    hidden?: HiddenItem[];
     from: ItemId;
     direction: 'left' | 'right' | 'up' | 'down';
     options: Record<string, unknown>;

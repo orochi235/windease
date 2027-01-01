@@ -25,6 +25,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Added
 
+- Strategy navigation hooks receive the hidden slots of the row they navigate.
+
 - `<PaneStrip>` in `windease/react`: panes in a row or a stack that keep the sizes they are dragged to, one of them
   filling, any of them hidden or folded, with no store or registry to set up. See
   [the README](README.md#a-strip-of-panes-that-remembers-its-sizes).

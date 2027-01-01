@@ -288,12 +288,13 @@ function builtinResolve(
             store.published,
             check,
           );
-          const { items } = layoutRow(store.published, parentId, context);
+          const { items, hidden } = layoutRow(store.published, parentId, context);
           // A strategy has no say over a move from a pane it does not arrange.
           const { options } = context;
           const chosen = items.some((item) => item.id === from)
             ? strategy.navigate({
                 items,
+                ...(hidden.length ? { hidden } : {}),
                 from,
                 direction: intent,
                 options,

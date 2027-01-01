@@ -84,6 +84,20 @@ describe('resolveNavigation — directional', () => {
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
   });
 
+  it('lets a strategy block directional navigation across a hidden slot', () => {
+    const { store, geometry } = grid();
+    store.hideNode(id('b'));
+    const strategy: LayoutStrategy = {
+      ...stripStrategy,
+      navigate: ({ hidden }) =>
+        hidden?.some((slot) => slot.id === 'b' && slot.before === 1) ? null : 'c',
+    };
+    const strategies = new Map([['grid', strategy]]);
+    expect(
+      resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies }),
+    ).toBeNull();
+  });
+
   it('passes content measurements from the attached host to strategy navigation', () => {
     const { store } = grid();
     const a = id('a');
