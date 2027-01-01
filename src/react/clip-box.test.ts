@@ -197,3 +197,9 @@ it.each(['ellipse(0px 40px at 25px 25px)', 'polygon(0 0, 0 0, 100% 100%, 100% 10
       expect(clipPathBounds(shape, reference, matrix)).toMatchObject({ w: 0, h: 0 });
   },
 );
+
+it('clips a turned circle to its screen bounds too', () => {
+  const hit = clipped('clip-path: circle(20px at 40px 25px)', { deg: 45 });
+  expect(hit(40, 25)).toBe(true);
+  expect(hit(55, 10)).toBe(false);
+});

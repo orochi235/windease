@@ -1,5 +1,10 @@
 import { clipPathBounds } from './clip-path.js';
-import { elementBorder, elementFrame, holdingAncestors } from './element-frame.js';
+import {
+  elementBorder,
+  elementFrame,
+  elementFrameWithBorder,
+  holdingAncestors,
+} from './element-frame.js';
 import type { Rect } from './layout-types.js';
 import { onScreen, type ScreenPoint, type ScreenRect } from './space.js';
 import { trace } from './trace.js';
@@ -247,7 +252,16 @@ export function shapeClipBounds(
 /** A clip-path applies to every descendant of the box, including escaped positioning. */
 function clipsByShape(point: ScreenPoint, parent: Element, style: CSSStyleDeclaration): boolean {
   const box = shapeClipBounds(parent, style);
-  if (box) return outside(elementFrame(parent).within(point), box);
+  if (box) {
+    const frame = elementFrameWithBorder(parent);
+    if (outside(frame.within(point), box)) return true;
+    const { a, b, c, d } = frame.borderMatrix;
+    if (b === 0 && c === 0) return false;
+    const screen = shapeClipBounds(parent, style, { a, b, c, d });
+    return (
+      !!screen && outside({ x: point.x - frame.origin.x, y: point.y - frame.origin.y }, screen)
+    );
+  }
   trace('workspace', 'Cannot resolve a pointer clip-path', { parent, clipPath: style.clipPath });
   return false;
 }
