@@ -5,6 +5,7 @@ import { toLayoutDelta } from '../view.js';
 import {
   elementScale,
   establishesPositionedBlock,
+  fixedMargins,
   type LinearTransform,
   linearTransform,
   observeFit,
@@ -957,5 +958,20 @@ it('resolves computed math inside both axes of a translate transform', () => {
     expect(parsed).toHaveBeenCalledWith('translate(50px, 4px)');
   } finally {
     vi.unstubAllGlobals();
+  }
+});
+
+it('excludes an auto margin resolved to pixels without Typed OM', () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  root.style.marginLeft = 'auto';
+  root.style.marginRight = '12px';
+  const used = document.createElement('div').style;
+  used.marginLeft = '120px';
+  used.marginRight = '12px';
+  try {
+    expect(fixedMargins(root, used)).toEqual([0, 12, 0, 0]);
+    expect(root.nextSibling).toBeNull();
+  } finally {
+    root.remove();
   }
 });

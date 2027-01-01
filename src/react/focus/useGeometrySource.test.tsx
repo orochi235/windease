@@ -619,3 +619,42 @@ it('keeps a measured alternate when the preferred view draws a boxless group', (
   expect(source.isPlaced?.(group)).toBe(true);
   expect(measure).not.toHaveBeenCalled();
 });
+
+it('skips a flow measurement removed by an earlier refresh callback', () => {
+  const fixture = flowRegistry(makeStore());
+  render(fixture.tree(null));
+  const later = vi.fn();
+  let unregister = () => {};
+  fixture.registry.registerFlowMeasurement(() => unregister());
+  unregister = fixture.registry.registerFlowMeasurement(later);
+
+  fixture.registry.refreshFlowGeometry();
+  expect(later).not.toHaveBeenCalled();
+});
+
+it('selects the modal copy from a single flow publication', () => {
+  const fixture = flowRegistry(makeStore());
+  const pane = asNodeId('a');
+  let source!: ReturnType<typeof useScopedGeometrySource>;
+  function Scope() {
+    const ref = useRef<HTMLDivElement>(null);
+    source = useScopedGeometrySource(ref);
+    return (
+      <div ref={ref} className="windease-focus-root">
+        <Flow id={asNodeId('z')}>
+          <dialog open data-testid="modal">
+            <div data-node={pane} data-testid="modal-copy" />
+          </dialog>
+          <div data-node={pane} data-testid="background-copy" />
+        </Flow>
+      </div>
+    );
+  }
+  const view = render(fixture.tree(<Scope />));
+  view.getByTestId('modal-copy').getBoundingClientRect = () => new DOMRect(10, 0, 40, 20);
+  view.getByTestId('background-copy').getBoundingClientRect = () => new DOMRect(90, 0, 40, 20);
+  fixture.registry.refreshFlowGeometry();
+
+  expect(source.rectOf(pane)?.x).toBe(90);
+  expect(source.withinModal(view.getByTestId('modal')).rectOf(pane)?.x).toBe(10);
+});

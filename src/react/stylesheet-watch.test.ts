@@ -235,3 +235,18 @@ it('reports stylesheet media changes and releases the listeners', () => {
     vi.unstubAllGlobals();
   }
 });
+
+it('reports marker attribute edits as topology changes in both delivery paths', async () => {
+  const marker = document.body.appendChild(document.createElement('div'));
+  const report = vi.fn();
+  watch = watchStyleInputs(document, report);
+
+  marker.setAttribute('data-node', 'pane');
+  await deliver();
+  expect(report).toHaveBeenLastCalledWith(true);
+
+  report.mockClear();
+  marker.removeAttribute('data-node');
+  window.dispatchEvent(new Event('hashchange'));
+  expect(report).toHaveBeenLastCalledWith(true);
+});
