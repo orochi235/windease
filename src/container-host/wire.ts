@@ -136,7 +136,7 @@ export function wire(s: HostState, identity: object): boolean {
     }),
   );
   const captureBinding = (id: NodeId) => {
-    const size = s.natural.get(id);
+    const size = s.natural.stored(id);
     return {
       control: s.placementControls.get(id),
       release: s.naturalReleases.get(id),
@@ -156,7 +156,7 @@ export function wire(s: HostState, identity: object): boolean {
       binding.release();
     }
     if (!s.naturalReleases.has(id)) {
-      const size = s.natural.get(id);
+      const size = s.natural.stored(id);
       if (publishedMove || (size === binding.size && size?.revision === binding.revision)) {
         writeNatural(s, id, null);
       }
@@ -266,6 +266,8 @@ export function wire(s: HostState, identity: object): boolean {
       }
       case 'node.registered': {
         const { id } = change.payload;
+        const sample = s.natural.stored(id);
+        if (sample && !sample.owner) writeNatural(s, id, sample);
         occupancyChanged();
         if (concerns(id) || nestedDependency(id)) invalidate(s);
         return;

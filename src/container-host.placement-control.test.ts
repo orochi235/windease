@@ -1977,3 +1977,27 @@ it.each([false, true])(
     }
   },
 );
+
+it('does not draw a replacement pane with its predecessor’s measurement during removal delivery', () => {
+  const store = build({ fill: false });
+  const h = host(store);
+  store.setHints(P1, { sizing: { h: 'content' } });
+  h.setNaturalSize(P1, { w: 100, h: 120 });
+  const height = () => h.layout().placements.get(P1)?.h;
+  expect(height()).toBe(120);
+  const during: (number | undefined)[] = [];
+  store.events.on('node.unregistered', ({ id }) => {
+    if (id === P1) during.push(height());
+  });
+  try {
+    store.transact(() => {
+      store.unregisterNode(P1);
+      store.registerNode(createNode({ id: P1, parentId: Z, hints: { sizing: { h: 'content' } } }));
+      store.showNode(P1);
+    });
+    expect(during).toEqual([height()]);
+    expect(height()).not.toBe(120);
+  } finally {
+    h.destroy();
+  }
+});

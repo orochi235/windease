@@ -17,7 +17,7 @@ import type {
   Size,
   StrategyRegistry,
 } from '../layout-types.js';
-import type { ContainerCap, LifecycleCap, Node, NodeId } from '../node.js';
+import { asNodeId, type ContainerCap, type LifecycleCap, type Node, type NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint, ScrollOffset } from '../space.js';
@@ -55,6 +55,42 @@ export class NaturalMeasurement {
   }
 }
 
+/** Keep a sample available to older published or trial views of the same pane. */
+class NaturalMeasurements extends Map<string, NaturalMeasurement> {
+  #byOwner = new WeakMap<LifecycleCap, NaturalMeasurement>();
+
+  constructor(private readonly store: Store) {
+    super();
+  }
+
+  override get(key: string, pane?: Node): NaturalMeasurement | undefined {
+    const latest = this.stored(key);
+    if (!pane && !latest?.owner) return latest;
+    const owner = (pane ?? this.store.truth.getNode(asNodeId(key)))?.lifecycle;
+    if (latest && (!latest.owner || latest.owner === owner)) return latest;
+    return owner && this.#byOwner.get(owner);
+  }
+
+  stored(key: string): NaturalMeasurement | undefined {
+    return super.get(key);
+  }
+
+  override set(key: string, measurement: NaturalMeasurement): this {
+    if (measurement.owner) this.#byOwner.set(measurement.owner, measurement);
+    return super.set(key, measurement);
+  }
+
+  override delete(key: string, owner?: LifecycleCap): boolean {
+    if (owner) this.#byOwner.delete(owner);
+    return super.delete(key);
+  }
+
+  override clear(): void {
+    this.#byOwner = new WeakMap();
+    super.clear();
+  }
+}
+
 export const NO_SCROLL = Object.freeze({ x: 0, y: 0 }) as ScrollOffset;
 
 /**
@@ -79,7 +115,7 @@ export interface HostState {
   unsubs: Array<() => void>;
   readonly placementControls: Map<NodeId, { commit: PlacementCommit }>;
   readonly controlsForLayout: Pick<ReadonlySet<NodeId>, 'has'>;
-  readonly natural: Map<string, NaturalMeasurement>;
+  readonly natural: NaturalMeasurements;
   /** Per measured child key, how the adapter that measures it lets go. */
   readonly naturalReleases: Map<string, () => void>;
   viewport: { w: number; h: number } | null;
@@ -137,7 +173,7 @@ export function createHostState(
     controlsForLayout: {
       has: (id) => placementControls.has(id) || placementBinding(store, parentId, id) !== undefined,
     },
-    natural: new Map(),
+    natural: new NaturalMeasurements(store),
     naturalReleases: new Map(),
     viewport: null,
     scroll: NO_SCROLL,

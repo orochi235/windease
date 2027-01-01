@@ -42,9 +42,9 @@ export function writeNatural(
   s: HostState,
   key: string,
   size: { w: number; h: number } | null,
-  owner?: LifecycleCap,
+  owner: LifecycleCap | undefined = s.store.truth.getNode(asNodeId(key))?.lifecycle,
 ): void {
-  const prev = s.natural.get(key);
+  const prev = s.natural.stored(key);
   if (size === null && !prev) return;
   const reporting =
     owner !== undefined && owner !== prev?.owner ? s.store.truth.getNode(asNodeId(key)) : undefined;
@@ -54,7 +54,7 @@ export function writeNatural(
     coreOf(s.store).journal.note(s.natural, key, () => {
       if (s.destroyed) return;
       if (prev) s.natural.set(key, prev);
-      else s.natural.delete(key);
+      else s.natural.delete(key, owner);
       s.inputs = {};
       restored = true;
     });
@@ -63,12 +63,12 @@ export function writeNatural(
     });
   }
   if (size === null) {
-    s.natural.delete(key);
+    s.natural.delete(key, owner);
     naturalChanged(s, key);
     return;
   }
   const sameSize = prev && Math.abs(prev.w - size.w) < 0.5 && Math.abs(prev.h - size.h) < 0.5;
-  if (sameSize && !replaced) {
+  if (sameSize && !replaced && owner === prev.owner) {
     prev.reported(owner);
     return;
   }

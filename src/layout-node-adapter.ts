@@ -86,7 +86,9 @@ export function nodeToLayoutItem(node: Node): LayoutItem {
 }
 
 /** Sizes measured for children that ask for one with `hints.sizing`. */
-type NaturalSizes = ReadonlyMap<string, Size> | ((id: NodeId) => Size | undefined);
+type NaturalSizes =
+  | (ReadonlyMap<string, Size> & { get(key: string, pane?: Node): Size | undefined })
+  | ((id: NodeId) => Size | undefined);
 
 /**
  * What a container's layout reads besides the tree. Every part must be given,
@@ -918,7 +920,7 @@ export function measuredPreviewSize(
 ): Size | undefined {
   const from = drawnParentOf(tree, child.id) ?? child.membership?.parentId;
   return (
-    (typeof natural === 'function' ? natural(child.id) : natural?.get(child.id)) ??
+    (typeof natural === 'function' ? natural(child.id) : natural?.get(child.id, child)) ??
     (from !== undefined && from !== parentId ? measuredSize(tree.store, from, child.id) : undefined)
   );
 }
