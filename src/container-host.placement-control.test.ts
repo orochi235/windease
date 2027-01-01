@@ -1816,6 +1816,7 @@ it.each(['measure', 'replace'] as const)(
     };
     const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
     h.setViewport({ w: 200, h: 400 });
+    store.setHints(P1, { sizing: { h: 'content' } });
     h.setNaturalSize(P1, { w: 100, h: 100 });
     const permit = vi.fn(() => {
       if (change === 'measure') h.setNaturalSize(P1, { w: 100, h: 160 });
