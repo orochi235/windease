@@ -227,3 +227,35 @@ test('samples motion paths locally without mutating the observed document', asyn
   expect(result.b).toBeCloseTo(1);
   expect(result.mutations).toBe(0);
 });
+
+test('reads a resized custom pane in its original selector position', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (source) => {
+    const view: typeof import('../src/view-dom.js') = await import(source);
+    let connections = 0;
+    customElements.define(
+      'resize-probe-pane',
+      class extends HTMLElement {
+        connectedCallback() {
+          connections++;
+        }
+      },
+    );
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = 'resize-probe-pane:last-child { transform: translateX(50%); }';
+    const row = document.body.appendChild(document.createElement('div'));
+    row.style.display = 'flex';
+    const slot = row.appendChild(document.createElement('resize-probe-pane'));
+    slot.style.cssText = 'width:100px;height:30px;box-sizing:border-box';
+    Object.defineProperty(slot, 'computedStyleMap', { value: undefined });
+    const transform = view.placementTransform(slot, getComputedStyle(slot), {
+      x: 0,
+      y: 0,
+      z: 0,
+      w: 200,
+      h: 30,
+    });
+    return { shift: transform?.x, connections, width: slot.getBoundingClientRect().width };
+  }, source);
+  expect(result).toEqual({ shift: 100, connections: 1, width: 100 });
+});

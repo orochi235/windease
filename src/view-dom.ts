@@ -850,7 +850,7 @@ export function fixedMargins(el: HTMLElement, css: CSSStyleDeclaration | undefin
 }
 
 /** CSSOM resolves these properties against the current size. On engines without
- * Typed OM, read them on a shallow, out-of-flow copy sized to the destination. */
+ * Typed OM, sample at the destination size without changing the pane’s selectors. */
 function resizedStyle(
   el: Element,
   css: CSSStyleDeclaration,
@@ -876,34 +876,33 @@ function resizedStyle(
   const view = el.ownerDocument.defaultView;
   if (
     !view ||
-    !html.style ||
+    !html.animate ||
     !el.isConnected ||
-    !el.parentNode ||
     (html.offsetWidth === w && html.offsetHeight === h)
   )
     return current;
 
-  const copy = html.cloneNode(false) as HTMLElement;
-  const fixed: Record<string, string> = {
-    position: 'absolute',
-    visibility: 'hidden',
-    'pointer-events': 'none',
-    'box-sizing': 'border-box',
-    width: `${w}px`,
-    height: `${h}px`,
-    'min-width': '0',
-    'min-height': '0',
-    'max-width': 'none',
-    'max-height': 'none',
-    transition: 'none',
-  };
-  for (const name in fixed) copy.style.setProperty(name, fixed[name]!, 'important');
-  el.parentNode.insertBefore(copy, el.nextSibling);
+  const borderBox = css.boxSizing === 'border-box';
+  const width = `${Math.max(0, w - (borderBox ? 0 : sumPixels([css.paddingLeft, css.paddingRight, css.borderLeftWidth, css.borderRightWidth])))}px`;
+  const height = `${Math.max(0, h - (borderBox ? 0 : sumPixels([css.paddingTop, css.paddingBottom, css.borderTopWidth, css.borderBottomWidth])))}px`;
+  const animation = html.animate(
+    {
+      width,
+      height,
+      minWidth: width,
+      maxWidth: width,
+      minHeight: height,
+      maxHeight: height,
+    },
+    { duration: 1, fill: 'both' },
+  );
   try {
-    const destination = view.getComputedStyle(copy);
+    animation.pause();
+    animation.currentTime = 1;
+    const destination = view.getComputedStyle(el);
     return { transform: destination.transform, origin: destination.transformOrigin };
   } finally {
-    copy.remove();
+    animation.cancel();
   }
 }
 
