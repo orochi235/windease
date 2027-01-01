@@ -79,7 +79,7 @@ it('clips a root to zero when a scrollbar consumes the frame’s full height', (
 it.each([
   ['circle(40px at 100px 100px)', 45, 80, 80],
   ['circle(calc(20% - 100px))', 90, 0, 0],
-  ['ellipse(calc(20% - 100px) 30px)', 90, 60, 0],
+  ['ellipse(calc(20% - 100px) 30px)', 90, 0, 0],
   ['xywh(50px 0 calc(10% - 30px) 100%)', 90, 0, 0],
   ['inset(0 50%)', 45, 0, 0],
   ['rect(50% 100% 50% 0)', 45, 0, 0],
