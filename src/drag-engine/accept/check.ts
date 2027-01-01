@@ -9,7 +9,7 @@ import type { Rect, StrategyRegistry } from '../../layout-types.js';
 import type { ContainerCap, Node, NodeId } from '../../node.js';
 import { strategyOptions } from '../../same-config.js';
 import { childrenShowing, DROPPABLE, ENTERABLE, firstRefused } from '../../showing.js';
-import { wrapperSlotNaturalSize } from '../../split-fit.js';
+import { wrapperMeasurements } from '../../split-fit.js';
 import { coreOf } from '../../store/core.js';
 import type { Store } from '../../store/index.js';
 import { askPolicy } from '../../store/transaction.js';
@@ -583,25 +583,28 @@ function itemsIn(
 ): AcceptItem[] {
   const { store } = world;
   const { id: parentId, current: parent } = admission;
-  const incumbent = site.incumbent;
-  const incumbentParent = incumbent?.membership?.parentId;
-  const wrapper = incumbent && store.truth.getParent(incumbent.id);
+  const before = world.before?.tree();
+  const borrow =
+    before &&
+    world.naturalSizeOf &&
+    wrapperMeasurements(
+      before,
+      store.truth,
+      draggingId,
+      (id) => !before.getNode(id),
+      (_, original) =>
+        original.membership && world.naturalSizeOf?.(original.membership.parentId, original.id),
+      (parent) => drawingStrategyFor(world, parent),
+    );
   const measure = (id: NodeId) => {
     const arriving = id === draggingId;
     const promoted = site.promoted?.id === id ? site.promoted : undefined;
-    return (
+    const measured =
       world.naturalSizeOf?.(arriving ? site.sourceParentId : parentId, id) ??
-      (promoted && world.naturalSizeOf?.(promoted.parent, id)) ??
-      (incumbent && incumbentParent !== undefined && wrapper?.id === id
-        ? wrapperSlotNaturalSize(
-            store,
-            wrapper,
-            incumbent,
-            world.naturalSizeOf?.(incumbentParent, incumbent.id),
-            drawingStrategyFor(world, store.truth.getNode(incumbentParent)),
-          )
-        : undefined)
-    );
+      (promoted && world.naturalSizeOf?.(promoted.parent, id));
+    if (measured || !borrow || before?.getNode(id)) return measured;
+    const wrapper = store.truth.getNode(id);
+    return wrapper && borrow(wrapper);
   };
   if (!parent) {
     const promoted = promotedChild(store, parentId, site);

@@ -2092,3 +2092,35 @@ it.each([
   engine.drop();
   expect(store.truth.getParent(source)?.id).toBe(projected?.id);
 });
+
+it('counts the natural size borrowed by a wrapped insertion', () => {
+  const store = fullStore();
+  const target = asNodeId('z2');
+  const source = asNodeId('p');
+  const sourceParent = store.truth.getParent(source)!.id;
+  const natural = { w: 120, h: 80 };
+  store.setHints(source, { sizing: { w: 'content' } });
+  store.updateContainerConfig(target, {
+    drop: { wrapInsert: true, wrap: { strategyId: 'stack', autoPrune: true } },
+  });
+  const policy = vi.fn(({ items }: { items: readonly LayoutItem[] }) =>
+    items.some((item) => item.natural?.w === natural.w),
+  );
+  const engine = new DragEngine(store, {
+    naturalSizeOf: (parent, child) =>
+      parent === sourceParent && child === source ? natural : undefined,
+  });
+  engine.addDropTarget(
+    target,
+    at(SQUARE, {
+      getDropIntent: () => ({ kind: 'insert', index: 0, [WRAPPED_INSERT_EDGE]: true }),
+      acceptPolicy: policy,
+    }),
+  );
+  expect(engine.tryBegin(source)).toBe(true);
+  engine.updateHoverByPoint(50, 50);
+  expect(policy).toHaveBeenCalled();
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  engine.drop();
+  expect(store.truth.getParent(source)?.id).not.toBe(sourceParent);
+});
