@@ -1,3 +1,4 @@
+import { mergeConfigRecord } from '../layout/inner-config.js';
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack } from '../focus/arrangement.js';
 import type { AttachedHost } from '../focus/strategy-visibility.js';
@@ -94,20 +95,11 @@ function writeContainerConfig(
   const from = node.container.config;
   // Plain records support merge-patch with undefined-deletes. Opaque configs replace.
   let next: unknown;
-  if (!opts?.[REPLACE_CONFIG] && isPlainRecord(from) && isPlainRecord(patch)) {
-    const merged = { ...from };
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined) delete merged[k];
-      else {
-        Object.defineProperty(merged, k, {
-          value: v,
-          configurable: true,
-          enumerable: true,
-          writable: true,
-        });
-      }
-    }
-    next = merged;
+  if (!opts?.[REPLACE_CONFIG] && (from === undefined || isPlainRecord(from)) && isPlainRecord(patch)) {
+    const merged = mergeConfigRecord(from ?? {}, patch);
+    next = from === undefined && Object.keys(merged).length === 0 && Object.keys(patch).length > 0
+      ? undefined
+      : merged;
   } else {
     next = patch;
   }
