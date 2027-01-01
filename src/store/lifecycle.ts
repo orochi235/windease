@@ -106,7 +106,7 @@ export function registerSnapshotNode(
   deferOrder = false,
 ): void {
   let node = withLiveMachines(input);
-  if (node.membership) departOwed(c, node.membership.parentId, node.id);
+  if (node.membership) departOwed(c, node.membership.parentId, node.id, true);
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
   }

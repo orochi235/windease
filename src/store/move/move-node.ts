@@ -146,8 +146,7 @@ function moveOne(
       containedFocus,
     },
   );
-  const departedBy = departFrom(c, fromParentId, id, beforeDeparture);
-  if (departedBy) opts?.[DEPARTED]?.(id, fromParentId, departedBy);
+  departFrom(c, fromParentId, id, beforeDeparture, opts?.[DEPARTED]);
   trace('store', `move: ${id} ${fromParentId}@${fromIndex} → ${newParentId}@${toIndex}`);
   transit.send('settle');
 

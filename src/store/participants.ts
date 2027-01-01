@@ -11,6 +11,7 @@ import {
   type StoreCore,
 } from './core.js';
 import { captureContainerStrategy } from './installation.js';
+import type { DepartureAnswer } from './options.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
 import { recordTrialInput } from './trial.js';
@@ -134,14 +135,33 @@ export function mayDepart(store: Store, parentId: NodeId, strategy: AnyStrategy)
 }
 
 interface OwedLanding {
+  readonly kind: 'land';
   readonly arrivals: readonly { record: RecordRef; visit: object | undefined }[];
   readonly promotedId: NodeId | undefined;
   readonly afterLanding: ((deferred: boolean) => void) | undefined;
-  readonly previous: OwedLanding | undefined;
+  readonly previous: OwedHook | undefined;
+}
+
+interface OwedDeparture {
+  readonly kind: 'depart';
+  readonly id: NodeId;
+  readonly before: DepartureLayouts | undefined;
+  readonly answer: DepartureAnswer | undefined;
+  readonly previous: OwedHook | undefined;
+}
+
+type OwedHook = OwedLanding | OwedDeparture;
+
+const releaseAfterDeparture = new WeakMap<OwedDeparture, () => void>();
+const deliveredDepartures = new WeakMap<OwedDeparture, OwedDeparture>();
+const scheduledBatchDepartures = new WeakMap<object, OwedDeparture>();
+
+class HookLoopError extends InvariantViolationError {
+}
 }
 
 const activeHooks = new WeakMap<LifecycleCap, object>();
-const owedLandings = new WeakMap<object, OwedLanding>();
+const owedHooks = new WeakMap<object, OwedHook>();
 
 function ask(
   c: StoreCore,
@@ -168,24 +188,30 @@ function ask(
         if (mutate(c, () => call(host, strategy))) answered = strategy;
         break;
       } catch (error) {
+        if (error instanceof HookLoopError) throw error;
         report(error);
       }
     }
     if (!outer) {
       let responses = 0;
-      while (owedLandings.has(frame)) {
-        const pending: OwedLanding[] = [];
-        for (let item = owedLandings.get(frame); item; item = item.previous) pending.push(item);
-        writeIdentity(c, owedLandings, frame, undefined);
-        for (const { arrivals, promotedId, afterLanding } of pending.reverse()) {
+      while (owedHooks.has(frame)) {
+        const pending: OwedHook[] = [];
+        for (let item = owedHooks.get(frame); item; item = item.previous) pending.push(item);
+        writeIdentity(c, owedHooks, frame, undefined);
+        for (const entry of pending.reverse()) {
+          if (entry.kind === 'depart' && deliveredDepartures.has(entry)) continue;
           if (++responses > RESPONSE_LIMIT) {
-            const ids = arrivals.map(({ record }) => record.id);
-            const message = `landing hooks in ${parentId} kept responding past ${RESPONSE_LIMIT} changes`;
+            const ids = entry.kind === 'depart' ? [entry.id] : entry.arrivals.map(({ record }) => record.id);
+            const message = `container hooks in ${parentId} kept responding past ${RESPONSE_LIMIT} changes`;
             trace('store', message, ids);
-            throw new InvariantViolationError('event-loop', message, { parentId, ids });
+            throw new HookLoopError('event-loop', message, { parentId, ids });
           }
-          deliverLanding(c, parent, arrivals, promotedId);
-          afterLanding?.(true);
+          if (entry.kind === 'depart') {
+            finishDeparture(c, parent, entry);
+          } else {
+            deliverLanding(c, parent, entry.arrivals, entry.promotedId);
+            entry.afterLanding?.(true);
+          }
         }
       }
     }
@@ -223,12 +249,68 @@ export function departFrom(
   parentId: NodeId | undefined,
   id: NodeId,
   before?: DepartureLayouts,
-): AnyStrategy | undefined {
-  if (parentId === undefined) return undefined;
-  return ask(c, parentId, 'depart', (host, strategy) => {
+  answer?: DepartureAnswer,
+): void {
+  const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
+  if (!parent) return;
+  const frame = activeHooks.get(parent.lifecycle);
+  if (frame) {
+    queueDeparture(c, frame, id, before, answer);
+  } else {
+    deliverDeparture(c, parent.id, id, before, answer);
+  }
+}
+
+function queueDeparture(
+  c: StoreCore,
+  frame: object,
+  id: NodeId,
+  before: DepartureLayouts | undefined,
+  answer?: DepartureAnswer,
+): OwedDeparture {
+  const departure: OwedDeparture = { kind: 'depart', id, before, answer, previous: owedHooks.get(frame) };
+  writeIdentity(c, owedHooks, frame, departure);
+  return departure;
+}
+
+function finishDeparture(c: StoreCore, parent: RecordRef, departure: OwedDeparture): void {
+  writeIdentity(c, deliveredDepartures, departure, departure);
+  if (isSameRecord(c, parent.id, parent.lifecycle))
+    deliverDeparture(c, parent.id, departure.id, departure.before, departure.answer);
+  releaseAfterDeparture.get(departure)?.();
+  writeIdentity(c, releaseAfterDeparture, departure, undefined);
+}
+
+/** Let the hosted departure answer before float release checks whether it was handled. */
+export function afterPendingDeparture(
+  c: StoreCore,
+  parentId: NodeId,
+  id: NodeId,
+  release: () => void,
+): boolean {
+  const parent = c.nodes.get(parentId);
+  const frame = parent && activeHooks.get(parent.lifecycle);
+  if (!frame) return false;
+  for (let hook = owedHooks.get(frame); hook; hook = hook.previous) {
+    if (hook.kind !== 'depart' || hook.id !== id || deliveredDepartures.has(hook)) continue;
+    writeIdentity(c, releaseAfterDeparture, hook, release);
+    return true;
+  }
+  return false;
+}
+
+function deliverDeparture(
+  c: StoreCore,
+  parentId: NodeId,
+  id: NodeId,
+  before: DepartureLayouts | undefined,
+  answer?: DepartureAnswer,
+): void {
+  const answered = ask(c, parentId, 'depart', (host, strategy) => {
     const context = before?.isCurrent() ? before.contexts.get(host) : undefined;
     return host.depart(id, context?.strategy === strategy ? context.layout : undefined);
   });
+  if (answered) answer?.(id, parentId, answered);
 }
 
 /** Children a batch has taken from a container whose host has yet to hear of each. A batch
@@ -273,14 +355,26 @@ export function departBatch(
 
 /** Tell `parentId`'s host that `id` left, if a batch still owes it that. Call it before `id`
  *  arrives there again. */
-export function departOwed(c: StoreCore, parentId: NodeId, id: NodeId): void {
-  const lifecycle = c.nodes.get(parentId)?.lifecycle;
-  let owed = lifecycle && owedDepartures.get(lifecycle);
+export function departOwed(c: StoreCore, parentId: NodeId, id: NodeId, beforeRegistration = false): void {
+  const parent = c.nodes.get(parentId);
+  if (!parent) return;
+  const frame = activeHooks.get(parent.lifecycle);
+  let owed = owedDepartures.get(parent.lifecycle);
   for (; owed; owed = owed.outer) {
     const departure = owed.children.get(id);
-    if (!departure || delivered.has(departure)) continue;
+    if (!departure) continue;
+    if (delivered.has(departure)) {
+      const scheduled = beforeRegistration && scheduledBatchDepartures.get(departure);
+      if (scheduled && !deliveredDepartures.has(scheduled)) finishDeparture(c, parent, scheduled);
+      continue;
+    }
     writeIdentity(c, delivered, departure, departure);
-    departFrom(c, parentId, id, owed.before);
+    // Registration is the deadline for telling the host about an older child with this ID.
+    if (frame && !beforeRegistration) {
+      writeIdentity(c, scheduledBatchDepartures, departure, queueDeparture(c, frame, id, owed.before));
+    } else {
+      deliverDeparture(c, parentId, id, owed.before);
+    }
   }
 }
 
@@ -303,12 +397,14 @@ export function landOn(
   if (arrivals.length === 0) return;
   const frame = activeHooks.get(parent.lifecycle);
   if (frame) {
-    // A hook computes its return value from the state it was given. Apply new landings after it.
-    writeIdentity(c, owedLandings, frame, {
+    // A hook computes its return value from the state it was given. Apply structural hooks after it.
+    for (const { record } of arrivals) departOwed(c, parentId, record.id);
+    writeIdentity(c, owedHooks, frame, {
+      kind: 'land',
       arrivals,
       promotedId,
       afterLanding,
-      previous: owedLandings.get(frame),
+      previous: owedHooks.get(frame),
     });
     return;
   }

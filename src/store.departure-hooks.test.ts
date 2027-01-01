@@ -110,7 +110,7 @@ describe('moves whose hooks change the tree', () => {
     const events = recordEvents(store, 'node.moved');
     const before = serialize(store);
 
-    expect(() => store.moveNode(id('a'), id('dst'))).toThrow(/landing hooks.*kept responding/);
+    expect(() => store.moveNode(id('a'), id('dst'))).toThrow(/container hooks.*kept responding/);
     expect(serialize(store)).toEqual(before);
     expect(events.log).toEqual([]);
     host.destroy();
