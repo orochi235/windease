@@ -540,6 +540,8 @@ describe('DOM view measurements', () => {
     const nested = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     outer.style.cssText = 'width: 400px; height: 200px; rotate: 30deg';
     nested.style.cssText = 'width: 40px; height: 20px';
+    nested.setAttribute('x', '10');
+    nested.setAttribute('y', '15');
     document.createElement('div').append(outer);
     outer.append(nested);
     const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
@@ -551,7 +553,7 @@ describe('DOM view measurements', () => {
     });
     const at = (x: number, y: number) =>
       onScreen({ x: 50 + matrix.a * x + matrix.c * y, y: 60 + matrix.b * x + matrix.d * y });
-    const box = transformedBounds(matrix, { x: 10, y: 15, w: 40, h: 20 });
+    const box = transformedBounds(matrix, { x: 20, y: 25, w: 65, h: 20 });
     vi.spyOn(nested, 'getBoundingClientRect').mockReturnValue(
       new DOMRect(50 + box.x, 60 + box.y, box.w, box.h),
     );
@@ -987,11 +989,15 @@ it('keeps a fullscreen shadow host in its ordinary transform tree', () => {
   const matches = vi
     .spyOn(host, 'matches')
     .mockImplementation((selector) => selector === ':fullscreen');
+  const videoMatches = vi
+    .spyOn(video, 'matches')
+    .mockImplementation((selector) => selector === ':fullscreen');
   try {
     expect(isTopLayer(host, host)).toBe(false);
     expect(isTopLayer(video, host)).toBe(true);
   } finally {
     matches.mockRestore();
+    videoMatches.mockRestore();
     ancestor.remove();
   }
 });

@@ -1004,6 +1004,7 @@ export function placementTransform(
   slot: Element,
   css: CSSStyleDeclaration | undefined,
   rect: PlacedRect,
+  atCurrentSize = false,
 ): ElementTransform | undefined {
   if (!css) return undefined;
   const { transform, translate, scale, rotate } = css;
@@ -1014,7 +1015,7 @@ export function placementTransform(
   const w = rect.turn?.w ?? rect.w;
   const h = rect.turn?.h ?? rect.h;
   const style =
-    active(transform) || active(scale) || active(rotate) || active(path)
+    !atCurrentSize && (active(transform) || active(scale) || active(rotate) || active(path))
       ? resizedStyle(slot, css, w, h)
       : { transform, origin: css.transformOrigin };
   const turned = rect.turn ? `rotate(${rect.turn.deg}deg)` : 'none';
@@ -1183,7 +1184,7 @@ export function svgTransform(el: Element): ElementTransform | undefined {
 }
 
 /** The SVG element whose coordinates lay out `el`, when `el` is a viewport nested in another SVG. */
-function viewportParent(el: Element): SVGGraphicsElement | undefined {
+export function viewportParent(el: Element): SVGGraphicsElement | undefined {
   const parent = el.localName === 'svg' ? el.parentElement : null;
   return parent?.namespaceURI === SVG_NS && parent.localName !== 'foreignObject'
     ? (parent as Element as SVGGraphicsElement)
@@ -1191,12 +1192,16 @@ function viewportParent(el: Element): SVGGraphicsElement | undefined {
 }
 
 /** SVG geometry percentages use the nearest viewport's own user coordinates. */
-function nestedViewportSize(
+function nestedViewportGeometry(
   svg: SVGSVGElement,
   css: CSSStyleDeclaration,
-): { w: number; h: number } {
+): { x: number; y: number; w: number; h: number } {
   let reference: { w: number; h: number } | undefined;
-  const length = (declared: string, attribute: SVGAnimatedLength | undefined, axis: 'w' | 'h') => {
+  const length = (key: 'x' | 'y' | 'width' | 'height', axis: 'w' | 'h') => {
+    const attr = svg.getAttribute(key);
+    const declared =
+      css.getPropertyValue(key) ||
+      (attr && Number.isFinite(Number(attr)) ? `${attr}px` : (attr ?? ''));
     const absolute = cssLength(declared, 0);
     if (Number.isFinite(absolute)) {
       if (!declared.includes('%')) return absolute;
@@ -1207,7 +1212,7 @@ function nestedViewportSize(
           reference = { w: box.width, h: box.height };
         } else if (enclosing) {
           reference = enclosing.ownerSVGElement
-            ? nestedViewportSize(
+            ? nestedViewportGeometry(
                 enclosing,
                 enclosing.ownerDocument.defaultView!.getComputedStyle(enclosing),
               )
@@ -1219,9 +1224,14 @@ function nestedViewportSize(
         if (Number.isFinite(resolved)) return resolved;
       }
     }
-    return attribute?.baseVal.value ?? 0;
+    return svg[key]?.animVal.value ?? 0;
   };
-  return { w: length(css.width, svg.width, 'w'), h: length(css.height, svg.height, 'h') };
+  return {
+    x: length('x', 'w'),
+    y: length('y', 'h'),
+    w: length('width', 'w'),
+    h: length('height', 'h'),
+  };
 }
 
 /**
@@ -1239,12 +1249,17 @@ export function ownBox(
   const win = el.ownerDocument?.defaultView;
   if (outer && win) {
     const css = win.getComputedStyle(el);
-    const own = withOwnTransform(win, el, css, IDENTITY_MATRIX);
+    const { x: left, y: top, w, h } = nestedViewportGeometry(el as SVGSVGElement, css);
+    const own = placementTransform(el, css, { x: left, y: top, z: 0, w, h }, true) ?? {
+      ...IDENTITY_MATRIX,
+      x: 0,
+      y: 0,
+    };
     const matrix = composed(outer, own);
-    const { w, h } = nestedViewportSize(el as SVGSVGElement, css);
-    // The screen bounds keep the box's center.
-    const x = rect.x + rect.width / 2 - (matrix.a * w + matrix.c * h) / 2;
-    const y = rect.y + rect.height / 2 - (matrix.b * w + matrix.d * h) / 2;
+    const tx = own.a * left + own.c * top + own.x;
+    const ty = own.b * left + own.d * top + own.y;
+    const x = outer.e + outer.a * tx + outer.c * ty;
+    const y = outer.f + outer.b * tx + outer.d * ty;
     return { frame: { ...matrix, x, y }, size: () => ({ w, h }) };
   }
   const native = el.localName === 'svg' ? undefined : svgTransform(el);
@@ -1393,7 +1408,8 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
     point.x < box.left + box.width &&
     point.y >= box.top &&
     point.y < box.top + box.height;
-  if (!inside(rect)) return false;
+  const nested = viewportParent(el);
+  if (!nested && !inside(rect)) return false;
   const fragments = elementFragments(el);
   if (fragments) {
     const matrix = linearTransform(el);
@@ -1415,7 +1431,7 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
     });
   }
   const { frame, size } = ownBox(el, rect);
-  if (frame.b === 0 && frame.c === 0) return true;
+  if (!nested && frame.b === 0 && frame.c === 0) return true;
   const inverse = inverseFrame(frame);
   if (!inverse) return false;
   const { w, h } = size();
