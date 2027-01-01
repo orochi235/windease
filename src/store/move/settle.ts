@@ -9,6 +9,7 @@ import {
   configKey,
   isBeingRemoved,
   isDescendantOf,
+  isLiveResident,
   isSameRecord,
   type RecordRef,
   type StoreCore,
@@ -211,7 +212,7 @@ type Standing = 'shown' | 'unshown' | 'excluded';
 /** Children about to leave a container, with what it showed until then. */
 export interface Departure {
   readonly selection: object | undefined;
-  readonly standings: ReadonlyMap<NodeId, Standing>;
+  readonly standings: ReadonlyMap<NodeId, { lifecycle: LifecycleCap; standing: Standing }>;
   /** The tabs on the page showing, for a stack that chooses another when its active one goes. A
    *  pager may show another page afterwards. */
   readonly tabs: ReadonlySet<string> | undefined;
@@ -247,7 +248,7 @@ function readStandings(
   wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
 ): Departure {
   const selection = selectionWrite(parent.lifecycle);
-  const standings = new Map<NodeId, Standing>();
+  const standings = new Map<NodeId, { lifecycle: LifecycleCap; standing: Standing }>();
   const shown = new Map<NodeId, Node>();
   for (const child of leaving) {
     const visible = wasVisible(child);
@@ -257,7 +258,10 @@ function readStandings(
         : { ...child, lifecycle: viewOf(child.lifecycle, 'visible') };
     if (visible) shown.set(child.id, asShown);
     const standing = visible ? 'shown' : 'unshown';
-    standings.set(child.id, stack && !stack.includes(asShown) ? 'excluded' : standing);
+    standings.set(child.id, {
+      lifecycle: child.lifecycle,
+      standing: stack && !stack.includes(asShown) ? 'excluded' : standing,
+    });
   }
   if (!stack || configKey(stack.options, 'fallback') === undefined)
     return { selection, standings, tabs: undefined };
@@ -290,7 +294,18 @@ export function fallback(
   const parentId = source.id;
   const parent = c.nodes.get(parentId);
   if (!parent || !isSameRecord(c, parentId, source.lifecycle)) return;
-  const returned = (id: NodeId) => c.nodes.get(id)?.membership?.parentId === parentId;
+  const stack = effectiveStack(c.store.truth, parent);
+  if (!stack) return;
+  const returned = (id: NodeId) => {
+    const tab = c.nodes.get(id);
+    return (
+      tab &&
+      tab.lifecycle === left.standings.get(id)?.lifecycle &&
+      tab.lifecycle.state === 'visible' &&
+      isLiveResident(c, tab, source) &&
+      stack.includes(tab)
+    );
+  };
   // A hidden pane, or one being unregistered, is still a child here.
   const departed =
     reason === 'moved' && [...left.standings.keys()].some(returned)
@@ -298,13 +313,13 @@ export function fallback(
       : left;
   if (departed.standings.size === 0) return;
   if (selectionWrite(parent.lifecycle) !== left.selection) {
-    const config = effectiveStack(c.store.truth, parent)?.options ?? parent.container?.config;
+    const config = stack.options;
     const named = configKey(config, 'activeId') as NodeId | undefined;
     const tab = named === undefined ? undefined : c.nodes.get(named);
     if (
       tab?.membership?.parentId === parentId &&
       tab.lifecycle.state !== 'destroyed' &&
-      !departed.standings.has(tab.id)
+      departed.standings.get(tab.id)?.lifecycle !== tab.lifecycle
     )
       return;
   }
@@ -350,14 +365,18 @@ export function departureSelection(
   const named = configKey(config, 'activeId') as NodeId | undefined;
   // A pager clamps to the pages left, so the tabs to choose from are those without the departing.
   const children = container.childOrder.flatMap((child) => {
-    const node = departing.has(child) || standings.has(child) ? undefined : view.getNode(child);
-    return node && view.stateOf(node.lifecycle) === 'visible' ? [node] : [];
+    const node = departing.has(child) ? undefined : view.getNode(child);
+    return node &&
+      standings.get(child)?.lifecycle !== node.lifecycle &&
+      view.stateOf(node.lifecycle) === 'visible'
+      ? [node]
+      : [];
   });
   const members = stack.members(children);
   const visible = new Set(children.flatMap(({ id }) => (members.has(id) ? [id] : [])));
   // An arrival can be selected before it is shown, so a tab never drawn can still be the one named.
   const wasTab = (id: NodeId) => {
-    const standing = standings.get(id);
+    const standing = standings.get(id)?.standing;
     return standing
       ? standing === 'shown' || (id === named && standing === 'unshown')
       : (tabs ?? visible).has(id);
