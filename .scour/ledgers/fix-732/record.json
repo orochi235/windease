@@ -1,0 +1,431 @@
+{
+ "run": 732,
+ "areas": [
+  {
+   "area": "container-host.strategy-calls",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D167",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D176",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D170",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D178",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D169",
+       "recurrent": false,
+       "files": [
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D164",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D165",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts"
+       ]
+      },
+      {
+       "id": "D173",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D177",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D163",
+       "recurrent": false,
+       "files": [
+        "src/container-host/placement.ts",
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D168",
+       "recurrent": false,
+       "files": [
+        "src/container-host/strategy-calls.ts"
+       ]
+      },
+      {
+       "id": "D172",
+       "recurrent": false,
+       "files": [
+        "src/container-host/state.ts"
+       ]
+      },
+      {
+       "id": "D166",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/container-host/inputs.ts",
+        "src/container-host/state.ts"
+       ]
+      },
+      {
+       "id": "D175",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/container-host/host.ts"
+       ]
+      },
+      {
+       "id": "D171",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/container-host/wire.ts",
+        "src/container-host/state.ts",
+        "src/container-host/inputs.ts",
+        "src/layout-node-adapter.ts"
+       ]
+      },
+      {
+       "id": "D174",
+       "recurrent": false,
+       "files": [
+        "src/container-host/inputs.ts",
+        "src/container-host/host.ts",
+        "src/container-host/state.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D167",
+       "verdict": "fixed",
+       "line": "[D167] Direct and deferred placement-owner rollback (scour) — fixed `96015f215`",
+       "sha": null
+      },
+      {
+       "id": "D176",
+       "verdict": "fixed",
+       "line": "[D176] Arrange lock splits an admitted controlled resize (scour) — fixed `b8030ce29`",
+       "sha": null
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] Arrange lock suppresses a committed placement handoff (scour) — fixed `b8030ce29`",
+       "sha": null
+      },
+      {
+       "id": "D170",
+       "verdict": "not a defect",
+       "line": "[D170] Rejected resize leaves a pending handoff (scour) — not a defect (no longer applies). `a2c601499` journals handoff registration and restores the previous scope on rollback.",
+       "sha": null
+      },
+      {
+       "id": "D178",
+       "verdict": "fixed",
+       "line": "[D178] Reentrant resize reverses drag-log order (scour) — fixed `47bf2ac39`",
+       "sha": null
+      },
+      {
+       "id": "D169",
+       "verdict": "fixed",
+       "line": "[D169] Partial synchronous answer blocks later acknowledgement (scour) — fixed `74406ab7d`",
+       "sha": null
+      },
+      {
+       "id": "D164",
+       "verdict": "fixed",
+       "line": "[D164] Unlocked size hold reported as a resize (scour) — fixed `a7a0cf03b`. Resource-cost flagged in `ba94ef1a7`: dispatches requesting output sets without a drag log now inspect the keys of each size proposal.",
+       "sha": null
+      },
+      {
+       "id": "D165",
+       "verdict": "fixed",
+       "line": "[D165] Hover trial invokes a placement owner (scour) — fixed `c84ca71f6`",
+       "sha": null
+      },
+      {
+       "id": "D173",
+       "verdict": "fixed",
+       "line": "[D173] Permit callback leaves dispatch using stale measurements (scour) — fixed `683784d15`",
+       "sha": null
+      },
+      {
+       "id": "D177",
+       "verdict": "fixed",
+       "line": "[D177] Permit carries over to a replacement affordance (scour) — fixed `683784d15`",
+       "sha": null
+      },
+      {
+       "id": "D163",
+       "verdict": "fixed",
+       "line": "[D163] Refused affordance hook commits its store writes (scour) — fixed `42ecd9cd5`",
+       "sha": null
+      },
+      {
+       "id": "D168",
+       "verdict": "fixed",
+       "line": "[D168] Retired affordance fires the dispatched callback (scour) — fixed `42ecd9cd5`",
+       "sha": null
+      },
+      {
+       "id": "D172",
+       "verdict": "fixed",
+       "line": "[D172] Renewing subscription repeats within a notification (scour) — fixed `a0f43c3f9`. Resource-cost flagged in `343309ee9`: delivery to multiple subscribers copies the subscriber collection in proportion to its size.",
+       "sha": null
+      },
+      {
+       "id": "D166",
+       "verdict": "fixed",
+       "line": "[D166] Input subscriber sees an uncommitted collapse (scour) — fixed `343309ee9`. Resource-cost scales with the number of input subscribers copied for delivery.",
+       "sha": null
+      },
+      {
+       "id": "D175",
+       "verdict": "fixed",
+       "line": "[D175] Rollback leaves an intermediate layout on screen (scour) — fixed `343309ee9`. Resource-cost scales with the number of layout subscribers copied for delivery.",
+       "sha": null
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] No-hook `cellAt` sentinel documented incorrectly (scour) — fixed `5671902df`",
+       "sha": null
+      },
+      {
+       "id": "D171",
+       "verdict": "fixed",
+       "line": "[D171] Descendant measurement leaves an incoming preview stale (scour) — fixed `e61933ce8`. Resource-cost: a measurement notification during a preview can walk the affected branch in proportion to its depth.",
+       "sha": null
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] Replacement reads its predecessor’s measurement (scour) — fixed `fb640fe12`, with same-size report handling in `e649d7542`. Resource-cost: a weakly indexed sample can live as long as an older view holds its pane lifecycle.",
+       "sha": null
+      },
+      {
+       "id": "D174",
+       "verdict": "not a defect",
+       "line": "[D174] Rolled-back replacement overwrites the original measurement (scour) — not a defect (no longer applies). `75ee5d12d` restores the displaced sample on rollback, and the existing regression passes.",
+       "sha": null
+      }
+     ],
+     "commits": 25,
+     "branch": "scour732-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 291,
+       "total": 291
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.1045466333333331,
+     "minutes": 12.428064197530864
+    }
+   ]
+  },
+  {
+   "area": "react.dnd.handle",
+   "ledgerCommit": "cc211a6fae67da7aa5145fca3965b14c942e30a5",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D134",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D132",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/pointerDrag.ts"
+       ]
+      },
+      {
+       "id": "D133",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/paneGeometry.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts",
+        "src/dnd/paneLayer.ts",
+        "src/layout/grid/strategy.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": true,
+       "files": [
+        "src/react/dnd/DragHandle.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D134",
+       "verdict": "fixed",
+       "line": "[D134] Closed-shadow slot grip loses its assigned child (scour) — fixed `5659e25aa`",
+       "sha": null
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Rear modal blocks a grip in a front closed-shadow modal (scour) — fixed `413c74ebf`. Resource-cost: pending drag admission performs additional DOM hit tests in the grip roots.",
+       "sha": null
+      },
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] Pending drag misses a modal in a sibling closed root (scour) — fixed `413c74ebf`. Resource-cost: pending drag admission performs additional DOM hit tests in the grip roots.",
+       "sha": null
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] Pending pen press suppresses mouse selection in the grip (scour) — fixed `e9b685e42`",
+       "sha": null
+      },
+      {
+       "id": "D132",
+       "verdict": "fixed",
+       "line": "[D132] Drag admission throw leaves release guards installed (scour) — fixed `be3f6ef1f`",
+       "sha": null
+      },
+      {
+       "id": "D133",
+       "verdict": "fixed",
+       "line": "[D133] Preview remapping misses direct children of custom targets (scour) — fixed `fb1b813f5`",
+       "sha": null
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] Distributed frozen gutters probe the scrolling row (scour) — fixed `baf093e81`. Frozen hit testing uses laid-out per-axis gaps. General insertion seams use configured spacing to preserve the column-flow behavior covered by existing tests.",
+       "sha": null
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] Custom inline grip claims touch without a move listener (scour) — fixed `c9e477b00`. The README and changelog document how to compose the returned ref.",
+       "sha": null
+      }
+     ],
+     "commits": 25,
+     "branch": "scour732-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 31,
+      "testFiles": {
+       "failed": 0,
+       "passed": 291,
+       "total": 291
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4650722666666666,
+     "minutes": 5.232869135802469
+    }
+   ]
+  }
+ ],
+ "commit": "9d70246d46bb89c7809d89bd041858327fadd644",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T19:35:45.849Z"
+}

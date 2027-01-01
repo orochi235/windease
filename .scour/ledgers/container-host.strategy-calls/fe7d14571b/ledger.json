@@ -328,6 +328,102 @@
    "at": "2026-12-29T04:52:27.808Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 29,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/29-codex.md",
+   "costUsd": 0.8035840000000001,
+   "minutes": 4.829716666666667,
+   "at": "2026-12-31T03:55:15.907Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 30,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/30-codex.md",
+   "costUsd": 0.5624781,
+   "minutes": 3.7813833333333333,
+   "at": "2026-12-31T03:59:18.506Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.6851218,
+   "minutes": 4.630466666666667,
+   "at": "2026-12-31T04:04:18.660Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.7933233999999999,
+   "minutes": 5.066683333333334,
+   "at": "2026-12-31T04:09:45.315Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.7314467,
+   "minutes": 4.1882,
+   "at": "2026-12-31T04:14:08.563Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.7131440000000001,
+   "minutes": 4.401366666666667,
+   "at": "2026-12-31T04:18:50.087Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.6855445,
+   "minutes": 3.88675,
+   "at": "2026-12-31T04:23:01.115Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.42595570000000005,
+   "minutes": 2.4562,
+   "at": "2026-12-31T04:25:56.093Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -2790,13 +2886,15 @@
    "sightings": [
     5,
     7,
-    10
+    10,
+    33
    ],
    "sources": {
     "codex": [
      5,
      7,
-     10
+     10,
+     33
     ]
    }
   },
@@ -4325,6 +4423,437 @@
      28
     ]
    }
+  },
+  {
+   "id": "D163",
+   "claim": "A rejected affordance hook can commit its store writes",
+   "where": "src/container-host/strategy-calls.ts:441 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A custom resize hook updates the container's track config, installs an arrange lock to freeze the new arrangement, and returns a pane size proposal. The post-hook check rejects the result and dispatch returns false, but returning false from the savepoint commits the config and lock and can still call `onDispatched`. A refused gesture should roll back the hook's writes with the rejected proposal and skip the dispatch callback.",
+   "fix": [
+    "src/container-host/placement.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "normal return from the savepoint on post-hook refusal",
+   "confidence": "sure",
+   "recurs": "D155",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    34,
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     34,
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D164",
+   "claim": "A resize hold is reported as a write to the resized pane set when the held pane is unlocked",
+   "where": "src/container-host/placement.ts:270 (applyPlacements)",
+   "severity": "low",
+   "scenario": "A headless host dispatches a seam drag with both output sets. The strategy increases pane A's width and pins an unlocked auto-sized pane B to the 100px it was already drawing. B's new explicit size is recorded as a hold in the gesture log, but B goes into the caller's written set and never reaches its held set. The controlled path makes the same classification.",
+   "size": "function",
+   "cause": "output sets classify a hold by the resize lock instead of its extent effect",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D165",
+   "claim": "A hover trial can invoke a real placement owner through a raise",
+   "where": "src/container-host/strategy-calls.ts:214 (holdRaisedPlacement)",
+   "severity": "medium",
+   "scenario": "A custom cascading float strategy uses child order for stacking and calls store.raise on a resident from its land hook. Moving that resident to the end of the order changes a controlled sibling's implicit position, so the raise participant calls its placement owner to preserve the position. Drag hover tries the landing in runTrial, which rolls back the order and other store writes but cannot roll back an owner's external state update. The owner is notified even if the user cancels the drag.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "raise forwards a placement to its external owner during a speculative store operation",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29
+   ],
+   "sources": {
+    "codex": [
+     29
+    ]
+   }
+  },
+  {
+   "id": "D166",
+   "claim": "Input subscribers can observe an uncommitted collapse change",
+   "where": "src/container-host/state.ts:181 (inputsChanged)",
+   "severity": "medium",
+   "scenario": "In an unthrottled store with a collapse policy, cache an ancestor's layout and hide the last visible child of a nested container inside a transaction that later throws. The lifecycle change runs wire's occupancy recheck, the policy changes the nested pane's extent, and inputsChanged immediately invokes the input subscriber used by an external useStack. That subscriber can read the temporary tree while the operation is still open. Layout listeners are held, but input listeners bypass the hold, and rollback only invalidates the layout cache.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/inputs.ts",
+    "src/container-host/state.ts"
+   ],
+   "size": "function",
+   "cause": "input listeners bypass transaction-aware host notification",
+   "confidence": "sure",
+   "firstOccasion": 29,
+   "sightings": [
+    29,
+    30,
+    35
+   ],
+   "sources": {
+    "codex": [
+     29,
+     30,
+     35
+    ]
+   }
+  },
+  {
+   "id": "D167",
+   "claim": "A direct controlled placement write can leave a partial owner update after a throw",
+   "where": "src/container-host/placement.ts:121 (writePlacement)",
+   "severity": "medium",
+   "scenario": "A headless binding registers a placement owner that synchronously commits the new size with store.patchPlacement and then makes a companion store update that throws, such as setting state on an arrange-locked container. Calling host.writePlacement outside an existing transaction invokes the owner directly. The size write publishes and survives the throw. Controlled placement callbacks are documented to run within the operation, so the size and its event should be rolled back with the failed update.",
+   "size": "function",
+   "cause": "immediate owner notification has no savepoint",
+   "confidence": "sure",
+   "firstOccasion": 30,
+   "sightings": [
+    30,
+    31
+   ],
+   "sources": {
+    "codex": [
+     30,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D168",
+   "claim": "A hook that replaces its strategy still fires the dispatched callback for the retired affordance",
+   "where": "src/container-host/strategy-calls.ts:441 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A custom click hook installs another strategy and returns a placement proposal. The post-hook check correctly discards the proposal, but returns false where the caller only treats undefined as refusal. A supplied onDispatched callback still runs with the retired affordance, including when the call is inside an explicit transaction. Preserve the hook's strategy change and skip the callback for the discarded dispatch.",
+   "size": "function",
+   "cause": "refusal shares the result used for an admitted placement-only dispatch",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D169",
+   "claim": "A partial synchronous placement answer blocks a later explicit acknowledgement",
+   "where": "src/container-host/placement.ts:243 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "A controlled desktop west-edge resize proposes both x and size. The owner applies x synchronously, then commits a clamped width and calls acknowledge after its next render. The x write triggers automatic acknowledgement of the entire patch while size still has its old value. The later explicit acknowledgement is ignored, and cancel can leave the clamped width behind because it is neither the offered width nor the recorded answer.",
+   "fix": [
+    "src/drag-log.ts"
+   ],
+   "size": "function",
+   "cause": "one changed key finalizes the acknowledgement for every key",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D170",
+   "claim": "A rejected controlled resize leaves an outstanding handoff",
+   "where": "src/container-host/placement.ts:236 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "A controlled pane's resize callback throws, for example when it rejects a proposed width. A drag with a log starts tracking the handoff before calling the owner. The store rolls back and dispatch never merges that step into the active drag log. Gesture teardown releases handoffs belonging to the active log, so the failed step remains registered with its store listeners until the control is removed or another proposal replaces it. Even a successful callback leaves a stale handoff if an enclosing transaction later rolls back.",
+   "fix": [
+    "src/drag-log.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "handoff registration survives a failed savepoint",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D171",
+   "claim": "An incoming group's descendant measurements can change without invalidating the cached drop preview, leaving it stale",
+   "where": "src/container-host/wire.ts:101 (wire)",
+   "severity": "medium",
+   "scenario": "Drag a container from one branch to another. Give it a custom `limits` hook that uses a content-sized child's `natural` width and a destination strip that uses the resulting minimum. While the engine's drop preview is displayed, report a larger measurement in the dragged container's host. The preview lays out the incoming container with that descendant's measurement, but the measurement callback only matches the inserted node, trial-touched nodes and direct children. The measured descendant did not move, and its live ancestor notifications go up the source branch, so a repeated `layout()` at the same pointer can return the old preview width.",
+   "size": "function",
+   "cause": "preview invalidation misses measurements below the incoming node",
+   "confidence": "likely",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D172",
+   "claim": "A subscriber that renews its subscription while being notified can hang layout invalidation",
+   "where": "src/container-host/state.ts:173 (invalidate)",
+   "severity": "medium",
+   "scenario": "A headless binding uses `host.subscribe` for one notification per layout snapshot. In the callback it unsubscribes, reads the new layout, and subscribes the same callback for the next snapshot. On `host.setViewport`, `invalidate` walks the live Set, so deleting and re-adding the callback puts it back at the end of the active iteration. The same notification repeats forever instead of the new registration waiting for a later layout change. The listener loops in `payNotice` and `republish` have the same behavior.",
+   "size": "function",
+   "cause": "notification iterates live subscription Set",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D173",
+   "claim": "Dispatch uses stale pane sizes when its permit callback refreshes a measurement",
+   "where": "src/container-host/strategy-calls.ts:398 (dispatchAffordance)",
+   "severity": "low",
+   "scenario": "A headless binding dispatches a strip seam drag with a `permits` callback that refreshes the leading content-sized pane through `host.setNaturalSize` and returns true. For example the natural width grows from 100 px to 160 px just before a +20 px delta. Measurement changes neither the store version nor any field checked by `fresh`, so dispatch uses the row projected at 100 px and writes the drag result from the old extent. The gate should reproject using 160 px or refuse the stale event.",
+   "size": "function",
+   "cause": "permit revalidation ignores host measurements",
+   "confidence": "sure",
+   "recurs": "D158",
+   "firstOccasion": 32,
+   "sightings": [
+    32
+   ],
+   "sources": {
+    "codex": [
+     32
+    ]
+   }
+  },
+  {
+   "id": "D174",
+   "claim": "A replacement pane's measurement survives a rollback and is used to size the original pane",
+   "where": "src/container-host/wire.ts:329 (wire)",
+   "severity": "medium",
+   "scenario": "Measure a content-sized pane at 100 px, then unregister it, register a replacement at the same ID, and report the replacement at 200 px inside a transaction. This is the sequence covered by the replacement-measurement test with a throwing final step added. Rollback restores the original pane, but the host retains the 200 px measurement owned by the discarded lifecycle and uses it to lay out the original. The original should recover its own measurement.",
+   "fix": [
+    "src/container-host/inputs.ts",
+    "src/container-host/host.ts",
+    "src/container-host/state.ts"
+   ],
+   "size": "design",
+   "cause": "a replacement measurement overwrites its predecessor before transaction settlement",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    36
+   ],
+   "sources": {
+    "codex": [
+     33,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D175",
+   "claim": "A rollback can leave layout subscribers displaying an intermediate layout from the undone operation",
+   "where": "src/container-host/wire.ts:329 (wire)",
+   "severity": "medium",
+   "scenario": "In an unthrottled store an attached renderer reads a layout, changes a pane size in a transaction, reads and draws that intermediate layout, then throws. The undo handler marks the intermediate cache dirty while notices are held. The rolled-back mutation has no publication or settled callback to pay the notice, so the renderer receives no signal to draw the restored sizes and can stay stale until another change or read.",
+   "size": "function",
+   "cause": "rollback invalidation holds a notification with no delivery scheduled",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D176",
+   "claim": "The first controlled pane notified of a neighbor resize can leave the resize half applied",
+   "where": "src/container-host/placement.ts:225 (deliverNotices)",
+   "severity": "medium",
+   "scenario": "Both panes of a strip neighbor seam have placement controls. The first owner synchronously stores its proposed size and takes the container's arrange lock to freeze further interaction. The second owner would accept its size too, but delivery rechecks the lock and skips it. The transaction commits the first size alone, losing the space-preserving paired update. The lock should govern the next resize once the current pair has been admitted. This path is a synchronous placement owner inside the operation, distinct from a store placement observer running after commit.",
+   "fix": [
+    "src/container-host/placement.ts"
+   ],
+   "size": "function",
+   "cause": "lock admission is repeated between the two owner callbacks",
+   "confidence": "sure",
+   "recurs": "D115",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D177",
+   "claim": "A dispatch can write to a replacement affordance that never passed its permit check",
+   "where": "src/container-host/strategy-calls.ts:400 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A host permits a drag on a custom strategy’s handle for pane A. In the permit callback it hides A, which leaves child order intact but makes the same handle ID address pane B. The version change causes a fresh layout and clears the permit callback. The drag now dispatches to B without the caller’s check that the live handle still belongs to A. A changed handle should require a fresh admission before dispatch.",
+   "size": "function",
+   "cause": "permit result is reused after replacing the checked affordance",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35,
+    36
+   ],
+   "sources": {
+    "codex": [
+     35,
+     36
+    ]
+   }
+  },
+  {
+   "id": "D178",
+   "claim": "A reentrant resize can add its writes to the drag log ahead of the resize that triggered it",
+   "where": "src/container-host/strategy-calls.ts:496 (dispatchAffordance)",
+   "severity": "medium",
+   "scenario": "A headless host dispatches a strip resize from 100px to 110px with a drag log. A one-shot node.placementChanged listener dispatches another step on the same seam and log, reaching 120px. The listener runs after the first write commits but before its log is merged, so the log receives 110→120 before 100→110. Cancellation sees 120 as a value newer than its recorded 110 and leaves the resize in place.",
+   "size": "function",
+   "cause": "drag step is merged after synchronous event delivery",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D179",
+   "claim": "A replacement pane can lay out with the removed pane's measurement during its registration transaction's events",
+   "where": "src/container-host/wire.ts:324 (wire)",
+   "severity": "medium",
+   "scenario": "Measure a content-sized child at 120px, then unregister it and register and show another content-sized child with the same ID in a single transaction. A node.unregistered listener that reads the host layout sees the committed replacement drawn using the old 120px size. The old measurement is still in the ID-keyed map until settled runs after the listener. A committed layout should use the replacement’s own measurement or its unmeasured fallback.",
+   "fix": [
+    "src/container-host/wire.ts",
+    "src/container-host/state.ts",
+    "src/container-host/inputs.ts",
+    "src/layout-node-adapter.ts"
+   ],
+   "size": "function",
+   "cause": "removal cleanup is deferred but measurement lookup does not validate pane identity",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "The documented no-hook result of cellAt differs from its actual fallback result",
+   "where": "src/container-host/strategy-calls.ts:312 (cellAt)",
+   "severity": "low",
+   "scenario": "Set a viewport on a strip host and call cellAt. The public ContainerHost method says a strategy with no cell hook returns undefined, but the implementation returns null. A caller checking for the documented undefined misses its fallback. The React drop adapter already distinguishes null (fall back to an insertion) from undefined (reject when a cell is required), so the public documentation needs to describe the two results.",
+   "fix": [
+    "src/container-host/host.ts"
+   ],
+   "size": "line",
+   "cause": "public contract omits the no-hook sentinel",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "An arrange lock can suppress the handoff of a controlled placement that has already been committed",
+   "where": "src/container-host/placement.ts:311 (applyPlacements)",
+   "severity": "medium",
+   "scenario": "An uncontrolled desktop depth change writes a cascade hold. A placement observer registers a control for that pane and locks the parent's arrangement while handling the committed change. The placement has already changed, but the handoff checks the dispatch's isCurrent predicate, which now rejects the arrange lock. The newly registered owner never receives the committed placement and can reassert its old position. The lock should govern future gestures while the handoff reports this committed one.",
+   "fix": [
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "function",
+   "cause": "postcommit handoff rechecks permission to arrange",
+   "confidence": "sure",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4580,7 +5109,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
+ "reviewAt": "5dfcc3c20675a23fe45910e66019e9acf67b628c",
  "drifts": [
   {
    "after": 0,
@@ -4611,6 +5140,12 @@
    "from": "6aa2af6715de33fb3866458016ce473cc7f2b625",
    "to": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
    "kept": 0.966
+  },
+  {
+   "after": 28,
+   "from": "4257f8d2087a181f84c8508eac522d2183a5f6ac",
+   "to": "5dfcc3c20675a23fe45910e66019e9acf67b628c",
+   "kept": 0.881
   }
  ],
  "lines": 1113,
@@ -4648,6 +5183,13 @@
    "after": 23,
    "from": "746ecea99fe26ab47b6e6e56caba741cf5004a71",
    "to": "6aa2af6715de33fb3866458016ce473cc7f2b625",
+   "changed": true
+  },
+  {
+   "run": 550,
+   "after": 28,
+   "from": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
+   "to": "4257f8d2087a181f84c8508eac522d2183a5f6ac",
    "changed": true
   }
  ],
@@ -4713,6 +5255,15 @@
    "after": 23,
    "from": "6aa2af6715de33fb3866458016ce473cc7f2b625",
    "to": "6aa2af6715de33fb3866458016ce473cc7f2b625",
+   "changed": false
+  },
+  {
+   "id": "D150",
+   "run": null,
+   "verdict": "fixed",
+   "after": 28,
+   "from": "4257f8d2087a181f84c8508eac522d2183a5f6ac",
+   "to": "4257f8d2087a181f84c8508eac522d2183a5f6ac",
    "changed": false
   }
  ],
