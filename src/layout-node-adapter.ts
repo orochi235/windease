@@ -450,7 +450,11 @@ function itemIn(
   const root = lockTree === tree ? child : lockTree.getNode(child.id);
   if (root && root !== child) {
     if (!!item.lock?.resize !== !!root.lock?.resize) item[drawnResizeLock] = !!item.lock?.resize;
-    if (root.lock) item.lock = root.lock;
+    if (root.lock && Object.values(root.lock).some((value) => value === true)) {
+      item.lock = { ...root.lock };
+    } else {
+      delete item.lock;
+    }
     else delete item.lock;
   }
   if (strip) {
