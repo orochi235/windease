@@ -533,3 +533,31 @@ describe('HistoryController', () => {
     expect(undos).toBe(2);
   });
 });
+
+it.each(['undo', 'redo'] as const)(
+  'rolls back the history cursor when a store %s rolls back',
+  (visit) => {
+    const store = new Store();
+    const pane = asNodeId('panel');
+    store.registerNode(createNode({ id: pane, meta: { value: 1 } }));
+    const first = serialize(store);
+    store.setMeta(pane, { value: 2 });
+    const second = serialize(store);
+    const history = new HistoryController<SerializedStore>();
+    history.push(first);
+    history.push(second);
+    const restore = (snapshot: SerializedStore) => {
+      deserialize(store, snapshot);
+    };
+    if (visit === 'redo') history.undo(restore);
+    const previous = history.current();
+    expect(() =>
+      store.transact(() => {
+        history[visit](restore);
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    expect(serialize(store)).toEqual(previous);
+    expect(history.current()).toBe(previous);
+  },
+);

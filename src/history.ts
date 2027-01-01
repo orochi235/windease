@@ -1,6 +1,7 @@
 import { changeStands, runSynchronous, WindeaseError } from './errors.js';
 import { HostURL } from './optional-url.js';
 import type { SynchronousCallback } from './store/core.js';
+import { journalRestore } from './store/transaction.js';
 import { trace } from './trace.js';
 
 /** Options for {@link HistoryController}. */
@@ -437,7 +438,10 @@ function sameSnapshotProperties(
  * Undo/redo over whole snapshots, generic in what a snapshot is — pair it with
  * `serialize`/`deserialize` to get history over a `Store`. Pass a synchronous
  * restore function to `undo` and `redo`. Prepare any asynchronous work before
- * calling them. Pushes made while the restore runs are suppressed. Use `equals`
+ * calling them. With a restore callback, rollback of a store it writes also
+ * takes back the cursor move. A visit without a restore moves the cursor
+ * independently of store transactions. Pushes made while the restore runs
+ * are suppressed. Use `equals`
  * when pushing from a deferred subscriber such as `store.subscribe` or a
  * `notifyMs` flush, so the echo of a restored snapshot preserves redo.
  *
@@ -510,16 +514,22 @@ export class HistoryController<TSnapshot> {
     restore?: SynchronousCallback<TResult, [snapshot: TSnapshot]>,
   ): TSnapshot {
     const previous = this.cursor;
-    const stack = this.stack;
+    const { stack, commitRevision } = this;
     const snapshot = stack[index] as TSnapshot;
     this.cursor = index;
     if (!restore) return snapshot;
     const priorRestore = this.applying;
     this.applying = stack;
+    const rollBackCursor = () => {
+      if (this.stack === stack && this.commitRevision === commitRevision && this.cursor === index)
+        this.cursor = previous;
+    };
     try {
-      runSynchronous('HistoryController restore', () => restore(snapshot));
+      journalRestore(() => {
+        runSynchronous('HistoryController restore', () => restore(snapshot));
+      }, rollBackCursor);
     } catch (error) {
-      if (this.stack === stack && !changeStands(error)) this.cursor = previous;
+      if (!changeStands(error)) rollBackCursor();
       throw error;
     } finally {
       this.applying = priorRestore;
