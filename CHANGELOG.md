@@ -10,6 +10,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ## Unreleased
 
+- A `renameChild` placement patch takes over floating position only when it writes a key declared by the float hook.
+
 ### Breaking changes
 
 - A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` scrolls under a swipe

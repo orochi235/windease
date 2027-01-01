@@ -103,9 +103,9 @@ function placeFloatSlot(
   const options = row.options();
   const release = (state: unknown) =>
     hook.release ? hook.release({ id: incumbent.id, state }) : state;
-  const released = rename.placement ? seeded : release(seeded);
+  const released = rename.carriesPosition ? seeded : release(seeded);
   const implicit = hook.hasImplicitPosition?.(incumbent, options);
-  const renamed = 'state' in rename || rename.placement !== undefined;
+  const renamed = 'state' in rename || rename.carriesPosition === true;
   if (!renamed && !implicit && hook.release && !explicit && released === seeded) return undefined;
   const inheritsPlacement = !renamed && !implicit && !hook.release;
   const locate = (input: ReturnType<CapturedRow['inputAt']>) =>
@@ -118,7 +118,7 @@ function placeFloatSlot(
     position,
     renamed,
     place(id: NodeId, state: unknown, keepPosition = false) {
-      if (rename.placement) return undefined;
+      if (rename.carriesPosition) return undefined;
       const input =
         keepPosition || state === seeded ? original : row.inputAt(viewport, state, incumbent);
       const at = input === original ? position : locate(input);

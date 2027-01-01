@@ -218,10 +218,11 @@ export function captureSlot(
       const renamed = row.rename();
       const { options, placement: renamedPlacement } = renamed;
       renamedState = 'state' in renamed;
-      const placed = renamedState || renamedPlacement ? undefined : float?.place();
+      positionRenamed = renamed.carriesPosition === true;
+      const placed = renamedState || positionRenamed ? undefined : float?.place();
       if (renamedPlacement) {
-        writePlaced(renamedPlacement);
-        positionRenamed = true;
+        if (positionRenamed) writePlaced(renamedPlacement);
+        else store.patchPlacement(incoming, renamedPlacement, { force: true });
       } else if (!renamedState && float?.withoutGeometry) {
         trace(
           'store',
@@ -274,6 +275,7 @@ type RenamedSlot = {
   state?: unknown;
   options?: Record<string, unknown>;
   placement?: Record<string, unknown>;
+  carriesPosition?: boolean;
 };
 
 /** The parent's row and strategy as they stand before the replacement. */
@@ -466,7 +468,7 @@ export function captureRow(
     state,
     options,
     rename() {
-      return renamedChild(strategy, {
+      const renamed = renamedChild(strategy, {
         from,
         to,
         childOrder: parent.container?.childOrder ?? [],
@@ -475,6 +477,10 @@ export function captureRow(
         state: state(),
         options: options(),
       });
+      const patch = renamed.placement;
+      if (patch && strategy.float?.keys.some((key) => Object.hasOwn(patch, key)))
+        renamed.carriesPosition = true;
+      return renamed;
     },
   };
 }
