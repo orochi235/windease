@@ -319,6 +319,7 @@ function reorderGrip(
  */
 export function useReorderSources(
   parentId: NodeId | undefined,
+  sourceId?: NodeId,
 ): (childId: NodeId) => ReorderSourceProps {
   const store = useStore();
   const controller = useStoreDragController();
@@ -329,24 +330,30 @@ export function useReorderSources(
     parentId === undefined ? undefined : store.published.getNode(parentId)?.container?.config;
   const readMode = () => readReorderConfig(config());
   const readScroll = () => readTouchScroll(config());
+  const mode = useSyncExternalStore(subscribe, readMode, readMode);
+  const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
+  const watchesLocks = !!mode && !!controller;
   const subscribeLocks = useCallback(
     (changed: () => void) => {
-      if (parentId === undefined) return () => {};
+      if (!watchesLocks || parentId === undefined) return () => {};
       return watchDragLocks(
         store,
         (id) =>
           id === parentId ||
-          store.published.getNode(id)?.membership?.parentId === parentId ||
-          store.truth.getNode(id)?.membership?.parentId === parentId,
+          (sourceId === undefined
+            ? store.published.getNode(id)?.membership?.parentId === parentId ||
+              store.truth.getNode(id)?.membership?.parentId === parentId
+            : sourceId === id),
         changed,
       );
     },
-    [parentId, store],
+    [parentId, sourceId, store, watchesLocks],
   );
   const readLocks = () => {
-    if (parentId === undefined) return '';
+    if (!watchesLocks || parentId === undefined) return '';
     const { truth, published } = store;
     if (truth.isLocked(parentId, 'dragOut')) return 'blocked';
+    if (sourceId !== undefined) return truth.isLocked(sourceId, 'move') ? 'locked' : '';
     const locked: NodeId[] = [];
     for (const child of published.getNode(parentId)?.container?.childOrder ?? []) {
       if (truth.isLocked(child, 'move')) locked.push(child);
@@ -354,8 +361,6 @@ export function useReorderSources(
     return JSON.stringify(locked);
   };
   const lockVersion = useSyncExternalStore(subscribeLocks, readLocks, readLocks);
-  const mode = useSyncExternalStore(subscribe, readMode, readMode);
-  const touchScroll = useSyncExternalStore(subscribe, readScroll, readScroll);
   const press = useRef<TrackedPress | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changes to the reorder owner dispose its outstanding press.

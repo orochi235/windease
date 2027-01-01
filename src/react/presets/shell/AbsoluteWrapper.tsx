@@ -88,7 +88,10 @@ export function AbsoluteWrapper({
     }
   }, [parentId, placedWidth, turned, viewport?.w]);
   // Only an imperative child's box is its chrome; a preset's shell is its own source.
-  const reorderSource = useReorderSources(nodeId !== undefined ? parentId : undefined)(selfId);
+  const reorderSource = useReorderSources(
+    nodeId !== undefined ? parentId : undefined,
+    selfId,
+  )(selfId);
   const reorderRef = reorderSource.ref;
   const bindWrapper = useCallback(
     (element: HTMLDivElement | null) => {
