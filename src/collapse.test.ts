@@ -691,7 +691,7 @@ it('projects the fallback tab on the page settled by departure', () => {
   store.patchPlacement(SIDE, { page: 0 });
   store.updateContainerConfig(ROOT, { inner: { activeId: MAIN, fallback: 'next' } });
   store.setContainerState(ROOT, { page: 0 });
-  const host = new ContainerHost(store, ROOT, new Map([['paged-stack', strategy as never]]));
+  const host = new ContainerHost(store, ROOT, new Map([['paged-stack', strategy]]));
   host.setViewport({ w: 300, h: 200 });
   try {
     const node = store.truth.getNode(ROOT)!;
@@ -769,7 +769,7 @@ it('projects the first recent visit when departure switches pages', () => {
   store.patchPlacement(SIDE, { page: 0 });
   store.updateContainerConfig(ROOT, { inner: { activeId: SIDE, fallback: 'recent' } });
   store.setContainerState(ROOT, { page: 0 });
-  const host = new ContainerHost(store, ROOT, new Map([['paged-stack', strategy as never]]));
+  const host = new ContainerHost(store, ROOT, new Map([['paged-stack', strategy]]));
   host.setViewport({ w: 300, h: 200 });
   const node = store.truth.getNode(ROOT)!;
   const departing = new Set([MAIN]);
