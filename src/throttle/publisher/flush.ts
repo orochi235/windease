@@ -88,12 +88,11 @@ export function schedule(s: PublisherState, recheckStagger = true): void {
   const now = s.clock.now();
   const deadline = notifyDeadline(s, now);
   const scheduled = s.scheduled;
-  if (scheduled?.kind === 'stagger') {
-    if (recheckStagger) scheduleNextWave(s, undefined);
-    else keepScheduled(s, scheduled, feedback);
+  if (now < s.staggerUntil && recheckStagger) {
+    scheduleNextWave(s, undefined);
     return;
   }
-  if (scheduled && scheduled.at <= deadline) {
+  if (scheduled && (scheduled.at <= deadline || scheduled.kind === 'stagger')) {
     keepScheduled(s, scheduled, feedback);
     return;
   }
@@ -528,6 +527,7 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
       for (const [, member] of timing.group) {
         if (!readyNow && !overflow.has(member)) continue;
         member.staggerAt = staggerAt;
+        s.staggerUntil = staggerAt;
         timing.stagger = Math.max(timing.stagger, staggerAt);
       }
     }

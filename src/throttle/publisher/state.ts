@@ -157,6 +157,8 @@ export interface PublisherState {
   globalsDirty: boolean;
   scheduled: ScheduledFlush | undefined;
   notifyAt: number | undefined;
+  /** Latest stagger floor, even while dwell hides the boundary. */
+  staggerUntil: number;
   /** Depth of flushes in progress; a stagger policy defers marks made inside one. */
   waveFeedback: number;
   flushing: number;
@@ -261,6 +263,7 @@ export function createPublisherState(deps: PublisherDeps): PublisherState {
     globalsDirty: false,
     scheduled: undefined,
     notifyAt: undefined,
+    staggerUntil: -Infinity,
     waveFeedback: 0,
     flushing: 0,
     notifying: false,

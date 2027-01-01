@@ -45,6 +45,7 @@ function resync(s: PublisherState, settled: ReadonlyMap<DirtyEntry, number> | un
     removed: !s.truth.has(entry.id),
   }));
   dirty.clear();
+  s.staggerUntil = -Infinity;
   s.revision++;
   s.links = undefined;
   s.globalsDirty = false;
