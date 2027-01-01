@@ -83,6 +83,27 @@ export function fitCeilings(
     extents.set(id, extent);
   }
 
+  // Each column can spend at most the row's budget after all other columns
+  // take their minimum footprints. These bases do not depend on the reaches.
+  for (const { columns, budget } of groups) {
+    const bases = columns.map((column) =>
+      column.reduce(
+        (base, { id, measured, outside }) =>
+          Math.max(base, (extents.get(id)?.base ?? measured) + outside),
+        0,
+      ),
+    );
+    const minimum = bases.reduce((sum, base) => sum + base, 0);
+    for (const [index, column] of columns.entries()) {
+      const available = budget - minimum + bases[index]!;
+      for (const { id, outside } of column) {
+        const extent = extents.get(id);
+        if (extent)
+          extent.reach = Math.max(extent.base, Math.min(extent.reach, available - outside));
+      }
+    }
+  }
+
   let upper = 0;
   const rows: Row[] = groups.map((group) => {
     let possibleWidth = 0;

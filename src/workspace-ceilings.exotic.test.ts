@@ -93,3 +93,45 @@ it('limits stacked supplier improvement to single-column swaps', () => {
     restoreTrace();
   }
 });
+
+it('bounds stacked reach by budgets from other rows', () => {
+  const roots = new Map<NodeId, SizedRoot>();
+  const floored = new Map<NodeId, number>();
+  const columns = Array.from({ length: 5 }, (_, along) =>
+    Array.from({ length: 2 }, (_, start) => {
+      const id = asNodeId(`stack-${along}-${start}`);
+      roots.set(id, { size: 80, min: 0, max: 100, savedAtZero: false, locked: false });
+      floored.set(id, 80);
+      return { id, measured: 80, outside: 0, after: false, along, start, end: start + 1 };
+    }),
+  );
+  const restore = saveTraceSink();
+  const solves: unknown[] = [];
+  setTraceSink(
+    (_, message, value) => {
+      if (message === 'ceiling fit solves') solves.push(value);
+    },
+    ['workspace'],
+  );
+  try {
+    const result = fitCeilings(
+      [
+        { columns, held: 400, target: 500, budget: 500 },
+        ...columns
+          .flat()
+          .map((member) => ({ columns: [[member]], held: 80, target: 0, budget: 90 })),
+      ],
+      roots,
+      floored,
+    );
+    expect(
+      columns.reduce(
+        (sum, column) => sum + Math.max(...column.map(({ id }) => result.get(id)!)),
+        0,
+      ),
+    ).toBeCloseTo(450);
+    expect(solves[0]).toBeLessThan(100);
+  } finally {
+    restore();
+  }
+});
