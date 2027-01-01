@@ -20,7 +20,7 @@ import { enclosingGeometryOwner } from './geometry-owner.js';
 import { geometryRecords } from './geometry-records.js';
 import { watchGeometryShell } from './geometry-watch.js';
 import { paneDrawing, walkPaneTree } from './pane-tree.js';
-import { placementSlotBox } from './placement-scroll.js';
+import { followsPlacement, placementSlot } from './placement-scroll.js';
 import { addResizePath } from './resize-path.js';
 import {
   GeometryConcealed,
@@ -176,23 +176,26 @@ export function useFlowGeometry(
       : undefined;
     composedAgainst.current = selfOrigin ?? null;
     const window = el.ownerDocument.defaultView;
-    const outer = selfOrigin ? placementSlotBox(el, nodeId, parentId) : undefined;
+    const outer = selfOrigin ? placementSlot(el, nodeId, parentId) : undefined;
     const matrix =
       selfOrigin && !outer && (viewX !== 0 || viewY !== 0) ? elementFrame(el).matrix : undefined;
     const shiftX = matrix ? (matrix.a * viewX + matrix.c * viewY) / viewScale : 0;
     const shiftY = matrix ? (matrix.b * viewX + matrix.d * viewY) / viewScale : 0;
     // The placing parent has already accounted for scrollers around this slot.
+    const windowPage = { scrollX: window?.scrollX ?? 0, scrollY: window?.scrollY ?? 0 };
     const page: WindowScroll =
       isRoot || !selfOrigin
-        ? { scrollX: window?.scrollX ?? 0, scrollY: window?.scrollY ?? 0 }
+        ? windowPage
         : {
-            scrollX: selfOrigin.x - (outer?.x ?? self.x - shiftX),
-            scrollY: selfOrigin.y - (outer?.y ?? self.y - shiftY),
+            scrollX: selfOrigin.x - (outer?.box.x ?? self.x - shiftX),
+            scrollY: selfOrigin.y - (outer?.box.y ?? self.y - shiftY),
           };
     const current = new Map<string, { rect: PageRect; element: Element }[]>();
     for (const { id, box, element } of panes) {
       const copies = current.get(id);
-      const measurement = { rect: markFlowRect(toPage(box, page)), element };
+      const panePage =
+        page === windowPage || followsPlacement(element, outer?.element ?? el) ? page : windowPage;
+      const measurement = { rect: markFlowRect(toPage(box, panePage)), element };
       if (copies) copies.push(measurement);
       else current.set(id, [measurement]);
     }

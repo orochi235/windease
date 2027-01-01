@@ -49,7 +49,8 @@ import { watchGeometryShell } from './geometry-watch.js';
 import { drawsPaneDescendant, paneDrawing, walkPaneTree } from './pane-tree.js';
 import {
   placementScroll,
-  placementSlotBox,
+  followsPlacement,
+  placementSlot,
   type StickyDirection,
   stickyCorrection,
 } from './placement-scroll.js';
@@ -102,6 +103,7 @@ function retainRefreshFrame(registry: GeometryRegistry, win: Window) {
 }
 
 type VisibleSlot = {
+  positioned: Element;
   x: number;
   y: number;
   element: Element;
@@ -152,6 +154,7 @@ function scrolledSlots(
       if (copies.some((copy) => 'element' in copy && copy.element === drawing)) return true;
       copies.push({
         element: drawing,
+        positioned: el,
         x,
         y,
         ...(basis ? { basis } : {}),
@@ -386,7 +389,7 @@ export function usePublishGeometry(
       const selfRect = rootRect ?? getOrigin();
       const measuredScroll = el && scroller && scroller !== el && composedContains(scroller, el);
       const placedBox =
-        placedByParent && el ? placementSlotBox(el, nodeId, node?.membership?.parentId) : undefined;
+        placedByParent && el ? placementSlot(el, nodeId, node?.membership?.parentId) : undefined;
       // A measured origin already contains the view and any scroll above the
       // shell. An origin provided by a placing parent can be ahead of a CSS
       // transition; keep its slot position and add the shell's actual inset.
@@ -395,7 +398,7 @@ export function usePublishGeometry(
       if (measured && (measured.w > 0 || measured.h > 0 || !ownBox)) {
         page =
           selfRect && placedBox
-            ? { scrollX: selfRect.x - placedBox.x, scrollY: selfRect.y - placedBox.y }
+            ? { scrollX: selfRect.x - placedBox.box.x, scrollY: selfRect.y - placedBox.box.y }
             : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
       } else {
         const pan = placedByParent
@@ -434,9 +437,13 @@ export function usePublishGeometry(
                 y: r.y + (escaped ? scrolled.y : shiftY),
               };
               const basis = slot?.basis;
-              const slotPage = slot?.outside
-                ? { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 }
-                : page;
+              const followsSlot =
+                placedBox && slot
+                  ? followsPlacement(slot.positioned, placedBox.element)
+                  : !slot?.outside;
+              const slotPage = followsSlot
+                ? page
+                : { scrollX: win?.scrollX ?? 0, scrollY: win?.scrollY ?? 0 };
               const projected = basis
                 ? basis.frame.toScreen(
                     slot?.outside || basis.layoutScrollMeasured
@@ -466,8 +473,8 @@ export function usePublishGeometry(
               if (slot?.sticky) {
                 const { direction, box } = slot.sticky;
                 // A live sticky position still moves with its parent's composed slot.
-                const stickyPageX = placedBox ? page.scrollX : (win?.scrollX ?? 0);
-                const stickyPageY = placedBox ? page.scrollY : (win?.scrollY ?? 0);
+                const stickyPageX = slotPage.scrollX;
+                const stickyPageY = slotPage.scrollY;
                 const dx = box.x + stickyPageX - page.scrollX - x;
                 const dy = box.y + stickyPageY - page.scrollY - y;
                 const correction = stickyCorrection(direction, dx, dy);
