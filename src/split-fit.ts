@@ -4,9 +4,10 @@ import { drawnBox, explicitAxis } from './layout/strip/extent.js';
 import { turnedExtent, turns } from './layout/turn.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { AnyLayoutStrategy, LayoutItem, LayoutResult, Size } from './layout-types.js';
-import type { Node, NodeHints } from './node.js';
+import type { Node, NodeHints, NodeId } from './node.js';
 import type { SplitStrict } from './split-types.js';
 import type { Store } from './store/index.js';
+import type { TruthView } from './store/view.js';
 
 /** The larger of each axis. */
 export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
@@ -17,10 +18,15 @@ export function floorOf(...sizes: (Partial<Size> | undefined)[]): Size {
 }
 
 /** The row that tiles `node` in its parent, the one arrangement that turns a child. */
-function rowOf(store: Store, node: Node | undefined, strategy?: AnyLayoutStrategy) {
-  const parent = node?.membership && store.truth.getNode(node.membership.parentId);
+function rowOf(
+  store: Store,
+  node: Node | undefined,
+  strategy?: AnyLayoutStrategy,
+  view = store.truth,
+) {
+  const parent = node?.membership && view.getNode(node.membership.parentId);
   const selection =
-    parent && arrangementOf(store.truth, parent, parent.container?.config, strategy);
+    parent && arrangementOf(view, parent, parent.container?.config, strategy);
   return selection && selection.arranges === 'row' && node && selection.takesTab(node)
     ? selection
     : undefined;
@@ -32,9 +38,10 @@ function outerNaturalSize(
   node: Node,
   natural: Size,
   strategy?: AnyLayoutStrategy,
+  view = store.truth,
 ): Size {
   const turn = node.hints?.turn;
-  if (!turns(turn) || !rowOf(store, node, strategy)) return natural;
+  if (!turns(turn) || !rowOf(store, node, strategy, view)) return natural;
   const box = drawnBox({ id: node.id, hints: node.hints!, natural }) ?? natural;
   return turnedExtent(box.w, box.h, turn!);
 }
@@ -46,10 +53,42 @@ export function wrapperSlotNaturalSize(
   incumbent: Node,
   natural: Size | undefined,
   strategy?: AnyLayoutStrategy,
+  view = store.truth,
 ): Size | undefined {
   return wrapper.hints?.sizing && natural
-    ? outerNaturalSize(store, incumbent, natural, strategy)
+    ? outerNaturalSize(store, incumbent, natural, strategy, view)
     : undefined;
+}
+
+/** A new wrapper borrows its incumbent's slot, or the arriving pane's slot if alone. */
+export function borrowWrapperNaturalSize(
+  store: Store,
+  tree: Pick<TruthView, 'getChildren'>,
+  wrapper: Node,
+  created: (id: NodeId) => boolean,
+  source: NodeId,
+  before: TruthView,
+  measure: (child: Node) => Size | undefined,
+  strategyOf: (parent: Node | undefined) => AnyLayoutStrategy | undefined,
+): Size | undefined {
+  const borrow = (node: Node): { size: Size; arriving: boolean } | undefined => {
+    if (!node.hints?.sizing) return;
+    let fallback: { size: Size; arriving: boolean } | undefined;
+    for (const child of tree.getChildren(node.id)) {
+      const nested = created(child.id) ? borrow(child) : undefined;
+      const size = nested?.size ?? measure(child);
+      if (!size) continue;
+      const earlier = before.getNode(child.id) ?? child;
+      const parent = earlier.membership && before.getNode(earlier.membership.parentId);
+      const footprint = wrapperSlotNaturalSize(store, node, earlier, size, strategyOf(parent), before);
+      if (!footprint) continue;
+      const arriving = nested?.arriving ?? child.id === source;
+      if (!arriving) return { size: footprint, arriving };
+      fallback = { size: footprint, arriving };
+    }
+    return fallback;
+  };
+  return borrow(wrapper)?.size;
 }
 
 /** The sizing hints that describe a replacement's outer slot. Its limits are not among them: a

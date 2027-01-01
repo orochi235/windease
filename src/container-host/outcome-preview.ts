@@ -31,7 +31,7 @@ import type { Node, NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
-import { wrapperSlotNaturalSize } from '../split-fit.js';
+import { borrowWrapperNaturalSize } from '../split-fit.js';
 import { coreOf } from '../store/core.js';
 import type { Store } from '../store/index.js';
 import { captureTrialInputs, readTrialSize, trialInputsCurrent } from '../store/trial.js';
@@ -278,43 +278,24 @@ export function previewLayout(
   const { created, drawnAs, includeChild } = createPreviewProjection(store, trial, inputs);
   // Each new wrapper borrows its incumbent's measurement, or the arriving pane's if alone.
   let seeded: Map<string, Size> | undefined;
-  let seededFromSource: Set<NodeId> | undefined;
-  const borrow = (wrapper: Node): Size | undefined => {
-    const known = (seeded ?? natural)?.get(wrapper.id);
-    if (known || !wrapper.hints?.sizing) return known;
-    let source: { child: Node; size: Size } | undefined;
-    for (const child of tree.getChildren(wrapper.id)) {
-      const size = created(child.id)
-        ? borrow(child)
-        : measuredPreviewSize(tree, child, undefined, natural);
-      if (!size) continue;
-      if (child.id === sourceId || seededFromSource?.has(child.id)) source = { child, size };
-      else return seed(wrapper, child, size);
-    }
-    if (!source) return undefined;
-    const size = seed(wrapper, source.child, source.size);
-    if (size) {
-      seededFromSource ??= new Set();
-      seededFromSource.add(wrapper.id);
-    }
-    return size;
-  };
-  const seed = (wrapper: Node, child: Node, measurement: Size) => {
-    const incumbent = store.truth.getNode(child.id) ?? child;
-    const parent = incumbent.membership && store.truth.getNode(incumbent.membership.parentId);
-    const strategy =
-      parent?.container && previewStrategyFor(parent.id, parent.container.strategyId, inputs);
-    const size = wrapperSlotNaturalSize(store, wrapper, incumbent, measurement, strategy);
-    if (!size) return undefined;
-    trace('layout', `preview: new wrapper ${wrapper.id} measured as ${child.id}`);
-    seeded ??= new Map(natural);
-    seeded.set(wrapper.id, size);
-    return size;
-  };
   for (const id of trial.touched) {
-    if (!created(id)) continue;
+    if (!created(id) || natural?.has(id)) continue;
     const wrapper = tree.getNode(id);
-    if (wrapper) borrow(wrapper);
+    if (!wrapper) continue;
+    const size = borrowWrapperNaturalSize(
+      store,
+      tree,
+      wrapper,
+      created,
+      sourceId,
+      store.truth,
+      (child) => measuredPreviewSize(tree, child, undefined, seeded ?? natural),
+      (parent) => parent?.container && previewStrategyFor(parent.id, parent.container.strategyId, inputs),
+    );
+    if (size) {
+      seeded ??= new Map(natural);
+      seeded.set(id, size);
+    }
   }
   const measured = seeded ?? natural;
   const arrangement = (id: NodeId) => {
