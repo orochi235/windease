@@ -199,7 +199,6 @@ const POSITIONED_CONTAINING_PROPERTIES = [
   'rotate',
   'scale',
   'translate',
-  'offset-path',
 ] as const;
 
 export function establishesPositionedBlock(el: Element, style: CSSStyleDeclaration): boolean {
@@ -542,7 +541,8 @@ function motionPath(el: Element, value: string | undefined): string | undefined 
   let shape: Element | null;
   try {
     const document = new URL(el.ownerDocument.URL);
-    const url = new URL(match[1] ?? match[2] ?? match[3]!, el.ownerDocument.baseURI);
+    const href = match[1] ?? match[2] ?? match[3]!;
+    const url = new URL(href, href.startsWith('#') ? document : el.ownerDocument.baseURI);
     const id = decodeURIComponent(url.hash.slice(1));
     url.hash = document.hash = '';
     if (!id || url.href !== document.href) return value;
@@ -556,7 +556,11 @@ function motionPath(el: Element, value: string | undefined): string | undefined 
 }
 
 function motionShapeData(shape: Element): string | undefined {
-  if (shape.localName === 'path') return shape.getAttribute('d') ?? undefined;
+  if (shape.localName === 'path') {
+    const data = shape.ownerDocument.defaultView?.getComputedStyle(shape).getPropertyValue('d');
+    if (data === 'none') return undefined;
+    return /^path\("([^"]+)"\)$/.exec(data ?? '')?.[1] ?? shape.getAttribute('d') ?? undefined;
+  }
   if (shape.localName === 'polyline' || shape.localName === 'polygon') {
     const { animatedPoints: points } = shape as SVGPolygonElement;
     if (!points?.numberOfItems) return;
@@ -641,6 +645,8 @@ function createMotionProbe(doc: Document) {
   baseX.style.left = baseY.style.top = '64px';
   return {
     host,
+    root,
+    referencePath: undefined as SVGPathElement | undefined,
     wrapper,
     probe,
     base,
@@ -689,7 +695,30 @@ function motionFrame(
   probe.style.height = `${rect.h}px`;
   copyProperties(probe.style, css, BOX_DECORATION);
   copyProperties(probe.style, css, OFFSET_PROPERTIES);
-  probe.style.setProperty('offset-path', path);
+  const reference = /url\(/i.test(css.getPropertyValue('offset-path'))
+    ? /^path\("([^"]+)"\)(.*)$/.exec(path)
+    : null;
+  if (reference) {
+    let track = sample.referencePath;
+    if (!track) {
+      const svg = doc.createElementNS(SVG_NS, 'svg');
+      svg.style.cssText = 'width:0;height:0;position:absolute;left:0;top:0';
+      track = svg.appendChild(doc.createElementNS(SVG_NS, 'path'));
+      track.id = 'motion-reference';
+      sample.root.append(svg);
+      sample.referencePath = track;
+    }
+    if (track.getAttribute('d') !== reference[1]) {
+      track.setAttribute('d', reference[1]!);
+      // WebKit needs the SVG resource laid out before the first CSS reference.
+      if (host.parentNode !== doc.documentElement) doc.documentElement.append(host);
+      track.getBoundingClientRect();
+    }
+    // A URL and an equivalent path string can have different positioning origins.
+    probe.style.setProperty('offset-path', `url("#motion-reference")${reference[2]}`);
+  } else {
+    probe.style.setProperty('offset-path', path);
+  }
   if (placement) {
     copyProperties(probe.style, css, ['translate', 'rotate', 'scale', 'transform-box']);
   } else {
@@ -720,12 +749,12 @@ function motionFrame(
       y: from.y,
     };
   };
-  const reference = frame(base, baseX, baseY);
-  const inverse = inverseFrame(reference);
+  const baseFrame = frame(base, baseX, baseY);
+  const inverse = inverseFrame(baseFrame);
   if (!inverse) return { ...IDENTITY_MATRIX, x: 0, y: 0 };
   const moved = frame(origin, xAxis, yAxis);
-  const x = moved.x - reference.x;
-  const y = moved.y - reference.y;
+  const x = moved.x - baseFrame.x;
+  const y = moved.y - baseFrame.y;
   return {
     ...composed(inverse, moved),
     x: inverse.a * x + inverse.c * y - rect.x,

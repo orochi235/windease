@@ -54,6 +54,8 @@ for (const [name, declarations] of placements) {
             'beforeend',
             '<svg width="0" height="0" style="position:absolute"><path id="track-path" d="M0 0 V120"/><rect id="track-rect" x="10" y="20" width="60" height="100"/></svg>',
           );
+          // Lay out the SVG resources before a CSS URL first refers to them.
+          document.getElementById('track-rect')!.getBoundingClientRect();
         }
         const frame = document.body.appendChild(document.createElement('div'));
         frame.style.cssText =
@@ -298,10 +300,14 @@ test('keeps a motion probe on the correct side of a fractional corner', async ({
     slot.style.cssText =
       'position:absolute;left:0;top:0;width:10px;height:10px;offset-path:polygon(0 0, 100% 0, 100% 100%);offset-distance:100.2px;offset-rotate:auto';
     if (!CSS.supports('offset-path', 'polygon(0 0, 100% 0, 100% 100%)')) return null;
-    const { a, b } = view.linearTransform(slot);
-    return [a, b];
+    const before = view.linearTransform(slot);
+    frame.style.width = '99.6px';
+    const after = view.linearTransform(slot);
+    return { before, after };
   }, source);
   test.skip(turn === null, 'CSS polygon motion paths are unavailable');
-  expect(turn?.[0]).toBeCloseTo(1);
-  expect(turn?.[1]).toBeCloseTo(0);
+  expect(turn?.before.a).toBeCloseTo(1);
+  expect(turn?.before.b).toBeCloseTo(0);
+  expect(turn?.after.a).toBeCloseTo(0, 1);
+  expect(turn?.after.b).toBeCloseTo(1, 1);
 });
