@@ -222,7 +222,8 @@ it('rolls back a dispatch config write if a later placement fails', () => {
   expect(() =>
     dispatch(({ store: live, parentId }) => {
       live.updateContainerConfig(parentId, { gap: 10 });
-      return [{ id: left, patch: { pinned: 0 } }];
+      const untyped: Record<string, unknown> = { pinned: 0 };
+      return [{ id: left, patch: untyped }];
     }),
   ).toThrow(InvariantViolationError);
   expect(store.getContainerView(root)?.config).toEqual({});

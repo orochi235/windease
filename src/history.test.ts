@@ -578,7 +578,7 @@ it('records replacement instances of subclasses with private state', () => {
   class CustomError extends TypeError {}
   const firstError = new CustomError('pane');
   const secondError = new CustomError('pane');
-  secondError.stack = firstError.stack;
+  firstError.stack = secondError.stack = 'shared stack';
   for (const [before, after] of [
     [new DateWithZone('UTC'), new DateWithZone('Europe/Paris')],
     [new CustomView(4), new CustomView(4)],

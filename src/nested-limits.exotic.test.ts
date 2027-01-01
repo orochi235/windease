@@ -22,6 +22,12 @@ it('lays out a hydrated strip chain beyond the call stack limit', () => {
       : { hints: { minSize: { w: 120, h: 10 } } }),
   }));
   const store = deserialize({ version: 5, rootIds: ['0'], focusedId: null, nodes });
-  const result = runStrategyForContainer(store, asNodeId('0'), { w: 200, h: 100 }, stripStrategy);
-  expect(result.placements.get('1')?.w).toBe(120);
+  const result = runStrategyForContainer(
+    store,
+    asNodeId('0'),
+    { w: 200, h: 100 },
+    stripStrategy,
+    undefined,
+  );
+  expect(result.placements.get(asNodeId('1'))?.w).toBe(120);
 }, 30_000);

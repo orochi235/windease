@@ -180,8 +180,8 @@ describe('LayoutStrategy state', () => {
 it('keeps store-managed pins out of strategy placement patches', () => {
   const generic: Record<string, unknown> = { page: 1 };
   const valid: NonNullable<LayoutStrategy['renameChild']> = () => ({ placement: generic });
-  // @ts-expect-error the store carries any pin separately
   const invalid: NonNullable<LayoutStrategy['renameChild']> = () => ({
+    // @ts-expect-error the store carries any pin separately
     placement: { pinned: true },
   });
   expect([valid, invalid]).toHaveLength(2);
