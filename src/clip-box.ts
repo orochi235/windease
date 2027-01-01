@@ -47,16 +47,21 @@ export function bodyClips(element: Element, bodyStyle: CSSStyleDeclaration, view
   );
 }
 
+/** A scrolling overflow value clips at the scrollport and ignores the clip margin. */
+export function scrollsOverflow(style: CSSStyleDeclaration | undefined): boolean {
+  return (
+    /hidden|auto|scroll|overlay/.test(overflowOf(style, 'x')) ||
+    /hidden|auto|scroll|overlay/.test(overflowOf(style, 'y'))
+  );
+}
+
 /** The box a frame clips its overflow to, from its `overflow-clip-margin`. */
 export function clipEdge(
   style: CSSStyleDeclaration | undefined,
   boxes: Readonly<Record<'border-box' | 'padding-box' | 'content-box', Box>>,
 ): Box {
   // A scroll container ignores the margin and clips at its padding edge.
-  if (
-    /hidden|auto|scroll|overlay/.test(`${style?.overflowX} ${style?.overflowY} ${style?.overflow}`)
-  )
-    return boxes['padding-box'];
+  if (scrollsOverflow(style)) return boxes['padding-box'];
   let edge = boxes['padding-box'];
   let margin = 0;
   for (const part of (style?.getPropertyValue?.('overflow-clip-margin') ?? '').split(/\s+/)) {

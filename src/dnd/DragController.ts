@@ -4,6 +4,7 @@ import {
   documentViewport,
   overflowClipAxes,
   overflowOf,
+  scrollsOverflow,
   shapeClipBounds,
 } from '../clip-box.js';
 import type { CollapseDrag } from '../collapse.js';
@@ -214,8 +215,7 @@ function eachClip(
     const axes = overflowClipAxes(style);
     if (!axes.x && !axes.y) continue;
     const pageClip = pageClipFor(parent, style);
-    const scrolls = /hidden|auto|scroll|overlay/;
-    const usesClient = scrolls.test(overflowOf(style, 'x')) || scrolls.test(overflowOf(style, 'y'));
+    const usesClient = scrollsOverflow(style);
     const client = usesClient && !pageClip ? elementFrame(parent) : undefined;
     const border = !usesClient && !pageClip ? elementBorder(parent) : undefined;
     const matrix = border?.frame ?? client?.matrix;
