@@ -270,3 +270,47 @@ it('holds a nested layout’s settle time through its ancestor’s final resize 
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps final resize suppression across a Suspense reconnect before publication', () => {
+  stubReducedMotion(false);
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  const clock = new FakeClock();
+  const store = new Store({ throttle: { notifyMs: 100 }, clock });
+  const pane = asNodeId('pending');
+  store.registerNode(createNode({ id: pane }));
+  store.flushNow();
+  const suspended = new Promise<never>(() => {});
+  let settle!: ReturnType<typeof useSettle>;
+  function Probe({ hidden }: { hidden: boolean }) {
+    settle = useSettle(200, { w: 200, h: 100 });
+    if (hidden) throw suspended;
+    return <output>{settle.settleMs}</output>;
+  }
+  const tree = (hidden: boolean) => (
+    <Provider store={store}>
+      <Suspense fallback={null}>
+        <Probe hidden={hidden} />
+      </Suspense>
+    </Provider>
+  );
+  try {
+    const { rerender, getByRole } = render(tree(false));
+    act(() => {
+      store.setHints(pane, { size: { w: 220 } });
+      settle.setDraggingAffordanceId(null, true, [pane]);
+    });
+    expect(getByRole('status').textContent).toBe('0');
+    rerender(tree(true));
+    rerender(tree(false));
+    expect(getByRole('status').textContent).toBe('0');
+    act(() => clock.advance(100));
+    expect(getByRole('status').textContent).toBe('0');
+    act(() => frames.shift()?.(116));
+    act(() => frames.shift()?.(132));
+    expect(getByRole('status').textContent).toBe('200');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

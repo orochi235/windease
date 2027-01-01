@@ -88,12 +88,12 @@ export function useResizePaintPending(
   useLayoutEffect(
     () => () => {
       if (frame.current !== 0) cancelAnimationFrame(frame.current);
+      frame.current = 0;
       held.current = false;
-      waiting.current = false;
     },
     [],
   );
-  return needsPaint || held.current;
+  return needsPaint || waiting.current || held.current;
 }
 
 /** What {@link useSettle} decides for one container's render. */
