@@ -8,6 +8,7 @@ import {
   isFullscreen,
   isNativeModal,
   isTopLayer,
+  SVG_NS,
 } from '../../view-dom.js';
 
 const dragOverlays = new WeakSet<HTMLElement>();
@@ -34,6 +35,15 @@ function topLayerAncestor(
   return undefined;
 }
 
+/** SVG only renders HTML descendants inside a foreignObject. */
+function htmlMount(layer: Element, source: Element | undefined): Element | null {
+  if (layer.namespaceURI !== SVG_NS) return layer;
+  for (let at = source; at && at !== layer; at = composedParent(at) ?? undefined) {
+    if (at.localName === 'foreignObject' && composedContains(layer, at)) return at;
+  }
+  return layer.localName === 'foreignObject' ? layer : layer.querySelector('foreignObject');
+}
+
 /** Tell the ghost what of the document is on screen: less than `100vw` by `100vh` under a pinch
  *  zoom, or beside a classic scrollbar. */
 function publishVisibleBox(host: HTMLElement, document: Document): void {
@@ -55,9 +65,13 @@ function alignFallback(host: HTMLElement, view: Window): void {
   host.style.height = '0';
   // CSS zoom scales fixed descendants even when their containing block is the viewport.
   let needsAlignment = false;
-  for (const { holds, style } of holdingAncestors(host)) {
+  for (const { element, holds, style } of holdingAncestors(host)) {
     const zoom = Number.parseFloat(style.zoom);
-    if (holds || (zoom > 0 && zoom !== (style.zoom.endsWith('%') ? 100 : 1))) {
+    if (
+      (element.namespaceURI === SVG_NS && element.localName === 'foreignObject') ||
+      holds ||
+      (zoom > 0 && zoom !== (style.zoom.endsWith('%') ? 100 : 1))
+    ) {
       needsAlignment = true;
       break;
     }
@@ -218,7 +232,9 @@ export function useOverlayMount(
       // A shadow host counts as fullscreen for the element inside it that really is.
       if (front && fullscreen && !isNativeModal(front) && composedContains(front, fullscreen))
         front = fullscreen;
-      const mount = front ? (shadowOf(front) ?? front) : target.body;
+      const mount = front
+        ? (shadowOf(front) ?? htmlMount(front, controller.dragSourceElement))
+        : target.body;
       if (mount && host.parentNode !== mount) mount.append(host);
       if (!frameOnly && view) alignFallback(host, view);
     };

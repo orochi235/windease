@@ -1038,6 +1038,18 @@ describe('DragProvider overlay', () => {
       },
     );
 
+    it('mounts the fullscreen fallback in the source SVG foreignObject', () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = attach(document.body, document.createElementNS(svgNS, 'svg'));
+      const foreign = attach(svg, document.createElementNS(svgNS, 'foreignObject'));
+      const grip = attach(foreign, document.createElement('button'));
+      define(document, 'fullscreenElement', { value: svg });
+      const { begin, mount } = dragging();
+      begin(grip);
+      expect(mount()).toBe(foreign);
+    });
+
     it('mounts the fallback ghost in a fullscreen section of the source dialog', () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });
       const dialog = modalDialog(document.body);
