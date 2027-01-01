@@ -223,8 +223,14 @@ export function registerFocusStrategies(
 }
 
 export function focusHost(store: Store, parentId: NodeId): AttachedHost | undefined {
-  const readsFlow = () => store.truth.getNode(parentId)?.hints?.render === 'flow';
-  return focusHostForRender(store, parentId, readsFlow(), readsFlow);
+  const flow = store.truth.getNode(parentId)?.hints?.render === 'flow';
+  const host = defaultHost(store, parentId, flow);
+  if (capturingTrialInputs(store))
+    recordTrialInputOnce(store, `default-host:${parentId}`, () => () => {
+      const currentFlow = store.truth.getNode(parentId)?.hints?.render === 'flow';
+      return defaultHost(store, parentId, currentFlow) === host;
+    });
+  return host;
 }
 
 /** Select a renderer for the record being read, which may still be published. */
@@ -232,14 +238,13 @@ export function focusHostForRender(
   store: Store,
   parentId: NodeId,
   flow: boolean,
-  currentFlow?: () => boolean,
 ): AttachedHost | undefined {
   const host = defaultHost(store, parentId, flow);
   if (capturingTrialInputs(store))
     recordTrialInputOnce(
       store,
       `default-host:${parentId}:${flow}`,
-      () => () => defaultHost(store, parentId, currentFlow?.() ?? flow) === host,
+      () => () => defaultHost(store, parentId, flow) === host,
     );
   return host;
 }
