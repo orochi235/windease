@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import { CycleError, LockedError } from './errors.js';
+import { accessibleName } from './focus/name.js';
 import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
@@ -11,7 +12,7 @@ import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type ContainerCap, type NodeId } from './node.js';
 import { RESPONSE_LIMIT } from './response-limit.js';
 import { serialize } from './snapshot/index.js';
-import { parentBeforeRemoval } from './store/events.js';
+import { departedNameOf, parentBeforeRemoval } from './store/events.js';
 import { Store } from './store/index.js';
 import {
   type BindingRehomeOptions,
@@ -1327,3 +1328,24 @@ it.each(['replacement id', 'refill', 'prune'] as const)(
     );
   },
 );
+
+it('announces the ordinal a pane held before its siblings were cascaded', () => {
+  const store = new Store();
+  box(store, 'root');
+  box(store, 'group', 'root');
+  for (const name of ['a', 'b']) {
+    store.registerNode(
+      createNode({ id: id(name), parentId: id('group'), kind: 'panel', focus: true }),
+    );
+    store.showNode(id(name));
+  }
+  store.focusNode(id('b'));
+  const expected = accessibleName(store.truth, id('b'));
+  expect(expected).toContain('2');
+  const names: (string | undefined)[] = [];
+  store.events.on('focus.successor', (event) => names.push(departedNameOf(event)));
+
+  store.unregisterNode(id('group'));
+
+  expect(names).toEqual([expected]);
+});

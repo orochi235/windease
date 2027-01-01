@@ -5,6 +5,7 @@ import {
   LockedError,
   NodeNotFoundError,
 } from '../errors.js';
+import { accessibleName } from '../focus/name.js';
 import { focusDepartureScope, forgetHeadlessMeasurements } from '../focus/strategy-visibility.js';
 import { assertMachineOwner, liveMachine, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
@@ -564,9 +565,20 @@ function unregisterSubtree(
   const fallbackAfter = ({ parent, siblings, standings }: DepartureStanding) => {
     fallback(c, parent, standings, siblings, 'unregistered');
   };
+  const focused = c.focusedId === null ? undefined : c.nodes.get(c.focusedId);
+  const name =
+    focused && (focused.id === id || isDescendantOf(c, focused.id, id))
+      ? accessibleName(c.store.truth, focused.id)
+      : undefined;
   const detach = (record: Node) => {
     const current = c.nodes.get(record.id);
-    if (current && c.focusedId === record.id) captureRemovalFocus(c, current, 'destroyed');
+    if (current && c.focusedId === record.id)
+      captureRemovalFocus(
+        c,
+        current,
+        'destroyed',
+        current.lifecycle === focused?.lifecycle ? name : undefined,
+      );
     return detachAndRemove(c, record, record === node ? opts?.[REPLACED_SLOT_TABS] : undefined);
   };
   const descendants = collectDescendants(c, node.container?.childOrder ?? []);

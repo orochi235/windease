@@ -56,13 +56,14 @@ export function captureRemovalFocus(
   c: StoreCore,
   from: Node,
   reason: OwedFocus['reason'],
+  name?: string,
 ): boolean {
   const frame = removalFocus.get(c);
   if (!frame) return false;
   if (!owedFocus.has(frame)) {
     writeIdentity(c, owedFocus, frame, {
       from,
-      name: accessibleName(c.store.truth, from.id),
+      name: name ?? accessibleName(c.store.truth, from.id),
       reason,
       choice: policyChoice(c, from.id, reason),
       place: captureSuccessorPlace(
