@@ -188,7 +188,7 @@ function ask(
             )
             .map(({ record }) => record.id);
           if (residents.length > 0)
-            ask(c, parentId, 'land', (host) => host.land(residents, promotedId));
+            ask(c, parentId, 'land', (host) => host.land([...residents], promotedId));
         }
       }
     }
