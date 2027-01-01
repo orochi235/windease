@@ -1,4 +1,5 @@
 import { changeStands, runSynchronous, WindeaseError } from './errors.js';
+import { HostURL } from './optional-url.js';
 import type { SynchronousCallback } from './store/core.js';
 import { trace } from './trace.js';
 
@@ -84,7 +85,8 @@ function slot(prototype: object, key: PropertyKey): ((this: object) => unknown) 
   return Object.getOwnPropertyDescriptor(prototype, key)?.get;
 }
 
-const urlHref = slot(URL.prototype, 'href')!;
+const urlPrototype = HostURL?.prototype;
+const urlHref = urlPrototype && slot(urlPrototype, 'href');
 const regexpSource = slot(RegExp.prototype, 'source')!;
 const regexpFlags = [
   'hasIndices',
@@ -162,7 +164,7 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
   }
   if (isNativeError?.(value)) return { kind: 'error', ignored: isErrorValueKey };
   for (let parent: object | null = prototype; parent; parent = Object.getPrototypeOf(parent)) {
-    const name = parent === URL.prototype ? 'URL' : nativePrototypeName(parent);
+    const name = parent === urlPrototype ? 'URL' : nativePrototypeName(parent);
     try {
       switch (name) {
         case 'Object':
@@ -172,7 +174,7 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
         case 'Date':
           return { kind: 'date', values: [Date.prototype.getTime.call(value)] };
         case 'URL':
-          return { kind: 'url', values: [urlHref.call(value)] };
+          return { kind: 'url', values: [urlHref!.call(value)] };
         case 'RegExp':
           return {
             kind: 'regexp',

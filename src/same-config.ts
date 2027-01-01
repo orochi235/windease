@@ -1,3 +1,5 @@
+import { isURL } from './optional-url.js';
+
 /** Structural equality for strategy config bags, and the record guard both it
  *  and the reconcile patcher need. Its own module because `store` and
  *  `reconcile` both compare configs and `reconcile` imports `store`. */
@@ -7,7 +9,7 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
     typeof v === 'object' &&
     v !== null &&
     !Array.isArray(v) &&
-    !(v instanceof URL) &&
+    !(isURL(v)) &&
     !(v instanceof Date) &&
     !(v instanceof RegExp) &&
     !(v instanceof Map) &&
@@ -98,7 +100,7 @@ export function snapshotConfig(config: Record<string, unknown>): Record<string, 
     const copy =
       value instanceof Set
         ? new Set(value)
-        : value instanceof URL
+        : isURL(value)
           ? new URL(value.href)
           : value instanceof Date
             ? new Date(value)
@@ -114,8 +116,8 @@ export function snapshotConfig(config: Record<string, unknown>): Record<string, 
 /** Whether two built-in values with no enumerable content are the same, or
  *  undefined when neither is one. */
 export function sameLeaf(a: unknown, b: unknown): boolean | undefined {
-  if (a instanceof URL || b instanceof URL) {
-    return a instanceof URL && b instanceof URL && a.href === b.href;
+  if (isURL(a) || isURL(b)) {
+    return isURL(a) && isURL(b) && a.href === b.href;
   }
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime());
