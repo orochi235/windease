@@ -144,6 +144,19 @@ describe('keyboard reveal focus handoff', () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
+  it('waits for a provisional root to have a usable focus box', async () => {
+    const { store, button, root } = setupRoot();
+    let height = 0;
+    vi.spyOn(root, 'getClientRects').mockImplementation(
+      () => [new DOMRect(0, 0, 100, height)] as unknown as DOMRectList,
+    );
+    revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+    await settle();
+    expect(document.activeElement).toBe(button);
+    height = 100;
+    await waitFor(() => expect(document.activeElement).toBe(root));
+  });
+
   it('keeps the button focused when a reveal with mounted DOM rolls back', async () => {
     const { store, button } = setupRoot();
     expect(() =>

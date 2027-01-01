@@ -284,6 +284,10 @@ export function hasFocusBox(element: HTMLElement): boolean {
   return false;
 }
 
+export function isVisibleCaretTarget(element: HTMLElement): boolean {
+  return isVisibleFocusTarget(element) && hasFocusBox(element);
+}
+
 export function visibleFocusWrapper(
   root: HTMLElement,
   id: NodeId,
@@ -294,9 +298,7 @@ export function visibleFocusWrapper(
   return focusWrapper(root, id, (wrapper) => {
     if ((within && !composedContains(wrapper, within)) || (accept && !accept(wrapper)))
       return false;
-    if (!isVisibleFocusTarget(wrapper) || (modal && !composedContains(modal, wrapper)))
-      return false;
-    return hasFocusBox(wrapper);
+    return (!modal || composedContains(modal, wrapper)) && isVisibleCaretTarget(wrapper);
   });
 }
 

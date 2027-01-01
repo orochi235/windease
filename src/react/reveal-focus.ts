@@ -7,9 +7,9 @@ import {
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
-  hasFocusBox,
   isFocusRootFor,
   isRenderedFor,
+  isVisibleCaretTarget,
   isVisibleFocusTarget,
   nativeModalFor,
   openShadowAncestry,
@@ -113,7 +113,7 @@ export function revealAndFocus(
     return owner === workspace || (binding !== null && owner === null);
   };
   const visibleRoot = (candidate: HTMLElement) =>
-    ownsRoot(candidate) && isVisibleFocusTarget(candidate);
+    ownsRoot(candidate) && isVisibleCaretTarget(candidate);
   let fallback: HTMLElement | null = null;
   let cancelled = false;
   let frame: number | undefined;
@@ -238,8 +238,7 @@ export function revealAndFocus(
       return findInDomScope(
         search,
         `[data-node="${CSS.escape(candidate)}"]`,
-        (element) =>
-          isRenderedFor(store, element) && isVisibleFocusTarget(element) && hasFocusBox(element),
+        (element) => isRenderedFor(store, element) && isVisibleCaretTarget(element),
       );
     };
     const target = revealedFocusTarget(store, id, (candidate) => wrapperOf(candidate) !== null);
