@@ -113,8 +113,7 @@ function captureWritingHook(
       s.store.truth.getNode(s.parentId)?.container?.childOrder === baseline.childOrder,
     afterHook: () => {
       const live = read();
-      if (!live || (requireArrange && s.store.truth.isLocked(s.parentId, 'arrange')))
-        return undefined;
+      if (!live) return undefined;
       baseline = live;
       return live;
     },
@@ -457,7 +456,7 @@ export function dispatchAffordance(
     // Track a synchronous strategy's own config and state writes separately from pane
     // placements. The placement log is also used to restore hidden panes.
     const updated = afterHook();
-    if (!updated) return false;
+    if (!updated) return;
     const { config, state } = updated;
     const configChanged = !Object.is(config, beforeHook.config);
     if (step && configChanged) logConfig(step, beforeHook.config, config);
@@ -495,18 +494,19 @@ export function dispatchAffordance(
         }
       };
     };
-    handOff = applyPlacements(
-      s,
-      proposed ?? [],
-      event.affordanceId,
-      (id) => unwarpedPlacement(currentLayout, id),
-      isCurrent,
-      fresh,
-      currentWrites,
-      prepareState,
-      currentHolds,
-      step,
-    );
+    if (proposed?.length || isCurrent())
+      handOff = applyPlacements(
+        s,
+        proposed ?? [],
+        event.affordanceId,
+        (id) => unwarpedPlacement(currentLayout, id),
+        isCurrent,
+        fresh,
+        currentWrites,
+        prepareState,
+        currentHolds,
+        step,
+      );
     if (written && currentWrites)
       for (const id of currentWrites) noteDragWrite(s.store, written, id);
     if (held && currentHolds) for (const id of currentHolds) noteDragWrite(s.store, held, id);

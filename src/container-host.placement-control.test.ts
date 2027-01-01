@@ -1839,3 +1839,45 @@ it.each(['measure', 'replace'] as const)(
     }
   },
 );
+
+it.each(['lock', 'replace', 'lock only'] as const)(
+  'settles an affordance hook that can %s',
+  (kind) => {
+    const store = build();
+    const strategy: LayoutStrategy = {
+      name: 'settled handle',
+      layout: () => ({
+        placements: new Map(),
+        affordances: [{ id: 'handle', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+      }),
+      dispatchAffordance: () => {
+        if (kind === 'replace') store.setStrategy(Z, 'other');
+        else store.setLock(Z, { arrange: true });
+        return kind === 'lock only' ? [] : [{ id: P1, patch: { size: { h: 125 } } }];
+      },
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    const dispatched = vi.fn();
+    try {
+      store.transact(() => {
+        h.dispatchAffordance(
+          { affordanceId: 'handle', kind: 'click', payload: {} },
+          undefined,
+          undefined,
+          undefined,
+          dispatched,
+        );
+        expect(dispatched).not.toHaveBeenCalled();
+      });
+      expect(dispatched).toHaveBeenCalledTimes(kind === 'lock only' ? 1 : 0);
+      expect(store.isLocked(Z, 'arrange')).toBe(kind === 'lock only');
+      expect(store.truth.getNode(Z)?.container?.strategyId).toBe(
+        kind === 'replace' ? 'other' : 'stack',
+      );
+      expect(sizeOf(store, P1)).toBeUndefined();
+    } finally {
+      h.destroy();
+    }
+  },
+);
