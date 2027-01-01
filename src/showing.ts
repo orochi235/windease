@@ -103,6 +103,7 @@ function lifecycleAnswers(
   children: ReadonlyMap<NodeId, Node>,
   includeChild: LayoutInputs['includeChild'],
   departing: NodeId | undefined,
+  visible: 'unknown' | 'unplaced' = 'unknown',
 ): Map<NodeId, Showing> {
   const answers = new Map<NodeId, Showing>();
   const refuses = (child: Node) => {
@@ -116,7 +117,7 @@ function lifecycleAnswers(
   for (const [id, child] of children) {
     const state = view.stateOf(child.lifecycle);
     if (refuses(child)) answers.set(id, 'filtered');
-    else if (state === 'visible') answers.set(id, id === departing ? 'hidden' : 'unknown');
+    else if (state === 'visible') answers.set(id, id === departing ? 'hidden' : visible);
     else answers.set(id, state === 'mounted' ? 'mounted' : 'hidden');
   }
   return answers;
@@ -262,8 +263,14 @@ function askHost(
   }
   const unarranged = () => lifecycleAnswers(view, projectedNodes, includeChild, departing);
   if (parent.hints?.render === 'flow') return unarranged();
-  if (host && !strategy) return new Map(projected.map((id) => [id, 'unplaced']));
-  if (!strategy) return unarranged();
+  if (!strategy)
+    return lifecycleAnswers(
+      view,
+      projectedNodes,
+      includeChild,
+      departing,
+      host ? 'unplaced' : 'unknown',
+    );
   try {
     const navigation = projection.navigation;
     const drag = navigation && (navigation.drag === undefined ? layout.drag : navigation.drag);

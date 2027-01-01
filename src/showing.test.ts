@@ -623,3 +623,20 @@ it('refreshes the visibility memo when a nested registry limit changes', () => {
   expect(shown(50)).toBe('open');
   expect(shown(150)).toBe('unplaced');
 });
+
+it('keeps lifecycle and filter answers when a host has no drawing strategy', () => {
+  const store = container('missing', {}, ['visible', 'hidden', 'filtered']);
+  store.hideNode(id('hidden'));
+  store.registerNode(createNode({ id: id('mounted'), parentId: ROOT }));
+  const host = new ContainerHost(store, ROOT, strategies, {
+    includeChild: (node) => node.id !== id('filtered'),
+  });
+  host.setViewport({ w: 400, h: 200 });
+  expect(answers(store)).toEqual({
+    visible: 'unplaced',
+    hidden: 'hidden',
+    filtered: 'filtered',
+    mounted: 'mounted',
+  });
+  host.destroy();
+});
