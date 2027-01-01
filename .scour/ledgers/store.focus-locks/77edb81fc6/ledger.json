@@ -2,16 +2,13 @@
  "area": "store.focus-locks",
  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
  "files": [
+  "src/store/focus/focus.ts",
   "src/store/focus/succession.ts",
   "src/store/index.ts",
   "src/store/installation.ts",
   "src/store/lifecycle.ts",
   "src/store/locks.ts",
-  "src/store/move/arrival-config.ts",
-  "src/store/move/move-node.ts",
-  "src/store/move/move-nodes.ts",
-  "src/store/move/order.ts",
-  "src/store/move/reorder.ts"
+  "src/store/move/arrival-config.ts"
  ],
  "occasions": [
   {
@@ -627,6 +624,120 @@
    "at": "2026-12-30T20:45:23.379Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 55,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/55-codex.md",
+   "costUsd": 0.5976197999999999,
+   "minutes": 3.0413666666666668,
+   "at": "2026-12-31T04:46:43.699Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.5889242,
+   "minutes": 3.6479,
+   "at": "2026-12-31T04:50:32.438Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.6142176,
+   "minutes": 3.3104,
+   "at": "2026-12-31T04:54:04.279Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.5843001999999999,
+   "minutes": 3.1466666666666665,
+   "at": "2026-12-31T04:57:25.870Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 0.6785244,
+   "minutes": 3.6022166666666666,
+   "at": "2026-12-31T05:01:17.911Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 60,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/60-codex.md",
+   "costUsd": 2.00142,
+   "minutes": 2.08405,
+   "at": "2027-01-01T02:21:12.781Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 61,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/61-codex.md",
+   "costUsd": 1.4330832,
+   "minutes": 1.6144,
+   "at": "2027-01-01T02:22:50.781Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 62,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/62-codex.md",
+   "costUsd": 1.5044251999999998,
+   "minutes": 1.6658166666666667,
+   "at": "2027-01-01T02:24:31.747Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
   }
  ],
  "defects": [
@@ -1566,6 +1677,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D190"
    }
   },
   {
@@ -1606,7 +1721,11 @@
      ]
     }
    },
-   "firstOccasion": 7
+   "firstOccasion": 7,
+   "movedTo": {
+    "area": "store.move",
+    "id": "D191"
+   }
   },
   {
    "id": "D37",
@@ -1636,6 +1755,10 @@
       3
      ]
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D192"
    }
   },
   {
@@ -1689,6 +1812,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D193"
    }
   },
   {
@@ -1713,6 +1840,10 @@
     "sightings": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D194"
    }
   },
   {
@@ -1762,6 +1893,10 @@
      2,
      4
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D195"
    }
   },
   {
@@ -1786,6 +1921,10 @@
     "sightings": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D196"
    }
   },
   {
@@ -1839,6 +1978,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D197"
    }
   },
   {
@@ -1866,6 +2009,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D198"
    }
   },
   {
@@ -1889,6 +2036,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D199"
    }
   },
   {
@@ -1941,6 +2092,10 @@
     "sightings": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D200"
    }
   },
   {
@@ -1966,6 +2121,10 @@
      6,
      7
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D201"
    }
   },
   {
@@ -1989,6 +2148,10 @@
     "sightings": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D202"
    }
   },
   {
@@ -2013,6 +2176,10 @@
     "sightings": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D203"
    }
   },
   {
@@ -2061,6 +2228,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D204"
    }
   },
   {
@@ -2595,6 +2766,10 @@
      11,
      14
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D205"
    }
   },
   {
@@ -2616,6 +2791,10 @@
      13,
      14
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D206"
    }
   },
   {
@@ -2660,6 +2839,10 @@
     "sightings": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D207"
    }
   },
   {
@@ -2711,6 +2894,10 @@
     "sightings": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D208"
    }
   },
   {
@@ -2763,6 +2950,10 @@
      16,
      19
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D209"
    }
   },
   {
@@ -2791,6 +2982,10 @@
      19,
      20
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D210"
    }
   },
   {
@@ -2823,7 +3018,11 @@
      20
     ]
    },
-   "firstOccasion": 9
+   "firstOccasion": 9,
+   "movedTo": {
+    "area": "store.move",
+    "id": "D211"
+   }
   },
   {
    "id": "D86",
@@ -2847,6 +3046,10 @@
     "sightings": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D212"
    }
   },
   {
@@ -3021,6 +3224,10 @@
     "sightings": [
      22
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D213"
    }
   },
   {
@@ -3927,6 +4134,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "store.reads-pins",
+    "id": "D169"
    }
   },
   {
@@ -4467,6 +4678,10 @@
       }
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D214"
    }
   },
   {
@@ -4499,6 +4714,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D215"
    }
   },
   {
@@ -4537,6 +4756,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D216"
    }
   },
   {
@@ -4574,6 +4797,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D217"
    }
   },
   {
@@ -4609,6 +4836,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D218"
    }
   },
   {
@@ -4644,6 +4875,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D219"
    }
   },
   {
@@ -4680,6 +4915,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D220"
    }
   },
   {
@@ -4715,6 +4954,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D221"
    }
   },
   {
@@ -4750,6 +4993,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D222"
    }
   },
   {
@@ -4782,6 +5029,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D223"
    }
   },
   {
@@ -4821,6 +5072,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D224"
    }
   },
   {
@@ -4856,6 +5111,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D225"
    }
   },
   {
@@ -4891,6 +5150,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D226"
    }
   },
   {
@@ -4939,6 +5202,10 @@
      24,
      29
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D227"
    }
   },
   {
@@ -4988,6 +5255,10 @@
     "sightings": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D228"
    }
   },
   {
@@ -5089,6 +5360,10 @@
      26,
      29
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D229"
    }
   },
   {
@@ -5168,6 +5443,10 @@
     "sightings": [
      27
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D230"
    }
   },
   {
@@ -5212,6 +5491,10 @@
     "sightings": [
      28
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D231"
    }
   },
   {
@@ -5237,6 +5520,10 @@
     "sightings": [
      29
     ]
+   },
+   "movedTo": {
+    "area": "store.move",
+    "id": "D232"
    }
   },
   {
@@ -6847,6 +7134,450 @@
      52
     ]
    }
+  },
+  {
+   "id": "D246",
+   "claim": "Hiding a focused group from a departure hook makes focus succession skip the group's next sibling",
+   "where": "src/store/focus/succession.ts:134 (succeedFocusLeaving)",
+   "severity": "medium",
+   "scenario": "A visible root has focusable pane P, group G containing focused pane A, focusable pane N, and pane X, in that order. X's hosted strategy departure hook calls hideNode(G) during unregisterNode(X). The deferred handoff captures A's position inside G and drops G as the departure scope. The settled search stops its local search at the still-registered but hidden G, then falls back to the first leaf P. Hiding G directly chooses N, the next shown sibling of G, and the same local successor should win in the hook path.",
+   "fix": [
+    "src/focus/successor.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "function",
+   "cause": "deferred handoff loses the hidden ancestor's slot",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55,
+    60
+   ],
+   "sources": {
+    "codex": [
+     55,
+     60
+    ]
+   }
+  },
+  {
+   "id": "D247",
+   "claim": "Raising a pane in a shared desktop leaves it behind its floating peers in another view",
+   "where": "src/store/focus/focus.ts:140 (rankingFor)",
+   "severity": "medium",
+   "scenario": "Two ContainerHosts draw the same zone. One host's registry maps its strategy ID to desktopStrategy(), and the other's maps it to floatingStrategy(desktopStrategy()). Give visible, sized panes A and B placement.floating: true, with A before B, and call store.raise(A). The first view puts A above B after the rank write. The second still puts B above A because its floating layer uses childOrder. desktopStacking returns no rank layer for A in the second view, and the presence of the first view's rank layer prevents raiseIn from raising by order anywhere. Both views admit A and should raise it.",
+   "fix": [
+    "src/focus/arrangement.ts"
+   ],
+   "size": "design",
+   "cause": "a rank-based view suppresses order-based raises in other views",
+   "confidence": "sure",
+   "firstOccasion": 55,
+   "sightings": [
+    55,
+    56,
+    57,
+    58,
+    59
+   ],
+   "sources": {
+    "codex": [
+     55,
+     56,
+     57,
+     58,
+     59
+    ]
+   }
+  },
+  {
+   "id": "D248",
+   "claim": "Deferred teardown blurs a replacement pane that took focus during removal",
+   "where": "src/store/focus/succession.ts:97 (withRemovalFocus)",
+   "severity": "medium",
+   "scenario": "Unmount a bound pane A that was moved into a JSX container declaring rehome, so useNodeBinding defers parent coalescence. In the source container's depart hook, unregister the departing record, register a new visible pane under A's ID, and focus it, as in the ordinary removal case covered by store.departure-hooks.test.ts. The pending projection still names A and rejects the replacement as departing. withRemovalFocus blurs the new pane and can hand focus to a different pane. The replacement and its focus should survive.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "deferred focus projection identifies departures by reusable ID",
+   "confidence": "sure",
+   "firstOccasion": 56,
+   "sightings": [
+    56,
+    58
+   ],
+   "sources": {
+    "codex": [
+     56,
+     58
+    ]
+   }
+  },
+  {
+   "id": "D249",
+   "claim": "Desktop raise skips the held ranks of hidden windows filtered until visible",
+   "where": "src/store/focus/focus.ts:198 (rankLayer)",
+   "severity": "medium",
+   "scenario": "A desktop host uses includeChild to admit visible panes. A and B are visible in the same layer with ranks 0 and 1, and hidden C has held rank 10 from an earlier raise. Raise A, then show C. The desktop peer filter rejects C before the held-rank calculation, so A receives rank 2 and C returns above it. The raising decision in docs/decisions.md requires the new rank to clear held ranks of hidden siblings, which the flow path does with the same filter.",
+   "size": "function",
+   "cause": "desktop peer filtering runs before hidden-rank preservation",
+   "confidence": "sure",
+   "firstOccasion": 56,
+   "sightings": [
+    56,
+    61,
+    62
+   ],
+   "sources": {
+    "codex": [
+     56,
+     61,
+     62
+    ]
+   },
+   "fix": [
+    "src/store/focus/focus.ts"
+   ]
+  },
+  {
+   "id": "D250",
+   "claim": "Deferred coalescence can prune a container after its triggering removal rolled back",
+   "where": "src/store/lifecycle.ts:403 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Start with an empty autoPrune container T. As in the deferred-coalescence test in store.departure-hooks.test.ts, have a descendant's depart hook move the departing group into T during unregister. The group is removed from T and teardown queues coalescence for its now-empty order. Throw from the enclosing transact after unregister returns. Rollback restores the group to its original parent and restores T to its original empty order. The queued callback still sees the same lifecycle and empty order and prunes T, even though the removal that would justify pruning was undone.",
+   "size": "function",
+   "cause": "deferred coalescence checks restored state without checking transaction outcome",
+   "confidence": "sure",
+   "firstOccasion": 56,
+   "sightings": [
+    56
+   ],
+   "sources": {
+    "codex": [
+     56
+    ]
+   }
+  },
+  {
+   "id": "D251",
+   "claim": "A deferred teardown can skip the replacement pane in a group that survives",
+   "where": "src/store/lifecycle.ts:521 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "A focused pane is the sole child of an auto-pruning group, and its binding teardown defers the group's coalescence. The pane's hosted depart hook registers and shows a replacement in the group. The group survives because it has a child, but focus succession still excludes the entire group using the pre-hook prune projection. Even a successor policy that names the replacement is ignored, so focus goes elsewhere or is cleared.",
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "pre-hook prune projection retained after the group is refilled",
+   "confidence": "sure",
+   "recurs": "D238",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    59
+   ],
+   "sources": {
+    "codex": [
+     57,
+     59
+    ]
+   }
+  },
+  {
+   "id": "D252",
+   "claim": "Focusing a pane can report a raise transaction when layout prevents any raise",
+   "where": "src/store/focus/focus.ts:107 (wouldRaise)",
+   "severity": "low",
+   "scenario": "Give a measured grid two children with maxItems: 1 and raise: 'focus', then focus its first, visible child. The proposed reorder puts it outside the grid's capacity, so raiseIn refuses the order. pendingRaises did not check the same visibility condition, so observers still receive a transaction labelled raise for a focus-only change.",
+   "size": "function",
+   "cause": "raise preflight omits the commit path's visibility check",
+   "confidence": "sure",
+   "firstOccasion": 57,
+   "sightings": [
+    57,
+    58
+   ],
+   "sources": {
+    "codex": [
+     57,
+     58
+    ]
+   }
+  },
+  {
+   "id": "D253",
+   "claim": "Rehome can destroy a pane that a landing hook adds to the outgoing container",
+   "where": "src/store/lifecycle.ts:387 (unregisterNode)",
+   "severity": "medium",
+   "scenario": "Call unregisterNode(source, { rehome: target }) with pane A in source. The target's land hook moves another pane B into source while processing A. Source is not yet in the removal scope, so that move succeeds. The rehome only moves its initially captured children and then cascades over B. The public operation promises to destroy only source, so it should preserve B or reject and roll back the rehome.",
+   "size": "function",
+   "cause": "the empty-source check is restricted to internal rehomes",
+   "confidence": "sure",
+   "recurs": "D201",
+   "firstOccasion": 58,
+   "sightings": [
+    58
+   ],
+   "sources": {
+    "codex": [
+     58
+    ]
+   }
+  },
+  {
+   "id": "D254",
+   "claim": "Raising a filtered child can reorder the children a host draws",
+   "where": "src/store/focus/focus.ts:307 (raiseIn)",
+   "severity": "medium",
+   "scenario": "A strip host filters out A and draws P and B from childOrder [A, P, B], with P pinned at index 1. Calling store.raise(A) passes the visibility guard because A was already filtered before the raise. Routing the raise around the pin changes the order to [B, P, A], swapping the two drawn panes even though no view admits A.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "order-based raise checks lost visibility but never checks host admission",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D255",
+   "claim": "Hiding a focused pane in a departure hook leaves it focused for the rest of the hook",
+   "where": "src/store/focus/succession.ts:134 (succeedFocusLeaving)",
+   "severity": "low",
+   "scenario": "Removing an unfocused pane runs its parent's depart hook. The hook hides the currently focused pane in a different container, then reads store.truth.focusedId. The nested hide has finished and truth shows the pane as hidden, but its focus machine and focusedId still say it holds focus. The removal frame defers both choosing a successor and blurring the hidden pane. A standalone hide clears the old focus before returning.",
+   "size": "function",
+   "cause": "deferring successor selection also defers invalidating old focus",
+   "confidence": "sure",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D256",
+   "claim": "Retrying registration with a rolled-back zone record can destroy another zone's panes",
+   "where": "src/store/lifecycle.ts:81 (registerNode)",
+   "severity": "high",
+   "scenario": "Inside transact, register a fresh createNode zone Z, move pane P from A into Z and retain truth.getNode(Z) for retry. A later failure rolls back the transaction, returning P to A and releasing Z's live machines. Registering that saved store record accepts its stale childOrder [P]. Unregistering Z then collects P and detaches it from A because the first descendant check assumes the collected order is valid. Public registration should reject a populated order or start it empty.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "public registration trusts hydrate-only child links",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    61
+   ],
+   "sources": {
+    "codex": [
+     60,
+     61
+    ]
+   }
+  },
+  {
+   "id": "D257",
+   "claim": "A cascade announces the focused pane with the wrong sibling number",
+   "where": "src/store/lifecycle.ts:551 (unregisterSubtree)",
+   "severity": "medium",
+   "scenario": "A group holds two untitled children of kind panel. Focus panel 2 and unregister the group. The cascade removes the first child before captureRemovalFocus asks accessibleName about the second. The announcer receives panel 1 as the closed pane even though the user knew it as panel 2 and no intermediate order was published. Preserve the name from before the cascade for the same registration.",
+   "fix": [
+    "src/store/lifecycle.ts",
+    "src/store/focus/succession.ts"
+   ],
+   "size": "function",
+   "cause": "ordinal captured after sibling removal",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    62
+   ],
+   "sources": {
+    "codex": [
+     60,
+     62
+    ]
+   }
+  },
+  {
+   "id": "D258",
+   "claim": "Reentrant unregister from a depart hook loses the active tab's fallback",
+   "where": "src/store/lifecycle.ts:640 (detachAndRemove)",
+   "severity": "medium",
+   "scenario": "A hosted stack has tabs A, B, C with B active and fallback next. Its depart hook calls unregisterNode(B) to finish cleaning up B. During the outer unregister the hook sees B already destroyed, so the inner detach skips readDeparture and removes B without selecting a tab. The outer detach then returns undefined and drops its captured standings. The stack keeps stale activeId B and draws A instead of C. The original stack still needs fallback when no replacement took B's slot.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "early return discards the only pre-destroy tab standings",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    61
+   ],
+   "sources": {
+    "codex": [
+     60,
+     61
+    ]
+   }
+  },
+  {
+   "id": "D259",
+   "claim": "A desktop raise compares windows on unrelated flowed pages",
+   "where": "src/store/focus/focus.ts:193 (rankLayer)",
+   "severity": "medium",
+   "scenario": "Host pageStrategy(desktopStrategy()) in flowed mode with sized A, a window awaiting its natural size, then sized B. The middle window is unplaced, so paginate gives it a singleton page and B starts a later page. Raising A on page zero still treats B as a higher peer and writes rank 1, emitting a placement change even though A is already the only window on its page. Only assigned pages get a peer check.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/focus/arrangement.ts"
+   ],
+   "size": "function",
+   "cause": "flowed page membership missing from desktop ranking",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60
+   ],
+   "sources": {
+    "codex": [
+     60
+    ]
+   }
+  },
+  {
+   "id": "D260",
+   "claim": "Focus skips raising a window that becomes visible through a focus-dependent filter",
+   "where": "src/store/focus/focus.ts:40 (focusNode)",
+   "severity": "medium",
+   "scenario": "A desktop with raise set to focus has overlapping sized windows A then B. The host uses includeChild to show B always and A only when its focus machine is focused. Calling focusNode(A) checks pendingRaises while A is still blurred, finds no admitting desktop and returns immediately after handing over focus. A now draws behind B. Calling raise(A) immediately afterward correctly brings it forward. The focus path should evaluate admission with the new focus state.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "early return based on pre-focus admission",
+   "confidence": "sure",
+   "firstOccasion": 60,
+   "sightings": [
+    60,
+    62
+   ],
+   "sources": {
+    "codex": [
+     60,
+     62
+    ]
+   }
+  },
+  {
+   "id": "D261",
+   "claim": "A focus handoff raises the successor below the rank of the pane just hidden",
+   "where": "src/store/focus/focus.ts:224 (rankLayer)",
+   "severity": "medium",
+   "scenario": "In a flow parent with raise 'focus', visible children [A, B, C] have ranks [10, 0, 1] and A has focus. Hide A. B succeeds it and needs raising above C, but rankLayer skips A as departing and gives B rank 2. Showing A again puts it above B. The held hidden rank should count toward the maximum just as it does when focusing B after a separate hide, giving B rank 11 (docs/decisions.md:172).",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "hidden pane treated as removed in rank calculation",
+   "confidence": "sure",
+   "firstOccasion": 61,
+   "sightings": [
+    61,
+    62
+   ],
+   "sources": {
+    "codex": [
+     61,
+     62
+    ]
+   }
+  },
+  {
+   "id": "D262",
+   "claim": "A desktop view that filters out a pane prevents its raise in the only view showing it",
+   "where": "src/store/focus/focus.ts:137 (rankingFor)",
+   "severity": "medium",
+   "scenario": "Attach two hosts for one container. One registry resolves its strategy to a floating layout showing A then B, the other to a desktop whose includeChild excludes A. Calling raise(A) should move A after B in the floating view. The rejected desktop sets hasDesktop before the filter check, so rankingFor returns an empty desktops array. raisedRank returns null and the order never changes, contrary to the admitting-view rule in docs/decisions.md:172.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "desktop mode selected before checking view admission",
+   "confidence": "sure",
+   "firstOccasion": 61,
+   "sightings": [
+    61,
+    62
+   ],
+   "sources": {
+    "codex": [
+     61,
+     62
+    ]
+   }
+  },
+  {
+   "id": "D263",
+   "claim": "Raises in a flow layout count hidden panes from unrelated filtered views",
+   "where": "src/store/focus/focus.ts:230 (rankLayer)",
+   "severity": "low",
+   "scenario": "Two flow hosts partition panes by kind. One admits A and B at rank 0, the other admits only C at rank 10. Raise A while C is visible and A gets rank 1. Start with C hidden instead and A gets 11 because the maximum includes every nonvisible child even when the filter permanently excludes it. C is never a peer of A in either state, so hiding it should not affect the rank written to placement.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "function",
+   "cause": "unconditional inclusion of nonvisible flow siblings",
+   "confidence": "sure",
+   "firstOccasion": 61,
+   "sightings": [
+    61
+   ],
+   "sources": {
+    "codex": [
+     61
+    ]
+   }
+  },
+  {
+   "id": "D264",
+   "claim": "Hydration can loop forever when departure hooks replenish roots",
+   "where": "src/store/lifecycle.ts:300 (unregisterRoots)",
+   "severity": "low",
+   "scenario": "Two attached hosts A and B share a strategy that opens a default workspace in the other slot when its last pane leaves and that slot is absent. Each default root has container state {} and a new pane. Start with only A populated and call deserialize(store, snapshot). Removing A creates B, removing B recreates A, and the loop keeps consuming the new roots. These hooks run inside the transaction so the event delivery loop limit never runs and the journal grows without bound. Repeated replenishment should fail and roll back after a bounded number of passes.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "unbounded teardown passes",
+   "confidence": "likely",
+   "firstOccasion": 62,
+   "sightings": [
+    62
+   ],
+   "sources": {
+    "codex": [
+     62
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6892,7 +7623,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "236a18b3aaa8a9d5a1b3822e1f36741e289a9ddd",
+ "reviewAt": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
  "fixMoves": [
   {
    "run": 40,
@@ -6998,6 +7729,13 @@
    "from": "6c1179a47aab1d5d5dcf9880fa62d35d300acf2b",
    "to": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "changed": true
+  },
+  {
+   "run": 641,
+   "after": 54,
+   "from": "236a18b3aaa8a9d5a1b3822e1f36741e289a9ddd",
+   "to": "baa87f623fac643b724e9b7aacecd12c00881343",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -7099,6 +7837,15 @@
    "from": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "to": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "changed": false
+  },
+  {
+   "id": "D223",
+   "run": null,
+   "verdict": "fixed",
+   "after": 54,
+   "from": "baa87f623fac643b724e9b7aacecd12c00881343",
+   "to": "baa87f623fac643b724e9b7aacecd12c00881343",
+   "changed": false
   }
  ],
  "drifts": [
@@ -7142,6 +7889,18 @@
    "to": "236a18b3aaa8a9d5a1b3822e1f36741e289a9ddd",
    "kept": 0.888,
    "gained": 2
+  },
+  {
+   "after": 54,
+   "from": "baa87f623fac643b724e9b7aacecd12c00881343",
+   "to": "7961ebb13e78ea0e4c597cbce6884b8d8a479966",
+   "kept": 0.907
+  },
+  {
+   "after": 59,
+   "from": "7961ebb13e78ea0e4c597cbce6884b8d8a479966",
+   "to": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+   "kept": 0.987
   }
  ],
  "firstArea": "store_2"

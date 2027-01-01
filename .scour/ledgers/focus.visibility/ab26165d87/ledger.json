@@ -271,6 +271,91 @@
    "at": "2026-12-31T00:23:19.973Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 23,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/23-codex.md",
+   "costUsd": 0.6238142,
+   "minutes": 3.8124333333333333,
+   "at": "2027-01-01T03:01:42.687Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 24,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/24-codex.md",
+   "costUsd": 0.5008679,
+   "minutes": 2.5391166666666667,
+   "at": "2027-01-01T03:04:25.721Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 25,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/25-codex.md",
+   "costUsd": 0.5462731000000001,
+   "minutes": 3.03665,
+   "at": "2027-01-01T03:07:34.795Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 26,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/26-codex.md",
+   "costUsd": 0.6200971000000001,
+   "minutes": 3.122066666666667,
+   "at": "2027-01-01T03:39:05.073Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 27,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/27-codex.md",
+   "costUsd": 0.546687,
+   "minutes": 2.430883333333333,
+   "at": "2027-01-01T03:41:32.985Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -3650,6 +3735,198 @@
      22
     ]
    }
+  },
+  {
+   "id": "D143",
+   "claim": "Updating page state or the registry in place is not seen as an input change, so redraw observers stay stale",
+   "where": "src/focus/strategy-visibility.ts:392 (rememberInputs)",
+   "severity": "medium",
+   "scenario": "Draw a headless pager on page 0, mutate its caller-held state to page 1, and redraw with the same object as in the page trial invalidation test. The body draws page 1, but the old note already reads page 1 through the same object. The comparison preserves the snapshot token and skips notifying the external `useStack` strip and waking pending publication. The same comparison misses a nested strategy replaced with `Map.set` followed by a redraw using the same registry.",
+   "size": "function",
+   "cause": "previous input snapshot aliases mutable caller inputs",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     25,
+     26,
+     27
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D144",
+   "claim": "A departure hook that demotes the parent makes succession send focus to the wrong root",
+   "where": "src/focus/successor.ts:225 (chooseSettledSuccessor)",
+   "severity": "medium",
+   "scenario": "The roots are a focusable pane A, a focusable container B with one focused child, and a focusable pane C, in that order. Unregister B's child. B's hosted departure hook removes B's now-empty container capability. Succession uses the child's former slot 0 to search the root list and focuses A before considering B. B still exists and should get the parent fallback after its empty child row is checked.",
+   "size": "line",
+   "cause": "missing child order falls back to root order for a surviving parent",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D145",
+   "claim": "Reorder comparisons rebuild the old sibling row using the siblings' final lifecycle instead of their lifecycle before the change",
+   "where": "src/focus/revealed.ts:21 (previousArrangement)",
+   "severity": "low",
+   "scenario": "Bind the headless announcer without a geometry source. A filled strip has order [Notes, Editor, Logs], with Notes hidden and Editor focused. In one transaction, show Notes, hide Logs, and reorder Editor last. Editor moves from position 1 of 2 to position 2 of 2. The historical projection reads the final lifecycle machines and projects [Notes, Editor] in both arrangements, suppressing the announcement.",
+   "fix": [
+    "src/focus/announcer.ts",
+    "src/focus/announced-order.ts"
+   ],
+   "size": "design",
+   "cause": "historical records retain live lifecycle machines",
+   "confidence": "likely",
+   "firstOccasion": 23,
+   "sightings": [
+    23
+   ],
+   "sources": {
+    "codex": [
+     23
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "Unsubscribing a host watcher during an attachment notification can reattach the watcher",
+   "where": "src/focus/strategy-visibility.ts:130 (watchHost)",
+   "severity": "medium",
+   "scenario": "Register two watchers on the same unhosted container, then attach a host. The first watcher's listener disposes the second while the attachment notification is running. The attachment notifier already copied the watcher set, so it calls the disposed watcher next. That watcher binds its listener to the new host and calls it. Later viewport updates continue calling the disposed listener because its input subscription was created after disposal.",
+   "size": "line",
+   "cause": "synchronous watcher ignores its disposed flag",
+   "confidence": "sure",
+   "firstOccasion": 23,
+   "sightings": [
+    23,
+    24,
+    27
+   ],
+   "sources": {
+    "codex": [
+     23,
+     24,
+     27
+    ]
+   },
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ]
+  },
+  {
+   "id": "D147",
+   "claim": "Redrawing with an updated filter closure is treated as unchanged headless inputs, so external tabs stay on the previous selection",
+   "where": "src/focus/strategy-visibility.ts:384 (sameHeadlessInputs)",
+   "severity": "medium",
+   "scenario": "Draw a stack with a stable `includeChild` callback that reads a host-owned toggle, as the admission test in `src/focus/strategy-visibility.test.ts` does. Toggle which of two visible tabs is admitted and call `runStrategyForContainer` again with the same callback and viewport. The new draw places the other tab, but the callback identity comparison keeps the old snapshot token and skips the headless watcher notification. An external `useStack` model subscribed to that token keeps reporting its previous active tab until some unrelated update.",
+   "fix": [
+    "src/run-strategy.ts",
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "design",
+   "cause": "callback identity used as a substitute for the last draw's admission results",
+   "confidence": "sure",
+   "firstOccasion": 24,
+   "sightings": [
+    24,
+    25,
+    26,
+    27
+   ],
+   "sources": {
+    "codex": [
+     24,
+     25,
+     26,
+     27
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "Closing a focused subtree can skip the pane that inherits its split's slot when choosing the focus successor",
+   "where": "src/focus/successor.ts:192 (captureSuccessorPlace)",
+   "severity": "medium",
+   "scenario": "An outer strip contains an auto-unsplitting group G followed by focusable pane B. G contains subtree A with focused leaf D, and surviving container H with focusable leaf C. Unregister A. The capture projects removal of D, which leaves A in G if A has no auto-prune or auto-unsplit. The real removal unsplits G and places H in its slot. The settled search has no promotion recorded, so it checks direct siblings in the outer row and takes B before descending into H. The departure selector given A predicts the actual promotion and tries H's leaf C first.",
+   "fix": [
+    "src/store/focus/succession.ts",
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "promotion predicted from the focused leaf instead of the removal scope",
+   "confidence": "sure",
+   "recurs": "D80",
+   "firstOccasion": 24,
+   "sightings": [
+    24
+   ],
+   "sources": {
+    "codex": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "A departure hook that removes an earlier sibling shifts focus past the next surviving pane",
+   "where": "src/focus/successor.ts:227 (chooseSettledSuccessor)",
+   "severity": "medium",
+   "scenario": "A hosted row is ordered [A, B, C, D] with B focused and strategy state initialized. Unregister B, and have the strategy's depart hook for B unregister A in the same operation. The stored index for B is 1, but the settled row is [C, D], so succession tries D first. C is the next surviving sibling after B and should get focus.",
+   "size": "function",
+   "cause": "saved numeric slot ignores removal of preceding siblings during the same operation",
+   "confidence": "sure",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "A pending render-mode change can switch the host for a still-published stack",
+   "where": "src/focus/strategy-visibility.ts:237 (defaultHost)",
+   "severity": "low",
+   "scenario": "A throttled store still publishes a placed stack while a lifecycle dwell holds an update to its record. The older attached host has a viewport and the stack strategy. The latest attached host has neither. Change the held record's render hint to flow. An external useStack still reads the published placed record, but defaultHost immediately chooses the unmeasured host from the truth hint, so the hook can lose the active tab while the measured stack still draws it. A published read should select its host using the published render hint.",
+   "fix": [
+    "src/react/dnd/useStack.ts"
+   ],
+   "size": "function",
+   "cause": "default host selection always reads the truth render hint",
+   "confidence": "likely",
+   "firstOccasion": 26,
+   "sightings": [
+    26
+   ],
+   "sources": {
+    "codex": [
+     26
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4525,7 +4802,7 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "4541b79dce2edab1dad330327cdd7f1a39743662",
+ "reviewAt": "c0d5ea290affd7b1094abde4e45031f26fe98907",
  "drifts": [
   {
    "after": 0,
@@ -4550,6 +4827,18 @@
    "from": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
    "to": "4541b79dce2edab1dad330327cdd7f1a39743662",
    "kept": 0.975
+  },
+  {
+   "after": 22,
+   "from": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+   "to": "2bee16654a99386ff43d1f61645385078fed0921",
+   "kept": 0.993
+  },
+  {
+   "after": 25,
+   "from": "2bee16654a99386ff43d1f61645385078fed0921",
+   "to": "c0d5ea290affd7b1094abde4e45031f26fe98907",
+   "kept": 1
   }
  ],
  "lines": 1016,
@@ -4574,6 +4863,13 @@
    "from": "e1c3530c69186b430ea515b23f9aa2254404693e",
    "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
    "changed": true
+  },
+  {
+   "run": 661,
+   "after": 22,
+   "from": "4541b79dce2edab1dad330327cdd7f1a39743662",
+   "to": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -4593,6 +4889,15 @@
    "after": 17,
    "from": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
    "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "changed": false
+  },
+  {
+   "id": "D134",
+   "run": null,
+   "verdict": "fixed",
+   "after": 22,
+   "from": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+   "to": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
    "changed": false
   }
  ],

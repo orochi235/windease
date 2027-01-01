@@ -1,0 +1,523 @@
+{
+ "run": 721,
+ "areas": [
+  {
+   "area": "store.focus-locks",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f13499cc8eb29118dd92af4b5011d3fdc2c062e1",
+     "defects": [
+      {
+       "id": "D248",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D251",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/succession.ts",
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D246",
+       "recurrent": false,
+       "files": [
+        "src/focus/successor.ts",
+        "src/store/focus/succession.ts"
+       ]
+      },
+      {
+       "id": "D255",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/succession.ts"
+       ]
+      },
+      {
+       "id": "D256",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D264",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D253",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D250",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D257",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts",
+        "src/store/focus/succession.ts"
+       ]
+      },
+      {
+       "id": "D258",
+       "recurrent": false,
+       "files": [
+        "src/store/lifecycle.ts"
+       ]
+      },
+      {
+       "id": "D260",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D252",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D247",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D254",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D262",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D259",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts",
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D249",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D261",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D263",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D248",
+       "verdict": "fixed",
+       "line": "[D248] Replacement pane loses focus during deferred teardown (scour) | fixed 6af4b9db3",
+       "sha": "6af4b9db3"
+      },
+      {
+       "id": "D251",
+       "verdict": "fixed",
+       "line": "[D251] Deferred succession skips a refilled group (scour) | fixed 6af4b9db3",
+       "sha": "6af4b9db3"
+      },
+      {
+       "id": "D246",
+       "verdict": "fixed",
+       "line": "[D246] Hiding a group inside a hook skips its next sibling (scour) | fixed c6262b9f5",
+       "sha": "c6262b9f5"
+      },
+      {
+       "id": "D255",
+       "verdict": "fixed",
+       "line": "[D255] A hidden pane stays focused until the departure hook returns (scour) | fixed 2ec502767",
+       "sha": "2ec502767"
+      },
+      {
+       "id": "D256",
+       "verdict": "fixed",
+       "line": "[D256] Retried registration inherits stale child links (scour) | fixed e336fdc89",
+       "sha": "e336fdc89"
+      },
+      {
+       "id": "D264",
+       "verdict": "fixed",
+       "line": "[D264] Departure hooks can replenish roots indefinitely during restore (scour) | fixed bc4b658ec",
+       "sha": "bc4b658ec"
+      },
+      {
+       "id": "D253",
+       "verdict": "fixed",
+       "line": "[D253] Rehome destroys panes added by hooks (scour) | fixed b3ade6e3e. Tracks moved registrations until rehome ends and scans the source row after each pass.",
+       "sha": "b3ade6e3e"
+      },
+      {
+       "id": "D250",
+       "verdict": "fixed",
+       "line": "[D250] Deferred coalescence runs after rollback (scour) | fixed f550a5e19",
+       "sha": "f550a5e19"
+      },
+      {
+       "id": "D257",
+       "verdict": "fixed",
+       "line": "[D257] Cascade announces the wrong sibling number (scour) | fixed 3962370ac",
+       "sha": "3962370ac"
+      },
+      {
+       "id": "D258",
+       "verdict": "fixed",
+       "line": "[D258] Reentrant removal loses the active tab’s fallback (scour) | fixed 9bdb43f0e",
+       "sha": "9bdb43f0e"
+      },
+      {
+       "id": "D260",
+       "verdict": "fixed",
+       "line": "[D260] Focus skips raising a pane admitted after focus changes (scour) | fixed c99d3c96c",
+       "sha": "c99d3c96c"
+      },
+      {
+       "id": "D252",
+       "verdict": "fixed",
+       "line": "[D252] A refused reorder emits a raise transaction (scour) | fixed c259d9486. Raise planning checks the proposed order in admitting order-based views.",
+       "sha": "c259d9486"
+      },
+      {
+       "id": "D247",
+       "verdict": "fixed",
+       "line": "[D247] A shared desktop raise skips an order-based floating view (scour) | fixed c259d9486. Raise planning checks the proposed order in admitting order-based views.",
+       "sha": "c259d9486"
+      },
+      {
+       "id": "D254",
+       "verdict": "fixed",
+       "line": "[D254] Raising a filtered pane can reorder visible peers (scour) | fixed c259d9486. Raise planning checks the proposed order in admitting order-based views.",
+       "sha": "c259d9486"
+      },
+      {
+       "id": "D262",
+       "verdict": "fixed",
+       "line": "[D262] A filtered desktop blocks the only view that admits the pane (scour) | fixed c259d9486. Raise planning checks the proposed order in admitting order-based views.",
+       "sha": "c259d9486"
+      },
+      {
+       "id": "D259",
+       "verdict": "fixed",
+       "line": "[D259] Desktop rank comparisons cross flowed pages (scour) | fixed e45427f44. Measured flowed pagers evaluate pagination once per resolved desktop raise layer, with work scaling by items and pagination trials.",
+       "sha": "e45427f44"
+      },
+      {
+       "id": "D249",
+       "verdict": "fixed",
+       "line": "[D249] Desktop raises skip ranks held by hidden panes (scour) | fixed f30c5577e. A rejected hidden peer takes one projected record and an extra filter call during the rank scan.",
+       "sha": "f30c5577e"
+      },
+      {
+       "id": "D261",
+       "verdict": "fixed",
+       "line": "[D261] The pane being hidden loses its held rank during succession (scour) | fixed 60c19606d",
+       "sha": "60c19606d"
+      },
+      {
+       "id": "D263",
+       "verdict": "fixed",
+       "line": "[D263] A flow raise counts hidden panes from unrelated views (scour) | fixed 60c19606d",
+       "sha": "60c19606d"
+      }
+     ],
+     "commits": 39,
+     "branch": "scour721-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 32,
+      "testFiles": {
+       "failed": 0,
+       "passed": 282,
+       "total": 282
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 2.6666748781250003,
+     "minutes": 14.493279166666667
+    }
+   ]
+  },
+  {
+   "area": "throttle.flush",
+   "ledgerCommit": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f13499cc8eb29118dd92af4b5011d3fdc2c062e1",
+     "defects": [
+      {
+       "id": "D67",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D64",
+       "recurrent": true,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D66",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/flush.ts"
+       ]
+      },
+      {
+       "id": "D65",
+       "recurrent": false,
+       "files": [
+        "src/store/transaction.ts",
+        "src/snapshot/deserialize.ts"
+       ]
+      },
+      {
+       "id": "D68",
+       "recurrent": false,
+       "files": [
+        "src/throttle/publisher/drain.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D67",
+       "verdict": "fixed",
+       "line": "[D67] A publication wave uses stale child dependencies (scour) | fixed 4647a9807. Publishing a child of a still-dirty parent can recompute layout links and retry entries already visited.",
+       "sha": "4647a9807"
+      },
+      {
+       "id": "D64",
+       "verdict": "fixed",
+       "line": "[D64] An obsolete stagger timer delays unrelated edits (scour) | fixed eb45c81d3. A mark can recompute pending group timings while a stagger floor is still live.",
+       "sha": "eb45c81d3"
+      },
+      {
+       "id": "D66",
+       "verdict": "fixed",
+       "line": "[D66] A restored stagger boundary leaves an early timer armed (scour) | fixed eb45c81d3. A mark can recompute pending group timings while a stagger floor is still live.",
+       "sha": "eb45c81d3"
+      },
+      {
+       "id": "D65",
+       "verdict": "fixed",
+       "line": "[D65] Hydrate loses the forced flag for pending dwell (scour) | fixed 27b2ac379",
+       "sha": "27b2ac379"
+      },
+      {
+       "id": "D68",
+       "verdict": "fixed",
+       "line": "[D68] Publication reset retains old layout inputs (scour) | fixed 1d32668ed",
+       "sha": "1d32668ed"
+      }
+     ],
+     "commits": 39,
+     "branch": "scour721-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 32,
+      "testFiles": {
+       "failed": 0,
+       "passed": 282,
+       "total": 282
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 0.701756546875,
+     "minutes": 3.8140208333333327
+    }
+   ]
+  },
+  {
+   "area": "focus.visibility",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "f13499cc8eb29118dd92af4b5011d3fdc2c062e1",
+     "defects": [
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/run-strategy.ts",
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D143",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      },
+      {
+       "id": "D144",
+       "recurrent": false,
+       "files": [
+        "src/focus/successor.ts"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/focus/successor.ts"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts",
+        "src/focus/announced-order.ts"
+       ]
+      },
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useStack.ts"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/succession.ts",
+        "src/store/lifecycle.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] An attachment notification reattaches a disposed watcher (scour) | fixed 33713223a",
+       "sha": "33713223a"
+      },
+      {
+       "id": "D147",
+       "verdict": "fixed",
+       "line": "[D147] A changed filter closure leaves headless observers stale (scour) | fixed 5d01aaacc. Each headless draw samples state, registry entries, and filtered children, retaining the latest sample per container lifecycle.",
+       "sha": "5d01aaacc"
+      },
+      {
+       "id": "D143",
+       "verdict": "fixed",
+       "line": "[D143] In-place state and registry edits leave headless observers stale (scour) | fixed 5d01aaacc. Each headless draw samples state, registry entries, and filtered children, retaining the latest sample per container lifecycle.",
+       "sha": "5d01aaacc"
+      },
+      {
+       "id": "D144",
+       "verdict": "fixed",
+       "line": "[D144] A demoted parent’s child slot is searched in the root row (scour) | fixed c6262b9f5",
+       "sha": "c6262b9f5"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] Removing an earlier sibling shifts succession past the next pane (scour) | fixed c6262b9f5. Temporary predecessor records grow with the sibling count along the departing path.",
+       "sha": "c6262b9f5"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] Reorder announcements compare against final lifecycle states (scour) | fixed c530302a7. Keeps the first machine states per announced transaction, proportional to its machine transitions.",
+       "sha": "c530302a7"
+      },
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] A held render-mode change switches the published stack’s host early (scour) | fixed 5418d9db2",
+       "sha": "5418d9db2"
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "[D148] Subtree removal skips the survivor promoted out of a split (scour) | fixed 9568cae5b",
+       "sha": "9568cae5b"
+      }
+     ],
+     "commits": 39,
+     "branch": "scour721-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 32,
+      "testFiles": {
+       "failed": 0,
+       "passed": 282,
+       "total": 282
+      },
+      "repairs": 1
+     },
+     "repairs": 1,
+     "costUsd": 1.122810475,
+     "minutes": 6.102433333333333
+    }
+   ]
+  }
+ ],
+ "commit": "f13499cc8eb29118dd92af4b5011d3fdc2c062e1",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T17:07:41.185Z"
+}

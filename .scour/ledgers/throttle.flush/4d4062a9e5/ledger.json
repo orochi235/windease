@@ -1,0 +1,2459 @@
+{
+ "area": "throttle.flush",
+ "commit": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+ "files": [
+  "src/throttle/clock.ts",
+  "src/throttle/index.ts",
+  "src/throttle/payloads.ts",
+  "src/throttle/policy.ts",
+  "src/throttle/publisher/Publisher.ts",
+  "src/throttle/publisher/drain.ts",
+  "src/throttle/publisher/flush.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3773438,
+   "minutes": 2.3611999999999997,
+   "at": "2027-01-01T04:34:08.992Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.3392846,
+   "minutes": 2.1435833333333334,
+   "at": "2027-01-01T04:36:25.897Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.2746369,
+   "minutes": 1.3625,
+   "at": "2027-01-01T04:37:56.523Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.4353606,
+   "minutes": 2.8695500000000003,
+   "at": "2027-01-01T04:40:52.432Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 5,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/05-codex.md",
+   "costUsd": 0.3342874,
+   "minutes": 2.1000666666666667,
+   "at": "2027-01-01T04:43:05.019Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A dwell wakeup delays unrelated updates beyond their notify window",
+   "where": "src/throttle.ts:473 (Publisher.schedule)",
+   "severity": "medium",
+   "scenario": "Configure notifyMs: 10 and lifecycle dwell: 200. Hide A at t=0. The t=10 flush parks a timer for t=200. At t=20 set metadata on B, or unregister B. Its mark reuses the parked timer, so the update or removal publishes at t=200 instead of its own t=30 notify window despite having no dwell gate.",
+   "size": "design",
+   "cause": "dwell wakeups share a scheduling flag with notify windows",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D1",
+    "sightings": [
+     1,
+     2,
+     3
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D2",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D2",
+   "claim": "Published focus points to a node whose published machine is still blurred",
+   "where": "src/throttle.ts:628 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "Configure focus dwell: 150, flush two visible panels, then move focus from A to B. The initial flush copies focusedId=B while both node records remain held. A still reports focused and B reports blurred through getNode, while focusedId names B for the duration of the dwell.",
+   "size": "design",
+   "cause": "global focus publishes independently of its node records",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/state.ts",
+    "src/store/focus/focus.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D2",
+    "sightings": [
+     1,
+     2,
+     3
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D3",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D3",
+   "claim": "Stagger waves publish root IDs before the matching records",
+   "where": "src/throttle.ts:628 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "With stagger batch: 1 and ms: 40, register two roots synchronously. The first wave publishes one record and both root IDs. Subscribers iterating rootIds can encounter an ID with no getNode result for a full wave interval. The same unconditional globals update can drop a root ID while its removed record is still published.",
+   "size": "design",
+   "cause": "root IDs are copied from truth ahead of staggered records",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D3",
+    "sightings": [
+     2
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D4",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A published-event handler can restart dwell on a node that still publishes in the same wave",
+   "where": "src/throttle.ts:609 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "A and B are both due to publish after 100 ms of lifecycle dwell. In A's throttle.published handler, call showNode(B) to reverse B's pending hide. The handler restarts B's debounce, but B is already on the wave's list and publishes immediately with forced=true before either its new dwell or the starvation cap expires.",
+   "size": "function",
+   "cause": "wave eligibility is computed before reentrant event handlers",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D4",
+    "sightings": [
+     1,
+     2,
+     3
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D5",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "throttle.gate",
+    "id": "D42"
+   }
+  },
+  {
+   "id": "D5",
+   "claim": "An old flush can publish a new episode after a nested flush drains its original entry",
+   "where": "src/throttle.ts:609 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "A and B are eligible in the same wave. A's throttle.published listener calls flushNow(), which drains B. After the nested call returns, the listener starts a fresh gated transition on B. The outer wave finds B by ID and immediately publishes the new episode, bypassing its dwell. A reset drain has the same ID-reuse issue if a listener drains and then re-dirties a later ID.",
+   "size": "function",
+   "cause": "wave and reset snapshots track IDs instead of pending episode identity",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D5",
+    "sightings": [
+     1,
+     2,
+     3
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D6",
+     "sightings": [
+      1,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "throttle.gate",
+    "id": "D43"
+   }
+  },
+  {
+   "id": "D6",
+   "claim": "Stagger can publish a moved child's parent link before either parent's child order",
+   "where": "src/throttle.ts:605 (Publisher.flush)",
+   "severity": "medium",
+   "scenario": "After flushing two containers and a child, move the child between them with stagger batch: 1 and ms: 40. The child's record goes dirty before either parent and publishes first with the destination parentId. The source still lists the child until the second wave, then neither parent lists it until the third. Subscribers should see a consistent parent-child relationship across the move.",
+   "fix": [
+    "src/throttle.ts",
+    "src/store.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/state.ts",
+    "src/store/lifecycle.ts",
+    "src/store/move/move-node.ts",
+    "src/store/move/move-nodes.ts"
+   ],
+   "size": "design",
+   "cause": "stagger slices through the records of an atomic structural change",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D6",
+    "sightings": [
+     1,
+     2,
+     3
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D11",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "movedTo": {
+    "area": "throttle.gate",
+    "id": "D44"
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "A mutation from a published-event handler can skip the stagger interval",
+   "where": "src/throttle.ts:669 (Publisher.scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "With notifyMs omitted and stagger batch: 1, ms: 40, queue updates for A and B. In A's throttle.published callback update a third node. The callback queues a normal microtask flush while the first wave is still running. scheduleNextWave sees it and leaves it intact, so B publishes in the same microtask checkpoint instead of 40 ms later.",
+   "size": "design",
+   "cause": "a reentrant notify schedule takes precedence over the stagger deadline",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/state.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D7",
+    "sightings": [
+     1,
+     3
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D12",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "A drained microtask can consume a later update's scheduled flush",
+   "where": "src/throttle.ts:571 (Publisher.runFlush)",
+   "severity": "low",
+   "scenario": "Update a node, call flushNow(), queue a microtask that writes field X, and then synchronously write field Y. The old queued flush sees the scheduling flag set by Y and publishes Y before the queued X write. The valid flush for Y was queued after X and should have coalesced both writes in one notification.",
+   "size": "function",
+   "cause": "queued flushes share a flag without a generation token",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/drain.ts",
+    "src/throttle/publisher/state.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D8",
+    "sightings": [
+     1,
+     2,
+     3
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D13",
+     "sightings": [
+      1,
+      2,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Stagger publishes changes from the same tick in mutation order, not registration order",
+   "where": "src/throttle.ts:588 (flush)",
+   "severity": "low",
+   "scenario": "Register A then B, publish both, and use batch 1 with a clock that reports the same timestamp for two subsequent writes. Write to B then A. B publishes first because the sort returns zero and retains dirty insertion order. The throttle design specifies registration order for tied timestamps.",
+   "fix": [
+    "src/throttle.ts",
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "tie break uses dirty-map order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D9",
+    "sightings": [
+     1,
+     2,
+     3
+    ],
+    "from": {
+     "area": "core.view-workspace",
+     "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+     "id": "D23",
+     "sightings": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Time spent notifying subscribers is added to the remaining dwell delay, so the recheck fires late",
+   "where": "src/throttle/publisher/flush.ts:131 (scheduleRecheck)",
+   "severity": "low",
+   "scenario": "At a flush starting at 20 ms, publish a title change while another panel is held until 100 ms. If synchronous listeners or subscribers take 50 ms, the timer is armed at 70 ms with an 80 ms delay, waking at 150 ms. The remaining delay at the time the timer is armed is 30 ms.",
+   "size": "line",
+   "cause": "timer delay uses the timestamp taken before callbacks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D12",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Reset can notify with a root ID whose record it deleted during the same drain",
+   "where": "src/throttle/publisher/drain.ts:82 (reset)",
+   "severity": "medium",
+   "scenario": "Rehydrate with two pending roots A and B. A's throttle.published listener unregisters B, which is still in the drain snapshot. Reset deletes B's published record on B's turn, but the published root list was copied before the listener ran and still names B at the synchronous subscriber notification. The next scheduled flush repairs the list.",
+   "size": "function",
+   "cause": "reset refreshes later node slots after callbacks but only copies globals before them",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D13",
+    "sightings": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Dwell timing uses the wall clock, so a backward clock correction can stretch a short dwell to minutes",
+   "where": "src/throttle/clock.ts:21 (systemClock)",
+   "severity": "low",
+   "scenario": "Hide a node with a 150ms dwell, then correct the system clock backward by five minutes before its timer fires. The timer wakes on elapsed time but eligibility uses the corrected Date.now(), so the recheck arms another timer roughly five minutes out. The default starvation cap uses the same clock and cannot restore the 150ms bound.",
+   "fix": [
+    "src/throttle/payloads.ts"
+   ],
+   "size": "function",
+   "cause": "elapsed-time gates use an adjustable wall clock",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D15",
+    "sightings": [
+     3
+    ]
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Registering a child into a parent held by dwell can publish the child before the parent's child order is published",
+   "where": "src/throttle/publisher/Publisher.ts:80 (stageRegistration)",
+   "severity": "medium",
+   "scenario": "Start with a published container holding A followed by pinned B, and configure lifecycle dwell. Hide B, unregister A so B's pin shifts, then register C in the same container before the notify timer fires. Removing A links the parent to B's dirty entry. B's dwell holds the group, but registration skips linking C because the parent already has a group. C bypasses dwell and publishes with a membership pointing to a parent whose published order still omits C. C should stay pending until the parent can publish an order containing it.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "design",
+   "cause": "registration assumes any existing parent group can publish before the new child",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D16",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "When a subscriber makes an update during a staggered wave, that update can be published without waiting out the notify window",
+   "where": "src/throttle/publisher/flush.ts:33 (schedule)",
+   "severity": "medium",
+   "scenario": "Use notifyMs: 100 and stagger: { batch: 4, ms: 40 }. Change A, then have a subscriber change B once when A publishes. B is outside the current wave's snapshot. Its marks skip scheduling because the wave is still in progress, and the under-budget wave ends by arming an immediate dwell wake for B. This publishes B on the next timer turn instead of coalescing it into a new 100 ms notify window.",
+   "size": "design",
+   "cause": "scheduling suppression drops the notify deadline for new work",
+   "confidence": "sure",
+   "recurs": "D7",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D17",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Hydration can publish a parent's child order that lists a child which is still withheld",
+   "where": "src/throttle/publisher/drain.ts:77 (reset)",
+   "severity": "medium",
+   "scenario": "Hydrate an existing throttled store with roots A and B queued in the reset drain, in that order. In A's throttle.published handler, register a panel under B. B coalesces into its old entry while the new panel is outside the drain snapshot. The drain copies B's full truth order, and B's throttle.published observers and store subscribers see the panel in childOrder while getNode(panel) is still undefined. The reset should keep the published parent order consistent with the records it actually published.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "reset's per-node resync skips published child order projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D18",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Publication events are stamped with the wave's start time, even for records committed after callbacks ran",
+   "where": "src/throttle/publisher/flush.ts:153 (publishWave), src/throttle/publisher/drain.ts:80 (reset)",
+   "severity": "low",
+   "scenario": "With A and B pending, a synchronous throttle.published listener for A spends 80 ms processing an update. B's record is copied only after that listener completes, but B's heldMs excludes those 80 ms. During flushNow or hydration, the same stale timestamp can also mark B forced even if its dwell has expired by the time its record is copied. Both fields describe the time the record actually publishes.",
+   "size": "function",
+   "cause": "one timestamp is reused across synchronous observer callbacks",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle/publisher/drain.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D19",
+    "sightings": [
+     4,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A full flush skips a node that was pending from the start when a listener adds a structural dependency mid-flush",
+   "where": "src/throttle/publisher/flush.ts:118 (publishWave)",
+   "severity": "medium",
+   "scenario": "Leave an edit to root A and an edit to panel B pending, with A first, then call flushNow. In A's throttle.published handler, move B from one clean parent to another clean parent. B's original dirty entry now belongs to a group with two newly dirty parents. Even in full mode the snapshot check rejects the whole group, so flushNow returns with the old B record still published and the already-pending edit still withheld. The full flush should publish B with the parents it now needs for a consistent view.",
+   "size": "function",
+   "cause": "automatic-wave snapshot membership check also restricts full drains",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D21",
+    "sightings": [
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Atomic waves publish more nodes than the stagger policy's promised hard per-wave node limit",
+   "where": "src/throttle/policy.ts:36 (ThrottlePolicy.stagger)",
+   "severity": "medium",
+   "scenario": "With `stagger: { batch: 1, ms: 40 }`, publish an empty parent, then register a child under it. `stageRegistration` groups the two dirty records. The wave checks that it has used fewer than one slot and then publishes both records, exceeding the documented maximum. A bulk structural operation can make the overrun much larger. Atomic groups need an explicit exception in the policy contract or a budget defined in atomic units.",
+   "fix": [
+    "README.md",
+    "docs/superpowers/specs/2026-08-03-transition-throttling-design.md"
+   ],
+   "size": "function",
+   "cause": "per-node limit applied only between atomic groups",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D22",
+    "sightings": [
+     5,
+     6
+    ]
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Large structural waves traverse every member of the same group again and again, giving quadratic cost",
+   "where": "src/throttle/publisher/flush.ts:115 (publishWave)",
+   "severity": "medium",
+   "scenario": "Cascade-unregister a container with thousands of children in a throttled store. Every child deletion joins the same structural group. At flush time `linkedEntries` enumerates that shared group once per member, doing quadratic work on the main thread before publishing a deletion. Group construction also copies the growing set on each deletion. A large tree teardown can therefore stall the UI even with a small stagger budget.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "shared groups are copied on each union and scanned once per member",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D23",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Docs for the pending payload describe dirty marks and dwell timing that no longer exist",
+   "where": "src/throttle/payloads.ts:39 (PendingPublish.coalesced), src/throttle/payloads.ts:65 (ThrottlePendingPayload)",
+   "severity": "low",
+   "scenario": "On an already-published root with lifecycle dwell of 150 ms, call `showNode` once. The lifecycle observer replaces the record then stages one lifecycle-tagged dirty mark. Inside `throttle.pending`, `getPending(id)` already reports dwell of 150 ms and coalesced of 0. The comments promise multiple marks for this example and describe a gate that starts at zero and rises after emission.",
+   "fix": [
+    "README.md",
+    "docs/concepts.md"
+   ],
+   "size": "function",
+   "cause": "documentation predates staged tagged marks",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D25",
+    "sightings": [
+     5
+    ]
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "Removing withheld children from the published order leaves the published pin slots out of step with that order",
+   "where": "src/throttle/publisher/flush.ts:10 (projectPublishedOrder)",
+   "severity": "medium",
+   "scenario": "Publish a pin-enabled parent P, register A then B under it in one notify window, and pin A at index 1, producing truth order [B, A]. With stagger batch 1, the first wave commits P and A as their linked group and withholds B. The projection filters P's order to [A], but A's published placement still says pinned: 1. A's published pin should refer to its slot in the published order.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts"
+   ],
+   "size": "design",
+   "cause": "order projection drops withheld predecessors without updating pin positions or deferring the dependent records",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D27",
+    "sightings": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Reset during a reentrant focus handoff can expose two nodes as focused at once",
+   "where": "src/throttle/publisher/drain.ts:82 (reset)",
+   "severity": "medium",
+   "scenario": "With A published as focused and X, B, and A dirty in that order, deserialize a snapshot with A still focused. In X's throttle.published listener, focus B. Both focus changes coalesce into the entries reset has yet to drain. The next throttle.published callback, for B, sees B and A both focused while store.focusedId still points to A. The handoff should publish the two records together as it does in a normal wave.",
+   "size": "design",
+   "cause": "reset resyncs linked dirty records one at a time after reentrant writes",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D29",
+    "sightings": [
+     7,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "A projected pin update can permanently drop a nested container's newly added children from the published order",
+   "where": "src/throttle/publisher/flush.ts:22 (projectPublishedOrder)",
+   "severity": "medium",
+   "scenario": "With stagger batch 1, start with published container G and its unpinned child container P. Register X then Y under G, set G's child order to [Y, P, X], pin P at its current slot, and register Z under P before the first flush. The first wave publishes G, X, and P together, projects P's pin to 0 while Y is withheld, and saves P's intended order [Z] on P's projected record. The Y wave restores P's pin to 1 by replacing that record without transferring its saved order. The Z wave publishes Z with parent P, but P's visible child order stays empty even after all entries settle.",
+   "size": "function",
+   "cause": "a pin rewrite drops the withheld child order keyed by record identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D30",
+    "sightings": [
+     7,
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "A notify window armed by a subscriber can delay an already-running dwell past its deadline",
+   "where": "src/throttle/publisher/flush.ts:217 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "Configure notifyMs 30 and lifecycle dwell 100. Hide A at t=0. The t=30 flush leaves A dwelling and arms a t=100 wake. An unrelated edit at t=51 moves the next flush to t=81. A subscriber that makes a fresh edit during the t=81 notification arms a timer for t=111, which suppresses A's t=100 dwell wake even though A has already waited through its notify window.",
+   "size": "function",
+   "cause": "an armed notify timer takes precedence over an earlier dwell deadline",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D31",
+    "sightings": [
+     7,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Hydrate can publish a node moved by a reentrant call without publishing its destination parent's child order",
+   "where": "src/throttle/publisher/drain.ts:80 (reset)",
+   "severity": "medium",
+   "scenario": "Hydrate a throttled store with a root A followed by a root P containing child B, plus a destination root Q. In A's `throttle.published` listener, move B from P to Q. Reset drains P and B before Q, using each record's latest truth. In B's `throttle.published` callback, B already points to Q but Q's published childOrder still omits B. The move's linked entries should publish together.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "function",
+   "cause": "reset drains individual entries after listeners can create new structural links",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D32",
+    "sightings": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Cancellation skips scheduled handles that are valid but nullish, which an injectable clock can return, so those timers are never cancelled",
+   "where": "src/throttle/publisher/flush.ts:106 (cancelScheduled)",
+   "severity": "low",
+   "scenario": "Supply an injectable single-slot clock whose `setTimeout` installs a scheduled callback and returns undefined, and whose `clearTimeout(undefined)` releases its slot. With `notifyMs: 10`, register a node and call `flushNow()`. The callback is invalidated in the publisher but the clock's slot is never released, even though the Clock interface leaves handles opaque. This can also leave an underlying timer scheduled after a hydrate.",
+   "fix": [
+    "src/throttle/publisher/state.ts"
+   ],
+   "size": "function",
+   "cause": "nullish timer handles are conflated with microtask scheduling",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D33",
+    "sightings": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "An older dwell wakeup can publish a reentrant edit before that edit's notify window ends",
+   "where": "src/throttle/publisher/flush.ts:164 (publishWave)",
+   "severity": "medium",
+   "scenario": "Use notifyMs 100, lifecycle dwell 150 and stagger batch 4. At t=0 hide A and change B's metadata. At the t=100 notification for B, a subscriber edits C's metadata. The in-progress wave defers scheduling for C and the next wake is for A at t=150. The wake publishes C after 50ms, even though the subscriber's edit starts a new notify window ending at t=200.",
+   "size": "function",
+   "cause": "next-wave scheduling accounts for fresh notify deadlines but wave admission checks only dwell",
+   "confidence": "sure",
+   "recurs": "D17",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D34",
+    "sightings": [
+     8,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "Registration groups that link to each other can stop publication permanently",
+   "where": "src/throttle/publisher/flush.ts:234 (scheduleNextWave)",
+   "severity": "high",
+   "scenario": "Start with a published root R. In one synchronous burst, register containers G and X under R, then a leaf Y and a container Z under X, then a leaf W under Z. Before the flush, move W to G. The registrations create groups {R, G}, {X, Y}, and {Z, W}. The move merges the first and last groups. The merged group waits for X because Z is unpublished, and X's group waits for R because X is unpublished. Both groups are dwell-eligible but neither publishes, and no wake is armed. This occurs with an empty throttle policy and persists until a forced drain or a mutation that breaks the dependency cycle.",
+   "fix": [
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "design",
+   "cause": "group-level parent dependencies can cycle even when the node tree is acyclic",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D35",
+    "sightings": [
+     8,
+     9
+    ]
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A full stagger wave can publish an edit a subscriber made before that edit's notify window ends",
+   "where": "src/throttle/publisher/flush.ts:220 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "With `notifyMs: 100` and `stagger: { batch: 1, ms: 40 }`, edit A while all records are clean. At t=100, A publishes and a subscriber edits B. The completed wave had no eligible overflow, but reaching its batch count makes the publisher treat B as leftover work. B publishes at t=140 instead of t=200, skipping most of the fresh notify window for that edit.",
+   "size": "function",
+   "cause": "reaching the batch count is treated as proof of eligible overflow",
+   "confidence": "sure",
+   "recurs": "D17",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D37",
+    "sightings": [
+     9,
+     10
+    ]
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Hydration can publish a child before its newly registered destination parent is published",
+   "where": "src/throttle/publisher/drain.ts:76 (reset)",
+   "severity": "medium",
+   "scenario": "Serialize two roots, one of which has a child. Dirty the standalone root first and then the child, and deserialize the snapshot into the same store. When the standalone root's throttle.published event fires during reset, register a new container and move the child into it. When reset reaches the child's original episode, its filter excludes the new container from the move group but publishes the child and its old parent. The child's published membership then names a missing container until the next wave. Deferring a registration should defer its dependent move as well.",
+   "size": "function",
+   "cause": "reset filters individual members out of an atomic publication group",
+   "confidence": "sure",
+   "recurs": "D32",
+   "fix": [
+    "src/throttle/publisher/globals.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D38",
+    "sightings": [
+     11,
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "A reentrant move can let queued overflow publish without waiting out its stagger interval",
+   "where": "src/throttle/publisher/flush.ts:278 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "Set `notifyMs: 10` and `stagger: { batch: 1, ms: 40 }`. Start with a published root, two containers, and a pane. In a single window, edit the root and then the pane. When the root publishes at 10 ms, move the still-pending pane into the other container from the root's `throttle.published` listener. The move joins both newly dirty containers to the pane's existing overflow episode. The next-wave check drops the stagger delay because those containers were missing from the wave snapshot and their notify deadline is 20 ms. The whole group publishes at 20 ms, although the pending pane had already been carried over by a full batch and the next stagger wave is due at 50 ms.",
+   "fix": [
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "function",
+   "cause": "overflow eligibility is recomputed after callbacks mutate group membership",
+   "confidence": "sure",
+   "recurs": "D7",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D42",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A parent edit can trigger a second subscriber notification for the same ready wave",
+   "where": "src/throttle/publisher/flush.ts:154 (publishWave)",
+   "severity": "low",
+   "scenario": "With `notifyMs: 10` and `stagger: { batch: 3, ms: 40 }`, flush a root, then register three children in one burst. The first wave publishes the parent and two children. Edit the parent's metadata before the second wave. At 50 ms both episodes are ready and fit in the batch, but the older child's entry is skipped because the parent is still dirty at the time it is visited. Publishing the parent does not revisit the child. Subscribers first see the parent edit without the child, then get an extra zero-delay timer and notification for the child. Both updates fit in the same ready wave.",
+   "fix": [
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "function",
+   "cause": "one-pass traversal skips dependencies that settle later in the wave",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D43",
+    "sightings": [
+     12
+    ]
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "Unthrottled mutations still read the throttle clock",
+   "where": "src/throttle/publisher/flush.ts:85 (schedule)",
+   "severity": "low",
+   "scenario": "Use `new Store({ clock })` without a throttle policy, for example a test fixture that toggles throttling while retaining the same instrumented clock. Registering a node or editing its metadata calls `clock.now()` on every scheduling attempt, and arming the microtask calls it again. The documented passthrough path uses a plain coalesced microtask and incurs no throttle bookkeeping. The system clock reads and the injected clock calls are unnecessary for this path.",
+   "fix": [
+    "src/throttle/publisher/state.ts"
+   ],
+   "size": "function",
+   "cause": "passthrough shares timestamped scheduling with throttled mode",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D45",
+    "sightings": [
+     12,
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Hydration can leave the published focus index pointing at a record whose published machine is blurred",
+   "where": "src/throttle/publisher/drain.ts:70 (reset)",
+   "severity": "medium",
+   "scenario": "Hydrate a snapshot with A focused, with dirty episodes for A and an unrelated X inserted first. In X's published listener, register a focus-capable root B, show it, and focus it. The drain can publish A's blur but excludes the new B. The focus index still reports A because B's focused record has not published, even though A's published machine reads blurred. The focus handoff should publish both sides together.",
+   "fix": [
+    "src/throttle/publisher/globals.ts"
+   ],
+   "size": "function",
+   "cause": "drain excludes the new side of a linked focus handoff",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D47",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "A reentrant flush can notify subscribers before it delivers its publication event",
+   "where": "src/throttle/publisher/flush.ts:188 (publishWave)",
+   "severity": "medium",
+   "scenario": "Keep two registered nodes A and B pending and call flushNow from A's throttle.published listener. The nested flush installs B, queues B's throttle.published edge behind A's listeners, and immediately invokes store subscribers. A subscriber sees B's new record while its event-driven pending indicator still contains B. The documented event-before-subscriber order should hold for B as well.",
+   "fix": [
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "size": "design",
+   "cause": "episode delivery is queued during reentrancy but subscriber notification is immediate",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D48",
+    "sightings": [
+     13
+    ]
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "When hydration absorbs a reentrant edit, a notification timer is left armed with nothing to publish",
+   "where": "src/throttle/publisher/drain.ts:86 (reset)",
+   "severity": "low",
+   "scenario": "On a store with notifyMs of 10, make roots A and B pending and hydrate. In A's throttle.published listener, call setMeta on B. This schedules a fresh timer, but reset then publishes B's existing episode with that edit and notifies subscribers. Ten milliseconds later, the timer fires with no work and notifies subscribers again. Once the reset has absorbed the edit, there should be no scheduled notification for it.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "reset cancels before callbacks but never checks whether their scheduled work was drained",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D49",
+    "sightings": [
+     13,
+     14
+    ]
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "A burst of metadata edits rescans the entire sibling order on each record sync, giving superlinear cost",
+   "where": "src/throttle/publisher/flush.ts:50 (syncPublishedRecord)",
+   "severity": "low",
+   "scenario": "A live data feed updates metadata on every pane in a container with hundreds of children. Even when every edit preserves membership, each singleton publication adds the same parent to affectedOrders and projectPublishedOrder traverses every child. The burst takes quadratic work in the number of panes. Updating an existing leaf's metadata should leave the parent projection untouched when the membership and pin are unchanged.",
+   "size": "function",
+   "cause": "order projection treats every member write as a structural change",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D51",
+    "sightings": [
+     14
+    ]
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "If a publication listener keeps triggering flushes and the loop then stops, changes already committed are left unpublished",
+   "where": "src/throttle/publisher/flush.ts:171 (flush)",
+   "severity": "medium",
+   "scenario": "With a notify timer and two published nodes, subscribe to `throttle.published` for A and update B's metadata there. If two `node.metaChanged` listeners answer each other as in `src/store/transaction.test.ts`, the scheduled publication hits the store's `event-loop` limit. The committed writes stand, but their calls to `schedule` returned while `s.flushing` was positive. The exception skips both subscriber notification for A and the next wake for the pending records, so the published view stays stale after the loop has ended unless another operation wakes it.",
+   "size": "function",
+   "cause": "next wake and notification depend on successful listener delivery",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D52",
+    "sightings": [
+     15,
+     16,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "The pending-event docs contradict themselves about when the dwell gate can be read",
+   "where": "src/throttle/payloads.ts:61 (ThrottlePendingPayload)",
+   "severity": "low",
+   "scenario": "With lifecycle dwell set to 150 ms, hide a published pane and read `getPending(id)` in its `throttle.pending` handler. It already reports `dwellMs: 150` and the calculated `eligibleAt` when the listener runs, as the payload type says. The canonical Truth vs. published section says those values have not been set yet, so a handler following that guide misses the initial deadline.",
+   "fix": [
+    "docs/concepts.md"
+   ],
+   "size": "line",
+   "cause": "stale pending-event timing documentation",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D53",
+    "sightings": [
+     15
+    ]
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A burst of child registrations rescans the whole sibling order once per child, giving superlinear cost",
+   "where": "src/throttle/publisher/flush.ts:15 (projectPublishedOrder)",
+   "severity": "medium",
+   "scenario": "Register several thousand child nodes in one notify window under one container, with a throttle containing only notifyMs. The first child and parent publish as a pair, leaving the complete intended order in withheldOrders. Each subsequent singleton registration adds the same parent to affectedOrders and filters that full order again, then visits all currently published children for pin projection. A single timer callback does quadratic work before notifying subscribers, even when the children have no pins or dwell configured.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "each child publication rebuilds the parent's projection from the full order",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D56",
+    "sightings": [
+     16,
+     18,
+     19,
+     20
+    ]
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A group that becomes unblocked during a stagger wave loses its oldest-dirty priority in later waves",
+   "where": "src/throttle/publisher/flush.ts:246 (publishWave)",
+   "severity": "medium",
+   "scenario": "With notifyMs 10 and a three-node stagger batch, start with X published under P and with Q and Z published. Before the first timer fires, unregister X, register Y under Q in a later tick, re-register X under Q, then edit Z. The unregister linked X and P and gave them the oldest dirty timestamp. Q and Y are linked, so the later X registration leaves the older X/P group waiting for Q. The wave publishes Q/Y, then appends the now-ready X/P group behind Z. Z takes the last slot and X/P waits another wave. Once Q/Y publishes, the older X/P group should take that slot, with permission to exceed the batch as a linked group.",
+   "size": "function",
+   "cause": "unblocked groups are appended to the already sorted worklist",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D57",
+    "sightings": [
+     17
+    ]
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "A structural reorder waits out an unrelated child's lifecycle dwell before publishing",
+   "where": "src/throttle/publisher/flush.ts:215 (publishWave)",
+   "severity": "medium",
+   "scenario": "With notifyMs 10 and lifecycle dwell 300, start with published siblings A, B and C. Hide A, update its parent’s meta, and pin A at its existing index before the first notify window closes. The pin links the already-dirty parent to dwelling A. Now use setChildOrder to swap B and C while retaining A’s slot. The order write marks the parent as bypassing dwell, but publishWave rejects the entire linked group until A is eligible. The new B/C order should ride the notify window as the transition throttling design specifies for setChildOrder.",
+   "fix": [
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "design",
+   "cause": "structural bypass applies to one entry inside a group gated by every member",
+   "confidence": "sure",
+   "recurs": "D50",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D60",
+    "sightings": [
+     18
+    ]
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "An overflowed move can be published before its stagger interval has elapsed",
+   "where": "src/throttle/publisher/flush.ts:411 (scheduleNextWave)",
+   "severity": "low",
+   "scenario": "Use notifyMs 10, lifecycle dwell 100, and stagger batch 1 at 40 ms. Two panes start dwelling together at t=0. Edit metadata on the second pane's source and destination containers at t=95 so both are already pending with notify deadlines of t=105. At t=100 the first pane takes the only slot. Its throttle.published listener moves the second pane, merging three entries already in the wave snapshot. The second pane was ready and missed the wave budget, but the merged group's t=105 deadline causes the scheduler to drop its stagger delay. The move publishes at t=105, five milliseconds after the previous wave, instead of waiting until t=140.",
+   "size": "function",
+   "cause": "overflow is recomputed from the merged group's deadline",
+   "confidence": "sure",
+   "recurs": "D42",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D65",
+    "sightings": [
+     21
+    ]
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A publication listener can make the oldest pending entry ready mid-wave, but the wave skips it",
+   "where": "src/throttle/publisher/flush.ts:239 (publishWave)",
+   "severity": "low",
+   "scenario": "Use the default microtask notify window, lifecycle dwell 300 and stagger batch 2. Register pane A before unrelated roots B and C. In one fake-clock tick, hide A and edit B and C metadata, so registration order breaks the timestamp tie. The wave checks A first and sets it aside for dwell. In B's throttle.published listener, move A between two other roots that were already published. This bypasses A's dwell and links the move to those roots. With the remaining wave slot the publisher skips A and publishes C, even though the older move group can start now under the stagger budget. The stale checked set and advanced cursor make the outcome depend on whether the listener made the entry ready before or after the wave first inspected it.",
+   "size": "function",
+   "cause": "rejected wave candidates are never reconsidered after callbacks change their gates",
+   "confidence": "sure",
+   "recurs": "D57",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D66",
+    "sightings": [
+     22
+    ]
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "A stagger timer armed for a dwell deadline makes schedule() ignore every other write until that dwell ends",
+   "where": "src/throttle/publisher/flush.ts:386 (scheduleNextWave), src/throttle/publisher/flush.ts:99 (schedule)",
+   "severity": "medium",
+   "scenario": "`throttle: { notifyMs: 10, dwell: { focus: 500 }, stagger: { batch: 1, ms: 40 } }`, roots `b`, `a`, `c`, `d` registered in that order and published, `a` focused. At t=0 `setMeta(b)` and `setMeta(a)`. The t=10 wave publishes `b` and leaves `a` over budget; a store subscriber told of that wave calls `focusNode(c)`. `a` and the new entry `c` are now one focus group due at 510. Because the group holds an overflow member (`a`) and a member absent from the wave's snapshot (`c`), `hasOverflow` is set, and the timer is armed as kind `'stagger'` at `max(earliest, now + 40)` = 510. At t=20 `setMeta(d)` should publish at t=30, but `schedule()` returns for any scheduled `'stagger'` without comparing deadlines, so `d` is withheld until t=510. With a `'dwell'` timer at the same deadline it would have published at t=30.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "stagger kind given to a deadline set by dwell, and schedule() trusts the kind instead of the time",
+   "confidence": "sure",
+   "recurs": "D1",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D68",
+    "sightings": [
+     24,
+     26
+    ]
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "flushNow() inside the notify window publishes new siblings one at a time, giving quadratic cost",
+   "where": "src/throttle/publisher/flush.ts:239 (publishWave)",
+   "severity": "low",
+   "scenario": "`throttle: { notifyMs: 32 }`; a host registers 2,000 panes under one published container (or 2,000 roots), then calls `store.flushNow()` to show them at once. The loop that gathers new siblings into one projection requires `ready(sibling)`, which tests `now >= member.notifyAt`. Every sibling's `notifyAt` is still 32ms ahead, so it breaks at the first one even though `full` is meant to bypass every gate. Each pane then goes through its own `publishGroup`, whose `projectPublishedOrder` filters the parent's whole `childOrder` (for roots, `publishGlobals` walks all root ids): about 4 million lookups and 2,000 rebuilt parent records. The same panes published by the ordinary timer are gathered and projected once. `published` listeners also see the parent's order grow one child per event instead of the settled order.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "line",
+   "cause": "sibling gathering checks the notify gate that a full flush bypasses",
+   "confidence": "sure",
+   "recurs": "D56",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D70",
+    "sightings": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "flushNow() called from a subscriber does nothing on an unthrottled store even when a change is waiting",
+   "where": "src/throttle/publisher/drain.ts:10 (flushNow)",
+   "severity": "low",
+   "scenario": "`new Store()` with two subscribers. The first one, on being notified, calls `store.setMeta(x, …)` and then `store.flushNow()`. In passthrough `s.dirty` is null and `globalsDirty` is never set, so `s.notifying && !s.dirty?.size && !s.globalsDirty` is true and the call returns, although `s.scheduled` holds the notification for that write. Subscribers hear of it only on the later microtask. The same code on a throttled store has `dirty.size === 1` and notifies synchronously. `Store.flushNow` documents that, outside a transaction or an event listener, subscribers are notified before it returns.",
+   "size": "line",
+   "cause": "the reentrancy guard ignores `s.scheduled`, passthrough's only pending state",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D76",
+    "sightings": [
+     26
+    ]
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "Replacing a root from a published listener leaves it at its old position in the active wave",
+   "where": "src/throttle/publisher/flush.ts:164 (publishWave)",
+   "severity": "low",
+   "scenario": "With a fixed-tick clock, notifyMs 10 and stagger batch 2, publish roots A, B and C, then mark all three dirty in one tick. In A's throttle.published listener, unregister B and register a replacement root with the same ID. The pending B episode keeps its since, but its registration rank is now after C. The sorted array still visits B first, so the wave publishes A and replacement B and defers C. With the documented registration-order tie break, C should get the second slot.",
+   "fix": [
+    "src/throttle/publisher/mark.ts"
+   ],
+   "size": "function",
+   "cause": "cached wave order uses a registration rank that can change during delivery",
+   "confidence": "sure",
+   "recurs": "D20",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D77",
+    "sightings": [
+     27
+    ]
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "Reset can strand pending episodes when a publisher callback throws",
+   "where": "src/throttle/publisher/drain.ts:86 (reset)",
+   "severity": "medium",
+   "scenario": "Use the standalone Publisher with two independent pending records and an onPublished callback that throws for the first record. Catch the reset() error. Reset has already canceled the timer and copied truth into the published view, but the second dirty entry remains pending indefinitely in the absence of another write, with no closing edge. Both entries should settle, or the remaining episode should stay scheduled.",
+   "fix": [
+    "src/throttle/publisher/state.ts",
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/drain.ts"
+   ],
+   "size": "function",
+   "cause": "reset cancels scheduling before invoking callbacks without a recovery path",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D78",
+    "sightings": [
+     28,
+     29,
+     30,
+     31,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Bulk root deletion rescans the full root projection for every removed root",
+   "where": "src/throttle/publisher/flush.ts:323 (publishGroup)",
+   "severity": "medium",
+   "scenario": "Register and publish a large collection of independent roots, then remove them in one transaction and call flushNow(). Each root deletion forms a separate publication group, and publishGlobals walks the remaining published roots and rebuilds the root list for each group. Clearing a workspace takes quadratic synchronous work even with no throttle event listeners, where the root projection could be maintained incrementally.",
+   "fix": [
+    "src/throttle/publisher/globals.ts",
+    "src/throttle/publisher/state.ts"
+   ],
+   "size": "design",
+   "cause": "each deletion rebuilds a shrinking global projection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D79",
+    "sightings": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Reset loses the structural bypass when reporting a focus handoff",
+   "where": "src/throttle/publisher/drain.ts:62 (reset)",
+   "severity": "low",
+   "scenario": "In the standalone Publisher, publish focused A and unfocused B. Delete A and focus B in one commit with a structural bypass on A, focus dwell on B, and an outstanding notify window. Before that window ends, flushNow() reports B with forced false because the removal opened the focus gate. Reset on the same pending state reports forced true because it replaces the published focus owner and lifecycle references before calculating forced. Both drains should report that B had no remaining dwell gate.",
+   "fix": [
+    "src/throttle/publisher/flush.ts",
+    "src/throttle/publisher/gate.ts"
+   ],
+   "size": "function",
+   "cause": "the reset overwrites the baseline used to detect structural focus bypass",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D80",
+    "sightings": [
+     28,
+     29,
+     30,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "The default clock passes overlong delays straight to setTimeout",
+   "where": "src/throttle/clock.ts:23 (systemClock.setTimeout)",
+   "severity": "low",
+   "scenario": "Configure a long dwell as a 30-day hold on the default clock in Node, leaving maxWaitMs at its default. Once the first flush reaches the dwell gate, the scheduler hands Node a delay above its signed 32-bit timer limit. Node schedules it after 1 ms, so the publisher repeatedly wakes and rearms while the dwell is still closed. Long holds should wait in supported timer increments without spinning.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "host timer limit is lower than the accepted policy limit",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D81",
+    "sightings": [
+     28
+    ]
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "An armed stagger timer can delay unrelated updates after its overflow becomes dwell-gated",
+   "where": "src/throttle/publisher/flush.ts:89 (schedule)",
+   "severity": "medium",
+   "scenario": "With notifyMs=10, stagger={batch:1,ms:40}, and focus dwell=500, edit B and the currently focused A so B publishes at t=10 and A is scheduled for t=50. At t=20 focus C, then edit independent D. The A/C handoff now dwells until t=520, so the old stagger floor is buried under dwell and D should publish at its t=30 notify deadline. The unconditional early return for an armed stagger timer keeps D waiting until t=50.",
+   "size": "function",
+   "cause": "armed stagger wakeup is treated as valid after a gate changes",
+   "confidence": "sure",
+   "recurs": "D68",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D82",
+    "sightings": [
+     29,
+     31
+    ]
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A group still waiting for dwell can acquire an overflow delay",
+   "where": "src/throttle/publisher/flush.ts:169 (publishWave)",
+   "severity": "medium",
+   "scenario": "Use notifyMs 10, lifecycle dwell 20, and stagger batch 1 with spacing 40. Starting from a published hidden container with a shown child, edit an independent node, show the container, and focus that child in the same clock tick. At t=10 the independent edit fills the batch. The focus record is individually ready, but its group must wait for the container's lifecycle dwell. The per-record overflow check pushes the whole group to t=50 even though no eligible group overflowed, so the container and focus miss their t=20 publication.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "overflow readiness checks individual entries instead of publishable groups",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D83",
+    "sightings": [
+     30,
+     32
+    ]
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "An episode that becomes eligible during a full stagger wave can publish without waiting out the stagger interval",
+   "where": "src/throttle/publisher/flush.ts:305 (publishWave)",
+   "severity": "medium",
+   "scenario": "Configure notifyMs 10, lifecycle dwell 300, and stagger batch 1 with ms 40. Start with published mounted containers S and T and a visible pane B under S. Show both containers, hide B, and edit the metadata of an independent node A in the same notify window. When A publishes at 10 ms, move B to T in A's throttle.published listener. The move links S, T, and B and bypasses their dwell. Their notify deadlines have already passed, so the group is now eligible, but all three missed the readiness snapshot. The scheduler arms another timer for immediately instead of spacing the next wave by 40 ms.",
+   "size": "function",
+   "cause": "overflow uses a fixed wave-start readiness snapshot",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D85",
+    "sightings": [
+     33,
+     35,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D56",
+   "claim": "A throwing publication observer interrupts a standalone forced drain",
+   "where": "src/throttle/publisher/flush.ts:283 (publishWave)",
+   "severity": "low",
+   "scenario": "Use the standalone Publisher with two already-published, independent nodes. Mark both for updates under a 100 ms notify window, and have onPublished throw on the older node. Call flushNow before the window expires. The first record installs, but the observer error leaves the second record dirty and re-arms its ordinary timer. The drain should finish installing its pending records before reporting the observer error, as reset does.",
+   "size": "function",
+   "cause": "observer failures escape the wave's per-group loop",
+   "confidence": "sure",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D87",
+    "sightings": [
+     34,
+     35,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D57",
+   "claim": "Reset can carry a structural focus exemption into a different handoff",
+   "where": "src/throttle/publisher/drain.ts:50 (reset)",
+   "severity": "low",
+   "scenario": "In a standalone Publisher, stage an independent edit before removing focused A and handing focus to existing B under focus dwell. During reset, have the independent edit's publication callback hand focus from B to existing C, marking both focus records. Reset has already installed B as focused, so the new B-to-C handoff has no structural bypass. When reset drains the linked B and C entries before dwell expires, its saved exemption still suppresses forced for B because B coalesced into the same entry. B and C should both report forced for the new handoff.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "reset caches a handoff-specific exemption by mutable dirty-entry identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D89",
+    "sightings": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D58",
+   "claim": "Long host timers add a full extra chunk after a delayed wake-up",
+   "where": "src/throttle/clock.ts:20 (LongTimer constructor)",
+   "severity": "low",
+   "scenario": "Arm the documented clock through the same long-delay path exercised by the host-limit test, with a delay of 30 days. If the process is suspended across the first timeout and wakes after day 30, the first callback still arms another 5.1 days of waiting. The deadline has passed, so the publication should be due on wake-up.",
+   "size": "function",
+   "cause": "decrements nominal chunks instead of recomputing against a deadline",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D92",
+    "sightings": [
+     37,
+     38,
+     39,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D59",
+   "claim": "A reset can report an unsatisfied lifecycle dwell as unforced",
+   "where": "src/throttle/publisher/drain.ts:46 (reset)",
+   "severity": "low",
+   "scenario": "Extend the standalone reset-listener scenario exercised in src/throttle.test.ts. Begin with a dirty independent node X, then stage removal of the published focus owner A and transfer focus to the existing node B. Reset records B's focus dwell as structurally bypassed. When X's publication callback marks B with a longer lifecycle dwell, B keeps the same dirty entry but changes its governing machine to lifecycle. Reset drains B immediately with forced false even though this lifecycle gate is unsatisfied and the structural focus exception does not apply to it.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "reset caches a focus-only bypass by mutable entry identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D93",
+    "sightings": [
+     37,
+     42
+    ]
+   }
+  },
+  {
+   "id": "D60",
+   "claim": "Focus can remain unpublished forever when a fresh focus target arrives at each notify boundary",
+   "where": "src/throttle/publisher/flush.ts:185 (publishWave)",
+   "severity": "medium",
+   "scenario": "Use a 100 ms notify window, 50 ms focus dwell, and a 200 ms max-wait cap. In a published list of focusable panes, a keyboard or feed driver focuses a different pane every 100 ms. With an injected clock, queue the driver's boundary callbacks before the publication callbacks for those timestamps. Each time the publisher wakes, the latest target has just entered the next notify window. The original focus remains published even after the handoff's cap expires. This repeats for as long as the driver selects fresh targets.",
+   "fix": [
+    "src/throttle/publisher/mark.ts",
+    "src/throttle/publisher/gate.ts"
+   ],
+   "size": "design",
+   "cause": "A fresh focus target inherits the handoff's expired dwell cap but keeps a separate future notify deadline, which blocks the whole handoff.",
+   "confidence": "sure",
+   "recurs": "D75",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D94",
+    "sightings": [
+     38
+    ]
+   }
+  },
+  {
+   "id": "D61",
+   "claim": "Reset exposes new records while still reporting their old episodes as pending",
+   "where": "src/throttle/publisher/drain.ts:62 (reset)",
+   "severity": "low",
+   "scenario": "With two independent nodes A and B held by a 100 ms lifecycle dwell, call the documented `store.resetPublished()` at 90 ms. In A's `throttle.published` listener, `getNode(B)` already returns B's new state, yet `getPending(B)` still reports B's old episode as withheld. If A's listener also takes 20 ms, B's eventual event reports `heldMs: 110` and `forced: false`, although reset made B's state visible at 90 ms while its dwell was still closed. The projection, pending state, and episode payload should agree on when B published.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "design",
+   "cause": "reset installs the projection before completing its episodes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D96",
+    "sightings": [
+     41
+    ]
+   }
+  },
+  {
+   "id": "D62",
+   "claim": "A resize in a publication listener can leave the rest of the wave using stale layout links",
+   "where": "src/throttle/publisher/flush.ts:225 (publishWave)",
+   "severity": "medium",
+   "scenario": "Use the responsive stack from src/store.throttle.test.ts that chooses A at width 300 and B at width 100. Start wide with A published and B still mounted. Queue an edit to an older independent root, show B with a 100 ms lifecycle dwell, and edit the stack's config in the same notify window. On the independent root's throttle.published event at 10 ms, shrink the stack to width 100 through ContainerHost.setViewport. The wave still installs the stack edit with B held because its focus gate retains the wide layout's links. With the narrow layout, the stack and B should wait and publish together.",
+   "size": "function",
+   "cause": "the wave refreshes layout links only when the dirty revision changes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D103",
+    "sightings": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D63",
+   "claim": "A resize that opens a pending container's gate leaves its old dwell timer armed",
+   "where": "src/throttle/publisher/flush.ts:473 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "Start the responsive stack from src/store.throttle.test.ts at width 100, with A published and B mounted. Show B with 100 ms lifecycle dwell and edit the stack config with notifyMs 10. The 10 ms wave finds the stack linked to B and arms the next wake at 100 ms. At 20 ms, widen the host to 300 so it chooses A again. getPending now shows the stack's gate is already open and its notify window has passed, but setViewport only invalidates the layout. With no subsequent store write the config waits until 100 ms.",
+   "fix": [
+    "src/throttle/publisher/Publisher.ts",
+    "src/store/store.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "layout input invalidation does not recheck the publisher's armed wake",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "throttle",
+    "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+    "id": "D104",
+    "sightings": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D64",
+   "claim": "A layout change can leave an obsolete stagger timer armed, which delays unrelated edits",
+   "where": "src/throttle/publisher/flush.ts:532 (scheduleNextWave)",
+   "severity": "medium",
+   "scenario": "Use a responsive stack that chooses A at a wide viewport and B at a narrow viewport, with notifyMs 10, lifecycle dwell 100, and stagger batch 1 / ms 40. At t=0, edit an independent node first, show B, and edit the wide stack's config. At t=10 the independent edit publishes and the stack's ready edit overflows until t=50. Edit another independent node at t=20, then narrow the stack before t=30 so its config must publish with dwelling B. The stack's original stagger floor is now buried under B's t=100 dwell, but the existing t=50 timer is kept, delaying the unrelated edit past its t=30 notify deadline.",
+   "size": "line",
+   "cause": "unconditional reuse of stagger timers after recomputing group deadlines",
+   "confidence": "sure",
+   "recurs": "D53",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ]
+  },
+  {
+   "id": "D65",
+   "claim": "Hydrating a snapshot can erase the forced flag for a pane still in dwell",
+   "where": "src/throttle/publisher/drain.ts:44 (resync)",
+   "severity": "medium",
+   "scenario": "Start with a published mounted pane and lifecycle dwell of 150 ms. Save a snapshot, show the pane, and deserialize the saved snapshot into the same store before the dwell expires. Hydrate replaces the pane and the commit merges the replacement's structural bypass into the existing pending entry before reset reads it. The published edge reports forced false even though the episode discarded by hydrate was still behind its lifecycle dwell.",
+   "fix": [
+    "src/store/transaction.ts",
+    "src/snapshot/deserialize.ts"
+   ],
+   "size": "design",
+   "cause": "reset assesses pending gates after hydrate replaces and marks the same records",
+   "confidence": "sure",
+   "recurs": "D59",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D66",
+   "claim": "Reopening a stagger boundary can let a scheduled notify publish too early",
+   "where": "src/throttle/publisher/flush.ts:532 (scheduleNextWave)",
+   "severity": "low",
+   "scenario": "With notifyMs 10, lifecycle dwell 100, and stagger batch 1 / ms 40, edit an independent node and a wide responsive stack and show its hidden tab at t=0. The independent node publishes at t=10 and the stack overflows to t=50. At t=20 narrow the stack so it selects the dwelling tab, then edit a second independent node. The edit's schedule rechecks the inactive boundary and arms t=30. Widen the stack again before t=30. This restores the active t=50 boundary, but scheduleNextWave keeps the earlier notify timer. That timer publishes the second independent edit at t=30, inside the restored spacing that the recomputed schedule calls for.",
+   "size": "function",
+   "cause": "a queued notify is kept even when a layout change restores a later stagger boundary",
+   "confidence": "sure",
+   "recurs": "D43",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "id": "D67",
+   "claim": "A wave can publish a container without the newly required child update",
+   "where": "src/throttle/publisher/flush.ts:225 (publishWave)",
+   "severity": "medium",
+   "scenario": "A custom strategy in single-pane mode draws the child with the highest placement priority and reports the other as unplaced. The published priorities of A and B are 2 and 1. With a notify window and no stagger, queue B's priority change to 3 first. Later in that window, switch the container to single-pane mode, hide and show A in separate commits, and set A's priority to 4. A's lifecycle dwell extends past the notify window. At the start of the wave, both the truth and mixed layouts choose A, so A and the container are unlinked. B publishes first. The mixed layout would now choose B, which means the container needs to wait for A. The wave keeps its old links and publishes the container, briefly showing B.",
+   "fix": [
+    "src/throttle/publisher/flush.ts"
+   ],
+   "size": "function",
+   "cause": "wave-local publication links survive projection changes",
+   "confidence": "sure",
+   "recurs": "D62",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  },
+  {
+   "id": "D68",
+   "claim": "Hydrating can retain the previous container records after the publication reset",
+   "where": "src/throttle/publisher/drain.ts:48 (resync)",
+   "severity": "low",
+   "scenario": "Restore a snapshot in place on a throttled store with a visible stack and a different focused tab selected in the snapshot. The old and restored tab paths share the stack ID. The focus gate read during resync compares what the old and restored stack configurations draw and caches inputs that include the old published stack record and any attached host. Resync clears and replaces the published tree but leaves that cache referenced. If the store then sits idle, the old stack configuration and state remain retained for the lifetime of the store even though they can no longer be used.",
+   "size": "line",
+   "cause": "reset invalidates the link cache revision without releasing its inputs",
+   "confidence": "sure",
+   "firstOccasion": 4,
+   "sightings": [
+    4
+   ],
+   "sources": {
+    "codex": [
+     4
+    ]
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "throttle",
+ "carried": {
+  "area": "throttle",
+  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+  "reviewAt": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+  "occasions": [
+   {
+    "n": 1,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/01-codex.md",
+    "costUsd": 0.26466,
+    "minutes": 1.5852166666666665,
+    "at": "2026-12-15T04:47:18.517Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 10
+   },
+   {
+    "n": 2,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/02-codex.md",
+    "costUsd": 0.2772153,
+    "minutes": 1.59755,
+    "at": "2026-12-15T04:48:54.617Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 12
+   },
+   {
+    "n": 3,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/03-codex.md",
+    "costUsd": 0.28865810000000003,
+    "minutes": 1.9327166666666666,
+    "at": "2026-12-15T04:50:50.891Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 14
+   },
+   {
+    "n": 4,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/04-codex.md",
+    "costUsd": 0.2913815,
+    "minutes": 1.5782166666666666,
+    "at": "2026-12-15T11:35:57.072Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 5,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/05-codex.md",
+    "costUsd": 0.3520989,
+    "minutes": 2.2282,
+    "at": "2026-12-15T11:38:10.984Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 6,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/06-codex.md",
+    "costUsd": 0.3915621,
+    "minutes": 2.2413166666666666,
+    "at": "2026-12-15T11:40:25.662Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 9
+   },
+   {
+    "n": 7,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/07-codex.md",
+    "costUsd": 0.3652667,
+    "minutes": 2.563266666666667,
+    "at": "2026-12-16T00:35:37.808Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 8,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/08-codex.md",
+    "costUsd": 0.3949353,
+    "minutes": 2.935366666666667,
+    "at": "2026-12-16T00:38:35.719Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 9,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/09-codex.md",
+    "costUsd": 0.34854,
+    "minutes": 3.122233333333333,
+    "at": "2026-12-16T00:41:43.830Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 10,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/10-codex.md",
+    "costUsd": 0.3306103,
+    "minutes": 2.1045,
+    "at": "2026-12-16T00:43:50.632Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 11,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/11-codex.md",
+    "costUsd": 0.3730574,
+    "minutes": 2.2568333333333332,
+    "at": "2026-12-16T06:09:42.667Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 12,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/12-codex.md",
+    "costUsd": 0.391861,
+    "minutes": 2.5054,
+    "at": "2026-12-16T06:12:16.071Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 13,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/13-codex.md",
+    "costUsd": 0.3551781,
+    "minutes": 1.8723333333333334,
+    "at": "2026-12-16T06:14:09.483Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 6
+   },
+   {
+    "n": 14,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/14-codex.md",
+    "costUsd": 0.44877259999999997,
+    "minutes": 3.1059,
+    "at": "2026-12-16T06:17:16.691Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 8
+   },
+   {
+    "n": 15,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/15-codex.md",
+    "costUsd": 0.4217489,
+    "minutes": 2.7515833333333335,
+    "at": "2026-12-17T20:23:18.757Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 16,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/16-codex.md",
+    "costUsd": 0.3668652,
+    "minutes": 2.38295,
+    "at": "2026-12-17T20:25:42.356Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 17,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/17-codex.md",
+    "costUsd": 0.44036050000000004,
+    "minutes": 3.1358833333333336,
+    "at": "2026-12-17T20:28:51.085Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 18,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/18-codex.md",
+    "costUsd": 0.37112069999999997,
+    "minutes": 2.113566666666667,
+    "at": "2026-12-17T20:30:58.537Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 19,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/19-codex.md",
+    "costUsd": 0.39696269999999995,
+    "minutes": 2.481533333333333,
+    "at": "2026-12-17T20:33:28.067Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 20,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/20-codex.md",
+    "costUsd": 0.43359460000000005,
+    "minutes": 2.79705,
+    "at": "2026-12-17T20:36:16.487Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 5
+   },
+   {
+    "n": 21,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/21-codex.md",
+    "costUsd": 0.4508046,
+    "minutes": 2.7034000000000002,
+    "at": "2026-12-17T23:06:55.356Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 22,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/22-codex.md",
+    "costUsd": 0.38824559999999997,
+    "minutes": 2.319866666666667,
+    "at": "2026-12-17T23:09:21.110Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 23,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/23-codex.md",
+    "costUsd": 0.4300442,
+    "minutes": 3.4295166666666663,
+    "at": "2026-12-17T23:12:48.747Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 24,
+    "source": "claude",
+    "kind": "review",
+    "file": "reviews/24-claude.md",
+    "costUsd": 1.9934828,
+    "minutes": 3.5770500000000003,
+    "at": "2026-12-18T01:04:19.563Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 25,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/25-codex.md",
+    "costUsd": 0.4354173,
+    "minutes": 2.784933333333333,
+    "at": "2026-12-18T01:04:28.365Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 26,
+    "source": "claude",
+    "kind": "review",
+    "file": "reviews/26-claude.md",
+    "costUsd": 2.2456150000000004,
+    "minutes": 4.1143833333333335,
+    "at": "2026-12-18T01:08:35.896Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 27,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/27-codex.md",
+    "costUsd": 0.3617304,
+    "minutes": 1.8675166666666667,
+    "at": "2026-12-18T01:08:39.923Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 2
+   },
+   {
+    "n": 28,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/28-codex.md",
+    "costUsd": 0.3254993,
+    "minutes": 2.5488333333333335,
+    "at": "2026-12-18T20:44:48.919Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 4
+   },
+   {
+    "n": 29,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/29-codex.md",
+    "costUsd": 0.3291408,
+    "minutes": 3.2568,
+    "at": "2026-12-18T20:48:10.133Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 30,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/30-codex.md",
+    "costUsd": 0.3288548,
+    "minutes": 3.264283333333333,
+    "at": "2026-12-18T20:51:51.762Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 31,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/31-codex.md",
+    "costUsd": 0.27582739999999994,
+    "minutes": 1.9402333333333333,
+    "at": "2026-12-18T20:54:48.823Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 32,
+    "source": "codex",
+    "kind": "review",
+    "file": "reviews/32-codex.md",
+    "costUsd": 0.30799750000000004,
+    "minutes": 4.517566666666667,
+    "at": "2026-12-18T21:00:06.436Z",
+    "matcher": "claude-opus-5-5",
+    "findings": 3
+   },
+   {
+    "n": 33,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/33-codex.md",
+    "costUsd": 0.40284870000000006,
+    "minutes": 2.9469499999999997,
+    "at": "2026-12-26T05:54:47.444Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 1
+   },
+   {
+    "n": 34,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/34-codex.md",
+    "costUsd": 0.4863896,
+    "minutes": 3.35225,
+    "at": "2026-12-26T05:58:13.635Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 4
+   },
+   {
+    "n": 35,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/35-codex.md",
+    "costUsd": 0.44084750000000006,
+    "minutes": 2.5653333333333332,
+    "at": "2026-12-26T06:00:49.373Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 2
+   },
+   {
+    "n": 36,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/36-codex.md",
+    "costUsd": 0.4369208,
+    "minutes": 2.3049,
+    "at": "2026-12-26T06:03:09.113Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 2
+   },
+   {
+    "n": 37,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/37-codex.md",
+    "costUsd": 0.4536257,
+    "minutes": 3.231733333333333,
+    "at": "2026-12-26T06:06:25.378Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 3
+   },
+   {
+    "n": 38,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/38-codex.md",
+    "costUsd": 0.41933729999999997,
+    "minutes": 2.2964333333333333,
+    "at": "2026-12-26T06:08:46.629Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 3
+   },
+   {
+    "n": 39,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/39-codex.md",
+    "costUsd": 0.4733996,
+    "minutes": 3.347633333333333,
+    "at": "2026-12-26T06:12:13.409Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 2
+   },
+   {
+    "n": 40,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/40-codex.md",
+    "costUsd": 0.4362557,
+    "minutes": 3.056416666666667,
+    "at": "2026-12-26T06:15:20.481Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 3
+   },
+   {
+    "n": 41,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/41-codex.md",
+    "costUsd": 0.3957886,
+    "minutes": 2.4215333333333335,
+    "at": "2026-12-26T06:17:47.918Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 2
+   },
+   {
+    "n": 42,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/42-codex.md",
+    "costUsd": 0.43239950000000005,
+    "minutes": 2.8629000000000002,
+    "at": "2026-12-26T06:20:41.538Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 4
+   },
+   {
+    "n": 43,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/43-codex.md",
+    "costUsd": 0.3932249,
+    "minutes": 2.4295833333333334,
+    "at": "2026-12-26T06:23:09.877Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 2
+   },
+   {
+    "n": 44,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/44-codex.md",
+    "costUsd": 0.3758269,
+    "minutes": 2.1619,
+    "at": "2026-12-29T17:28:27.189Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 2
+   },
+   {
+    "n": 45,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/45-codex.md",
+    "costUsd": 0.3845702,
+    "minutes": 2.762583333333333,
+    "at": "2026-12-29T17:31:32.742Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 2
+   },
+   {
+    "n": 46,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/46-codex.md",
+    "costUsd": 0.4030794,
+    "minutes": 2.766033333333333,
+    "at": "2026-12-29T17:34:32.463Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 4
+   },
+   {
+    "n": 47,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/47-codex.md",
+    "costUsd": 0.47600849999999995,
+    "minutes": 2.7857166666666666,
+    "at": "2026-12-29T17:37:25.418Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 4
+   },
+   {
+    "n": 48,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/48-codex.md",
+    "costUsd": 0.4662393,
+    "minutes": 3.32035,
+    "at": "2026-12-29T17:40:51.686Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 3
+   },
+   {
+    "n": 49,
+    "source": "codex",
+    "model": "gpt-6.2-sol",
+    "kind": "review",
+    "file": "reviews/49-codex.md",
+    "costUsd": 0.44427590000000006,
+    "minutes": 2.45805,
+    "at": "2026-12-30T16:21:45.172Z",
+    "matcher": "claude-opus-5-6",
+    "findings": 3
+   }
+  ],
+  "after": 49,
+  "lines": 862,
+  "earlier": [
+   {
+    "area": "core.view-workspace",
+    "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+    "occasions": [
+     {
+      "n": 1,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/01-codex.md",
+      "costUsd": 0.260412,
+      "minutes": 2.1548333333333334,
+      "at": "2026-12-14T01:55:54.863Z",
+      "findings": 21
+     },
+     {
+      "n": 2,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/02-codex.md",
+      "costUsd": 0.36771319999999996,
+      "minutes": 1.5285,
+      "at": "2026-12-14T01:57:26.659Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 16
+     },
+     {
+      "n": 3,
+      "source": "codex",
+      "kind": "review",
+      "file": "reviews/03-codex.md",
+      "costUsd": 0.35983679999999996,
+      "minutes": 1.6721833333333334,
+      "at": "2026-12-14T01:59:07.096Z",
+      "matcher": "claude-opus-5-5",
+      "findings": 17
+     }
+    ],
+    "after": 3,
+    "lines": 1450,
+    "kept": 0.978
+   }
+  ]
+ },
+ "firstArea": "throttle_1",
+ "reviewAt": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+ "drifts": [
+  {
+   "after": 0,
+   "from": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "to": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+   "kept": 1
+  }
+ ],
+ "lines": 1062
+}
