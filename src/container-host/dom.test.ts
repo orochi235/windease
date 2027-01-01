@@ -75,6 +75,20 @@ describe('an element moved in the composed tree while it is bound', () => {
     });
   }
 
+  it('measures an initially hidden span when it becomes inline', async () => {
+    const span = document.createElement('span');
+    span.style.display = 'none';
+    document.body.append(span);
+    Object.defineProperties(span, {
+      offsetWidth: { value: 120 },
+      offsetHeight: { value: 20 },
+    });
+    h.observeNatural(A, span);
+    span.style.display = 'inline';
+    await settle();
+    expect(h.naturalSize(A)).toEqual({ w: 120, h: 20 });
+  });
+
   it('watches the new ancestors after another measurement takes the move’s record', async () => {
     fontByAncestor();
     const [from, to] = [element(), element()];
