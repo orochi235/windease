@@ -44,7 +44,7 @@ import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
 import { watchStylesheets } from './stylesheet-watch.js';
 import type { ContainerLayout } from './useContainerLayout.js';
-import { useResizePaintPending } from './useSettle.js';
+import { type FinalResize, recordFinalResize, useResizePaintPending } from './useSettle.js';
 import {
   clipBox,
   type MeasuredRoot,
@@ -273,14 +273,8 @@ export function Workspace({
   const [rects, setRects] = useState<ReadonlyMap<NodeId, MeasuredRoot>>(() => new Map());
   const [draggingOwner, setDraggingOwner] = useState<number | null>(null);
   const dragging = draggingOwner === owner.key;
-  const [finalResize, setFinalResize] = useState<{ revision: number; affected: readonly NodeId[] }>(
-    { revision: 0, affected: [] },
-  );
-  const resizePaintPending = useResizePaintPending(
-    null,
-    finalResize.revision,
-    finalResize.affected,
-  );
+  const [finalResize, setFinalResize] = useState<FinalResize>({ store, revision: 0, affected: [] });
+  const resizePaintPending = useResizePaintPending(null, finalResize);
   const [zoomHeight, setZoomHeight] = useState<number>();
   const [zoomFrame, setZoomFrame] = useState<ZoomFrame>();
   const [arm, setArm] = useState<{ owner: number; id: NodeId } | null>(null);
@@ -554,12 +548,7 @@ export function Workspace({
       if (latest.current.owner !== owner) return;
       setDraggingOwner((held) => (id !== null ? owner.key : held === owner.key ? null : held));
       if (wroteFinalResize)
-        setFinalResize((current) => ({
-          revision: current.revision + 1,
-          affected: [
-            ...new Set([...current.affected.filter((id) => store.getPending(id)), ...affected]),
-          ],
-        }));
+        setFinalResize((current) => recordFinalResize(current, store, affected));
     },
     [owner, store],
   );
