@@ -129,7 +129,8 @@ export interface AffordanceLayerProps {
 }
 
 function hitPriority(affordance: Affordance): number {
-  if (affordance.kind === 'click') return 2;
+  if (affordance.kind === 'click') return 3;
+  if (affordance.reveal) return 2;
   return Number(affordance.kind.startsWith('resize-'));
 }
 
