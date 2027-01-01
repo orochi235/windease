@@ -886,6 +886,21 @@ describe('DragProvider overlay', () => {
       expect(getComputedStyle(chip).visibility).toBe('visible');
     });
 
+    it('keeps watching a registered root through a detach and reattach', async () => {
+      const show = popovers();
+      const { begin, register } = dragging();
+      const host = attach(document.body, document.createElement('div'));
+      const root = host.attachShadow({ mode: 'closed' });
+      undo.push(register(attach(root, document.createElement('div'))));
+      begin();
+      await act(async () => {
+        host.remove();
+      });
+      document.body.append(host);
+      openedPopover(attach(root, document.createElement('div')));
+      expect(show).toHaveBeenCalledTimes(2);
+    });
+
     it('raises over a popover whose shadow target just left', () => {
       const show = popovers();
       const { begin, register } = dragging();

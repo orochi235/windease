@@ -114,6 +114,7 @@ export function useOverlayMount(
     view?.addEventListener('resize', publish);
     // Keep each root while it belongs to the drag document, even after its last target leaves.
     const seen = new Set<ShadowRoot>();
+    const registered = new Set<ShadowRoot>();
     // Bottom to top, including openings announced before entering the layer.
     const layers: Element[] = [];
     const pending = new Set<Element>();
@@ -321,7 +322,8 @@ export function useOverlayMount(
     const onMutations = (changes: MutationRecord[]) => {
       let pruned = false;
       for (const root of seen) {
-        if (root.host.isConnected && root.host.ownerDocument === target) continue;
+        if (root.host.ownerDocument === target && (root.host.isConnected || registered.has(root)))
+          continue;
         root.removeEventListener('toggle', onToggle, true);
         root.removeEventListener('beforetoggle', onBeforeToggle, true);
         seen.delete(root);
@@ -365,9 +367,14 @@ export function useOverlayMount(
     let started = false;
     const unwatch = controller.watchDragShadows((root, present) => {
       if (!present) {
+        registered.delete(root);
         // Drain openings already queued, while retaining the listener for pending toggles.
         onMutations(observer?.takeRecords() ?? []);
-      } else if (!seen.has(root) && root.host.isConnected && root.host.ownerDocument === target) {
+        return;
+      }
+      if (root.host.ownerDocument !== target) return;
+      registered.add(root);
+      if (!seen.has(root) && root.host.isConnected) {
         seen.add(root);
         observer?.observe(root, options);
         root.addEventListener('toggle', onToggle, true);
