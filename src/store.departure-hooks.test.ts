@@ -1210,3 +1210,18 @@ it('registers a container from a rolled-back record without inheriting its child
   store.unregisterNode(id('to'));
   expect(parentOf(store, 'a')).toBe('from');
 });
+
+it('clears hidden focus before returning to a departure hook', () => {
+  const store = new Store();
+  box(store, 'root');
+  pane(store, 'a', 'root');
+  pane(store, 'b', 'root');
+  store.focusNode(id('a'));
+  let during: NodeId | null | undefined;
+  onDepart(store, 'root', 'b', () => {
+    store.hideNode(id('a'));
+    during = store.truth.focusedId;
+  });
+  store.unregisterNode(id('b'));
+  expect(during).toBeNull();
+});

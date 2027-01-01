@@ -131,7 +131,10 @@ export function succeedFocusLeaving(
   const node = c.nodes.get(root);
   if (!node || focused === null || !isWithin(c.store.truth, focused, root)) return;
   const from = c.nodes.get(focused);
-  if (from && captureRemovalFocus(c, from, reason)) return;
+  if (from && captureRemovalFocus(c, from, reason)) {
+    c.store.blurAll();
+    return;
+  }
   if (focused !== root)
     trace('store', `focus successor: ${root} (${reason}) holds focused ${focused}`);
   c.focusDepartures.push({ departing: root, removeSlot, lifecycle: node.lifecycle });
