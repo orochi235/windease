@@ -158,7 +158,11 @@ const scheduledBatchDepartures = new WeakMap<object, OwedDeparture>();
 
 class HookLoopError extends InvariantViolationError {}
 
-const activeHooks = new WeakMap<LifecycleCap, object>();
+interface HookFrame {
+  draining?: readonly OwedHook[];
+}
+
+const activeHooks = new WeakMap<LifecycleCap, HookFrame>();
 const owedHooks = new WeakMap<object, OwedHook>();
 
 function ask(
@@ -177,7 +181,7 @@ function ask(
   if (!hosts || !parent) return undefined;
   const lifecycle = parent.lifecycle;
   const outer = activeHooks.get(lifecycle);
-  const frame = outer ?? {};
+  const frame: HookFrame = outer ?? {};
   if (!outer) activeHooks.set(lifecycle, frame);
   let answered: AnyStrategy | undefined;
   try {
@@ -204,7 +208,8 @@ function ask(
           trace('store', message, ids);
           throw new HookLoopError('event-loop', message, { parentId, ids });
         }
-        for (const entry of pending.reverse()) {
+        frame.draining = pending.reverse();
+        for (const entry of frame.draining) {
           if (entry.kind === 'depart' && deliveredDepartures.has(entry)) continue;
           if (entry.kind === 'depart') {
             finishDeparture(c, parent, entry);
@@ -359,6 +364,26 @@ export function departBatch(
   }
 }
 
+/** Retire a reused ID's old strategy state before its replacement can write state of its own. */
+function flushDeparturesBeforeRegistration(
+  c: StoreCore,
+  parent: RecordRef,
+  id: NodeId,
+  frame: HookFrame,
+): void {
+  const pending: OwedDeparture[] = [];
+  for (let entry = owedHooks.get(frame); entry; entry = entry.previous) {
+    if (entry.kind === 'depart' && entry.id === id) pending.push(entry);
+  }
+  for (const entry of frame.draining ?? []) {
+    if (entry.kind === 'depart' && entry.id === id && !deliveredDepartures.has(entry))
+      finishDeparture(c, parent, entry);
+  }
+  for (const entry of pending.reverse()) {
+    if (!deliveredDepartures.has(entry)) finishDeparture(c, parent, entry);
+  }
+}
+
 /** Tell `parentId`'s host that `id` left, if a batch still owes it that. Call it before `id`
  *  arrives there again. */
 export function departOwed(
@@ -370,6 +395,7 @@ export function departOwed(
   const parent = c.nodes.get(parentId);
   if (!parent) return;
   const frame = activeHooks.get(parent.lifecycle);
+  if (beforeRegistration && frame) flushDeparturesBeforeRegistration(c, parent, id, frame);
   let owed = owedDepartures.get(parent.lifecycle);
   for (; owed; owed = owed.outer) {
     const departure = owed.children.get(id);
