@@ -275,7 +275,15 @@ export function childToLayoutItem(
     view,
     child,
     { ...UNHOSTED, natural, drag },
-    { parentId, collapse: (input) => resolveCollapse(view, input, departing, replacement) },
+    {
+      parentId,
+      collapse: (input) => resolveCollapse(view, input, departing, replacement),
+      readNatural:
+        natural === undefined && parentId !== undefined
+          ? (read, id) =>
+              read() ?? (id === child.id ? measuredSize(view.store, parentId, id) : undefined)
+          : undefined,
+    },
   );
 }
 

@@ -139,6 +139,7 @@ describe('what a nested container is asked with', () => {
     expect(outer.layout().placements.get(GROUP)?.w).toBe(300);
     inner.setNaturalSize(A, { w: 420, h: 20 });
     expect(outer.layout().placements.get(GROUP)?.w).toBe(420);
+    expect(childToLayoutItem(store.published, store.published.getNode(A)!).natural?.w).toBe(420);
   });
 
   const openForDrag: CollapsePolicy = ({ drag }) => (drag ? null : { extent: 0 });
