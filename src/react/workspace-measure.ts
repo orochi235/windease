@@ -2,11 +2,11 @@ import {
   clippingBorderSize,
   clippingBoxes,
   containsPaint,
-  overflowOf,
+  overflowClipAxes,
   shapeClipBounds,
   visibleClips,
 } from '../clip-box.js';
-import { elementFrame } from '../element-frame.js';
+import { elementFrame, elementFrameWithBorder } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
 import type { ExtentAxis } from '../layout/limits.js';
 import type { ScreenDelta } from '../space.js';
@@ -154,12 +154,16 @@ export function measure(
   };
   const parents = new Map<
     Element,
-    { content: Box; edge: Box; paint: boolean; clipX: boolean; clipY: boolean; shape?: Box }
+    { content: Box; edge: Box; clipX: boolean; clipY: boolean; shape?: Box }
   >();
   const contentOf = (parent: Element) => {
     const cached = parents.get(parent);
     if (cached) return cached;
-    const { box: screen, matrix: frame, origin: screenOrigin } = elementFrame(parent);
+    const {
+      box: screen,
+      borderMatrix: frame,
+      origin: screenOrigin,
+    } = elementFrameWithBorder(parent);
     const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
     const across = toLayoutDelta({ dx: frame.a, dy: frame.b } as ScreenDelta);
     const down = toLayoutDelta({ dx: frame.c, dy: frame.d } as ScreenDelta);
@@ -184,7 +188,6 @@ export function measure(
     const { content, edge } = clippingBoxes(parent, style, { w: outerW, h: outerH });
     const hasBox = style?.display !== 'contents';
     const clipsOverflow = hasBox && !(style && isOrdinaryInline(parent, style));
-    const paint = clipsOverflow && containsPaint(style);
     const clipPath = style?.clipPath;
     let shape: Box | undefined;
     if (hasBox && style && clipPath && clipPath !== 'none') {
@@ -192,10 +195,7 @@ export function measure(
       if (box) shape = { ...box, x: box.x + origin.x, y: box.y + origin.y };
       else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }
-    const clips = {
-      x: clipsOverflow && overflowOf(style, 'x') !== 'visible',
-      y: clipsOverflow && overflowOf(style, 'y') !== 'visible',
-    };
+    const clips = clipsOverflow ? overflowClipAxes(style) : { x: false, y: false };
     // A quarter turn swaps the axes. At any other angle a single clipped axis
     // leaves a slanted band, whose bounds have no edge.
     const swapped = turned && flat(across.dx, down.dy);
@@ -203,7 +203,6 @@ export function measure(
     const bounds = {
       content: project(content),
       edge: project(edge),
-      paint,
       clipX: swapped ? clips.y : turned ? both : clips.x,
       clipY: swapped ? clips.x : turned ? both : clips.y,
       ...(shape ? { shape } : {}),
@@ -277,12 +276,7 @@ export function measure(
         if (element === wrapper) reachedWorkspace = true;
         else if (overflow) {
           const bounds = contentOf(element);
-          clip = clipBox(
-            clip,
-            bounds.edge,
-            bounds.paint || bounds.clipX,
-            bounds.paint || bounds.clipY,
-          );
+          clip = clipBox(clip, bounds.edge, bounds.clipX, bounds.clipY);
         }
       }
     }

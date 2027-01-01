@@ -288,11 +288,18 @@ export function clippingBoxes(
   };
 }
 
+/** Axes constrained by overflow or paint containment on an eligible ancestor. */
+export function overflowClipAxes(style: CSSStyleDeclaration | undefined) {
+  const paint = containsPaint(style);
+  return {
+    x: paint || overflowOf(style, 'x') !== 'visible',
+    y: paint || overflowOf(style, 'y') !== 'visible',
+  };
+}
+
 /** Whether `parent` cuts off what it holds at the point. */
 function clipsAway(point: ScreenPoint, parent: Element, style: CSSStyleDeclaration): boolean {
-  const paint = containsPaint(style);
-  const clipX = paint || overflowOf(style, 'x') !== 'visible';
-  const clipY = paint || overflowOf(style, 'y') !== 'visible';
+  const { x: clipX, y: clipY } = overflowClipAxes(style);
   if (!clipX && !clipY) return false;
   const { edge } = clippingBoxes(parent, style, clippingBorderSize(parent));
   return outside(elementFrame(parent).within(point), edge, clipX, clipY);
