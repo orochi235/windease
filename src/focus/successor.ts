@@ -202,7 +202,7 @@ export function captureSuccessorPlace(view: TruthView, node: Node, departing = n
     child = parent;
   }
   const scope = focusDepartureScope(view, departing);
-  const promoted = projectedFocusPromotion(view, { departing: scope, removeSlot: true })?.survivor;
+  const promoted = projectedFocusPromotion(view, { departing: scope, removeSlot: true });
   return { slots, promoted };
 }
 
@@ -215,11 +215,12 @@ export function chooseSettledSuccessor(
   const same = (node: Node) => view.getNode(node.id)?.lifecycle === node.lifecycle;
   if (
     promoted &&
-    same(promoted) &&
-    view.getParent(promoted.id)?.id !== promoted.membership?.parentId
+    same(promoted.survivor) &&
+    view.getParent(promoted.survivor.id)?.id === promoted.group.membership?.parentId
   ) {
-    if (usable(promoted.id)) return promoted.id;
-    const leaf = firstLeafDepthFirst(view, [promoted.id], undefined, usable);
+    const { id } = promoted.survivor;
+    if (usable(id)) return id;
+    const leaf = firstLeafDepthFirst(view, [id], undefined, usable);
     if (leaf !== null) return leaf;
   }
   for (const { parent, child, predecessors } of slots) {
