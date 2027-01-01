@@ -12,7 +12,7 @@ import {
   isVisibleCaretTarget,
   isVisibleFocusTarget,
   nativeModalFor,
-  openShadowAncestry,
+  shadowAncestry,
   visibleFocusWrapper,
   watchFocusRoot,
 } from './focus/domFocusAdapter.js';
@@ -92,7 +92,7 @@ export function revealAndFocus(
   const workspace = store.truth.getNode(id)?.membership === undefined ? workspaceScope : null;
   const scope = binding ?? workspaceScope ?? (composedParent(button) as HTMLElement | null);
   // Capture ownership before showing the pane, whose listeners can move focus.
-  const hosts = new Set<Element>([...openShadowAncestry(button)].map((tree) => tree.host));
+  const hosts = new Set<Element>([...shadowAncestry(button)].map((tree) => tree.host));
   const selected = store.truth.focusedId;
   const caret = activeElementFor(button);
   const lifecycle = store.truth.getNode(id)?.lifecycle;
@@ -128,8 +128,9 @@ export function revealAndFocus(
     if (frame !== undefined) view?.cancelAnimationFrame(frame);
     for (const tree of trees) unlisten(tree);
   };
-  const onFocus = (event: Event) => {
-    const target = event.composedPath()[0];
+  const onFocus = () => {
+    const target = activeElementFor(button);
+    if (fallback && activeElementFor(fallback) === fallback) return;
     if (target !== button && target !== fallback && target !== doc.body) cancel();
   };
   const onBlur = (event: Event) => {
@@ -165,8 +166,8 @@ export function revealAndFocus(
     return;
   }
   if (releaseHold) releases.push(releaseHold);
-  trees = new Set<Tree>([doc, ...openShadowAncestry(button)]);
-  if (scope) for (const tree of openShadowAncestry(scope)) trees.add(tree);
+  trees = new Set<Tree>([doc, ...shadowAncestry(button)]);
+  if (scope) for (const tree of shadowAncestry(scope)) trees.add(tree);
   for (const tree of trees) listen(tree);
   try {
     show();
@@ -185,8 +186,8 @@ export function revealAndFocus(
     const shadows = searchedTrees(root);
     const next = new Set<Tree>([
       doc,
-      ...openShadowAncestry(button),
-      ...openShadowAncestry(root),
+      ...shadowAncestry(button),
+      ...shadowAncestry(root),
       ...shadows,
     ]);
     for (const tree of trees) if (!next.has(tree)) unlisten(tree);
@@ -219,7 +220,7 @@ export function revealAndFocus(
     // The host can replace the root's element while its pane loads.
     if (fallback && !(fallback.isConnected && ownsRoot(fallback))) fallback = null;
     const modal = binding ? nativeModalFor(binding) : null;
-    if (!fallback && workspace) {
+    if (!fallback && workspace && caretUnclaimed()) {
       fallback = binding
         ? (findInFocusScope(binding, rootSelector, visibleRoot) ??
           visibleFocusWrapper(binding, id, undefined, modal, ownsRoot))

@@ -157,6 +157,38 @@ describe('keyboard reveal focus handoff', () => {
     await waitFor(() => expect(document.activeElement).toBe(root));
   });
 
+  it.each([false, true])(
+    'tracks reveal focus inside a closed shadow root (interrupted: %s)',
+    async (interrupt) => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const shadow = host.attachShadow({ mode: 'closed' });
+      const container = shadow.appendChild(document.createElement('div'));
+      try {
+        const { store, button, root } = setupRoot(false, container);
+        // Model the document's retargeted view of focus inside a closed tree.
+        root.addEventListener('focus', () => {
+          host.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+        });
+        revealAndFocus(store, ROOT, button, () => store.showNode(ROOT));
+        if (interrupt) {
+          const toolbar = shadow.appendChild(document.createElement('button'));
+          toolbar.focus();
+          mountPane(root);
+          await settle();
+          expect(shadow.activeElement).toBe(toolbar);
+          expect(store.truth.focusedId).toBeNull();
+        } else {
+          await settle();
+          expect(shadow.activeElement).toBe(root);
+          mountPane(root);
+          await waitFor(() => expect(store.truth.focusedId).toBe(PANE));
+        }
+      } finally {
+        host.remove();
+      }
+    },
+  );
+
   it('keeps the button focused when a reveal with mounted DOM rolls back', async () => {
     const { store, button } = setupRoot();
     expect(() =>

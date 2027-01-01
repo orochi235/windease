@@ -174,13 +174,18 @@ export function closestInComposedTree(element: Element | null, selector: string)
   return null;
 }
 
-export function openShadowAncestry(element: Element): Set<ShadowRoot> {
+export function shadowAncestry(element: Element, openOnly = false): Set<ShadowRoot> {
   const shadows = new Set<ShadowRoot>();
   for (let node: Element | null = element; node; node = composedParent(node)) {
     const tree = node.getRootNode();
-    if ('host' in tree && (tree as ShadowRoot).mode === 'open') shadows.add(tree as ShadowRoot);
+    if ('host' in tree && (!openOnly || (tree as ShadowRoot).mode === 'open'))
+      shadows.add(tree as ShadowRoot);
   }
   return shadows;
+}
+
+export function openShadowAncestry(element: Element): Set<ShadowRoot> {
+  return shadowAncestry(element, true);
 }
 
 export const WITHHELD_ROOT = '[data-workspace-state="hidden"], [data-workspace-state="withheld"]';
