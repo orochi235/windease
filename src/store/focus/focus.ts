@@ -12,7 +12,6 @@ import {
 } from '../../focus/strategy-visibility.js';
 import { observeTransitions, viewOf } from '../../fsm.js';
 import { itemSize } from '../../layout/item-place.js';
-import { assignedPage } from '../../layout/page.js';
 import { layoutItem } from '../../layout-node-adapter.js';
 import type { Node, NodeId } from '../../node.js';
 import { paintRankOf } from '../../paint-rank.js';
@@ -225,7 +224,6 @@ function rankLayer(
   const layer = source.membership?.placement.layer === 'top';
   const asItem = (node: Node) => layoutItem(c.store.truth, node, desktop!.inputs);
   const sourceItem = desktop && asItem(source);
-  const sourcePage = stack?.assigned && sourceItem ? assignedPage(sourceItem) : undefined;
   const shaded = desktop && stack && desktop.shaded(stack, source);
   if (sourceItem && !desktop?.projected(source) && !itemSize(sourceItem)) return null;
   const isPeer = (node: Node) => {
@@ -240,12 +238,10 @@ function rankLayer(
         : owner === stack && desktop.shaded(stack, node) === shaded)
     )
       return false;
-    if (projected && sourcePage === undefined) return true;
+    if (!desktop.onSamePage(node)) return false;
+    if (projected) return true;
     const item = node === source && sourceItem ? sourceItem : asItem(node);
-    return (
-      (sourcePage === undefined || assignedPage(item) === sourcePage) &&
-      (projected || itemSize(item) !== null)
-    );
+    return itemSize(item) !== null;
   };
   const include = admits ?? desktop?.inputs.includeChild;
   let highest = -Infinity;

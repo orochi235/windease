@@ -797,3 +797,16 @@ it('clears the held rank of a desktop window filtered while hidden', () => {
   expect(rankOf(store, 'a')).toBe(11);
   host.destroy();
 });
+
+it('does not raise a window against peers on other flowed pages', () => {
+  const store = seeded({ mode: 'flowed' }, 'placed');
+  store.setHints(id('b'), { preferredSize: undefined, sizing: { w: 'content' } });
+  const strategy = pageStrategy(desktopStrategy());
+  const host = new ContainerHost(store, Z, new Map([['desktop', strategy]]));
+  host.setViewport({ w: 500, h: 400 });
+
+  store.raise(id('a'));
+
+  expect(rankOf(store, 'a')).toBeUndefined();
+  host.destroy();
+});
