@@ -901,9 +901,9 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * Receives the prospective post-drop items list. Return false to reject.
    * Strategies that don't implement it are treated as accept-all. `context`
    * carries the container's persisted or initial state and the child being dropped.
-   * `reorder` is true when the drop adds no child to this container. The child
-   * may already belong here, or the drop may land in a nested container.
-   * For a nested drop, `sourceId` may be absent from `items`.
+   * At the destination, `reorder` is true when the child already belongs here.
+   * For a hovered ancestor it means the prospective child count does not grow.
+   * A drop into a nested container may have `reorder: true` with no `sourceId` in `items`.
    */
   canAccept?: (
     items: LayoutItem[],

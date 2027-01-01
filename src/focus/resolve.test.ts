@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../constructors.js';
 import { ContainerHost } from '../container-host/index.js';
+import { desktopStrategy } from '../layout/desktop/index.js';
 import { floatingStrategy } from '../layout/floating.js';
 import { gridStrategy } from '../layout/grid/index.js';
+import { pageStrategy } from '../layout/page.js';
 import { stripStrategy } from '../layout/strip/index.js';
-import type { LayoutStrategy, Rect } from '../layout-types.js';
+import { tilt, warp } from '../layout/warp.js';
+import type { AnyLayoutStrategy, LayoutStrategy, Rect } from '../layout-types.js';
 import { asNodeId, type NodeId } from '../node.js';
 import { runStrategyForContainer } from '../run-strategy.js';
 import { Store } from '../store/index.js';
@@ -84,19 +87,41 @@ describe('resolveNavigation — directional', () => {
     expect(resolveNavigation({ store, from: id('a'), intent: 'right', geometry })).toBe(id('b'));
   });
 
-  it('lets a strategy block directional navigation across a hidden slot', () => {
-    const { store, geometry } = grid();
-    store.hideNode(id('b'));
-    const strategy: LayoutStrategy = {
-      ...stripStrategy,
-      navigate: ({ hidden }) =>
-        hidden?.some((slot) => slot.id === 'b' && slot.before === 1) ? null : 'c',
-    };
-    const strategies = new Map([['grid', strategy]]);
-    expect(
-      resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies }),
-    ).toBeNull();
-  });
+  it.each(['plain', 'assigned', 'flowed', 'desktop', 'floating', 'warped'] as const)(
+    'honors hidden navigation slots in a %s strategy',
+    (wrapper) => {
+      const { store, geometry } = grid();
+      const root = id('z');
+      store.hideNode(id('b'));
+      const strategy: LayoutStrategy = {
+        ...stripStrategy,
+        navigate: ({ hidden }) =>
+          hidden?.some((slot) => slot.id === 'b' && slot.before === 1) ? null : 'c',
+      };
+      const variants = {
+        plain: strategy,
+        assigned: pageStrategy(strategy),
+        flowed: pageStrategy(strategy),
+        desktop: desktopStrategy(strategy),
+        floating: floatingStrategy(strategy),
+        warped: warp(strategy, [tilt({ tilt: 1 })]),
+      };
+      if (wrapper === 'flowed') store.updateContainerConfig(root, { mode: 'flowed' });
+      if (wrapper === 'desktop') {
+        for (const pane of ['a', 'b', 'c']) store.patchPlacement(id(pane), { icon: true });
+      }
+      const strategies = new Map<string, AnyLayoutStrategy>([['grid', variants[wrapper]]]);
+      const host = new ContainerHost(store, root, strategies);
+      try {
+        host.setViewport({ w: 300, h: 300 });
+        expect(
+          resolveNavigation({ store, from: id('a'), intent: 'right', geometry, strategies }),
+        ).toBeNull();
+      } finally {
+        host.destroy();
+      }
+    },
+  );
 
   it('passes content measurements from the attached host to strategy navigation', () => {
     const { store } = grid();

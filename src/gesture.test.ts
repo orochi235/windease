@@ -1148,6 +1148,20 @@ it('bounds reentrant permission checks and still arms a finite fallback chain', 
   expect(g.state().armed).toBe('c');
 });
 
+it('bounds reentrant descriptions and can offer again afterward', () => {
+  let looping = true;
+  const { g } = make({
+    describe: (target) => {
+      if (looping) g.offer(target === 'a' ? 'b' : 'a');
+      return target;
+    },
+  });
+  g.begin();
+  expect(() => g.offer('a')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+  looping = false;
+  expect(g.offer('a')).toBe(true);
+});
+
 it('retries publication when the host reoffers an abandoned arm unchanged', () => {
   const onArm = vi.fn();
   const gesture = new Gesture({
@@ -1165,6 +1179,7 @@ it('retries publication when the host reoffers an abandoned arm unchanged', () =
   });
   gesture.begin();
   expect(() => gesture.offer({ id: 0 })).toThrow(/past .* responses/);
+  expect(() => gesture.offer(gesture.state().armed)).toThrow(/past .* responses/);
   stop();
   const { armed } = gesture.state();
   expect(gesture.offer(armed)).toBe(true);

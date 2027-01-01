@@ -33,6 +33,17 @@ describe('watchRelease', () => {
     },
   );
 
+  it('tracks the initiating pointer in a wrapped native press', () => {
+    const up = vi.fn();
+    const nativeEvent = new PointerEvent('pointerdown', { pointerId: 7, pointerType: 'touch' });
+    const stop = watchRelease({ nativeEvent }, { up, cancel: vi.fn() });
+    onTestFinished(stop);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch' }));
+    expect(up).not.toHaveBeenCalled();
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch' }));
+    expect(up).toHaveBeenCalledOnce();
+  });
+
   it('supports explicitly listening during bubbling', () => {
     const target = document.createElement('button');
     document.body.append(target);

@@ -337,6 +337,7 @@ describe('consistent projections for nested strip locks and collapse', () => {
           { id: GROUP, in: ROOT, as: 'float', config: { snap: 'fill' } },
           side,
           { id: A, in: GROUP },
+          { id: INNER, in: GROUP },
           { id: B, in: GROUP, locked: true, hints: { preferredSize: { w: 60, h: 60 } } },
         ],
         throttled ? { clock: new FakeClock(), throttle: { notifyMs: 120 } } : undefined,
@@ -356,6 +357,9 @@ describe('consistent projections for nested strip locks and collapse', () => {
       set({ fill: 'absent' });
       expect(reach(outer)).not.toBeNull();
       set({ fill: A });
+      store.updateContainerConfig(GROUP, { zoom: INNER });
+      expect(reach(outer)).not.toBeNull();
+      store.updateContainerConfig(GROUP, { zoom: undefined });
       const seam = outer.layout().affordances.find(({ affects }) => affects?.includes(GROUP))!;
       expect(reach(outer)).toBeNull();
       expect(
