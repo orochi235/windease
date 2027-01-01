@@ -1,0 +1,640 @@
+{
+ "run": 731,
+ "areas": [
+  {
+   "area": "drag-engine.commit",
+   "ledgerCommit": "5c5f54275544093a573094c91cedbfe40cd36898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D120",
+       "recurrent": false,
+       "files": [
+        "src/drag-engine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/drag-engine/commit/apply.ts"
+       ]
+      },
+      {
+       "id": "D119",
+       "recurrent": false,
+       "files": [
+        "src/drag-engine/accept/verdicts.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/drag-engine/accept/check.ts",
+        "src/drag-engine/accept/site.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D120",
+       "verdict": "fixed",
+       "line": "[D120] Headless stack fallback across drop kinds | scour | fixed 4dbf9281c",
+       "sha": "4dbf9281c"
+      },
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Inherited pins on wrapped inserts | scour | fixed 9eb563045",
+       "sha": "9eb563045"
+      },
+      {
+       "id": "D119",
+       "verdict": "fixed",
+       "line": "[D119] Acceptance verdicts evicted across readers | scour | fixed 42bc126a0",
+       "sha": "42bc126a0"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] Missing natural size in wrapped-insert admission | scour | fixed 03d014829",
+       "sha": "03d014829"
+      }
+     ],
+     "commits": 46,
+     "branch": "scour731-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 50,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.23701160000000002,
+     "minutes": 2.0038229166666666
+    }
+   ]
+  },
+  {
+   "area": "container-host.measure",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D218",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D216",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D217",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D214",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D215",
+       "recurrent": false,
+       "files": [
+        "src/container-host/compute.ts",
+        "src/container-host/inputs.ts"
+       ]
+      },
+      {
+       "id": "D219",
+       "recurrent": false,
+       "files": [
+        "src/container-host/host.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D218",
+       "verdict": "fixed",
+       "line": "[D218] Inline styles restored through a CSP-blocked attribute write | scour | fixed 60b9066f2",
+       "sha": "60b9066f2"
+      },
+      {
+       "id": "D216",
+       "verdict": "fixed",
+       "line": "[D216] Intrinsic probes reset scroll positions | scour | fixed 468f601f1. Resource-cost: Walks the composed subtree and ancestors per intrinsic probe. Chromium verified both axes with throwaway probes.",
+       "sha": "468f601f1"
+      },
+      {
+       "id": "D217",
+       "verdict": "fixed",
+       "line": "[D217] Initially hidden inline measurements stay stale | scour | fixed d87cf95d0",
+       "sha": "d87cf95d0"
+      },
+      {
+       "id": "D214",
+       "verdict": "fixed",
+       "line": "[D214] Wrapping-box observer survives teardown | scour | fixed eac296dac",
+       "sha": "eac296dac"
+      },
+      {
+       "id": "D215",
+       "verdict": "fixed",
+       "line": "[D215] Refused previews invalidate unchanged rows | scour | fixed 2f6628c83",
+       "sha": "2f6628c83"
+      },
+      {
+       "id": "D219",
+       "verdict": "fixed",
+       "line": "[D219] Observer JSDoc attaches to internal methods | scour | fixed 25ae87f66",
+       "sha": "25ae87f66"
+      }
+     ],
+     "commits": 46,
+     "branch": "scour731-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 50,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.35551740000000004,
+     "minutes": 3.005734375
+    }
+   ]
+  },
+  {
+   "area": "react.presets.zone",
+   "ledgerCommit": "45981914fcb9a8182b1606d1f63b8b2a13112b1d",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D150",
+       "recurrent": false,
+       "files": [
+        "src/react/focus/useGeometrySource.ts"
+       ]
+      },
+      {
+       "id": "D149",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/sibling-order.ts"
+       ]
+      },
+      {
+       "id": "D146",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/sibling-order.ts"
+       ]
+      },
+      {
+       "id": "D145",
+       "recurrent": false,
+       "files": [
+        "src/reconcile.ts",
+        "src/react/presets/sibling-order.ts"
+       ]
+      },
+      {
+       "id": "D147",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D148",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/shell/PresetShell.tsx"
+       ]
+      },
+      {
+       "id": "D151",
+       "recurrent": false,
+       "files": [
+        "src/react/presets/zone/ZoneShell.tsx",
+        "src/react/presets/panel/PanelShell.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D150",
+       "verdict": "fixed",
+       "line": "[D150] Keyboard reorder permission uses stale config | scour | fixed 86817e2f7",
+       "sha": "86817e2f7"
+      },
+      {
+       "id": "D149",
+       "verdict": "fixed",
+       "line": "[D149] Foreign JSX ownership blocks local keyboard reorder | scour | fixed 86817e2f7",
+       "sha": "86817e2f7"
+      },
+      {
+       "id": "D146",
+       "verdict": "fixed",
+       "line": "[D146] Stable custom sorts miss changed keys | scour | fixed 91e1be050. Resource-cost: Custom sorts run on each reconciliation render, with work depending on the callback and child count.",
+       "sha": "91e1be050"
+      },
+      {
+       "id": "D145",
+       "verdict": "fixed",
+       "line": "[D145] Listener reorder is cached as the sort result | scour | fixed 91e1be050. Resource-cost: Custom sorts run on each reconciliation render, with work depending on the callback and child count.",
+       "sha": "91e1be050"
+      },
+      {
+       "id": "D147",
+       "verdict": "fixed",
+       "line": "[D147] Preset renders while its parent awaits registration | scour | fixed da7cca08f",
+       "sha": "da7cca08f"
+      },
+      {
+       "id": "D148",
+       "verdict": "fixed",
+       "line": "[D148] Flow raise overrides stylesheet positioning | scour | fixed 90a5cb489. Resource-cost: Watches computed style inputs for flow-ranked panes without inline positioning.",
+       "sha": "90a5cb489"
+      },
+      {
+       "id": "D151",
+       "verdict": "fixed",
+       "line": "[D151] Split preview shade disappears without a drawn anchor | scour | fixed e496c31a7",
+       "sha": "e496c31a7"
+      }
+     ],
+     "commits": 46,
+     "branch": "scour731-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 50,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.41477030000000004,
+     "minutes": 3.5066901041666663
+    }
+   ]
+  },
+  {
+   "area": "focus.navigation",
+   "ledgerCommit": "ab26165d878c31ce15897955a43dffe961758ea0",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D224",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/focus/announcer.ts"
+       ]
+      },
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D221",
+       "recurrent": false,
+       "files": [
+        "src/focus/resolve.ts"
+       ]
+      },
+      {
+       "id": "D225",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D224",
+       "verdict": "fixed",
+       "line": "[D224] Departure announcements ignore focus scope | scour | fixed 9e8876299",
+       "sha": "9e8876299"
+      },
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "[D223] Earlier hide swallows the final empty-focus announcement | scour | fixed 9e8876299",
+       "sha": "9e8876299"
+      },
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "[D222] Cycle projection treats page pixels as layout pixels | scour | fixed 13b8be727",
+       "sha": "13b8be727"
+      },
+      {
+       "id": "D221",
+       "verdict": "fixed",
+       "line": "[D221] Outer stale cycle block absorbs an inner block | scour | fixed 5e595c9bf",
+       "sha": "5e595c9bf"
+      },
+      {
+       "id": "D225",
+       "verdict": "not a defect",
+       "line": "[D225] Raise compares ranks across flowed pages | scour | not a defect (no longer applies). Desktop stacking already filters rank peers through its flowed-page lookup.",
+       "sha": null
+      },
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "[D226] Tab selection paginates with the old config | scour | fixed 4394694d6",
+       "sha": "4394694d6"
+      }
+     ],
+     "commits": 46,
+     "branch": "scour731-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 50,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.35551740000000004,
+     "minutes": 3.005734375
+    }
+   ]
+  },
+  {
+   "area": "dnd.intent-touch",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/guide/05-02-drop-intent.stories.mdx"
+       ]
+      },
+      {
+       "id": "D227",
+       "recurrent": false,
+       "files": [
+        "src/guide/05-05-edge-scroll.stories.mdx"
+       ]
+      },
+      {
+       "id": "D228",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDragHandle.ts",
+        "src/dnd/touchHold-dom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "[D226] Guide example loses direction and seam conversion | scour | fixed 5ba0e5564",
+       "sha": "5ba0e5564"
+      },
+      {
+       "id": "D227",
+       "verdict": "fixed",
+       "line": "[D227] Guide lists the wrong edge-scroll defaults | scour | fixed 5f78a90bb",
+       "sha": "5f78a90bb"
+      },
+      {
+       "id": "D228",
+       "verdict": "fixed",
+       "line": "[D228] Inline hook grips lack a touchmove listener | scour | fixed db576d58f",
+       "sha": "db576d58f"
+      }
+     ],
+     "commits": 46,
+     "branch": "scour731-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 50,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.17775870000000002,
+     "minutes": 1.5028671875
+    }
+   ]
+  },
+  {
+   "area": "dnd.controller",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D448",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D449",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D446",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D447",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D448",
+       "verdict": "fixed",
+       "line": "[D448] Drop bounds ignore clip-path | scour | fixed ba719a3fd. Resource-cost: Hit checks resolve applicable clip paths against their current transforms.",
+       "sha": "ba719a3fd"
+      },
+      {
+       "id": "D449",
+       "verdict": "fixed",
+       "line": "[D449] Drop bounds omit the paint-containment clip margin | scour | fixed ba719a3fd",
+       "sha": "ba719a3fd"
+      },
+      {
+       "id": "D446",
+       "verdict": "fixed",
+       "line": "[D446] Target updates discard subpixel scroll travel | scour | fixed 2f0065897",
+       "sha": "2f0065897"
+      },
+      {
+       "id": "D447",
+       "verdict": "fixed",
+       "line": "[D447] Edge auto-scroll moves hidden overflow axes | scour | fixed 5dd1bd928",
+       "sha": "5dd1bd928"
+      }
+     ],
+     "commits": 46,
+     "branch": "scour731-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 50,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.23701160000000002,
+     "minutes": 2.0038229166666666
+    }
+   ]
+  },
+  {
+   "area": "store.core",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "9d70246d46bb89c7809d89bd041858327fadd644",
+     "defects": [
+      {
+       "id": "D243",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D245",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D243",
+       "verdict": "fixed",
+       "line": "[D243] First plain config patch aliases its caller’s object | scour | fixed fa6d84160",
+       "sha": "fa6d84160"
+      },
+      {
+       "id": "D245",
+       "verdict": "fixed",
+       "line": "[D245] Earlier deferred arrival cancels a newer arrival | scour | fixed aa3742cab",
+       "sha": "aa3742cab"
+      }
+     ],
+     "commits": 46,
+     "branch": "scour731-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 50,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.11850580000000001,
+     "minutes": 1.0019114583333333
+    }
+   ]
+  }
+ ],
+ "commit": "9d70246d46bb89c7809d89bd041858327fadd644",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-01T19:19:28.440Z"
+}

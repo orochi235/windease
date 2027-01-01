@@ -6,8 +6,7 @@
   "src/store/container.ts",
   "src/store/core.ts",
   "src/store/events.ts",
-  "src/store/fallback.ts",
-  "src/store/focus/focus.ts"
+  "src/store/fallback.ts"
  ],
  "occasions": [
   {
@@ -811,6 +810,42 @@
    "at": "2026-12-30T20:30:52.575Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 73,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/73-claude.md",
+   "costUsd": 0.9174265000000001,
+   "minutes": 2.063916666666667,
+   "at": "2027-01-01T00:46:01.984Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 74,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/74-claude.md",
+   "costUsd": 0.8638338000000002,
+   "minutes": 2.5289666666666664,
+   "at": "2027-01-01T00:48:36.743Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 75,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/75-claude.md",
+   "costUsd": 0.8849806,
+   "minutes": 2.31535,
+   "at": "2027-01-01T00:50:57.764Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -6763,6 +6798,74 @@
      72
     ]
    }
+  },
+  {
+   "id": "D243",
+   "claim": "updateContainerConfig on a container with no config stores the caller's patch object as-is instead of merging it into a fresh config",
+   "where": "src/store/container.ts:95 (writeContainerConfig)",
+   "severity": "low",
+   "scenario": "A container registered with `config: undefined` (or made by `ensureContainer(id, 'strip', undefined)`). The merge branch needs `isPlainRecord(from)`, so it is skipped and `next = patch`. (1) `updateContainerConfig(id, { gap: undefined })` stores `{ gap: undefined }` and emits `container.configChanged`, although undefined means delete in a merge-patch. (2) The stored config is the caller's own object. A caller that reuses it (`opts.gap = 4; update(id, opts); opts.gap = 8; update(id, opts)`) has already changed truth by mutating it, so `sameConfig(next, from)` is true: no event, no publication, no undo record. On a container that already has a config, both calls behave correctly.",
+   "size": "line",
+   "cause": "a missing config is not treated as an empty record for merge-patch",
+   "confidence": "sure",
+   "firstOccasion": 73,
+   "sightings": [
+    73,
+    74
+   ],
+   "sources": {
+    "claude": [
+     73,
+     74
+    ]
+   },
+   "fix": [
+    "src/store/container.ts"
+   ]
+  },
+  {
+   "id": "D244",
+   "claim": "`fallback: 'recent'` leaves the departed tab named as active when there is no eligible history",
+   "where": "src/store/fallback.ts:58 (stackFallback)",
+   "severity": "low",
+   "scenario": "A stack with `{ activeId: 'a', fallback: 'recent' }`, tabs a, b, c, and no tab switch yet (a fresh store, or one just hydrated, since `recentIds` is not snapshotted). `hideNode('a')`: `recent?.find(eligible)` finds nothing, so `stackFallback` returns `undefined` and `activeId` stays `'a'`. The stack draws b only through the first-visible default. `showNode('a')` then puts a back in front, taking it from the b the user was on. Moving a out and back does the same. Under `'next'` or `'prev'` the same calls rewrite `activeId` to b and a stays behind. With no eligible tab at all, those modes also clear the stale id and `'recent'` does not. The concepts doc says the fallback policy rewrites the active tab when it is hidden, moved out or unregistered.",
+   "fix": [
+    "src/store/fallback.ts"
+   ],
+   "size": "line",
+   "cause": "'recent' has no positional fallback when history is empty",
+   "confidence": "likely",
+   "firstOccasion": 75,
+   "sightings": [
+    75
+   ],
+   "sources": {
+    "claude": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D245",
+   "claim": "A deferred arrival's selection cancels the selection of a pane that arrived after it",
+   "where": "src/store/container.ts:170 (selectPendingArrival)",
+   "severity": "low",
+   "scenario": "A `show: 'dropped'` stack drawn by a host whose `includeChild` admits only visible panes (the setup used in `src/store.policies.test.ts`). After the initial build: `registerNode(a); registerNode(b); showNode(a); showNode(b)`. Each arrival stores a `keepsSelection` snapshot of the stack's selection token. `showNode(a)` selects a through `writeContainerConfig` without `automatic`, which writes a new token. b's `keepsSelection()` is then false, so b is never selected and a stays in front, although b arrived later and nobody chose a tab since. With no `includeChild` filter the same calls end on b.",
+   "fix": [
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "a deferred automatic selection counts as a newer user selection",
+   "confidence": "likely",
+   "firstOccasion": 75,
+   "sightings": [
+    75
+   ],
+   "sources": {
+    "claude": [
+     75
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6808,7 +6911,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+ "reviewAt": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
  "fixMoves": [
   {
    "run": 36,
@@ -6955,6 +7058,13 @@
    "after": 66,
    "from": "4d3e024d56a0ddff2fc4941884123188eaeb9f7d",
    "to": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
+   "changed": true
+  },
+  {
+   "run": 647,
+   "after": 72,
+   "from": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
+   "to": "141da06ae80383472e4f66204173521c21fa76f3",
    "changed": true
   }
  ],
@@ -7156,6 +7266,15 @@
    "from": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
    "to": "3c96267f23c16ff6f2becc5fb6e6fe546b70249d",
    "changed": false
+  },
+  {
+   "id": "D232",
+   "run": null,
+   "verdict": "fixed",
+   "after": 72,
+   "from": "141da06ae80383472e4f66204173521c21fa76f3",
+   "to": "141da06ae80383472e4f66204173521c21fa76f3",
+   "changed": false
   }
  ],
  "drifts": [
@@ -7208,6 +7327,12 @@
    "from": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "to": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
    "kept": 0.861
+  },
+  {
+   "after": 72,
+   "from": "141da06ae80383472e4f66204173521c21fa76f3",
+   "to": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
+   "kept": 0.998
   }
  ],
  "firstArea": "store_1"

@@ -511,6 +511,42 @@
    "at": "2026-12-31T03:34:52.406Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 45,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/45-claude.md",
+   "costUsd": 1.2056418,
+   "minutes": 3.7387833333333336,
+   "at": "2027-01-01T00:28:42.740Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 46,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/46-claude.md",
+   "costUsd": 1.0084241999999999,
+   "minutes": 3.9159,
+   "at": "2027-01-01T00:32:40.849Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 47,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/47-claude.md",
+   "costUsd": 1.215627,
+   "minutes": 4.198250000000001,
+   "at": "2027-01-01T00:36:57.199Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -5827,6 +5863,137 @@
      44
     ]
    }
+  },
+  {
+   "id": "D214",
+   "claim": "destroy() and detach leave the inline-content ResizeObserver observing the wrapping box",
+   "where": "src/container-host/dom.ts:795 (destroyDom)",
+   "severity": "low",
+   "scenario": "call `host.observeNatural(id, span)` on an ordinary `display: inline` element, so `sampleInline` creates `inlineResize` and observes the wrapping block. Then call `host.destroy()`, or let the React binding detach the host, without calling the returned teardown first. `destroyDom` calls only `disconnectChrome` and `disconnectContent` for each owner, and `#detach` then clears `naturalReleases` without running them. `inlineResize` is disconnected only inside `release`, so it stays attached to the box. The box keeps the observer, its closure and the destroyed host alive for as long as the box lives. Each later re-attach and re-measure adds another. The old teardown is a no-op afterwards (`s.naturalReleases.get(key) !== release`), so the caller cannot clean it up either.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "line",
+   "cause": "a per-binding observer is released only by `release`, which `destroyDom` bypasses",
+   "confidence": "sure",
+   "firstOccasion": 45,
+   "sightings": [
+    45,
+    46,
+    47
+   ],
+   "sources": {
+    "claude": [
+     45,
+     46,
+     47
+    ]
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "With no collapsePolicy, a refused drop preview makes every recheck report the row as changed",
+   "where": "src/container-host/compute.ts:90 (compute), src/container-host/inputs.ts:266 (recheck)",
+   "severity": "low",
+   "scenario": "the store has no `collapsePolicy`. A preview's trial is usable, so `onAttempt` sets `s.attemptedOutcome`, but `previewLayout` returns undefined (the strategy answers `isPreview: false`, or a split's new group cannot place every pane). `compute` falls back to the plain layout and stores `s.laidOut` as a function returning only the live row, `[rowKey(items)]`. `recheck` compares that with `projectedRows`, which also appends the attempted outcome's parent row (and any new wrapper rows) because `attemptedOutcome && s.preview`. The two strings can never be equal. So every nested-host notification during the hover (`nestedChanged` in wire.ts) calls `inputsChanged`, which recomputes the layout and reruns the trial preview, replaces `inputs`, and notifies listeners, although nothing changed.",
+   "fix": [
+    "src/container-host/compute.ts",
+    "src/container-host/inputs.ts"
+   ],
+   "size": "function",
+   "cause": "the stored row key and the compared row key are built from different sets of rows",
+   "confidence": "likely",
+   "firstOccasion": 45,
+   "sightings": [
+    45
+   ],
+   "sources": {
+    "claude": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "D216",
+   "claim": "The intrinsic-size probe resets the scroll position of scrollers inside the measured pane",
+   "where": "src/container-host/dom.ts:96 (intrinsicExtent)",
+   "severity": "low",
+   "scenario": "a pane measured with `{ width: 'max-content' }`, its drawn width capped (e.g. by `hints.maxSize.w`), holding a horizontally scrolling block (`<pre style=\"overflow:auto\">` or a wide table wrapper). The user scrolls it right. Any mutation, `input` event or resize then runs `remeasure`, which forces the box to `max-content` and reads layout. The scroller no longer overflows, so the browser clamps `scrollLeft` to 0. Only the `style` attribute is restored, so the user's scroll position jumps back to the start, for example on every keystroke in a sibling field. The same applies to `height: 'auto'` with a scroller sized as a percentage of the box. Scroll offsets should be saved and restored around the probe.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "layout-forcing probe restores styles but not descendant scroll offsets",
+   "confidence": "likely",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "claude": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D217",
+   "claim": "An inline measurement element that starts display: none never reports its size once it is shown",
+   "where": "src/container-host/dom.ts:338 (observeNatural, sampleInline)",
+   "severity": "low",
+   "scenario": "`observeNatural(id, span)` with no `max-content`/`auto` option, while the span itself is `display: none` (a pane body hidden by a class until loaded). `sampleInline` returns false without calling `watchContent`, and the ResizeObserver reports 0×0. The class is then removed and the span becomes `display: inline`. An inline box still has a 0×0 observed size, so no ResizeObserver callback fires, and no mutation watch exists to call `sampleInline`. The natural size stays 0×0 until a rebind, when it should become the span's laid-out extent.",
+   "fix": [
+    "src/container-host/dom.ts"
+   ],
+   "size": "function",
+   "cause": "inline fallback is armed only if the element is already inline at a ResizeObserver or bind sample",
+   "confidence": "likely",
+   "firstOccasion": 46,
+   "sightings": [
+    46
+   ],
+   "sources": {
+    "claude": [
+     46
+    ]
+   }
+  },
+  {
+   "id": "D218",
+   "claim": "A natural-size probe restores the inline style with setAttribute, which a strict CSP blocks",
+   "where": "src/container-host/dom.ts:90 (restoreInlineStyle, used by intrinsicExtent)",
+   "severity": "low",
+   "scenario": "An app with a Content-Security-Policy whose `style-src` / `style-src-attr` lacks `'unsafe-inline'` has a `width: 'max-content'` or `height: 'auto'` measured element that already has an inline style (chrome variables written by `writeChrome` with `includeChrome`, or React's turned width). The probe writes through CSSOM (`style.setProperty`, which CSP allows), then restores with `el.setAttribute('style', original)`, which CSP refuses to apply. The element's inline style is not restored: it loses its declarations or keeps the probe's `max-content !important` values. Restoring with `style.cssText = original` is allowed.",
+   "size": "line",
+   "cause": "style restored through the attribute instead of CSSOM",
+   "confidence": "likely",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "claude": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "D219",
+   "claim": "The JSDoc for observeScroll and observePointer is attached to internal symbol members instead of the public methods",
+   "where": "src/container-host/host.ts:186 (ContainerHost, [scrollOrigin] / observeScroll) and host.ts:243 ([previewScroll] / observePointer)",
+   "severity": "low",
+   "scenario": "The \"Track `el`'s scroll offset…\" block sits above `[scrollOrigin]`, and the \"Feed {@link setPointer} from `el`'s pointer…\" block (which documents `options.over`) sits above `[previewScroll]`. A consumer hovering the public `host.observeScroll` or `host.observePointer` sees no documentation, and the generated types put it on internal members.",
+   "size": "line",
+   "cause": "symbol members inserted between a doc comment and its method",
+   "confidence": "sure",
+   "firstOccasion": 47,
+   "sightings": [
+    47
+   ],
+   "sources": {
+    "claude": [
+     47
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6082,7 +6249,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+ "reviewAt": "d764dc2b424995db861f367680f6c5c240071cb2",
  "drifts": [
   {
    "after": 0,
@@ -6133,6 +6300,12 @@
    "from": "2083ea4ad24e87f38991f907cb18f8eec60b22d3",
    "to": "141da06ae80383472e4f66204173521c21fa76f3",
    "kept": 0.939
+  },
+  {
+   "after": 44,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "d764dc2b424995db861f367680f6c5c240071cb2",
+   "kept": 1
   }
  ],
  "lines": 997,
@@ -6191,6 +6364,13 @@
    "after": 44,
    "from": "141da06ae80383472e4f66204173521c21fa76f3",
    "to": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "changed": true
+  },
+  {
+   "run": 687,
+   "after": 44,
+   "from": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
    "changed": true
   }
  ],

@@ -371,6 +371,74 @@
    "at": "2026-12-31T00:27:36.729Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 31,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/31-codex.md",
+   "costUsd": 0.7385634000000001,
+   "minutes": 3.4576833333333337,
+   "at": "2027-01-01T03:57:23.130Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 32,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/32-codex.md",
+   "costUsd": 0.675092,
+   "minutes": 3.6896333333333335,
+   "at": "2027-01-01T04:01:11.565Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.6776814,
+   "minutes": 3.414066666666667,
+   "at": "2027-01-01T04:04:40.329Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.6781995,
+   "minutes": 3.374016666666667,
+   "at": "2027-01-01T04:08:03.822Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -4730,16 +4798,20 @@
    "where": "src/focus/navigable.ts:49 (hasReachableRect)",
    "severity": "medium",
    "scenario": "A rendered strip pane measured below one pixel is resized to a normal width in the store, before the geometry publisher draws the new frame. The tree now says open and the geometry reports that the subpixel rect is stale. F6 or Home can select that pane because the measured path checks only for a non-null rect and withGeometry accepts the tree's open answer. The pane should stay out of measured navigation until it has a usable rect, as it already does for a navigation policy nomination.",
-   "size": "line",
+   "size": "function",
    "cause": "measured navigation tests rect presence instead of usable extent",
    "confidence": "sure",
    "firstOccasion": 12,
    "sightings": [
-    12
+    12,
+    32,
+    33
    ],
    "sources": {
     "codex": [
-     12
+     12,
+     32,
+     33
     ]
    }
   },
@@ -5555,6 +5627,137 @@
    "sources": {
     "codex": [
      30
+    ]
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "An outer stale cycle block absorbs a separate inner block, so the cycle order is wrong",
+   "where": "src/focus/resolve.ts:234 (cycleOrder)",
+   "severity": "medium",
+   "scenario": "A measured workspace contains a measured left group with a stale leaf, a current pane in the middle, and an unmeasured right group with another stale leaf. The left leaf gets the left group's rectangle as its nearest current ancestor, while the right leaf gets the workspace. In the ownership pass the workspace supersedes the left group, so the middle pane and left leaf are both placed in the workspace block. The left block should keep its own spatial anchor as required by the focus cycling decision.",
+   "size": "function",
+   "cause": "outer block overwrites nearest block",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    32,
+    33,
+    34
+   ],
+   "sources": {
+    "codex": [
+     31,
+     32,
+     33,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D222",
+   "claim": "Cycle projection treats a page-space box as a layout viewport",
+   "where": "src/focus/resolve.ts:135 (cyclePlacements)",
+   "severity": "low",
+   "scenario": "A custom headless renderer lays out a 320-pixel desktop and draws it at quarter scale. It supplies page-space geometry but has no attached ContainerHost or noted viewport. Two 80-pixel windows use `clamp: 'all'` at layout x=100 and x=0, with the right-hand window created first. While the child rectangles are stale, cycling reruns the desktop at the measured page width of 80, clamps both windows to x=0, and visits the right-hand window first by creation order. The actual layout keeps the left-hand window first.",
+   "size": "function",
+   "cause": "page and layout pixels conflated",
+   "confidence": "sure",
+   "firstOccasion": 31,
+   "sightings": [
+    31
+   ],
+   "sources": {
+    "codex": [
+     31
+    ]
+   }
+  },
+  {
+   "id": "D223",
+   "claim": "An earlier hide can swallow the final empty-focus announcement",
+   "where": "src/focus/announcer.ts:208 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "In one transaction, hide focused Editor while Notes is available, show and refocus Editor, hide Notes, then hide Editor again. The first Editor departure selected Notes, so it says only “Editor hidden.” The last departure has no successor, but deduplication by Editor's lifecycle discards it. The single announcement should also say “Nothing left to focus.”",
+   "size": "function",
+   "cause": "departure deduplication keeps the first successor result",
+   "confidence": "sure",
+   "recurs": "D214",
+   "firstOccasion": 31,
+   "sightings": [
+    31,
+    33
+   ],
+   "sources": {
+    "codex": [
+     31,
+     33
+    ]
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "Departure announcements ignore the announcer's focus scope, so a pane closing or hiding outside the host's scope is still announced",
+   "where": "src/focus/announcer.ts:203 (bindAnnouncer)",
+   "severity": "medium",
+   "scenario": "Bind a headless announcer whose geometry excludes Editor from its focus scope, focus Editor through the store, and hide it. The listener still says “Editor hidden” in that scope. The same binding suppresses Editor's move and reorder announcements when Editor is out of scope.",
+   "size": "function",
+   "cause": "departure handling skips scope validation",
+   "confidence": "sure",
+   "firstOccasion": 32,
+   "sightings": [
+    32,
+    34
+   ],
+   "sources": {
+    "codex": [
+     32,
+     34
+    ]
+   }
+  },
+  {
+   "id": "D225",
+   "claim": "Raising a desktop window compares its rank with windows on other flowed pages",
+   "where": "src/focus/arrangement.ts:131 (desktopArrangement)",
+   "severity": "low",
+   "scenario": "Use a flowed pager around a desktop with click raising. Order a sized window A, a window without a size, and a sized window B with a higher rank. The unsized item refuses placement and separates A and B onto different pages. On A's page, A is already the top window. Raising it still writes a higher rank because the desktop layer supplies no page membership for flowed pages and the ranking code counts B as a visible peer.",
+   "fix": [
+    "src/store/focus/focus.ts"
+   ],
+   "size": "design",
+   "cause": "desktop peer classification only accounts for assigned pages",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33
+   ],
+   "sources": {
+    "codex": [
+     33
+    ]
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "Flowed tab selection calculates the page before applying the selection that determines pagination, so it can turn to the wrong page",
+   "where": "src/focus/arrangement.ts:474 (pageStateFor)",
+   "severity": "low",
+   "scenario": "Wrap a custom stack in a flowed pager, as in the arrangement tests. The stack accepts prefixes of up to two tabs normally and only singleton prefixes when activeId is C. With A, B, C, D in order, activating C writes page 1 because the current options pack C with D on that page. Once activeId becomes C, the pages are singletons and page 1 draws B. The activation should show C.",
+   "fix": [
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "pagination uses pre-selection options",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
     ]
    }
   }
@@ -6432,7 +6635,7 @@
   "after": 78,
   "lines": 470
  },
- "reviewAt": "4541b79dce2edab1dad330327cdd7f1a39743662",
+ "reviewAt": "519fa32ec1ce67a1955843781d6ac45570be1f0e",
  "drifts": [
   {
    "after": 0,
@@ -6463,6 +6666,12 @@
    "from": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
    "to": "4541b79dce2edab1dad330327cdd7f1a39743662",
    "kept": 0.983
+  },
+  {
+   "after": 30,
+   "from": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+   "to": "519fa32ec1ce67a1955843781d6ac45570be1f0e",
+   "kept": 0.999
   }
  ],
  "lines": 1206,
@@ -6494,6 +6703,13 @@
    "from": "a6622cff6c29adfee08aed006c47726c4b23f428",
    "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
    "changed": true
+  },
+  {
+   "run": 661,
+   "after": 30,
+   "from": "4541b79dce2edab1dad330327cdd7f1a39743662",
+   "to": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -6522,6 +6738,15 @@
    "after": 25,
    "from": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
    "to": "8b7bd82cfbd4fa3c0a5e96c48555b8127031d88d",
+   "changed": false
+  },
+  {
+   "id": "D212",
+   "run": null,
+   "verdict": "fixed",
+   "after": 30,
+   "from": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
+   "to": "fc860b8a61d17cdfb035a2654c10e6c9c345e011",
    "changed": false
   }
  ],

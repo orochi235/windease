@@ -2,21 +2,7 @@
  "area": "dnd.controller",
  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
  "files": [
-  "src/dnd/DragController.ts",
-  "src/dnd/DragEngine/accept/check.ts",
-  "src/dnd/DragEngine/accept/intent.ts",
-  "src/dnd/DragEngine/accept/outcomes.ts",
-  "src/dnd/DragEngine/accept/planned.ts",
-  "src/dnd/DragEngine/accept/site.ts",
-  "src/dnd/DragEngine/accept/trial.ts",
-  "src/dnd/DragEngine/accept/verdicts.ts",
-  "src/dnd/DragEngine/branch.ts",
-  "src/dnd/DragEngine/commit/apply.ts",
-  "src/dnd/DragEngine/commit/drop.ts",
-  "src/dnd/DragEngine/commit/plan.ts",
-  "src/dnd/DragEngine/commit/tear.ts",
-  "src/dnd/DragEngine/engine.ts",
-  "src/dnd/DragEngine/hover.ts"
+  "src/dnd/DragController.ts"
  ],
  "occasions": [
   {
@@ -1187,6 +1173,42 @@
    "at": "2026-12-31T00:46:16.888Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 104,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/104-claude.md",
+   "costUsd": 1.3812503999999999,
+   "minutes": 2.8862666666666668,
+   "at": "2027-01-01T00:27:52.041Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 105,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/105-claude.md",
+   "costUsd": 1.1700849,
+   "minutes": 3.225983333333333,
+   "at": "2027-01-01T00:31:11.153Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 106,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/106-claude.md",
+   "costUsd": 1.0551736,
+   "minutes": 2.563766666666667,
+   "at": "2027-01-01T00:33:47.039Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -1263,6 +1285,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D1"
    }
   },
   {
@@ -1285,6 +1311,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D2"
    }
   },
   {
@@ -1307,6 +1337,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D1"
    }
   },
   {
@@ -1328,6 +1362,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D2"
    }
   },
   {
@@ -1360,7 +1398,11 @@
    "firstOccasion": 3,
    "fix": [
     "src/dnd/DragEngine/accept/check.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D1"
+   }
   },
   {
    "id": "D8",
@@ -1398,7 +1440,11 @@
     10,
     12,
     17
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D3"
+   }
   },
   {
    "id": "D9",
@@ -1420,6 +1466,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D4"
    }
   },
   {
@@ -1442,6 +1492,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D5"
    }
   },
   {
@@ -1463,6 +1517,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D6"
    }
   },
   {
@@ -1488,6 +1546,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D7"
    }
   },
   {
@@ -1547,6 +1609,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D8"
    }
   },
   {
@@ -1593,6 +1659,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D3"
    }
   },
   {
@@ -1617,6 +1687,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D2"
    }
   },
   {
@@ -1638,6 +1712,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D9"
    }
   },
   {
@@ -1761,6 +1839,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D10"
    }
   },
   {
@@ -1782,6 +1864,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D11"
    }
   },
   {
@@ -1825,6 +1911,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D4"
    }
   },
   {
@@ -1855,7 +1945,11 @@
    "firstOccasion": 1,
    "late": [
     3
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D12"
+   }
   },
   {
    "id": "D27",
@@ -1875,6 +1969,10 @@
     "sightings": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D13"
    }
   },
   {
@@ -1902,7 +2000,11 @@
    },
    "late": [
     6
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D5"
+   }
   },
   {
    "id": "D29",
@@ -1924,7 +2026,11 @@
    },
    "late": [
     12
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D6"
+   }
   },
   {
    "id": "D30",
@@ -1952,6 +2058,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D3"
    }
   },
   {
@@ -2005,6 +2115,10 @@
      1,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D4"
    }
   },
   {
@@ -2052,7 +2166,11 @@
    "late": [
     8,
     14
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D14"
+   }
   },
   {
    "id": "D35",
@@ -2076,7 +2194,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/engine.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D15"
+   }
   },
   {
    "id": "D36",
@@ -2103,7 +2225,11 @@
    "fix": [
     "src/dnd/DragEngine/hover.ts",
     "src/dnd/DragEngine/engine.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D16"
+   }
   },
   {
    "id": "D37",
@@ -2122,6 +2248,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D17"
    }
   },
   {
@@ -2141,6 +2271,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D18"
    }
   },
   {
@@ -2166,6 +2300,10 @@
      1,
      2
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D19"
    }
   },
   {
@@ -2220,7 +2358,11 @@
    },
    "late": [
     9
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D5"
+   }
   },
   {
    "id": "D42",
@@ -2270,6 +2412,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D20"
    }
   },
   {
@@ -2292,6 +2438,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D7"
    }
   },
   {
@@ -2314,6 +2464,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D8"
    }
   },
   {
@@ -2361,6 +2515,10 @@
     "codex": [
      2
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D21"
    }
   },
   {
@@ -2402,6 +2560,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D6"
    }
   },
   {
@@ -2421,6 +2583,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D7"
    }
   },
   {
@@ -2443,6 +2609,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D8"
    }
   },
   {
@@ -2470,7 +2640,11 @@
    },
    "late": [
     5
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D9"
+   }
   },
   {
    "id": "D53",
@@ -2572,6 +2746,10 @@
      5,
      6
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D10"
    }
   },
   {
@@ -2598,6 +2776,10 @@
      5,
      6
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D9"
    }
   },
   {
@@ -2633,7 +2815,11 @@
     11,
     12,
     14
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D11"
+   }
   },
   {
    "id": "D59",
@@ -2700,6 +2886,10 @@
      5,
      6
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D22"
    }
   },
   {
@@ -2719,6 +2909,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D23"
    }
   },
   {
@@ -2738,6 +2932,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D24"
    }
   },
   {
@@ -2761,6 +2959,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D10"
    }
   },
   {
@@ -2780,6 +2982,10 @@
     "codex": [
      5
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D25"
    }
   },
   {
@@ -2803,6 +3009,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D12"
    }
   },
   {
@@ -2827,6 +3037,10 @@
     "codex": [
      6
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D13"
    }
   },
   {
@@ -2879,6 +3093,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D26"
    }
   },
   {
@@ -2905,7 +3123,11 @@
    "late": [
     11,
     17
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D11"
+   }
   },
   {
    "id": "D71",
@@ -2975,6 +3197,10 @@
     "codex": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D14"
    }
   },
   {
@@ -3019,6 +3245,10 @@
     "codex": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D12"
    }
   },
   {
@@ -3041,6 +3271,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D27"
    }
   },
   {
@@ -3063,6 +3297,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D13"
    }
   },
   {
@@ -3085,6 +3323,10 @@
     "codex": [
      9
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D28"
    }
   },
   {
@@ -3107,6 +3349,10 @@
     "codex": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D14"
    }
   },
   {
@@ -3162,7 +3408,11 @@
     11,
     14,
     15
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D15"
+   }
   },
   {
    "id": "D82",
@@ -3234,6 +3484,10 @@
      30,
      34
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D16"
    }
   },
   {
@@ -3307,6 +3561,10 @@
      12,
      14
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D17"
    }
   },
   {
@@ -3342,7 +3600,11 @@
     15,
     16,
     17
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D18"
+   }
   },
   {
    "id": "D89",
@@ -3364,6 +3626,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D29"
    }
   },
   {
@@ -3434,6 +3700,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D30"
    }
   },
   {
@@ -3518,6 +3788,10 @@
     "codex": [
      12
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D31"
    }
   },
   {
@@ -3551,7 +3825,11 @@
    },
    "late": [
     17
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D19"
+   }
   },
   {
    "id": "D98",
@@ -3573,6 +3851,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D32"
    }
   },
   {
@@ -3595,6 +3877,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D15"
    }
   },
   {
@@ -3663,6 +3949,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D20"
    }
   },
   {
@@ -3685,6 +3975,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D21"
    }
   },
   {
@@ -3707,6 +4001,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D33"
    }
   },
   {
@@ -3729,6 +4027,10 @@
     "codex": [
      13
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D22"
    }
   },
   {
@@ -3752,6 +4054,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D16"
    }
   },
   {
@@ -3798,6 +4104,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D17"
    }
   },
   {
@@ -3817,6 +4127,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D34"
    }
   },
   {
@@ -3859,6 +4173,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D18"
    }
   },
   {
@@ -3878,6 +4196,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D19"
    }
   },
   {
@@ -3897,6 +4219,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D20"
    }
   },
   {
@@ -3919,6 +4245,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D23"
    }
   },
   {
@@ -3938,6 +4268,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D24"
    }
   },
   {
@@ -3957,6 +4291,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D25"
    }
   },
   {
@@ -3998,6 +4336,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D21"
    }
   },
   {
@@ -4020,6 +4362,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D22"
    }
   },
   {
@@ -4039,6 +4385,10 @@
     "codex": [
      15
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D35"
    }
   },
   {
@@ -4064,7 +4414,11 @@
    ],
    "late": [
     16
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D36"
+   }
   },
   {
    "id": "D122",
@@ -4153,6 +4507,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D23"
    }
   },
   {
@@ -4199,6 +4557,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D37"
    }
   },
   {
@@ -4243,6 +4605,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D24"
    }
   },
   {
@@ -4265,6 +4631,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D25"
    }
   },
   {
@@ -4287,6 +4657,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D26"
    }
   },
   {
@@ -4309,6 +4683,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D26"
    }
   },
   {
@@ -4366,6 +4744,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D38"
    }
   },
   {
@@ -4388,6 +4770,10 @@
     "codex": [
      17
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D27"
    }
   },
   {
@@ -4494,6 +4880,10 @@
      18,
      22
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D39"
    }
   },
   {
@@ -4522,7 +4912,11 @@
    },
    "fix": [
     "src/tear.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D28"
+   }
   },
   {
    "id": "D142",
@@ -4555,6 +4949,10 @@
      23,
      24
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D29"
    }
   },
   {
@@ -4580,6 +4978,10 @@
      18,
      19
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D30"
    }
   },
   {
@@ -4599,6 +5001,10 @@
     "codex": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D31"
    }
   },
   {
@@ -4618,6 +5024,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D40"
    }
   },
   {
@@ -4680,6 +5090,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D41"
    }
   },
   {
@@ -4700,6 +5114,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D32"
    }
   },
   {
@@ -4722,6 +5140,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D42"
    }
   },
   {
@@ -4825,6 +5247,10 @@
     "codex": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D33"
    }
   },
   {
@@ -4866,6 +5292,10 @@
      21,
      22
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D27"
    }
   },
   {
@@ -4885,6 +5315,10 @@
     "codex": [
      21
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D43"
    }
   },
   {
@@ -4946,6 +5380,10 @@
     "codex": [
      22
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D34"
    }
   },
   {
@@ -4965,6 +5403,10 @@
     "codex": [
      22
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D28"
    }
   },
   {
@@ -4989,6 +5431,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D29"
    }
   },
   {
@@ -5036,6 +5482,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D30"
    }
   },
   {
@@ -5060,6 +5510,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D35"
    }
   },
   {
@@ -5085,6 +5539,10 @@
      23,
      24
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D36"
    }
   },
   {
@@ -5108,6 +5566,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D44"
    }
   },
   {
@@ -5146,6 +5608,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D45"
    }
   },
   {
@@ -5185,6 +5651,10 @@
     "codex": [
      24
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D31"
    }
   },
   {
@@ -5204,6 +5674,10 @@
     "codex": [
      24
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D32"
    }
   },
   {
@@ -5227,6 +5701,10 @@
     "codex": [
      24
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D37"
    }
   },
   {
@@ -5247,6 +5725,10 @@
     "codex": [
      25
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D33"
    }
   },
   {
@@ -5276,6 +5758,10 @@
      27,
      28
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D38"
    }
   },
   {
@@ -5325,6 +5811,10 @@
      27,
      28
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D46"
    }
   },
   {
@@ -5351,7 +5841,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/accept/check.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D39"
+   }
   },
   {
    "id": "D180",
@@ -5377,7 +5871,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/accept/check.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D40"
+   }
   },
   {
    "id": "D181",
@@ -5406,6 +5904,10 @@
      27,
      28
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D34"
    }
   },
   {
@@ -5430,6 +5932,10 @@
      26,
      28
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D47"
    }
   },
   {
@@ -5473,6 +5979,10 @@
      26,
      27
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D35"
    }
   },
   {
@@ -5493,6 +6003,10 @@
     "codex": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D48"
    }
   },
   {
@@ -5512,6 +6026,10 @@
     "codex": [
      26
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D49"
    }
   },
   {
@@ -5620,6 +6138,10 @@
     "codex": [
      27
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D50"
    }
   },
   {
@@ -5692,6 +6214,10 @@
      33,
      34
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D41"
    }
   },
   {
@@ -5774,7 +6300,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/engine.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D51"
+   }
   },
   {
    "id": "D198",
@@ -5797,6 +6327,10 @@
      30,
      31
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D36"
    }
   },
   {
@@ -5893,7 +6427,11 @@
    "fix": [
     "src/dnd/DragEngine/engine.ts",
     "src/dnd/DragEngine/targets.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D52"
+   }
   },
   {
    "id": "D203",
@@ -5921,7 +6459,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/engine.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D53"
+   }
   },
   {
    "id": "D204",
@@ -5970,6 +6512,10 @@
     "codex": [
      31
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D37"
    }
   },
   {
@@ -5994,7 +6540,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/engine.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D54"
+   }
   },
   {
    "id": "D207",
@@ -6014,6 +6564,10 @@
     "codex": [
      31
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D42"
    }
   },
   {
@@ -6038,7 +6592,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/commit/drop.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D55"
+   }
   },
   {
    "id": "D209",
@@ -6147,6 +6705,10 @@
     "codex": [
      34
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D38"
    }
   },
   {
@@ -6166,6 +6728,10 @@
     "codex": [
      34
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D56"
    }
   },
   {
@@ -6188,6 +6754,10 @@
     "codex": [
      35
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D43"
    }
   },
   {
@@ -6260,6 +6830,10 @@
      36,
      39
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D39"
    }
   },
   {
@@ -6283,6 +6857,10 @@
      38,
      39
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D44"
    }
   },
   {
@@ -6305,6 +6883,10 @@
     "codex": [
      36
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D40"
    }
   },
   {
@@ -6378,6 +6960,10 @@
      36,
      40
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D41"
    }
   },
   {
@@ -6406,6 +6992,10 @@
      38,
      43
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D45"
    }
   },
   {
@@ -6429,6 +7019,10 @@
     "codex": [
      36
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D46"
    }
   },
   {
@@ -6531,6 +7125,10 @@
      39,
      43
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D47"
    }
   },
   {
@@ -6580,6 +7178,10 @@
      38,
      39
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D48"
    }
   },
   {
@@ -6621,6 +7223,10 @@
     "codex": [
      38
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D49"
    }
   },
   {
@@ -6644,6 +7250,10 @@
     "codex": [
      38
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D57"
    }
   },
   {
@@ -6663,6 +7273,10 @@
     "codex": [
      39
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D42"
    }
   },
   {
@@ -6682,6 +7296,10 @@
     "codex": [
      39
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D58"
    }
   },
   {
@@ -6741,6 +7359,10 @@
     "codex": [
      39
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D43"
    }
   },
   {
@@ -6767,6 +7389,10 @@
      39,
      43
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D50"
    }
   },
   {
@@ -6829,6 +7455,10 @@
     "codex": [
      40
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D44"
    }
   },
   {
@@ -6848,6 +7478,10 @@
     "codex": [
      40
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D59"
    }
   },
   {
@@ -6872,6 +7506,10 @@
      41,
      42
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D45"
    }
   },
   {
@@ -6894,6 +7532,10 @@
     "codex": [
      41
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D51"
    }
   },
   {
@@ -6916,6 +7558,10 @@
     "codex": [
      41
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D60"
    }
   },
   {
@@ -6944,6 +7590,10 @@
      51,
      52
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D52"
    }
   },
   {
@@ -6966,6 +7616,10 @@
     "codex": [
      43
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D53"
    }
   },
   {
@@ -7019,6 +7673,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D61"
    }
   },
   {
@@ -7052,6 +7710,10 @@
      47,
      48
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D46"
    }
   },
   {
@@ -7080,6 +7742,10 @@
      46,
      47
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D47"
    }
   },
   {
@@ -7110,6 +7776,10 @@
      47,
      48
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D48"
    }
   },
   {
@@ -7137,6 +7807,10 @@
      46,
      47
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D49"
    }
   },
   {
@@ -7161,6 +7835,10 @@
     "codex": [
      44
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D54"
    }
   },
   {
@@ -7187,6 +7865,10 @@
      44,
      46
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D62"
    }
   },
   {
@@ -7218,6 +7900,10 @@
      47,
      48
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D63"
    }
   },
   {
@@ -7247,6 +7933,10 @@
      47,
      48
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D55"
    }
   },
   {
@@ -7269,6 +7959,10 @@
     "codex": [
      44
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D56"
    }
   },
   {
@@ -7298,6 +7992,10 @@
      46,
      47
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D50"
    }
   },
   {
@@ -7321,6 +8019,10 @@
     "codex": [
      45
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D57"
    }
   },
   {
@@ -7345,7 +8047,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/accept/check.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D51"
+   }
   },
   {
    "id": "D264",
@@ -7365,6 +8071,10 @@
     "codex": [
      45
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D52"
    }
   },
   {
@@ -7403,6 +8113,10 @@
     "codex": [
      46
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D53"
    }
   },
   {
@@ -7426,6 +8140,10 @@
     "codex": [
      47
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D54"
    }
   },
   {
@@ -7445,6 +8163,10 @@
     "codex": [
      47
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D64"
    }
   },
   {
@@ -7471,6 +8193,10 @@
      48,
      58
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D55"
    }
   },
   {
@@ -7497,6 +8223,10 @@
      48,
      50
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D56"
    }
   },
   {
@@ -7566,6 +8296,10 @@
     "codex": [
      49
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D57"
    }
   },
   {
@@ -7598,6 +8332,10 @@
      52,
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D58"
    }
   },
   {
@@ -7627,6 +8365,10 @@
      51,
      52
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D65"
    }
   },
   {
@@ -7658,6 +8400,10 @@
      52,
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D59"
    }
   },
   {
@@ -7682,6 +8428,10 @@
      49,
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D58"
    }
   },
   {
@@ -7704,6 +8454,10 @@
     "codex": [
      49
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D60"
    }
   },
   {
@@ -7734,6 +8488,10 @@
      52,
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D66"
    }
   },
   {
@@ -7778,6 +8536,10 @@
     "codex": [
      49
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D61"
    }
   },
   {
@@ -7823,6 +8585,10 @@
     "codex": [
      50
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D59"
    }
   },
   {
@@ -7847,6 +8613,10 @@
      50,
      51
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D62"
    }
   },
   {
@@ -7875,6 +8645,10 @@
      52,
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D67"
    }
   },
   {
@@ -7897,6 +8671,10 @@
     "codex": [
      51
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D68"
    }
   },
   {
@@ -7920,6 +8698,10 @@
     "codex": [
      51
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D60"
    }
   },
   {
@@ -7943,6 +8725,10 @@
     "codex": [
      51
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D69"
    }
   },
   {
@@ -7968,6 +8754,10 @@
      52,
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D63"
    }
   },
   {
@@ -7992,6 +8782,10 @@
     "codex": [
      52
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D61"
    }
   },
   {
@@ -8014,6 +8808,10 @@
     "codex": [
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D64"
    }
   },
   {
@@ -8034,6 +8832,10 @@
     "codex": [
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D70"
    }
   },
   {
@@ -8053,6 +8855,10 @@
     "codex": [
      53
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D62"
    }
   },
   {
@@ -8085,6 +8891,10 @@
       ]
      }
     }
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D71"
    }
   },
   {
@@ -8104,6 +8914,10 @@
     "codex": [
      54
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D65"
    }
   },
   {
@@ -8127,6 +8941,10 @@
      57,
      59
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D63"
    }
   },
   {
@@ -8152,6 +8970,10 @@
      57,
      58
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D64"
    }
   },
   {
@@ -8202,6 +9024,10 @@
     "codex": [
      54
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D66"
    }
   },
   {
@@ -8231,6 +9057,10 @@
      56,
      59
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D65"
    }
   },
   {
@@ -8254,6 +9084,10 @@
     "codex": [
      56
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D72"
    }
   },
   {
@@ -8279,6 +9113,10 @@
      56,
      57
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D66"
    }
   },
   {
@@ -8304,6 +9142,10 @@
      57,
      59
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D67"
    }
   },
   {
@@ -8324,6 +9166,10 @@
     "codex": [
      58
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D68"
    }
   },
   {
@@ -8351,7 +9197,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/commit/tear.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D67"
+   }
   },
   {
    "id": "D306",
@@ -8393,6 +9243,10 @@
     "codex": [
      59
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D68"
    }
   },
   {
@@ -8424,6 +9278,10 @@
      64,
      69
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D69"
    }
   },
   {
@@ -8466,6 +9324,10 @@
     "codex": [
      60
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D73"
    }
   },
   {
@@ -8485,6 +9347,10 @@
     "codex": [
      60
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D70"
    }
   },
   {
@@ -8530,6 +9396,10 @@
     "codex": [
      61
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D71"
    }
   },
   {
@@ -8549,6 +9419,10 @@
     "codex": [
      62
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D72"
    }
   },
   {
@@ -8576,6 +9450,10 @@
      66,
      67
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D73"
    }
   },
   {
@@ -8602,6 +9480,10 @@
      63,
      70
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D69"
    }
   },
   {
@@ -8622,6 +9504,10 @@
     "codex": [
      64
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D70"
    }
   },
   {
@@ -8641,6 +9527,10 @@
     "codex": [
      65
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D71"
    }
   },
   {
@@ -8660,6 +9550,10 @@
     "codex": [
      66
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D72"
    }
   },
   {
@@ -8679,6 +9573,10 @@
     "codex": [
      66
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D74"
    }
   },
   {
@@ -8723,6 +9621,10 @@
     "codex": [
      66
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D73"
    }
   },
   {
@@ -8745,6 +9647,10 @@
     "codex": [
      67
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D74"
    }
   },
   {
@@ -8767,6 +9673,10 @@
     "codex": [
      67
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D75"
    }
   },
   {
@@ -8797,6 +9707,10 @@
      71,
      72
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D74"
    }
   },
   {
@@ -8826,6 +9740,10 @@
      71,
      72
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D75"
    }
   },
   {
@@ -8848,6 +9766,10 @@
     "codex": [
      68
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D76"
    }
   },
   {
@@ -8874,6 +9796,10 @@
      68,
      70
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D76"
    }
   },
   {
@@ -8898,6 +9824,10 @@
     "codex": [
      69
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D77"
    }
   },
   {
@@ -8964,6 +9894,10 @@
     "codex": [
      69
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D78"
    }
   },
   {
@@ -9005,6 +9939,10 @@
     "codex": [
      70
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D77"
    }
   },
   {
@@ -9024,6 +9962,10 @@
     "codex": [
      70
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D79"
    }
   },
   {
@@ -9045,6 +9987,10 @@
      70,
      72
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D80"
    }
   },
   {
@@ -9064,6 +10010,10 @@
     "codex": [
      71
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D81"
    }
   },
   {
@@ -9083,6 +10033,10 @@
     "codex": [
      71
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D82"
    }
   },
   {
@@ -9105,6 +10059,10 @@
     "codex": [
      71
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D75"
    }
   },
   {
@@ -9124,6 +10082,10 @@
     "codex": [
      71
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D83"
    }
   },
   {
@@ -9147,6 +10109,10 @@
     "codex": [
      72
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D84"
    }
   },
   {
@@ -9172,6 +10138,10 @@
      73,
      75
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D85"
    }
   },
   {
@@ -9192,6 +10162,10 @@
     "codex": [
      73
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D76"
    }
   },
   {
@@ -9216,6 +10190,10 @@
      73,
      75
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D86"
    }
   },
   {
@@ -9249,7 +10227,11 @@
     "src/dnd/DragEngine/accept/check.ts",
     "src/dnd/DragEngine/accept/trial.ts",
     "src/dnd/DragEngine/commit/apply.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D78"
+   }
   },
   {
    "id": "D346",
@@ -9273,6 +10255,10 @@
      75,
      77
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D87"
    }
   },
   {
@@ -9297,6 +10283,10 @@
     "codex": [
      74
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D88"
    }
   },
   {
@@ -9321,6 +10311,10 @@
      74,
      78
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D89"
    }
   },
   {
@@ -9343,6 +10337,10 @@
     "codex": [
      74
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D90"
    }
   },
   {
@@ -9366,6 +10364,10 @@
     "codex": [
      74
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D79"
    }
   },
   {
@@ -9393,6 +10395,10 @@
      76,
      77
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D80"
    }
   },
   {
@@ -9421,6 +10427,10 @@
      77,
      78
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D81"
    }
   },
   {
@@ -9451,6 +10461,10 @@
      76,
      78
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D91"
    }
   },
   {
@@ -9493,6 +10507,10 @@
     "codex": [
      75
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D92"
    }
   },
   {
@@ -9517,6 +10535,10 @@
     "codex": [
      76
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D93"
    }
   },
   {
@@ -9536,6 +10558,10 @@
     "codex": [
      76
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D94"
    }
   },
   {
@@ -9555,6 +10581,10 @@
     "codex": [
      76
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D82"
    }
   },
   {
@@ -9632,7 +10662,11 @@
    },
    "fix": [
     "src/dnd/DragController.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D77"
+   }
   },
   {
    "id": "D362",
@@ -9685,6 +10719,10 @@
     "codex": [
      79
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D83"
    }
   },
   {
@@ -9704,6 +10742,10 @@
     "codex": [
      79
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D84"
    }
   },
   {
@@ -9724,6 +10766,10 @@
     "codex": [
      79
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D95"
    }
   },
   {
@@ -9751,6 +10797,10 @@
      81,
      83
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D78"
    }
   },
   {
@@ -9772,6 +10822,10 @@
      80,
      81
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D85"
    }
   },
   {
@@ -9818,6 +10872,10 @@
     "codex": [
      81
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D79"
    }
   },
   {
@@ -9862,6 +10920,10 @@
     "codex": [
      81
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D96"
    }
   },
   {
@@ -9881,6 +10943,10 @@
     "codex": [
      82
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D97"
    }
   },
   {
@@ -9903,6 +10969,10 @@
     "codex": [
      82
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D98"
    }
   },
   {
@@ -9944,6 +11014,10 @@
      82,
      84
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D99"
    }
   },
   {
@@ -9967,6 +11041,10 @@
     "codex": [
      83
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D80"
    }
   },
   {
@@ -9989,6 +11067,10 @@
     "codex": [
      84
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D86"
    }
   },
   {
@@ -10008,6 +11090,10 @@
     "codex": [
      84
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D87"
    }
   },
   {
@@ -10088,6 +11174,10 @@
      89,
      90
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D81"
    }
   },
   {
@@ -10110,6 +11200,10 @@
     "codex": [
      85
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D100"
    }
   },
   {
@@ -10163,6 +11257,10 @@
     "codex": [
      85
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D88"
    }
   },
   {
@@ -10187,6 +11285,10 @@
     "codex": [
      86
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D89"
    }
   },
   {
@@ -10206,6 +11308,10 @@
     "codex": [
      86
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D101"
    }
   },
   {
@@ -10231,6 +11337,10 @@
      86,
      88
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D90"
    }
   },
   {
@@ -10254,6 +11364,10 @@
     "codex": [
      86
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D91"
    }
   },
   {
@@ -10276,6 +11390,10 @@
     "codex": [
      86
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D82"
    }
   },
   {
@@ -10298,6 +11416,10 @@
     "codex": [
      87
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D102"
    }
   },
   {
@@ -10320,6 +11442,10 @@
     "codex": [
      87
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D103"
    }
   },
   {
@@ -10365,6 +11491,10 @@
     "codex": [
      87
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D92"
    }
   },
   {
@@ -10389,6 +11519,10 @@
     "codex": [
      88
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D104"
    }
   },
   {
@@ -10408,6 +11542,10 @@
     "codex": [
      88
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D93"
    }
   },
   {
@@ -10427,6 +11565,10 @@
     "codex": [
      89
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D94"
    }
   },
   {
@@ -10469,6 +11611,10 @@
     "codex": [
      89
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D95"
    }
   },
   {
@@ -10491,6 +11637,10 @@
     "codex": [
      90
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D96"
    }
   },
   {
@@ -10513,6 +11663,10 @@
     "codex": [
      90
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D97"
    }
   },
   {
@@ -10534,6 +11688,10 @@
      90,
      96
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D98"
    }
   },
   {
@@ -10607,6 +11765,10 @@
      94,
      95
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D99"
    }
   },
   {
@@ -10646,6 +11808,10 @@
     "codex": [
      91
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D83"
    }
   },
   {
@@ -10716,6 +11882,10 @@
      92,
      94
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D105"
    }
   },
   {
@@ -10740,7 +11910,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/accept/site.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D100"
+   }
   },
   {
    "id": "D411",
@@ -10762,6 +11936,10 @@
     "codex": [
      93
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D106"
    }
   },
   {
@@ -10784,6 +11962,10 @@
     "codex": [
      94
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D84"
    }
   },
   {
@@ -10804,6 +11986,10 @@
     "codex": [
      94
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D107"
    }
   },
   {
@@ -10824,6 +12010,10 @@
     "codex": [
      94
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D85"
    }
   },
   {
@@ -10846,6 +12036,10 @@
     "codex": [
      95
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D101"
    }
   },
   {
@@ -10896,6 +12090,10 @@
      102,
      103
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D108"
    }
   },
   {
@@ -10919,6 +12117,10 @@
     "codex": [
      96
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D109"
    }
   },
   {
@@ -10984,6 +12186,10 @@
     "codex": [
      97
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D86"
    }
   },
   {
@@ -11007,6 +12213,10 @@
     "codex": [
      97
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D110"
    }
   },
   {
@@ -11052,6 +12262,10 @@
     "codex": [
      98
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D87"
    }
   },
   {
@@ -11093,6 +12307,10 @@
     "codex": [
      99
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D102"
    }
   },
   {
@@ -11118,7 +12336,11 @@
    "fix": [
     "src/dnd/controlledOrder.ts",
     "src/store/transaction.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D111"
+   }
   },
   {
    "id": "D428",
@@ -11140,6 +12362,10 @@
     "codex": [
      99
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D112"
    }
   },
   {
@@ -11162,6 +12388,10 @@
     "codex": [
      99
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D88"
    }
   },
   {
@@ -11184,6 +12414,10 @@
     "codex": [
      100
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D103"
    }
   },
   {
@@ -11206,6 +12440,10 @@
     "codex": [
      100
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D104"
    }
   },
   {
@@ -11225,6 +12463,10 @@
     "codex": [
      100
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D113"
    }
   },
   {
@@ -11244,6 +12486,10 @@
     "codex": [
      100
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D89"
    }
   },
   {
@@ -11267,6 +12513,10 @@
     "codex": [
      100
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D114"
    }
   },
   {
@@ -11286,6 +12536,10 @@
     "codex": [
      100
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D115"
    }
   },
   {
@@ -11306,6 +12560,10 @@
     "codex": [
      101
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D105"
    }
   },
   {
@@ -11326,6 +12584,10 @@
     "codex": [
      101
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D106"
    }
   },
   {
@@ -11348,6 +12610,10 @@
     "codex": [
      101
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D116"
    }
   },
   {
@@ -11372,6 +12638,10 @@
     "codex": [
      102
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D117"
    }
   },
   {
@@ -11391,6 +12661,10 @@
     "codex": [
      102
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D107"
    }
   },
   {
@@ -11415,6 +12689,10 @@
     "codex": [
      102
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.commit",
+    "id": "D118"
    }
   },
   {
@@ -11435,6 +12713,10 @@
     "codex": [
      102
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D90"
    }
   },
   {
@@ -11478,6 +12760,10 @@
     "codex": [
      103
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.accept",
+    "id": "D108"
    }
   },
   {
@@ -11497,6 +12783,79 @@
    "sources": {
     "codex": [
      103
+    ]
+   },
+   "movedTo": {
+    "area": "drag-engine.hover",
+    "id": "D91"
+   }
+  },
+  {
+   "id": "D446",
+   "claim": "A registration update() during auto-scroll wipes the sub-pixel scroll travel just accumulated",
+   "where": "src/dnd/DragController.ts:804 (registerDropTarget, target().scroll)",
+   "severity": "low",
+   "scenario": "Each `target()` call builds a new `scroll` object over the same per-registration `heldX`/`heldY`. `update()` calls `target()` again. On the next step `DragEngine.autoScroll` calls `by()` on the new object (which stores `pending`), then sees `previous.scroll !== continued` and calls the old object's `reset()`, which is `registration.clearScroll()` and zeroes the travel just stored. React calls `update()` whenever `acceptPolicy` changes identity (`useDropRegistration`), so an inline `acceptPolicy` on a component that re-renders during the drag can call it every frame. A slow step that the browser rounds to no movement (cursor near the inner end of the edge ramp) then never accumulates, and the scroller does not move. It should keep the held travel across an update.",
+   "firstOccasion": 104,
+   "sightings": [
+    104,
+    105
+   ],
+   "sources": {
+    "claude": [
+     104,
+     105
+    ]
+   }
+  },
+  {
+   "id": "D447",
+   "claim": "Edge auto-scroll scrolls an axis the scroller has set to overflow: hidden",
+   "where": "src/dnd/DragController.ts:822 (registerDropTarget scroll.by, and scrollAxis at line 256)",
+   "severity": "low",
+   "scenario": "The `scrollEl` is a vertical list styled `overflow-y: auto; overflow-x: hidden` whose `scrollWidth` exceeds `clientWidth` (a positioned badge, a negative margin, a wide row). The user drags within 48px of its right edge. `edgeScrollDelta` returns a non-zero x, and `scrollAxis` writes it with `scrollTo({left})` without reading the axis's overflow. Browsers allow programmatic scrolling of a hidden axis, so the list slides sideways. The user has no scrollbar or wheel gesture to scroll it back, and it stays shifted after the drop. Only axes with `auto`/`scroll` overflow (or the page scroller) should move.",
+   "firstOccasion": 104,
+   "sightings": [
+    104
+   ],
+   "sources": {
+    "claude": [
+     104
+    ]
+   }
+  },
+  {
+   "id": "D448",
+   "claim": "Drop hit bounds ignore an ancestor's clip-path, so clipped-away panes still take drops",
+   "where": "src/dnd/DragController.ts:202 (eachClip)",
+   "severity": "low",
+   "scenario": "A drop target sits under (or is) an element with `clip-path: inset(0 0 60% 0)`, for example a reveal or collapse animation held partway. `eachClip` looks only at overflow and paint containment, so `bounds()` and `clips()` include the invisible 60%. A release there drops into a pane the user cannot see, possibly in place of the visible target drawn behind it at a shallower depth. The library's other hit path (`visibleClips`/`pointInVisibleBox` in src/clip-box.ts) does honor `clip-path`, so the two answer \"is this point on the element\" differently.",
+   "firstOccasion": 104,
+   "sightings": [
+    104,
+    106
+   ],
+   "sources": {
+    "claude": [
+     104,
+     106
+    ]
+   }
+  },
+  {
+   "id": "D449",
+   "claim": "Drop hit bounds leave out overflow-clip-margin when the clip comes from paint containment, so the visible area it extends past the box takes no drops",
+   "where": "src/dnd/DragController.ts:281 (eachClip)",
+   "severity": "low",
+   "scenario": "An ancestor has `contain: paint; overflow-clip-margin: 20px` with overflow visible, and a target overhangs its padding box by 20px, which the browser paints. `x !== 'clip'`, so `border`/`edge` are not computed and the clip is the plain client box (`viewport`). The painted 20px strip cannot take a drop. `clipEdge` in src/clip-box.ts applies the margin for the same style, so pointer tracking counts the strip as visible.",
+   "recurs": "D196",
+   "firstOccasion": 106,
+   "sightings": [
+    106
+   ],
+   "sources": {
+    "claude": [
+     106
     ]
    }
   }
@@ -11544,7 +12903,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
+ "reviewAt": "d764dc2b424995db861f367680f6c5c240071cb2",
  "fixMoves": [
   {
    "run": 38,
@@ -11747,6 +13106,13 @@
    "after": 103,
    "from": "4541b79dce2edab1dad330327cdd7f1a39743662",
    "to": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
+   "changed": true
+  },
+  {
+   "run": 677,
+   "after": 103,
+   "from": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
+   "to": "5b858bb1cac3582ff905e080a4eb9db186605fe8",
    "changed": true
   }
  ],
@@ -12074,6 +13440,13 @@
    "from": "78a461b996aab3e32d39b29d2bb17420a9ddcb0f",
    "to": "4541b79dce2edab1dad330327cdd7f1a39743662",
    "kept": 1
+  },
+  {
+   "after": 103,
+   "from": "5b858bb1cac3582ff905e080a4eb9db186605fe8",
+   "to": "d764dc2b424995db861f367680f6c5c240071cb2",
+   "kept": 0.985,
+   "lost": 14
   }
  ],
  "firstArea": "dnd_1"

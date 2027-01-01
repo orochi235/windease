@@ -2,12 +2,6 @@
  "area": "dnd.intent-touch",
  "commit": "77edb81fc61138432414a376b43f93d82123aabf",
  "files": [
-  "src/dnd/DragEngine/index.ts",
-  "src/dnd/DragEngine/landing.ts",
-  "src/dnd/DragEngine/samples.ts",
-  "src/dnd/DragEngine/targets.ts",
-  "src/dnd/DragEngine/tree.ts",
-  "src/dnd/DragEngine/types.ts",
   "src/dnd/acceptsConfig.ts",
   "src/dnd/controlledOrder.ts",
   "src/dnd/dropIntent.ts",
@@ -1063,6 +1057,41 @@
    "at": "2026-12-31T00:45:57.812Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 93,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/93-claude.md",
+   "costUsd": 1.1763127999999998,
+   "minutes": 3.442083333333333,
+   "at": "2027-01-01T00:28:21.853Z",
+   "findings": 0
+  },
+  {
+   "n": 94,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/94-claude.md",
+   "costUsd": 1.3044038999999998,
+   "minutes": 4.071366666666667,
+   "at": "2027-01-01T00:32:30.518Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 95,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "kind": "review",
+   "file": "reviews/95-claude.md",
+   "costUsd": 0.9577541,
+   "minutes": 2.8461666666666665,
+   "at": "2027-01-01T00:35:23.915Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -1546,6 +1575,10 @@
      4,
      5
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D1"
    }
   },
   {
@@ -1565,6 +1598,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D2"
    }
   },
   {
@@ -1587,6 +1624,10 @@
     "codex": [
      1
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D3"
    }
   },
   {
@@ -1615,7 +1656,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/types.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D4"
+   }
   },
   {
    "id": "D18",
@@ -1641,7 +1686,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/tree.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D5"
+   }
   },
   {
    "id": "D19",
@@ -1729,7 +1778,11 @@
     19,
     21,
     22
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D6"
+   }
   },
   {
    "id": "D22",
@@ -1750,6 +1803,10 @@
      2,
      5
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D7"
    }
   },
   {
@@ -1776,6 +1833,10 @@
      2,
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D8"
    }
   },
   {
@@ -1851,6 +1912,10 @@
     "codex": [
      3
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D9"
    }
   },
   {
@@ -1870,6 +1935,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D10"
    }
   },
   {
@@ -1889,6 +1958,10 @@
     "codex": [
      4
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D11"
    }
   },
   {
@@ -1945,6 +2018,10 @@
       1
      ]
     }
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D12"
    }
   },
   {
@@ -2034,6 +2111,10 @@
      8,
      9
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D13"
    }
   },
   {
@@ -2057,6 +2138,10 @@
      9,
      10
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D14"
    }
   },
   {
@@ -2104,6 +2189,10 @@
     "codex": [
      7
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D15"
    }
   },
   {
@@ -2193,6 +2282,10 @@
     "codex": [
      8
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D16"
    }
   },
   {
@@ -2221,7 +2314,11 @@
    },
    "late": [
     12
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D17"
+   }
   },
   {
    "id": "D42",
@@ -2296,6 +2393,10 @@
     "codex": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D18"
    }
   },
   {
@@ -2315,6 +2416,10 @@
     "codex": [
      10
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D19"
    }
   },
   {
@@ -2429,6 +2534,10 @@
     "codex": [
      11
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D20"
    }
   },
   {
@@ -2507,6 +2616,10 @@
     "codex": [
      14
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D21"
    }
   },
   {
@@ -2558,6 +2671,10 @@
     "codex": [
      16
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D22"
    }
   },
   {
@@ -2603,6 +2720,10 @@
     "codex": [
      18
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D23"
    }
   },
   {
@@ -2645,6 +2766,10 @@
     "codex": [
      19
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D24"
    }
   },
   {
@@ -2695,7 +2820,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/accept/prospective.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D25"
+   }
   },
   {
    "id": "D62",
@@ -2717,6 +2846,10 @@
     "codex": [
      20
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D26"
    }
   },
   {
@@ -2805,6 +2938,10 @@
     "codex": [
      21
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D27"
    }
   },
   {
@@ -2962,6 +3099,10 @@
      25,
      27
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D28"
    }
   },
   {
@@ -3007,6 +3148,10 @@
     "codex": [
      23
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D29"
    }
   },
   {
@@ -3092,6 +3237,10 @@
      25,
      27
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D30"
    }
   },
   {
@@ -3163,6 +3312,10 @@
      24,
      26
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D31"
    }
   },
   {
@@ -3188,6 +3341,10 @@
      31,
      32
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D32"
    }
   },
   {
@@ -3240,6 +3397,10 @@
     "codex": [
      28
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D33"
    }
   },
   {
@@ -3317,7 +3478,11 @@
    },
    "fix": [
     "src/dnd/DragController.test.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D34"
+   }
   },
   {
    "id": "D87",
@@ -3457,6 +3622,10 @@
     "codex": [
      30
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D35"
    }
   },
   {
@@ -3500,6 +3669,10 @@
     "codex": [
      31
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D36"
    }
   },
   {
@@ -3519,6 +3692,10 @@
     "codex": [
      32
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D37"
    }
   },
   {
@@ -3582,6 +3759,10 @@
     "codex": [
      33
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D38"
    }
   },
   {
@@ -3727,6 +3908,10 @@
     "codex": [
      34
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D39"
    }
   },
   {
@@ -3792,6 +3977,10 @@
      35,
      36
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D40"
    }
   },
   {
@@ -3833,6 +4022,10 @@
     "codex": [
      36
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D41"
    }
   },
   {
@@ -3910,6 +4103,10 @@
      37,
      38
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D42"
    }
   },
   {
@@ -4003,6 +4200,10 @@
     "codex": [
      38
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D43"
    }
   },
   {
@@ -4033,7 +4234,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/tree.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D44"
+   }
   },
   {
    "id": "D117",
@@ -4055,6 +4260,10 @@
     "codex": [
      39
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D45"
    }
   },
   {
@@ -4132,6 +4341,10 @@
      39,
      62
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D46"
    }
   },
   {
@@ -4158,7 +4371,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/tree.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D47"
+   }
   },
   {
    "id": "D122",
@@ -4229,6 +4446,10 @@
     "codex": [
      40
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D48"
    }
   },
   {
@@ -4251,6 +4472,10 @@
     "codex": [
      41
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D49"
    }
   },
   {
@@ -4323,6 +4548,10 @@
     "codex": [
      41
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D50"
    }
   },
   {
@@ -4409,6 +4638,10 @@
     "codex": [
      43
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D51"
    }
   },
   {
@@ -4439,7 +4672,11 @@
    },
    "fix": [
     "src/focus/strategy-visibility.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D52"
+   }
   },
   {
    "id": "D134",
@@ -4494,6 +4731,10 @@
      48,
      49
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D53"
    }
   },
   {
@@ -4521,7 +4762,11 @@
    "fix": [
     "src/focus/strategy-visibility.ts",
     "src/store/wrap.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D54"
+   }
   },
   {
    "id": "D137",
@@ -4578,6 +4823,10 @@
      48,
      49
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D55"
    }
   },
   {
@@ -4635,6 +4884,10 @@
     "codex": [
      47
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D56"
    }
   },
   {
@@ -4659,6 +4912,10 @@
      47,
      48
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D57"
    }
   },
   {
@@ -4678,6 +4935,10 @@
     "codex": [
      47
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D58"
    }
   },
   {
@@ -4720,6 +4981,10 @@
     "codex": [
      49
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D59"
    }
   },
   {
@@ -4777,7 +5042,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/tree.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D60"
+   }
   },
   {
    "id": "D148",
@@ -4798,6 +5067,10 @@
      50,
      54
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D61"
    }
   },
   {
@@ -4888,6 +5161,10 @@
     "codex": [
      52
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D62"
    }
   },
   {
@@ -4911,6 +5188,10 @@
     "codex": [
      52
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D63"
    }
   },
   {
@@ -4963,6 +5244,10 @@
      54,
      55
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D64"
    }
   },
   {
@@ -4984,6 +5269,10 @@
      54,
      55
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D65"
    }
   },
   {
@@ -5010,6 +5299,10 @@
      56,
      63
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D66"
    }
   },
   {
@@ -5053,6 +5346,10 @@
     "codex": [
      57
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D67"
    }
   },
   {
@@ -5072,6 +5369,10 @@
     "codex": [
      58
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D68"
    }
   },
   {
@@ -5091,6 +5392,10 @@
     "codex": [
      58
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D69"
    }
   },
   {
@@ -5110,6 +5415,10 @@
     "codex": [
      58
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D70"
    }
   },
   {
@@ -5133,6 +5442,10 @@
     "codex": [
      58
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D71"
    }
   },
   {
@@ -5181,7 +5494,11 @@
    },
    "fix": [
     "src/tear/metadata.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D72"
+   }
   },
   {
    "id": "D166",
@@ -5203,6 +5520,10 @@
     "codex": [
      60
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D73"
    }
   },
   {
@@ -5225,6 +5546,10 @@
     "codex": [
      60
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D74"
    }
   },
   {
@@ -5272,6 +5597,10 @@
     "codex": [
      62
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D75"
    }
   },
   {
@@ -5296,6 +5625,10 @@
     "codex": [
      62
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D76"
    }
   },
   {
@@ -5322,7 +5655,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/targets.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D77"
+   }
   },
   {
    "id": "D172",
@@ -5352,7 +5689,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/landing.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D78"
+   }
   },
   {
    "id": "D173",
@@ -5382,7 +5723,11 @@
     "src/dnd/DragController.ts",
     "src/dnd/DragEngine/types.ts",
     "src/dnd/DragEngine/targets.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D79"
+   }
   },
   {
    "id": "D174",
@@ -5406,7 +5751,11 @@
    },
    "fix": [
     "src/dnd/DragController.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D80"
+   }
   },
   {
    "id": "D175",
@@ -5425,6 +5774,10 @@
     "codex": [
      65
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D81"
    }
   },
   {
@@ -5494,6 +5847,10 @@
     "codex": [
      65
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D82"
    }
   },
   {
@@ -5518,7 +5875,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/tree.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D83"
+   }
   },
   {
    "id": "D180",
@@ -5542,6 +5903,10 @@
     "codex": [
      67
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D84"
    }
   },
   {
@@ -5562,6 +5927,10 @@
     "codex": [
      68
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D85"
    }
   },
   {
@@ -5589,6 +5958,10 @@
      72,
      73
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D86"
    }
   },
   {
@@ -5619,7 +5992,11 @@
    },
    "fix": [
     "src/dnd/DragEngine/engine.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D87"
+   }
   },
   {
    "id": "D184",
@@ -5638,6 +6015,10 @@
     "codex": [
      69
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D88"
    }
   },
   {
@@ -5659,6 +6040,10 @@
      69,
      72
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D89"
    }
   },
   {
@@ -5697,6 +6082,10 @@
     "codex": [
      71
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D90"
    }
   },
   {
@@ -5717,6 +6106,10 @@
     "codex": [
      71
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D91"
    }
   },
   {
@@ -5780,6 +6173,10 @@
     "codex": [
      73
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D92"
    }
   },
   {
@@ -5896,6 +6293,10 @@
      75,
      81
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D93"
    }
   },
   {
@@ -5970,6 +6371,10 @@
      75,
      79
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D94"
    }
   },
   {
@@ -5993,6 +6398,10 @@
     "codex": [
      76
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D95"
    }
   },
   {
@@ -6062,6 +6471,10 @@
     "codex": [
      78
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D96"
    }
   },
   {
@@ -6133,6 +6546,10 @@
      80,
      81
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D97"
    }
   },
   {
@@ -6152,6 +6569,10 @@
     "codex": [
      82
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D98"
    }
   },
   {
@@ -6224,7 +6645,11 @@
    "fix": [
     "src/dnd/DragEngine/engine.ts",
     "src/dnd/DragController.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D99"
+   }
   },
   {
    "id": "D211",
@@ -6276,6 +6701,10 @@
      84,
      86
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D100"
    }
   },
   {
@@ -6297,6 +6726,10 @@
      84,
      85
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D101"
    }
   },
   {
@@ -6359,6 +6792,10 @@
     "codex": [
      85
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D102"
    }
   },
   {
@@ -6417,7 +6854,11 @@
    "fix": [
     "src/dnd/DragController.ts",
     "src/dnd/DragEngine/targets.ts"
-   ]
+   ],
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D103"
+   }
   },
   {
    "id": "D219",
@@ -6457,6 +6898,10 @@
     "codex": [
      88
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D104"
    }
   },
   {
@@ -6480,6 +6925,10 @@
     "codex": [
      89
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D105"
    }
   },
   {
@@ -6502,6 +6951,10 @@
      89,
      91
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D106"
    }
   },
   {
@@ -6525,6 +6978,10 @@
     "codex": [
      90
     ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D107"
    }
   },
   {
@@ -6562,6 +7019,78 @@
    "sources": {
     "codex": [
      91
+    ]
+   },
+   "movedTo": {
+    "area": "drag-engine.targets",
+    "id": "D108"
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "The drop-intent guide's custom dropIntent example drops the direction and returns an unconverted seam, so copied code inserts at the wrong index",
+   "where": "src/dnd/dropIntent.ts:64 (resolveDropIntent; documented use at src/guide/05-02-drop-intent.stories.mdx:46)",
+   "severity": "low",
+   "scenario": "The guide passes `dropIntent={({ rects, point, axis }) => resolveDropIntent(rects, point, axis, { split: true, band: 0.4 })}`. (1) The context's `descending` is not passed on, so in a reversed container (e.g. an RTL or `row-reverse` flow) `resolveDropIntent` reads the row low-to-high and the insert lands on the wrong side of the panes. (2) The returned `insert` index counts among `rects` (the drawn panes), but a custom resolver's index is read as a seam among all visible children. On page 2 of a flowed pager, or a grid with overflow, the drop lands near the start of the list instead of at the cursor. The README's version (`resolve({ split: true, band: 0.4 })`) handles both.",
+   "fix": [
+    "src/guide/05-02-drop-intent.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "guide example not updated for the `resolve` / `visibleIndex` context",
+   "confidence": "sure",
+   "firstOccasion": 94,
+   "sightings": [
+    94
+   ],
+   "sources": {
+    "claude": [
+     94
+    ]
+   }
+  },
+  {
+   "id": "D227",
+   "claim": "The edge-scroll guide presents 64 / 24 as the default margin and rate, which does not match the code's defaults",
+   "where": "src/dnd/edgeScroll.ts:14 (DEFAULT_MARGIN, DEFAULT_MAX_RATE; documented at src/guide/05-05-edge-scroll.stories.mdx:29)",
+   "severity": "low",
+   "scenario": "The guide shows `edgeScroll={{ margin: 64, maxRate: 24 }}` and then says \"The two numbers above are the defaults\". The defaults are 48 and 16 (which the guide's earlier paragraph also states), so a reader who omits the prop expecting the ramp in the example gets a narrower, slower one.",
+   "fix": [
+    "src/guide/05-05-edge-scroll.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "example values differ from the defaults the sentence refers to",
+   "confidence": "sure",
+   "firstOccasion": 94,
+   "sightings": [
+    94
+   ],
+   "sources": {
+    "claude": [
+     94
+    ]
+   }
+  },
+  {
+   "id": "D228",
+   "claim": "An inline `useDragHandle` grip with `touch-action: none` is treated as claimed, but no listener cancels its touch, so a swipe on it scrolls instead of dragging",
+   "where": "src/dnd/touchHold-dom.ts:84 (listenForGripTouch; claimTouchMovesFor at :66)",
+   "severity": "low",
+   "scenario": "An app spreads `useDragHandle(id)` onto an inline `<span style={{ touchAction: 'none' }}>`, as the README tells hook users to set `touch-action` themselves (README.md:1525), and no hold-to-drag source is mounted in that window. A finger presses and swipes. `boxlessTouchClaim` (src/react/dnd/pointerDrag.ts:69) answers true and `claimTouchMovesFor` records the claim, but nothing listens for `touchmove`: the window guard is retained only by hold sources, and `listenForGripTouch` is wired only by `<DragHandle>`, preset shells and reorder wrappers (useDragHandle returns a `ref` only for `touchScroll: 'hold'`, useDragHandle.ts:214). The page scrolls and the browser cancels the drag. README.md:1500 says windease cancels the scroll of a touch pressed on an inline grip. The same grip does drag if some unrelated hold source happens to be mounted.",
+   "fix": [
+    "src/react/dnd/useDragHandle.ts",
+    "src/dnd/touchHold-dom.ts",
+    "README.md"
+   ],
+   "size": "function",
+   "cause": "a claim needs a touchmove listener that the hook path never binds",
+   "confidence": "likely",
+   "firstOccasion": 95,
+   "sightings": [
+    95
+   ],
+   "sources": {
+    "claude": [
+     95
     ]
    }
   }
@@ -6798,9 +7327,18 @@
    "from": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
    "to": "edcdaa9887104d098fbdeb459d3c7da0dab3bf2a",
    "changed": false
+  },
+  {
+   "id": "D218",
+   "run": null,
+   "verdict": "fixed",
+   "after": 92,
+   "from": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
+   "to": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
+   "changed": false
   }
  ],
- "reviewAt": "11f7cc85a9f09458a41743290bde66e8ad6d0cf7",
+ "reviewAt": "d764dc2b424995db861f367680f6c5c240071cb2",
  "fixMoves": [
   {
    "run": 39,
@@ -6955,6 +7493,13 @@
    "from": "56a27fdf509bfb50afaba07be5704e14b7d0838f",
    "to": "78a461b996aab3e32d39b29d2bb17420a9ddcb0f",
    "changed": true
+  },
+  {
+   "run": 658,
+   "after": 92,
+   "from": "11f7cc85a9f09458a41743290bde66e8ad6d0cf7",
+   "to": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
+   "changed": true
   }
  ],
  "drifts": [
@@ -7042,6 +7587,13 @@
    "from": "78a461b996aab3e32d39b29d2bb17420a9ddcb0f",
    "to": "11f7cc85a9f09458a41743290bde66e8ad6d0cf7",
    "kept": 1
+  },
+  {
+   "after": 92,
+   "from": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
+   "to": "d764dc2b424995db861f367680f6c5c240071cb2",
+   "kept": 0.971,
+   "lost": 6
   }
  ],
  "firstArea": "dnd_2"

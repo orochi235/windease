@@ -370,6 +370,66 @@
    "at": "2026-12-26T07:23:14.676Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 33,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/33-codex.md",
+   "costUsd": 0.6931560000000001,
+   "minutes": 4.444183333333333,
+   "at": "2026-12-31T04:31:21.096Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 34,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/34-codex.md",
+   "costUsd": 0.6910173,
+   "minutes": 3.7774,
+   "at": "2026-12-31T04:35:16.208Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 35,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/35-codex.md",
+   "costUsd": 0.6489843,
+   "minutes": 3.63115,
+   "at": "2026-12-31T04:38:57.707Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 36,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/36-codex.md",
+   "costUsd": 0.8541649,
+   "minutes": 4.6102,
+   "at": "2026-12-31T04:43:40.694Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 37,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/37-codex.md",
+   "costUsd": 0.5897232,
+   "minutes": 2.97575,
+   "at": "2026-12-31T04:46:44.244Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -4040,6 +4100,168 @@
      32
     ]
    }
+  },
+  {
+   "id": "D145",
+   "claim": "A listener's reorder is cached as the custom sort's own result",
+   "where": "src/react/presets/sibling-order.ts:110 (useSiblingOrder)",
+   "severity": "medium",
+   "scenario": "Mount children A and B with a stable custom sort that insists on B,A. A one-shot node.reordered listener moves them back to A,B after the sort commits. The effect reads A,B after the listener runs and records it as the order its sort left. The following publication and subsequent renders skip the sort while A,B remains, though the current order differs from B,A.",
+   "fix": [
+    "src/reconcile.ts",
+    "src/react/presets/sibling-order.ts"
+   ],
+   "size": "function",
+   "cause": "cache captures post-listener state",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    34,
+    35,
+    36,
+    37
+   ],
+   "sources": {
+    "codex": [
+     33,
+     34,
+     35,
+     36,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D146",
+   "claim": "A stable custom sort misses changes to its sort keys",
+   "where": "src/react/presets/sibling-order.ts:85 (useSiblingOrder)",
+   "severity": "medium",
+   "scenario": "Give a Zone a stable ChildSort that sorts the observed ids by their current titles in the store. Rename a child so it belongs earlier alphabetically, then render the Zone again. The ids, JSX order props, pins and callback identity still match the cached values, so the sort never reads the new title and the child stays in its old slot. The documented per-render reconciliation should observe the rename.",
+   "size": "function",
+   "cause": "sort cache omits values the callback reads",
+   "confidence": "sure",
+   "firstOccasion": 33,
+   "sightings": [
+    33,
+    36,
+    37
+   ],
+   "sources": {
+    "codex": [
+     33,
+     36,
+     37
+    ]
+   }
+  },
+  {
+   "id": "D147",
+   "claim": "A preset waiting on a parent that is missing from the store stays visible instead of being hidden",
+   "where": "src/react/presets/shell/PresetShell.tsx:158 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Add a nested Zone under a Panel whose promotion is deferred by lock.arrange, then declare a separate sibling Panel with parentId set to that pending Zone. useNodeBinding allows this wait through the pending-parent chain. The separate Panel has no concealed DOM ancestor, and useNodeSelector returns undefined for the absent Zone, so waitingForParent misses it and the Panel displays with data-node before registration.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "line",
+   "cause": "absent parent bypasses the waiting check",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D148",
+   "claim": "A flow Zone's raise config turns panes positioned by a stylesheet into relative boxes, overriding their authored positioning",
+   "where": "src/react/presets/shell/PresetShell.tsx:239 (PresetShell)",
+   "severity": "medium",
+   "scenario": "Give a Panel in a scrollable flow Zone a class with position: sticky and top: 0, then enable config.raise on the Zone. Flow depth is assigned even before the first raise. Because flowStyle checks only the style prop for position, it writes inline position: relative, overriding the class and causing the pane to scroll away. Raising should change paint order without changing how the pane is positioned.",
+   "fix": [
+    "src/react/presets/shell/PresetShell.tsx"
+   ],
+   "size": "function",
+   "cause": "rank styling overwrites stylesheet positioning",
+   "confidence": "sure",
+   "firstOccasion": 34,
+   "sightings": [
+    34
+   ],
+   "sources": {
+    "codex": [
+     34
+    ]
+   }
+  },
+  {
+   "id": "D149",
+   "claim": "A JSX pane moved to another parent can disable keyboard reordering for the Zone's imperative panes",
+   "where": "src/react/presets/sibling-order.ts:37 (useSiblingOrder)",
+   "severity": "medium",
+   "scenario": "A placed Zone renders two focusable store children through renderImperative and declares no JSX children. A host moves a still-mounted Panel from a different Zone into this one with store.moveNode. The moved node has a JSX owner elsewhere and is undrawn here. Its presence disables Shift-arrow reordering between the two rendered panes, even though this Zone has no JSX sibling order to restore and its order reconciliation leaves their order alone.",
+   "size": "function",
+   "cause": "global JSX ownership used as local order ownership",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D150",
+   "claim": "Keyboard reorder permission can outlive the config that granted it",
+   "where": "src/react/presets/sibling-order.ts:34 (useSiblingOrder)",
+   "severity": "low",
+   "scenario": "In a throttled Store, a visible Zone with JSX panes has published config containing reorder: true. The host removes reorder with updateContainerConfig. Before publication, Shift-arrow still passes the registered permission even though the membership and order are unchanged and the Zone's reconciliation already treats JSX order as authoritative. The keyboard move commits, then JSX reconciliation moves the pane back. With the same live config after publication the key is refused.",
+   "fix": [
+    "src/react/focus/useGeometrySource.ts"
+   ],
+   "size": "function",
+   "cause": "keyboard permission captured from lagging config",
+   "confidence": "sure",
+   "firstOccasion": 35,
+   "sightings": [
+    35
+   ],
+   "sources": {
+    "codex": [
+     35
+    ]
+   }
+  },
+  {
+   "id": "D151",
+   "claim": "A cross-zone split preview loses its shade when the new strip withholds the target pane",
+   "where": "src/react/presets/shell/SplitPreview.tsx:35 (presetSplitShade)",
+   "severity": "medium",
+   "scenario": "Drag a pane from another zone onto the start edge of a 200px pane. Set splitConfig to use overflowMode 'unplaced' and give the panes 120px width floors. When the split preview places the incoming pane first and withholds the old pane, splitPreviewStyle can compute the incoming rectangle. The destination preset draws neither pane and drops the shade because the old pane has no rect, leaving the offered landing slot blank instead of shading it.",
+   "fix": [
+    "src/react/presets/zone/ZoneShell.tsx",
+    "src/react/presets/panel/PanelShell.tsx"
+   ],
+   "size": "function",
+   "cause": "preview shade requires a rendered anchor pane",
+   "confidence": "likely",
+   "firstOccasion": 36,
+   "sightings": [
+    36
+   ],
+   "sources": {
+    "codex": [
+     36
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -4360,7 +4582,7 @@
   "after": 28,
   "lines": 1248
  },
- "reviewAt": "e92b14ed166a515885a7896cf5c95c8514f43aaa",
+ "reviewAt": "a191f79faff117bc2d11072e3530e1a05acf9412",
  "drifts": [
   {
    "after": 0,
@@ -4392,6 +4614,12 @@
    "to": "cc75da6b25a39f6885f8b307b1ecb57541682c5d",
    "kept": 0.838,
    "gained": 1
+  },
+  {
+   "after": 32,
+   "from": "ee0b92a4602b2eb285d1591d21ea6fb69506846d",
+   "to": "a191f79faff117bc2d11072e3530e1a05acf9412",
+   "kept": 0.997
   }
  ],
  "lines": 1033,
@@ -4429,6 +4657,13 @@
    "after": 32,
    "from": "cc75da6b25a39f6885f8b307b1ecb57541682c5d",
    "to": "e92b14ed166a515885a7896cf5c95c8514f43aaa",
+   "changed": true
+  },
+  {
+   "run": 583,
+   "after": 32,
+   "from": "e92b14ed166a515885a7896cf5c95c8514f43aaa",
+   "to": "ee0b92a4602b2eb285d1591d21ea6fb69506846d",
    "changed": true
   }
  ],
