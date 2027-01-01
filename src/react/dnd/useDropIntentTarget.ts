@@ -685,7 +685,7 @@ export function useDropIntentTarget(
           ...split,
           axis: quarter ? otherAxis(intent.axis) : intent.axis,
           edge: sign(intent.axis) < 0 ? opposite(intent.edge) : intent.edge,
-          ...(splitPreview ? { [SPLIT_PREVIEW]: splitPreview } : {}),
+          [SPLIT_PREVIEW]: splitPreview ?? 'layout',
         };
       },
     };

@@ -1,6 +1,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { SPLIT_PREVIEW } from '../../dnd/dropIntent.js';
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { elementFrame } from '../../element-frame.js';
 import {
@@ -1430,6 +1431,41 @@ it.each([
   },
 );
 
+it('supplies the target default when a second view disables split previews', async () => {
+  const store = storeWithNodes();
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          observe={() => {}}
+          retarget={false}
+          flow="inferred"
+          splitOnDrop
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  bounds(getByTestId('inner'), 0, 200, 100);
+  bounds(getByTestId('target'), 0, 200, 100);
+  bounds(getByTestId('header'), 0, 100, 100);
+  getByTestId('body').getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+  const off = controller.registerSplitPreview(Z, 'none');
+  try {
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, 50, 95);
+    const intent = controller.state()?.hover?.intent;
+    expect(intent?.kind).toBe('split');
+    expect(intent?.kind === 'split' && intent[SPLIT_PREVIEW]).toBe('layout');
+  } finally {
+    off();
+  }
+});
+
 it.each([
   { cssScale: '-1 1', point: { x: 2, y: 30 }, expected: { kind: 'insert', index: 2 } },
   {
@@ -1441,13 +1477,13 @@ it.each([
   {
     cssScale: '1 -1',
     point: { x: 55, y: 5 },
-    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
+    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end', [SPLIT_PREVIEW]: 'layout' },
   },
   {
     cssScale: '1 -1',
     custom: true,
     point: { x: 55, y: 5 },
-    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end' },
+    expected: { kind: 'split', ontoId: HEADER, axis: 'y', edge: 'end', [SPLIT_PREVIEW]: 'layout' },
   },
 ])(
   'uses layout direction for a $cssScale reflection (custom $custom)',
@@ -1540,6 +1576,7 @@ it('resolves stack and split bands on a pane spanning an empty grid track', asyn
     ontoId: HEADER,
     axis: 'y',
     edge: 'end',
+    [SPLIT_PREVIEW]: 'layout',
   });
 });
 
@@ -1813,6 +1850,7 @@ it.each([false, true])(
       ontoId: THIRD,
       axis: 'y',
       edge: 'start',
+      [SPLIT_PREVIEW]: 'layout',
     });
   },
 );
