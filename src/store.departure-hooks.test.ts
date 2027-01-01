@@ -1191,3 +1191,22 @@ it('does not defer coalescence after rolling back a removal', () => {
   expect(defer).not.toHaveBeenCalled();
   expect(parentOf(store, 'group')).toBe('from');
 });
+
+it('registers a container from a rolled-back record without inheriting its children', () => {
+  const store = new Store();
+  box(store, 'from');
+  pane(store, 'a', 'from');
+  const target = createNode({ id: id('to'), container: { strategyId: 'strip', config: {} } });
+  let saved = target;
+  expect(() =>
+    store.transact(() => {
+      store.registerNode(target);
+      store.moveNode(id('a'), id('to'));
+      saved = store.truth.getNode(id('to'))!;
+      throw new Error('rollback');
+    }),
+  ).toThrow('rollback');
+  store.registerNode(saved);
+  store.unregisterNode(id('to'));
+  expect(parentOf(store, 'a')).toBe('from');
+});

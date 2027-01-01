@@ -112,6 +112,11 @@ export function registerSnapshotNode(
   deferOrder = false,
 ): void {
   let node = withLiveMachines(input);
+  if (node.container) {
+    const { childOrder, lastFocusedId, recentIds, ...container } = node.container;
+    if (childOrder.length || lastFocusedId !== undefined || recentIds !== undefined)
+      node = { ...node, container: { ...container, childOrder: [] } };
+  }
   if (node.membership) departOwed(c, node.membership.parentId, node.id, true);
   if (c.nodes.has(node.id)) {
     throw new DuplicateNodeError(node.id);
