@@ -234,7 +234,8 @@ export function RevealHandle({
         draggable={false}
         onDragStart={preventNativeDrag}
         onClick={(event) => {
-          if (event.detail === 0 && !press.current) revealWithKeyboard(event.currentTarget);
+          if (!event.defaultPrevented && event.detail === 0 && !press.current)
+            revealWithKeyboard(event.currentTarget);
         }}
         onKeyDown={onKeyDown}
         tabIndex={tabStop ? 0 : -1}

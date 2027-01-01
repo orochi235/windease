@@ -768,7 +768,7 @@ function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickA
       if (keyPress?.spent) return;
       if (keyPress) keyPress.spent = true;
     }
-    dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
+    if (!event.defaultPrevented) dispatch({ affordanceId: affordance.id, kind: 'click', payload: {} });
   };
   const { rect } = affordance;
   const style: CSSProperties = {
