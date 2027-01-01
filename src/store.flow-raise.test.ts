@@ -810,3 +810,21 @@ it('does not raise a window against peers on other flowed pages', () => {
   expect(rankOf(store, 'a')).toBeUndefined();
   host.destroy();
 });
+
+it('ignores a hidden rank that belongs to another filtered flow view', () => {
+  const store = seeded({});
+  const subset = new ContainerHost(store, Z, new Map(), {
+    includeChild: (pane) => pane.id !== id('c'),
+  });
+  const other = new ContainerHost(store, Z, new Map(), {
+    includeChild: (pane) => pane.id === id('c'),
+  });
+  store.patchPlacement(id('c'), { rank: 10 });
+  store.hideNode(id('c'));
+
+  store.raise(id('a'));
+
+  expect(rankOf(store, 'a')).toBe(1);
+  other.destroy();
+  subset.destroy();
+});
