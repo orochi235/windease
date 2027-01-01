@@ -57,7 +57,7 @@ export class AcceptVerdicts {
     }
     if (!this.#settling && !this.inOperation()) {
       const kept = this.#kept.get(targetId);
-      if (kept?.held && this.current(targetId, false)) return false;
+      if (kept && this.current(targetId, kept.verdict)) return kept.verdict;
       return this.resolve(
         () => this.#kept.get(targetId)?.verdict ?? false,
         new Map([[targetId, ask]]),
@@ -128,13 +128,6 @@ export class AcceptVerdicts {
       this.#missed.clear();
       this.#used.clear();
       return;
-    }
-    if (!this.#used.size) return;
-    for (const id of this.#kept.keys()) {
-      if (!this.#used.has(id)) this.#kept.delete(id);
-    }
-    for (const id of this.#unanswered.keys()) {
-      if (!this.#used.has(id)) this.#unanswered.delete(id);
     }
     this.#used.clear();
   }
