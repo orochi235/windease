@@ -214,9 +214,12 @@ function eachClip(
     const axes = overflowClipAxes(style);
     if (!axes.x && !axes.y) continue;
     const pageClip = pageClipFor(parent, style);
-    const border = pageClip ? undefined : elementBorder(parent);
-    const matrix = border?.frame;
-    let viewport = pageClip;
+    const scrolls = /hidden|auto|scroll|overlay/;
+    const usesClient = scrolls.test(overflowOf(style, 'x')) || scrolls.test(overflowOf(style, 'y'));
+    const client = usesClient && !pageClip ? elementFrame(parent) : undefined;
+    const border = !usesClient && !pageClip ? elementBorder(parent) : undefined;
+    const matrix = border?.frame ?? client?.matrix;
+    let viewport = pageClip ?? client?.client;
     if (border) {
       const { edge } = clippingBoxes(parent, style, border.size());
       const projected = transformedBounds(border.frame, edge);
@@ -274,8 +277,13 @@ function scrollAxis(
 ) {
   const overflow = overflowOf(style, axis);
   const bodyOverflow = overflowOf(bodyStyle, axis);
-  if (delta === 0 || overflow === 'hidden' || overflow === 'clip' ||
-      bodyOverflow === 'hidden' || bodyOverflow === 'clip')
+  if (
+    delta === 0 ||
+    overflow === 'hidden' ||
+    overflow === 'clip' ||
+    bodyOverflow === 'hidden' ||
+    bodyOverflow === 'clip'
+  )
     return { pending: 0, continues: false };
   const key = axis === 'x' ? 'scrollLeft' : 'scrollTop';
   const before = element[key];
@@ -719,47 +727,47 @@ export class DragController {
       return parent === undefined ? undefined : this.containingView(parent, el);
     };
     const scroll: NonNullable<DropTarget['scroll']> = {
-        bounds: () => {
-          const box = scrollingLayer()?.box;
-          return box ? clientViewport(box) : null;
-        },
-        within: () => {
-          const box = scrollingLayer()?.box;
-          return box && paneHolding(box);
-        },
-        withinView: (pane) => {
-          const box = scrollingLayer()?.box;
-          return box ? viewOf(pane, box) : undefined;
-        },
-        // The rate is in screen pixels; the scroller moves in layout pixels.
-        by: (dx, dy) => {
-          const scroll = scrollingLayer();
-          if (!scroll) return false;
-          const { layer, box } = scroll;
-          const local = elementFrame(box).toLayoutDelta(onScreenDelta(dx, dy));
-          if (layer !== lastScroll?.layer || box !== lastScroll.box) {
-            registration.clearScroll();
-            lastScroll = scroll;
-          }
-          const document = box.ownerDocument;
-          const view = document?.defaultView;
-          const style = view?.getComputedStyle(box);
-          let bodyStyle: CSSStyleDeclaration | undefined;
-          if (view && box === document.scrollingElement && box !== document.body && document.body) {
-            const body = view.getComputedStyle(document.body);
-            if (!bodyClips(document.body, body, view)) bodyStyle = body;
-          }
-          const x = scrollAxis(box, 'x', local.dx, heldX, style, bodyStyle);
-          const y = scrollAxis(box, 'y', local.dy, heldY, style, bodyStyle);
-          heldX = x.pending;
-          heldY = y.pending;
-          return x.continues || y.continues;
-        },
-        reset: () => registration.clearScroll(),
-        get options() {
-          return scrollingLayer()?.layer.edgeScroll;
-        },
-      };
+      bounds: () => {
+        const box = scrollingLayer()?.box;
+        return box ? clientViewport(box) : null;
+      },
+      within: () => {
+        const box = scrollingLayer()?.box;
+        return box && paneHolding(box);
+      },
+      withinView: (pane) => {
+        const box = scrollingLayer()?.box;
+        return box ? viewOf(pane, box) : undefined;
+      },
+      // The rate is in screen pixels; the scroller moves in layout pixels.
+      by: (dx, dy) => {
+        const scroll = scrollingLayer();
+        if (!scroll) return false;
+        const { layer, box } = scroll;
+        const local = elementFrame(box).toLayoutDelta(onScreenDelta(dx, dy));
+        if (layer !== lastScroll?.layer || box !== lastScroll.box) {
+          registration.clearScroll();
+          lastScroll = scroll;
+        }
+        const document = box.ownerDocument;
+        const view = document?.defaultView;
+        const style = view?.getComputedStyle(box);
+        let bodyStyle: CSSStyleDeclaration | undefined;
+        if (view && box === document.scrollingElement && box !== document.body && document.body) {
+          const body = view.getComputedStyle(document.body);
+          if (!bodyClips(document.body, body, view)) bodyStyle = body;
+        }
+        const x = scrollAxis(box, 'x', local.dx, heldX, style, bodyStyle);
+        const y = scrollAxis(box, 'y', local.dy, heldY, style, bodyStyle);
+        heldX = x.pending;
+        heldY = y.pending;
+        return x.continues || y.continues;
+      },
+      reset: () => registration.clearScroll(),
+      get options() {
+        return scrollingLayer()?.layer.edgeScroll;
+      },
+    };
     const target = (): DropTarget => ({
       present: () => registration.element() !== null,
       mayContain: ({ x, y }) => {

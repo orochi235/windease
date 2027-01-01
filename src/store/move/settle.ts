@@ -6,7 +6,12 @@ import { viewOf } from '../../fsm.js';
 import type { LifecycleCap, Node, NodeId } from '../../node.js';
 import { strategyOptions } from '../../same-config.js';
 import { trace } from '../../trace.js';
-import { type captureArrivalSelection, selectArrival, selectionWrite, selectStackFallback } from '../container.js';
+import {
+  type captureArrivalSelection,
+  selectArrival,
+  selectionWrite,
+  selectStackFallback,
+} from '../container.js';
 import {
   configKey,
   isBeingRemoved,

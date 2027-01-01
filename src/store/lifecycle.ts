@@ -481,7 +481,8 @@ export function registerVisibleWrapper(c: StoreCore, wrapper: Node): () => void 
   c.store.showNode(id);
   // A wrapper becomes eligible for selection once it is full.
   return () => {
-    if (parentId !== undefined && keepsSelection?.()) selectArrival(c, parentId, id, 'registered', false, keepsSelection);
+    if (parentId !== undefined && keepsSelection?.())
+      selectArrival(c, parentId, id, 'registered', false, keepsSelection);
   };
 }
 

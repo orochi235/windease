@@ -132,7 +132,8 @@ function cyclePlacements(
   const host = navigationHost(store, parent.id, check.sourceHost, check.strategies);
   const inputs = focusLayoutInputs(store, parent, check.strategies, host);
   const { strategy } = inputs;
-  const viewport = inputs.viewport ??
+  const viewport =
+    inputs.viewport ??
     (geometry.layoutViewport ? geometry.layoutViewport(parent.id) : geometry.rectOf(parent.id));
   if (!strategy || !viewport || parent.hints?.render === 'flow') return undefined;
   const view = check.view ?? store.published;
@@ -253,7 +254,9 @@ export function cycleOrder(
   const visit = (entries: Entry[]) => {
     // Keep unmeasured entries in their traversal slots within each local block.
     const measured = entries.filter((entry) => entry.rect !== null);
-    measured.sort((a, b) => a.rect!.y - b.rect!.y || a.rect!.x - b.rect!.x || byCreation(a.id, b.id));
+    measured.sort(
+      (a, b) => a.rect!.y - b.rect!.y || a.rect!.x - b.rect!.x || byCreation(a.id, b.id),
+    );
     let next = 0;
     for (const entry of entries) {
       const unit = entry.rect ? measured[next++]! : entry;

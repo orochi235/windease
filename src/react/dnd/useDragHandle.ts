@@ -1,4 +1,3 @@
-import { listenForGripTouch } from '../../dnd/touchHold-dom.js';
 import {
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
@@ -9,6 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { TouchScrollMode } from '../../container-config.js';
+import { listenForGripTouch } from '../../dnd/touchHold-dom.js';
 import { machineIdentity } from '../../fsm.js';
 import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';

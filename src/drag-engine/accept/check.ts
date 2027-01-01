@@ -599,7 +599,8 @@ function itemsIn(
       draggingId,
       before,
       (child) => {
-        const parent = child.id === draggingId ? site.sourceParentId : before.getParent(child.id)?.id;
+        const parent =
+          child.id === draggingId ? site.sourceParentId : before.getParent(child.id)?.id;
         return parent === undefined ? undefined : world.naturalSizeOf?.(parent, child.id);
       },
       (parent) => drawingStrategyFor(world, parent),

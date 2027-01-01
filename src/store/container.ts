@@ -1,7 +1,7 @@
-import { mergeConfigRecord } from '../layout/inner-config.js';
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack } from '../focus/arrangement.js';
 import type { AttachedHost } from '../focus/strategy-visibility.js';
+import { mergeConfigRecord } from '../layout/inner-config.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { isPlainRecord, isRecord, sameConfig } from '../same-config.js';
@@ -33,7 +33,8 @@ import { linkChanges, markDirty } from './transaction.js';
 import { writeIdentity, writeNode, writePopulating } from './write.js';
 
 type SelectionWrite =
-  { kind: 'explicit' } | { kind: 'arrival'; explicit: SelectionWrite | undefined; sequence: number };
+  | { kind: 'explicit' }
+  | { kind: 'arrival'; explicit: SelectionWrite | undefined; sequence: number };
 
 let arrivalSequence = 0;
 
@@ -97,11 +98,16 @@ function writeContainerConfig(
   const from = node.container.config;
   // Plain records support merge-patch with undefined-deletes. Opaque configs replace.
   let next: unknown;
-  if (!opts?.[REPLACE_CONFIG] && (from === undefined || isPlainRecord(from)) && isPlainRecord(patch)) {
+  if (
+    !opts?.[REPLACE_CONFIG] &&
+    (from === undefined || isPlainRecord(from)) &&
+    isPlainRecord(patch)
+  ) {
     const merged = mergeConfigRecord(from ?? {}, patch);
-    next = from === undefined && Object.keys(merged).length === 0 && Object.keys(patch).length > 0
-      ? undefined
-      : merged;
+    next =
+      from === undefined && Object.keys(merged).length === 0 && Object.keys(patch).length > 0
+        ? undefined
+        : merged;
   } else {
     next = patch;
   }
@@ -117,7 +123,11 @@ function writeContainerConfig(
     writePopulating(c, id, false);
     if (!automatic) {
       const write: SelectionWrite = arrival
-        ? { kind: 'arrival', explicit: explicitSelectionWrite(selectionWrite(node.lifecycle)), sequence: arrival }
+        ? {
+            kind: 'arrival',
+            explicit: explicitSelectionWrite(selectionWrite(node.lifecycle)),
+            sequence: arrival,
+          }
         : { kind: 'explicit' };
       writeIdentity(c, activeSelectionWrites, node.lifecycle, write);
     }
@@ -273,7 +283,8 @@ export function setActiveChild(
   host = selected?.host ?? host;
   const selection = { activeId: childId };
   const patch = arrangement?.patch(selection) ?? selection;
-  const state = child && arrangement ? arrangement.pageStateFor(child, patch) : node.container.state;
+  const state =
+    child && arrangement ? arrangement.pageStateFor(child, patch) : node.container.state;
   c.captureRecentTab(node, host);
   if (state !== node.container.state) {
     c.store.setContainerState(id, state, { force: true });

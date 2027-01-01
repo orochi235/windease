@@ -290,7 +290,8 @@ export function previewLayout(
       sourceId,
       store.truth,
       (child) => measuredPreviewSize(tree, child, undefined, seeded ?? natural),
-      (parent) => parent?.container && previewStrategyFor(parent.id, parent.container.strategyId, inputs),
+      (parent) =>
+        parent?.container && previewStrategyFor(parent.id, parent.container.strategyId, inputs),
     );
     if (size) {
       seeded ??= new Map(natural);

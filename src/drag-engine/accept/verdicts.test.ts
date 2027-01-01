@@ -180,7 +180,12 @@ it('keeps acceptance answers across independent layout and trial readers', () =>
   const a = asNodeId('tray-a');
   const b = asNodeId('tray-b');
   const onKept = vi.fn();
-  const verdicts = new AcceptVerdicts(store, () => false, () => {}, onKept);
+  const verdicts = new AcceptVerdicts(
+    store,
+    () => false,
+    () => {},
+    onKept,
+  );
   expect(verdicts.answer(a, () => true)).toBe(true);
   expect(verdicts.answer(b, () => true)).toBe(true);
   expect(onKept).toHaveBeenCalledTimes(2);

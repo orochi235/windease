@@ -2329,7 +2329,7 @@ it('continues announcing deferred moves after a scope query throws', async () =>
   store.setMeta(id('target'), { title: 'Target' });
   store.focusNode(id('editor'));
   const adapter = spyAdapter();
-  let first = true;
+  let first = false;
   bindAnnouncer(store, adapter, {
     rectOf: () => BOX,
     isInFocusScope: () => {
@@ -2340,6 +2340,7 @@ it('continues announcing deferred moves after a scope query throws', async () =>
       return true;
     },
   });
+  first = true;
   store.moveNode(id('group'), id('middle'));
   store.moveNode(id('editor'), id('target'));
   await Promise.resolve();

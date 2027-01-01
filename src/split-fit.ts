@@ -25,8 +25,7 @@ function rowOf(
   view = store.truth,
 ) {
   const parent = node?.membership && view.getNode(node.membership.parentId);
-  const selection =
-    parent && arrangementOf(view, parent, parent.container?.config, strategy);
+  const selection = parent && arrangementOf(view, parent, parent.container?.config, strategy);
   return selection && selection.arranges === 'row' && node && selection.takesTab(node)
     ? selection
     : undefined;
@@ -80,7 +79,14 @@ export function borrowWrapperNaturalSize(
       if (!size) continue;
       const earlier = before.getNode(child.id) ?? child;
       const parent = earlier.membership && before.getNode(earlier.membership.parentId);
-      const footprint = wrapperSlotNaturalSize(store, node, earlier, size, strategyOf(parent), before);
+      const footprint = wrapperSlotNaturalSize(
+        store,
+        node,
+        earlier,
+        size,
+        strategyOf(parent),
+        before,
+      );
       if (!footprint) continue;
       const arriving = nested?.arriving ?? child.id === source;
       if (!arriving) return { size: footprint, arriving };

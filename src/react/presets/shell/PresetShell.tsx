@@ -16,8 +16,8 @@ import {
 } from '../../LayoutContext.js';
 import { MeasuredContent } from '../../measure.js';
 import { ChildRegistryScope, ParentScope, useParentId } from '../../ParentContext.js';
-import { watchComputedStyle } from '../../stylesheet-watch.js';
 import { useStore } from '../../Provider.js';
+import { watchComputedStyle } from '../../stylesheet-watch.js';
 import { useSiblingOrder } from '../sibling-order.js';
 import { AbsoluteWrapper } from './AbsoluteWrapper.js';
 import type { PresetShellProps } from './types.js';

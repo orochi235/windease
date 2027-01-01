@@ -9,7 +9,11 @@ import { dropSplit, dropStack, splitWrapperHints } from '../../dnd/structuralDro
 import type { NodeId } from '../../node.js';
 import { coreOf } from '../../store/core.js';
 import { registerVisibleWrapper } from '../../store/lifecycle.js';
-import { RELEASE_INHERITED_PIN, STACK_ARRIVAL, type WrapperMoveOptions } from '../../store/options.js';
+import {
+  RELEASE_INHERITED_PIN,
+  STACK_ARRIVAL,
+  type WrapperMoveOptions,
+} from '../../store/options.js';
 import { mutate } from '../../store/transaction.js';
 import { runTrial, withTrialInputChecks } from '../../store/trial.js';
 import type { TruthView } from '../../store/view.js';
@@ -70,7 +74,8 @@ export function applyDrop(
       const start = core.journal.size;
       const ordered = plan.kind === 'cell' || (plan.kind === 'insert' && !plan.wrap);
       const source = store.truth.getNode(plan.draggingId)?.membership?.parentId;
-      const destination = plan.kind === 'stack' || plan.kind === 'split' ? plan.parentId : plan.targetId;
+      const destination =
+        plan.kind === 'stack' || plan.kind === 'split' ? plan.parentId : plan.targetId;
       if (source !== undefined && source !== destination) noteDropStrategy(world, source);
       noteDropStrategy(world, destination);
       const controlled =
@@ -299,7 +304,8 @@ function write(world: DropApplyWorld, plan: DropPlan): void {
         const activate = registerVisibleWrapper(coreOf(store), wrapper);
         if (index !== undefined) store.reorderInParent(wrapper.id, index);
         const intoWrapper = { ...options, [RELEASE_INHERITED_PIN]: true } as const;
-        if (dock) dockNodeWithMoveOptions(store, draggingId, wrapper.id, { from: dock }, intoWrapper);
+        if (dock)
+          dockNodeWithMoveOptions(store, draggingId, wrapper.id, { from: dock }, intoWrapper);
         else store.moveNode(draggingId, wrapper.id, undefined, intoWrapper);
         if (store.truth.getParent(draggingId)?.lifecycle !== wrapper.lifecycle) throw REFUSED;
         activate();

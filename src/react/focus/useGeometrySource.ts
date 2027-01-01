@@ -35,7 +35,11 @@ export interface GeometryRegistry {
   subscribe(fn: () => void): () => void;
   registerFlowMeasurement(measure: () => void): () => void;
   refreshFlowGeometry(): void;
-  registerSiblingReorder(id: NodeId, allowed: boolean | (() => boolean), element?: Element): () => void;
+  registerSiblingReorder(
+    id: NodeId,
+    allowed: boolean | (() => boolean),
+    element?: Element,
+  ): () => void;
   allowsSiblingReorder(id: NodeId, origin?: Element, root?: HTMLElement): boolean;
 }
 
@@ -125,7 +129,10 @@ function createRegistry(): GeometryRegistry {
   const unplaced = new Map<NodeId, readonly NodeId[]>();
   const subscribers = new Set<() => void>();
   const flowMeasurements = new Set<() => void>();
-  const siblingReorders = new Map<NodeId, { allowed: boolean | (() => boolean); element: Element | undefined }[]>();
+  const siblingReorders = new Map<
+    NodeId,
+    { allowed: boolean | (() => boolean); element: Element | undefined }[]
+  >();
   let published = '';
   let framesChanged = false;
   const exclusions = new Map<NodeId, ReadonlyMap<NodeId, readonly DrawnFrame[]>>();

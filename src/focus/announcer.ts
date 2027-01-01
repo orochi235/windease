@@ -87,7 +87,7 @@ export function bindAnnouncer(
     try {
       announce();
     } catch (error) {
-      trace('store', `announcement listener threw: ${error}`);
+      console.error('[windease] event listener threw', error);
     }
   };
 
@@ -146,9 +146,11 @@ export function bindAnnouncer(
   const focusScopes = new WeakMap<object, boolean>();
   const rememberScope = (node: Node | undefined) => {
     if (!node || !geometry?.isInFocusScope) return;
-    guarded(() => {
-      focusScopes.set(machineIdentity(node.lifecycle), geometry.isInFocusScope!(node.id));
-    });
+    try {
+      focusScopes.set(machineIdentity(node.lifecycle), geometry.isInFocusScope(node.id));
+    } catch (error) {
+      trace('store', `announcement scope query threw: ${error}`);
+    }
   };
   const rememberCurrentScope = () => {
     const id = store.truth.focusedId;

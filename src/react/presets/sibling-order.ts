@@ -40,7 +40,9 @@ export function useSiblingOrder(
                 sort === preserveStoreOrder ||
                 (sort === undefined &&
                   (readUserArranged(store.truth.getNode(id)?.container?.config) ||
-                    !registry.snapshot().some(({ id: child }) => store.truth.getParent(child)?.id === id))),
+                    !registry
+                      .snapshot()
+                      .some(({ id: child }) => store.truth.getParent(child)?.id === id))),
               element,
             )
         : null,

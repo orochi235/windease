@@ -1143,16 +1143,19 @@ describe('config fallback', () => {
   });
 });
 
-it.each([false, true])('keeps the latest deferred registration selected (reverse show order: %s)', async (reverse) => {
-  const store = stackSeeded({ show: 'dropped' });
-  const stack = id('st');
-  const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
-    includeChild: (child) => child.lifecycle.state === 'visible',
-  });
-  await Promise.resolve();
-  const panes = [id('m'), id('n')];
-  for (const pane of panes) store.registerNode(createNode({ id: pane, parentId: stack }));
-  for (const pane of reverse ? panes.toReversed() : panes) store.showNode(pane);
-  expect(activeOf(store, stack)).toBe('n');
-  host.destroy();
-});
+it.each([false, true])(
+  'keeps the latest deferred registration selected (reverse show order: %s)',
+  async (reverse) => {
+    const store = stackSeeded({ show: 'dropped' });
+    const stack = id('st');
+    const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]), {
+      includeChild: (child) => child.lifecycle.state === 'visible',
+    });
+    await Promise.resolve();
+    const panes = [id('m'), id('n')];
+    for (const pane of panes) store.registerNode(createNode({ id: pane, parentId: stack }));
+    for (const pane of reverse ? [...panes].reverse() : panes) store.showNode(pane);
+    expect(activeOf(store, stack)).toBe('n');
+    host.destroy();
+  },
+);

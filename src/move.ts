@@ -206,7 +206,9 @@ export function resolveMove({
       readDrag || activeDrag
         ? {
             rectOf: geometry.rectOf.bind(geometry),
-            ...(geometry.layoutViewport ? { layoutViewport: geometry.layoutViewport.bind(geometry) } : {}),
+            ...(geometry.layoutViewport
+              ? { layoutViewport: geometry.layoutViewport.bind(geometry) }
+              : {}),
             ...(geometry.isInFocusScope && {
               isInFocusScope: geometry.isInFocusScope.bind(geometry),
             }),

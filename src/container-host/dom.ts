@@ -1,7 +1,7 @@
-import { restoreInlineStyle } from '../inline-style.js';
 import { pointInVisibleBox } from '../clip-box.js';
 import { watchStylesheets } from '../dom-stylesheets.js';
 import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
+import { restoreInlineStyle } from '../inline-style.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
@@ -65,19 +65,18 @@ function contentExtent(
   return Math.max(0, size - border - padding - gutter);
 }
 
-
 function hasTransitionTime(list: string): boolean {
   return list !== '0s' && list.split(',').some((time) => Number.parseFloat(time) > 0);
 }
 
 /** Keep both descendant and enclosing scroll positions across the forced layout. */
 function preserveProbeScroll(el: Element): (() => void) | undefined {
-  let offsets: Map<Element, { left: number; top: number }> | undefined;
+  let offsets: Map<Element, ReturnType<typeof scrollOffset>> | undefined;
   const capture = (box: Element) => {
-    const { scrollLeft: left, scrollTop: top } = box;
-    if (!left && !top) return;
+    const offset = scrollOffset(box);
+    if (!offset.x && !offset.y) return;
     offsets ??= new Map();
-    offsets.set(box, { left, top });
+    offsets.set(box, offset);
   };
   const visit = (box: Element) => {
     capture(box);
@@ -94,14 +93,12 @@ function preserveProbeScroll(el: Element): (() => void) | undefined {
   const page = el.ownerDocument.scrollingElement;
   if (page && !offsets?.has(page)) capture(page);
   if (!offsets) return;
+  const saved = offsets;
   return () => {
-    for (const [box, { left, top }] of offsets!) {
-      if (left === box.scrollLeft && top === box.scrollTop) continue;
-      if (box.scrollTo) box.scrollTo({ left, top, behavior: 'instant' });
-      else {
-        box.scrollLeft = left;
-        box.scrollTop = top;
-      }
+    for (const [box, { x, y }] of saved) {
+      const current = scrollOffset(box);
+      if (x !== current.x || y !== current.y)
+        box.scrollTo?.({ left: x, top: y, behavior: 'instant' });
     }
   };
 }
