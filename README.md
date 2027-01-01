@@ -1765,9 +1765,10 @@ pane's `hints.minSize` plus room for its tab band, so the pane keeps its own min
 
 A stack is itself a drop target, so it would take every drop over it before
 its parent could split it. So a stack that does not split gives the point up:
-while the cursor is over the pane it shows, the nearest enclosing container
-whose `splitOnDrop` asks for a split there takes the drop. Over its tab band it
-keeps the drop, and a tab dropped there joins the stack. Other nested
+when the cursor is over the pane it shows and in the outer quarter of the
+stack along either axis, the nearest enclosing container whose `splitOnDrop`
+asks for a split there takes the drop. Over the tab band or the middle of
+the stack, a dropped tab joins the stack. Other nested
 containers keep their own seams, so a reorder strip inside a splitting one
 still takes an insert at either end.
 
