@@ -1,11 +1,11 @@
-import { type RefObject, useInsertionEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { type RefObject, useInsertionEffect, useLayoutEffect, useMemo } from 'react';
 import { type ChildSort, preserveStoreOrder } from '../../child-sort.js';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
 import type { NodeId } from '../../index.js';
 import { reconcileChildOrder } from '../../index.js';
 import { useGeometryRegistry } from '../focus/useGeometrySource.js';
 import { useChildren, useNodeSelector } from '../hooks.js';
-import type { ChildEntry, ChildRegistryAPI } from '../ParentContext.js';
+import type { ChildRegistryAPI } from '../ParentContext.js';
 import { useStore } from '../Provider.js';
 import { useElementBinding } from '../useContainerLayout.js';
 import { hasJSXOwner } from '../useNodeBinding.js';
@@ -54,22 +54,10 @@ export function useSiblingOrder(
   useForceRerenderOnLockChange(store, id);
 
   // After children render and self-report, reconcile sibling order.
-  const appliedSort = useRef<{
-    store: typeof store;
-    parentId: NodeId;
-    sort: ChildSort;
-    children: ChildEntry[];
-    /** The order the sort left, and the pins beside it. */
-    order: readonly NodeId[];
-    pins: readonly (number | null)[];
-  } | null>(null);
   useLayoutEffect(() => {
     if (!registry) return;
     const view = store.truth.getContainerView(id);
-    if (!view) {
-      appliedSort.current = null;
-      return;
-    }
+    if (!view) return;
     // Drop reported entries that aren't children of THIS parent: a preset can
     // override parentId to point elsewhere and still report to the nearest
     // ChildRegistry by context. Core drops them too; doing it here keeps the
@@ -79,37 +67,11 @@ export function useSiblingOrder(
       .snapshot()
       .filter((e) => currentSet.has(e.id))
       .map((e) => ({ id: e.id, order: e.order }));
-    // A sort is given the store's order, so it runs again when that is not the order it
-    // left. A flow raise writes a rank and moves nothing, so it stands.
-    const prior = appliedSort.current;
-    if (
-      sort &&
-      prior?.store === store &&
-      prior.parentId === id &&
-      prior.sort === sort &&
-      prior.children.length === observed.length &&
-      prior.order.length === view.childOrder.length &&
-      view.childOrder.every(
-        (child, i) =>
-          child === prior.order[i] && store.truth.getPinnedIndex(child) === prior.pins[i],
-      ) &&
-      prior.children.every(
-        (child, i) => child.id === observed[i]?.id && Object.is(child.order, observed[i]?.order),
-      )
-    )
-      return;
     // A container whose children the user reorders or raises owns their
     // arrangement, so declared JSX order would revert it on the next render. Read from
     // truth like the order itself: under a throttle the published config can be older.
     const keepsOrder = readUserArranged(store.truth.getNode(id)?.container?.config);
     const effectiveSort = sort ?? (keepsOrder ? preserveStoreOrder : undefined);
     reconcileChildOrder(store, id, observed, effectiveSort ? { sort: effectiveSort } : undefined);
-    if (!sort) appliedSort.current = null;
-    // A sort the arrange lock held back is still pending, and runs once it is removed.
-    else if (!store.truth.isLocked(id, 'arrange')) {
-      const order = [...(store.truth.getContainerView(id)?.childOrder ?? [])];
-      const pins = order.map((child) => store.truth.getPinnedIndex(child));
-      appliedSort.current = { store, parentId: id, sort, children: observed, order, pins };
-    }
   });
 }
