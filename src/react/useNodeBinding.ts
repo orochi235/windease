@@ -296,6 +296,7 @@ export interface NodeBindingOptions {
 
 export interface NodeBindingResult {
   id: NodeId;
+  ownerToken: string;
   elementRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -728,5 +729,5 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     didLayout.current = true;
   });
 
-  return { id, elementRef };
+  return { id, ownerToken, elementRef };
 }

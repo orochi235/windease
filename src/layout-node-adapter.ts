@@ -89,7 +89,7 @@ type NaturalSizes = ReadonlyMap<string, Size> | ((id: NodeId) => Size | undefine
  * and ask about panes other than the ones drawn. Start from `layoutContextOf`.
  */
 export interface LayoutContext {
-  placementControls?: { parent: NodeId; children: ReadonlyMap<NodeId, unknown> };
+  placementControls?: { parent: NodeId; children: Pick<ReadonlySet<NodeId>, 'has'> };
   natural: NaturalSizes | undefined;
   /** The drag in flight, for a collapse policy that opens a container to take one. */
   drag: CollapseDrag | undefined;
@@ -226,7 +226,7 @@ export function layoutRow(
         strip,
         lockTree,
       );
-      if (controls?.has(child.id) && lockTree.isLocked(child.id, 'resize'))
+      if (controls && lockTree.isLocked(child.id, 'resize') && controls.has(child.id))
         item[LOCKED_PLACEMENT_CONTROL] = true;
       items.push(item);
     }

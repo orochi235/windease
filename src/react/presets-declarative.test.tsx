@@ -24,7 +24,6 @@ import {
 import { useNode } from './hooks.js';
 import { LayoutScope, useLayoutContext } from './LayoutContext.js';
 import { Context, Provider } from './Provider.js';
-import { registerPlacementHost } from './placement-hosts.js';
 import { dropBag } from './presets/drop-bag.js';
 import { Panel, Zone } from './presets/index.js';
 import { usePresetReconciler } from './presets/reconcile.js';
@@ -382,6 +381,78 @@ describe('declarative presets', () => {
     expect(getByTestId('local').style.order).toBe('5');
   });
 
+  it('registers custom placement controls only after a move stands', () => {
+    const store = new Store();
+    const source = asNodeId('custom-source');
+    const target = asNodeId('custom-target');
+    const pane = asNodeId('custom-controlled');
+    const release = vi.fn();
+    const register = vi.fn(() => release);
+    render(
+      <Provider store={store}>
+        <Zone id={source} hints={{ render: 'flow' }} />
+        <Zone id={target} hints={{ render: 'flow' }} />
+        <LayoutScope
+          value={{
+            containerId: target,
+            placements: new Map(),
+            unplaced: [],
+            settleMs: 0,
+            registerPlacementControl: register,
+          }}
+        >
+          <Panel id={pane} parentId={source} onPlacementChange={() => {}} />
+        </LayoutScope>
+      </Provider>,
+    );
+    act(() => {
+      expect(() =>
+        store.transact(() => {
+          store.moveNode(pane, target);
+          throw new Error('abort custom move');
+        }),
+      ).toThrow('abort custom move');
+    });
+    expect(register).not.toHaveBeenCalled();
+    const seenDuringMove = vi.fn();
+    store.events.on('node.moved', ({ id }) => {
+      if (id === pane) seenDuringMove(register.mock.calls.length);
+    });
+    act(() => store.moveNode(pane, target));
+    expect(seenDuringMove).toHaveBeenCalledWith(0);
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(release).not.toHaveBeenCalled();
+  });
+
+  it('does not divert writes to a store-owned pane reusing a controlled ID', () => {
+    const store = new Store();
+    const parentId = asNodeId('replacement-parent');
+    const id = asNodeId('replacement-pane');
+    const changed = vi.fn();
+    render(
+      <Provider store={store}>
+        <Zone id={parentId} hints={{ render: 'flow' }}>
+          <Panel id={id} onPlacementChange={changed} />
+        </Zone>
+      </Provider>,
+    );
+    const host = new ContainerHost(store, parentId, new Map([['strip', stripStrategy as never]]));
+    try {
+      act(() => {
+        store.transact(() => {
+          store.unregisterNode(id);
+          store.registerNode(createNode({ id, parentId }));
+          store.showNode(id);
+        });
+        host.writePlacement(id, { size: { w: 75 } }, 'resize');
+      });
+      expect(changed).not.toHaveBeenCalled();
+      expect(store.truth.getNode(id)?.membership?.placement).toMatchObject({ size: { w: 75 } });
+    } finally {
+      host.destroy();
+    }
+  });
+
   it.each(['commit', 'rollback', 'savepoint'])(
     'keeps placement controlled during a batched move and %s',
     async (outcome) => {
@@ -401,12 +472,6 @@ describe('declarative presets', () => {
       const registry = new Map([['strip', stripStrategy as never]]);
       const from = new ContainerHost(store, source, registry);
       const to = new ContainerHost(store, target, registry);
-      const offFrom = registerPlacementHost(
-        store,
-        source,
-        from.registerPlacementControl.bind(from),
-      );
-      const offTo = registerPlacementHost(store, target, to.registerPlacementControl.bind(to));
       try {
         const moveAndWrite = () => {
           store.moveNode(pane, target);
@@ -429,8 +494,6 @@ describe('declarative presets', () => {
         );
         expect(store.truth.getNode(pane)?.membership?.placement).not.toHaveProperty('size');
       } finally {
-        offFrom();
-        offTo();
         from.destroy();
         to.destroy();
       }

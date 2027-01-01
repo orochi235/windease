@@ -74,7 +74,7 @@ export function Panel(props: PanelProps) {
   const declaredKind = useRef(props.kind ?? 'panel');
   const container = props.container;
   const { reconcile, reconcileLock } = usePresetReconciler(props);
-  const { id, elementRef } = useNodeBinding({
+  const { id, ownerToken, elementRef } = useNodeBinding({
     ...defined({
       id: props.id,
       parentId: props.parentId,
@@ -178,6 +178,7 @@ export function Panel(props: PanelProps) {
   const onPlacementChange = props.onPlacementChange;
   usePlacementControl(
     id,
+    ownerToken,
     onPlacementChange &&
       ((next, change) => {
         const current = store.truth.getNode(id)?.membership?.placement;

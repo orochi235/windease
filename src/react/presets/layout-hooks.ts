@@ -1,17 +1,15 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { readRaiseConfig, readReorderConfig } from '../../container-config.js';
+import { bindPlacementControl } from '../../container-host/placement-bindings.js';
 import type { Node, NodeHints, NodeId, PlacementCommit } from '../../index.js';
 import { paintDepthsFor, paintRankOf } from '../../paint-rank.js';
 import { type StoreChange, watchStoreChanges } from '../../store/changes.js';
+import { scopeHosts } from '../container-layout/binding.js';
 import { useNodeSelector } from '../hooks.js';
 import { type LayoutInfo, useLayoutContext } from '../LayoutContext.js';
 import { type ChildRegistryAPI, useParentId } from '../ParentContext.js';
 import { useStore } from '../Provider.js';
-import {
-  placementHostsFor,
-  type RegisterPlacementControl,
-  subscribePlacementHosts,
-} from '../placement-hosts.js';
+import { hasJSXOwner, JSX_OWNER_META_KEY } from '../useNodeBinding.js';
 import type { PresetShellProps } from './shell/types.js';
 
 /** Read the live strategy even when the preset has no layout host yet. */
@@ -85,7 +83,11 @@ export function usePresetFlowLayout(
 }
 
 /** Registers `commit` on the mounted layout hosts of the child's store parent. */
-export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefined): void {
+export function usePlacementControl(
+  id: NodeId,
+  ownerToken: string,
+  commit: PlacementCommit | undefined,
+): void {
   const store = useStore();
   const contextParent = useParentId();
   const { containerId, registerPlacementControl } = useLayoutContext();
@@ -98,65 +100,52 @@ export function usePlacementControl(id: NodeId, commit: PlacementCommit | undefi
   // unregister and re-register the control on each one. The ref keeps the
   // call current without that churn.
   const enabled = commit !== undefined;
+  const handler = useCallback<PlacementCommit>((next, change) => {
+    const { pinned: _pinned, ...placement } = next;
+    latest.current?.(placement, change);
+  }, []);
+  const owns = useCallback(
+    (node: Node) => node.meta?.[JSX_OWNER_META_KEY] === ownerToken && hasJSXOwner(store, node),
+    [ownerToken, store],
+  );
   useLayoutEffect(() => {
-    if (!enabled) return;
-    const handler: PlacementCommit = (next, change) => {
-      const { pinned: _pinned, ...placement } = next;
-      latest.current?.(placement, change);
-    };
-    const registrations = new Map<
-      RegisterPlacementControl,
-      { lifecycle: Node['lifecycle']; off: () => void }
-    >();
-    let parentId: NodeId | undefined;
-    const sync = (prune = true) => {
+    if (enabled) return bindPlacementControl(store, id, owns, handler);
+  }, [store, id, owns, handler, enabled]);
+  useLayoutEffect(() => {
+    if (!enabled || !registerPlacementControl || scopeHosts.has(registerPlacementControl)) return;
+
+    // Custom scopes receive only settled changes. Built-in hosts consult
+    // the binding at write time, even while a transaction is open.
+    let registration: { lifecycle: Node['lifecycle']; off: () => void } | undefined;
+    const sync = () => {
       const node = store.truth.getNode(id);
-      parentId = node?.membership?.parentId;
-      const registered = parentId === undefined ? undefined : placementHostsFor(store, parentId);
-      // A custom LayoutScope can still provide its own registration API.
-      const scoped =
-        parentId !== undefined && parentId === (containerId ?? contextParent)
-          ? registerPlacementControl
-          : undefined;
-      const active = new Set(registered);
-      if (scoped) active.add(scoped);
-      if (prune) {
-        for (const [register, registration] of registrations) {
-          if (active.has(register)) continue;
-          registration.off();
-          registrations.delete(register);
-        }
-      }
-      if (!node) return;
-      for (const register of active) {
-        const registration = registrations.get(register);
-        if (registration?.lifecycle === node.lifecycle) continue;
+      const parent = node?.membership?.parentId;
+      if (node && parent !== undefined && parent === (containerId ?? contextParent) && owns(node)) {
+        if (registration?.lifecycle === node.lifecycle) return;
         registration?.off();
-        registrations.set(register, { lifecycle: node.lifecycle, off: register(id, handler) });
+        registration = { lifecycle: node.lifecycle, off: registerPlacementControl(id, handler) };
+      } else {
+        registration?.off();
+        registration = undefined;
       }
     };
-    const affectsParent = ({ name, payload }: StoreChange) =>
-      (name === 'node.registered' || name === 'node.unregistered' || name === 'node.moved') &&
-      payload.id === id;
-    const stopChanges = watchStoreChanges(store, {
-      changed(change) {
-        if (affectsParent(change)) sync(false);
+    const stop = watchStoreChanges(store, {
+      changed() {},
+      settled({ name, payload }: StoreChange) {
+        if (
+          (name === 'node.registered' || name === 'node.unregistered' || name === 'node.moved') &&
+          payload.id === id
+        )
+          sync();
       },
-      settled(change) {
-        if (affectsParent(change)) sync();
-      },
-      undone: () => sync(),
-    });
-    const stopHosts = subscribePlacementHosts(store, (parent) => {
-      if (parent === parentId) sync();
+      undone: sync,
     });
     sync();
     return () => {
-      stopHosts();
-      stopChanges();
-      for (const { off } of registrations.values()) off();
+      stop();
+      registration?.off();
     };
-  }, [store, id, contextParent, containerId, registerPlacementControl, enabled]);
+  }, [store, id, owns, handler, contextParent, containerId, registerPlacementControl, enabled]);
 }
 
 /** The measurement box a node's `hints.sizing` asks for, bound to whichever

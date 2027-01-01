@@ -11,7 +11,15 @@ import { registerFloatHost } from '../tear.js';
 import { visibleRect } from '../view.js';
 import { undisplacedLayout } from './compute.js';
 import { recheck, recollapse, writeNatural } from './inputs.js';
-import { filterChanged, type HostState, holdNotices, invalidate, payNotice } from './state.js';
+import { watchPlacementBindings } from './placement-bindings.js';
+import {
+  filterChanged,
+  type HostState,
+  holdNotices,
+  inputsChanged,
+  invalidate,
+  payNotice,
+} from './state.js';
 import { depart, departureLayout, holdRaisedPlacement, land } from './strategy-calls.js';
 
 /** The host's part in a move or raise of its container's children. */
@@ -58,6 +66,7 @@ export function wire(s: HostState, identity: object): boolean {
     if (coreOf(store).transaction) queueMicrotask(() => payNotice(s));
     else payNotice(s);
   };
+  unsubs.push(watchPlacementBindings(store, s.parentId, () => inputsChanged(s)));
   const drawingHost: AttachedHost = {
     identity,
     registry: s.registry,
