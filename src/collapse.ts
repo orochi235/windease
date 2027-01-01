@@ -12,6 +12,7 @@ import { projectedDepartures } from './store/participants.js';
 import { frontRecentTab } from './store/recent-tabs.js';
 import { type CapturedRow, captureRow } from './store/replace-slot.js';
 import { askPolicy } from './store/transaction.js';
+import { runTrial } from './store/trial.js';
 import { ProjectedView, type StoreView } from './store/view.js';
 import { trace } from './trace.js';
 
@@ -331,12 +332,13 @@ export function projectedDepartureState(
   id: NodeId,
 ): unknown {
   if (state === undefined) return state;
-  for (const { strategy, context } of projectedDepartures(view.store, parent.id)) {
-    try {
-      return strategy.depart?.(id, state, context);
-    } catch (error) {
-      trace('workspace', `${strategy.name}.depart threw during departure projection: ${error}`);
-    }
+  for (const { strategy, context } of projectedDepartures(view.store, parent)) {
+    const outcome = runTrial(view.store, () => strategy.depart?.(id, state, context));
+    if (outcome.ok) return outcome.result;
+    trace(
+      'workspace',
+      `${strategy.name}.depart threw during departure projection: ${outcome.refusal}`,
+    );
   }
   return state;
 }

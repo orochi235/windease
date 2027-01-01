@@ -4,6 +4,7 @@ import {
   collapse,
   isEmptyContainer,
   projectContainerDeparture,
+  projectedDepartureState,
   resolveCollapse,
   stay,
 } from './collapse.js';
@@ -710,4 +711,45 @@ it('projects the fallback tab on the page settled by departure', () => {
   } finally {
     host.destroy();
   }
+});
+
+it.each([false, true])('takes back writes from a projected departure that throws: %s', (throws) => {
+  const store = new Store();
+  const extra = asNodeId('extra');
+  store.registerNode(createNode({ id: ROOT, container: { strategyId: 'custom' } }));
+  const strategy = {
+    ...stackStrategy,
+    depart() {
+      store.registerNode(createNode({ id: extra, parentId: ROOT }));
+      if (throws) throw new Error('departure');
+      return 'next';
+    },
+  };
+  const host = new ContainerHost(store, ROOT, new Map([['custom', strategy as never]]));
+  store.transact(() => {
+    expect(projectedDepartureState(store.truth, store.truth.getNode(ROOT)!, 'old', PANEL)).toBe(
+      throws ? 'old' : 'next',
+    );
+    expect(store.truth.getNode(extra)).toBeUndefined();
+  });
+  host.destroy();
+});
+
+it('projects departure hooks using the strategy on the supplied record', () => {
+  const store = new Store();
+  store.registerNode(createNode({ id: ROOT, container: { strategyId: 'old' } }));
+  const strategy = (name: string) => ({ ...stackStrategy, depart: () => name });
+  const host = new ContainerHost(
+    store,
+    ROOT,
+    new Map([
+      ['old', strategy('old') as never],
+      ['new', strategy('new') as never],
+    ]),
+  );
+  const old = store.truth.getNode(ROOT)!;
+  store.setStrategy(ROOT, 'new');
+  expect(projectedDepartureState(store.truth, old, {}, PANEL)).toBe('old');
+  expect(projectedDepartureState(store.truth, store.truth.getNode(ROOT)!, {}, PANEL)).toBe('new');
+  host.destroy();
 });

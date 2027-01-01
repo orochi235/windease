@@ -1,6 +1,6 @@
 import { InvariantViolationError } from '../errors.js';
 import type { AnyLayoutStrategy, DepartureLayout } from '../layout-types.js';
-import type { LifecycleCap, NodeId } from '../node.js';
+import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { RESPONSE_LIMIT } from '../response-limit.js';
 import { trace } from '../trace.js';
 import {
@@ -10,7 +10,7 @@ import {
   type RecordRef,
   type StoreCore,
 } from './core.js';
-import { captureContainerStrategy } from './installation.js';
+import { captureContainerStrategy, installedStrategy } from './installation.js';
 import type { DepartureAnswer } from './options.js';
 import type { Store } from './store.js';
 import { mutate } from './transaction.js';
@@ -28,7 +28,7 @@ type Hook = 'depart' | 'land';
  */
 export interface Participant {
   /** The strategy that would answer `hook`. Hosts sharing one that threw are skipped. */
-  answers(hook: Hook): AnyStrategy | undefined;
+  answers(hook: Hook, parent?: Node): AnyStrategy | undefined;
   /** Drop what the container's state holds for `id`, which is leaving. */
   captureDeparture?(): DepartureLayout | undefined;
   depart(id: NodeId, context?: DepartureLayout): true | void;
@@ -98,11 +98,11 @@ function report(error: unknown): void {
  * The hosts to ask for `hook`, in order, one for each strategy. Container state
  * is shared, so the first whose hook does not throw answers for all of them.
  */
-function* answering(hosts: ReadonlySet<Participant>, hook: Hook) {
+function* answering(hosts: ReadonlySet<Participant>, hook: Hook, parent?: Node) {
   const asked = new Set<AnyStrategy>();
   for (const host of [...hosts]) {
     if (!hosts.has(host)) continue;
-    const strategy = host.answers(hook);
+    const strategy = host.answers(hook, parent);
     if (!strategy || asked.has(strategy)) continue;
     asked.add(strategy);
     yield { host, strategy };
@@ -114,13 +114,18 @@ function* answering(hosts: ReadonlySet<Participant>, hook: Hook) {
  *
  * @internal
  */
-export function* projectedDepartures(store: Store, parentId: NodeId) {
-  const hosts = participants.get(store)?.get(parentId);
-  if (!hosts) return;
-  for (const { host, strategy } of answering(hosts, 'depart')) {
+export function* projectedDepartures(store: Store, parent: Node) {
+  const hosts = participants.get(store)?.get(parent.id);
+  if (!hosts || !parent.container) return;
+  const live = store.truth.getNode(parent.id);
+  const sameInstallation =
+    live?.lifecycle === parent.lifecycle &&
+    live.container &&
+    installedStrategy(live.container) === installedStrategy(parent.container);
+  for (const { host, strategy } of answering(hosts, 'depart', parent)) {
     let context: DepartureLayout | undefined;
     try {
-      context = host.captureDeparture?.();
+      if (sameInstallation) context = host.captureDeparture?.();
     } catch (error) {
       trace('layout', 'Could not capture projected departure layout', error);
     }
