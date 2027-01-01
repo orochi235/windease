@@ -86,7 +86,7 @@ function preserveProbeScroll(el: Element): (() => void) | undefined {
     if (box.localName === 'slot' && 'assignedElements' in box) {
       for (const child of (box as HTMLSlotElement).assignedElements()) visit(child);
     }
-    for (const child of box.children) visit(child);
+    for (let child = box.firstElementChild; child; child = child.nextElementSibling) visit(child);
   };
   visit(el);
   for (let parent = composedParent(el); parent; parent = composedParent(parent)) capture(parent);

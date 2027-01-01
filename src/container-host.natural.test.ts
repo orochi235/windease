@@ -157,12 +157,13 @@ describe('ContainerHost content sizing', () => {
       declarations.clear();
       for (const [key, value] of saved) declarations.set(key, value);
     });
+    Object.defineProperty(style, 'cssText', { set: restore });
     const el = Object.assign(new EventTarget(), {
       style,
       parentElement: ancestor,
       ownerDocument: { defaultView: view },
       getAttribute: () => inline,
-      setAttribute: restore,
+
       querySelectorAll: () => [],
     }) as unknown as Element;
     const h = host(build());
@@ -173,7 +174,7 @@ describe('ContainerHost content sizing', () => {
       expect(h.naturalSize(P1)).toEqual({ w: 180, h: 40 });
       expect(declarations.get('width')).toEqual({ value: '100px', priority: 'important' });
       expect(declarations.get('max-width')).toEqual({ value: '100%', priority: 'important' });
-      expect(restore).toHaveBeenCalledWith('style', inline);
+      expect(restore).toHaveBeenCalledWith(inline);
       expect(observe).toHaveBeenCalledWith(
         el,
         expect.objectContaining({ attributes: true, subtree: true }),
@@ -558,15 +559,17 @@ describe('ContainerHost content sizing', () => {
         declarations.set(key, { value, priority });
       },
     };
+    Object.defineProperty(style, 'cssText', {
+      set: () => {
+        declarations.clear();
+        for (const [key, value] of saved) declarations.set(key, value);
+      },
+    });
     let width = 120;
     const content = Object.assign(new EventTarget(), {
       style,
       querySelectorAll: () => [],
       getAttribute: () => 'width: 100px !important; inline-size: 180px !important',
-      setAttribute: () => {
-        declarations.clear();
-        for (const [key, value] of saved) declarations.set(key, value);
-      },
       ownerDocument: {
         fonts,
         defaultView: Object.assign(new EventTarget(), {
