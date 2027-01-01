@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { type StylesheetWatch, watchComputedStyle, watchStylesheets } from './stylesheet-watch.js';
+import {
+  type StylesheetWatch,
+  watchComputedStyle,
+  watchStyleInputs,
+  watchStylesheets,
+} from './stylesheet-watch.js';
 
 let watch: StylesheetWatch | undefined;
 
@@ -175,5 +180,58 @@ it('batches descendant selector changes and ignores descendant frame writes', as
     expect(report).toHaveBeenCalledTimes(1);
   } finally {
     stop();
+  }
+});
+
+it('delivers a pending style input in a retained shadow tree', async () => {
+  const [kept, dropped] = [shadowTree(), shadowTree()];
+  const child = kept.appendChild(document.createElement('div'));
+  const report = vi.fn();
+  watch = watchStyleInputs(document, report);
+  watch.follow([kept, dropped]);
+  child.className = 'hidden';
+  watch.follow([kept]);
+  await deliver();
+  expect(report).toHaveBeenCalledTimes(1);
+});
+
+it('invalidates computed styles and stylesheet readers after fragment navigation', () => {
+  const computed = vi.fn();
+  const stylesheet = vi.fn();
+  const { stop } = watchComputedStyle(document.body, computed);
+  watch = watchStylesheets(document, stylesheet);
+  try {
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(computed).toHaveBeenCalledOnce();
+    expect(stylesheet).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
+});
+
+it('reports stylesheet media changes and releases the listeners', () => {
+  const query = '(prefers-color-scheme: dark)';
+  const condition = new EventTarget();
+  const match = vi.fn(() => condition);
+  vi.stubGlobal('matchMedia', match);
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = `@media ${query} { .pane { visibility: hidden } }`;
+  const stylesheet = vi.fn();
+  const computed = vi.fn();
+  watch = watchStylesheets(document, stylesheet);
+  const { stop } = watchComputedStyle(document.body, computed);
+  try {
+    expect(match).toHaveBeenCalledWith(query);
+    condition.dispatchEvent(new Event('change'));
+    expect(stylesheet).toHaveBeenCalledOnce();
+    expect(computed).toHaveBeenCalledOnce();
+    watch.stop();
+    stop();
+    condition.dispatchEvent(new Event('change'));
+    expect(stylesheet).toHaveBeenCalledOnce();
+    expect(computed).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
   }
 });

@@ -65,7 +65,7 @@ it('preserves a newly authored longhand when releasing a variable margin shortha
   expect(box.style.getPropertyPriority('margin-left')).toBe('');
 });
 
-it('holds the used flex width when the footprint must freeze the cross size', () => {
+it('holds the used flex width when the footprint changes main and cross sizes', () => {
   const { box, ref } = fixture('flex');
   box.style.flexBasis = '200px';
   const computed = window.getComputedStyle.bind(window);
@@ -74,7 +74,10 @@ it('holds the used flex width when the footprint must freeze the cross size', ()
     if (element !== box) return style;
     return new Proxy(style, {
       get(target, key) {
-        if (key === 'width' && box.style.flexBasis === '200px') return '200px';
+        if (key === 'width' && box.style.flexBasis === '200px')
+          return box.style.marginRight && !box.style.getPropertyPriority('width')
+            ? '230px'
+            : '200px';
         if (key === 'height' && box.style.marginBottom && !box.style.getPropertyPriority('height'))
           return '150px';
         return Reflect.get(target, key);
@@ -136,4 +139,178 @@ it('preserves width transitions while the zoomed box is out of flow', async () =
   });
   expect(getComputedStyle(box).transitionProperty).toBe('width');
   expect(getComputedStyle(box).transitionDuration).toBe('150ms');
+});
+
+it('leaves a boxless container wrapper out of layout', () => {
+  const { box, ref } = fixture();
+  box.style.display = 'contents';
+  zoom(ref);
+  expect(box.parentElement?.style.display).toBe('contents');
+});
+
+it('keeps the inline box width measured before installing its grid track', () => {
+  const { box, ref } = fixture();
+  box.style.display = 'inline-block';
+  box.style.width = '50%';
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = computed(element, pseudo);
+    if (element !== box) return style;
+    return new Proxy(style, {
+      get(target, key) {
+        if (key === 'width' && box.style.width === '50%')
+          return box.parentElement?.style.display === 'inline-grid' ? '60px' : '300px';
+        return Reflect.get(target, key);
+      },
+    });
+  });
+  const { rerender } = zoom(ref);
+  expect(box.style.width).toBe('300px');
+  rerender({ scale: 1 });
+  expect(box.style.width).toBe('50%');
+});
+
+it.each(['ltr', 'rtl'])(
+  'restores authored margin order after a logical margin is added in %s',
+  (direction) => {
+    const { row, box, ref } = fixture('flex');
+    row.dir = direction;
+    const physical = direction === 'ltr' ? 'margin-right' : 'margin-left';
+    box.style.setProperty(physical, '20px');
+    const { rerender } = zoom(ref);
+    box.style.setProperty('margin-inline-end', '40px');
+    rerender({ scale: 1 });
+    expect(box.style.getPropertyValue(physical)).toBe('20px');
+    const declarations = Array.from(box.style);
+    expect(declarations.indexOf(physical)).toBeLessThan(declarations.indexOf('margin-inline-end'));
+  },
+);
+
+it('observes the available area of a scroll parent for scrollbar changes', () => {
+  const { row, box, ref } = fixture();
+  const observed = new Map<Element, ResizeObserverBoxOptions | undefined>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(element: Element, options?: ResizeObserverOptions) {
+        if (options?.box) observed.set(element, options.box);
+      }
+      disconnect() {}
+    },
+  );
+  zoom(ref);
+  expect(observed.get(row)).toBe('content-box');
+  expect(observed.get(box)).toBe('border-box');
+});
+
+it('updates layout sibling observations when a style edit precedes a view change', () => {
+  const { marker, ref } = fixture('flex');
+  const sibling = marker.appendChild(document.createElement('div'));
+  const observed = new Set<Element>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(element: Element) {
+        observed.add(element);
+      }
+      unobserve(element: Element) {
+        observed.delete(element);
+      }
+      disconnect() {}
+    },
+  );
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = '.boxless { display: contents }';
+  try {
+    const { rerender } = zoom(ref);
+    expect(observed.has(marker)).toBe(true);
+    marker.className = 'boxless';
+    rerender({ scale: 0.6 });
+    expect(observed.has(marker)).toBe(false);
+    expect(observed.has(sibling)).toBe(true);
+  } finally {
+    style.remove();
+  }
+});
+
+it.each([
+  ['baseline', 'wrap'],
+  ['first baseline', 'wrap-reverse'],
+  ['last baseline', 'wrap'],
+] as const)('keeps %s alignment in a flex baseline group with %s', async (alignment, wrap) => {
+  const { row, marker, box, ref } = fixture('flex');
+  row.style.alignItems = alignment;
+  row.style.flexWrap = wrap;
+  marker.style.alignSelf = 'flex-start';
+  zoom(ref);
+  expect(box.style.alignSelf).toBe('');
+  await act(async () => {
+    marker.style.alignSelf = alignment;
+  });
+  expect(box.style.alignSelf).toBe('');
+});
+
+it('preserves an authored flex basis when only the cross size changes', () => {
+  const { row, box, ref } = fixture('flex');
+  row.style.flexDirection = 'column';
+  box.style.flex = '1 1 200px';
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = computed(element, pseudo);
+    if (element !== box) return style;
+    return new Proxy(style, {
+      get(target, key) {
+        if (key === 'width' && box.style.marginRight && !box.style.getPropertyPriority('width'))
+          return '150px';
+        return Reflect.get(target, key);
+      },
+    });
+  });
+  zoom(ref);
+  expect(box.style.width).toBe('100px');
+  expect(box.style.flexBasis).toBe('200px');
+  expect(box.style.flexGrow).toBe('1');
+});
+
+it.each([false, true])('measures zoomed flex siblings together (reverse mount: %s)', (reverse) => {
+  const { row, box: first, ref } = fixture('flex');
+  const frame = row.appendChild(document.createElement('div'));
+  frame.style.display = 'contents';
+  const second = frame.appendChild(document.createElement('div'));
+  for (const box of [first, second])
+    box.style.cssText = 'height: 100px; flex: 1 1 0px; margin: 0px';
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const style = computed(element, pseudo);
+    const item = element === first ? first : element === second ? second : undefined;
+    if (!item) return style;
+    return new Proxy(style, {
+      get(target, key) {
+        if (key === 'width') {
+          if (item.style.getPropertyPriority('width')) return item.style.width;
+          const peer = item === first ? second : first;
+          const own = Number.parseFloat(item.style.marginRight) || 0;
+          const other = Number.parseFloat(peer.style.marginRight) || 0;
+          if (peer.style.getPropertyPriority('width')) return `${200 - own - other}px`;
+          return `${(400 - own - other) / 2}px`;
+        }
+        return Reflect.get(target, key);
+      },
+    });
+  });
+  const bind = (target: { current: HTMLElement }, initialScale: number) =>
+    renderHook(
+      ({ scale }: { scale: number }) => useZoomedFootprint(target, { x: 0, y: 0, scale }, true),
+      { initialProps: { scale: initialScale } },
+    );
+  const otherRef = { current: second };
+  if (reverse) bind(otherRef, 0.75);
+  const firstZoom = bind(ref, 0.5);
+  if (!reverse) bind(otherRef, 0.75);
+  expect([first.style.width, second.style.width]).toEqual(['200px', '200px']);
+  expect([first.style.marginRight, second.style.marginRight]).toEqual(['-100px', '-50px']);
+  firstZoom.rerender({ scale: 1 });
+  expect(first.style.width).toBe('');
+  expect(second.style.width).toBe('200px');
+  expect(second.style.marginRight).toBe('-50px');
 });

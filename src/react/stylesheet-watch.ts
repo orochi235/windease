@@ -1,8 +1,10 @@
 import {
   changesStylesheet,
+  followStyleTrees,
   isStylesheet,
   SHEET_ATTRIBUTES,
   type StylesheetWatch,
+  watchStylesheetMedia,
 } from '../dom-stylesheets.js';
 import { composedParent } from '../view-dom.js';
 
@@ -37,7 +39,7 @@ export function watchStyleInputs(
   deferredEvents: readonly string[] = [],
   deferMutation?: (record: MutationRecord) => boolean,
   watchViewport = true,
-): StylesheetWatch & { settled(): void } {
+): StylesheetWatch & { takePending(): boolean; settled(): void } {
   const view = doc.defaultView;
   const options = {
     attributes: true,
@@ -47,10 +49,9 @@ export function watchStyleInputs(
     subtree: true,
   };
   const read = (topologyChanged = false) => {
-    changes?.takeRecords();
     report(topologyChanged);
   };
-  const hear = (records: MutationRecord[]) => {
+  const hear = (records: MutationRecord[], notify = true): boolean => {
     let topologyChanged = false;
     let stylesheetChanged = false;
     let textChanged = false;
@@ -74,21 +75,28 @@ export function watchStyleInputs(
           topologyChanged = true;
       }
     }
+    if (stylesheetChanged) media.refresh();
     if (
       topologyChanged ||
       stylesheetChanged ||
       textChanged ||
       (attributes && changesAttribute(attributes))
     ) {
-      if (deferred && !stylesheetChanged) schedule(topologyChanged);
-      else read(topologyChanged);
+      if (notify) {
+        if (deferred && !stylesheetChanged) schedule(topologyChanged);
+        else read(topologyChanged);
+      }
+      return true;
     }
+    return false;
   };
-  const changes = view?.MutationObserver && new view.MutationObserver(hear);
+  const changes = view?.MutationObserver && new view.MutationObserver((records) => hear(records));
   const onEffect = () => hearPending(false);
   const onSlot = () => hearPending(true);
   const onLoad = (event: Event) => {
-    if (isStylesheet(event.target as Node | null)) hearPending(false);
+    if (!isStylesheet(event.target as Node | null)) return;
+    media.refresh();
+    hearPending(false);
   };
   const hearPending = (topologyChanged: boolean) => {
     const pending = changes?.takeRecords();
@@ -117,7 +125,10 @@ export function watchStyleInputs(
   };
   const onDeferredState = () => schedule(false);
   const watched = new Set<Document | ShadowRoot>();
+  const media = watchStylesheetMedia(doc, watched, onEffect);
+  let treesChanged = false;
   const listen = (tree: Document | ShadowRoot) => {
+    treesChanged = true;
     watched.add(tree);
     changes?.observe(tree, options);
     tree.addEventListener('load', onLoad, true);
@@ -132,32 +143,36 @@ export function watchStyleInputs(
     for (const type of CSS_VISIBILITY_EVENTS) tree.removeEventListener(type, onEffect, true);
     for (const type of stateEvents) tree.removeEventListener(type, onEffect, true);
     for (const type of deferredEvents) tree.removeEventListener(type, onDeferredState, true);
+    treesChanged = true;
     watched.delete(tree);
   };
+  let stopped = false;
   listen(doc);
+  media.refresh();
+  view?.addEventListener('hashchange', onEffect);
   if (watchViewport) view?.addEventListener('resize', onEffect);
   return {
     follow(trees) {
-      const next = new Set(trees);
-      let dropped = false;
-      for (const tree of watched) {
-        if (tree === doc || next.has(tree as ShadowRoot)) continue;
-        unlisten(tree);
-        dropped = true;
-      }
-      if (dropped) {
-        // The reader follows trees as part of its read, so any pending changes
-        // are already reflected in what it sees.
-        changes?.disconnect();
-        for (const tree of watched) changes?.observe(tree, options);
-      }
-      for (const tree of next) if (!watched.has(tree)) listen(tree);
+      treesChanged = false;
+      const pending = followStyleTrees(doc, watched, trees, changes, options, listen, unlisten);
+      if (treesChanged) media.refresh();
+      if (pending.length)
+        queueMicrotask(() => {
+          if (!stopped) hear(pending);
+        });
+    },
+    takePending() {
+      const records = changes?.takeRecords();
+      return records !== undefined && records.length > 0 && hear(records, false);
     },
     settled() {
       changes?.takeRecords();
     },
     stop() {
+      stopped = true;
+      media.stop();
       changes?.disconnect();
+      view?.removeEventListener('hashchange', onEffect);
       if (watchViewport) view?.removeEventListener('resize', onEffect);
       if (frame !== undefined) view?.cancelAnimationFrame(frame);
       for (const tree of watched) unlisten(tree);
@@ -180,7 +195,7 @@ export function watchComputedStyle(
   el: Element,
   report: () => void,
   { ownStyle = true }: { ownStyle?: boolean } = {},
-): { settled(): void; stop(): void } {
+): { takePending(): boolean; settled(): void; stop(): void } {
   const ancestors = new Set<Element>();
   const sync = () => {
     ancestors.clear();
@@ -218,5 +233,12 @@ export function watchComputedStyle(
     ({ target }) => target !== el && el.contains(target),
   );
   sync();
-  return watch;
+  return {
+    ...watch,
+    takePending() {
+      if (!watch.takePending()) return false;
+      sync();
+      return true;
+    },
+  };
 }

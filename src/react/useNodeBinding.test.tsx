@@ -873,68 +873,81 @@ it('records JSX child removal and its mounted parent unsplit in a single transac
   expect(snapshots).toEqual([root]);
 });
 
-it('rehomes only the inner binding’s surviving panes when an outer preset unmounts', async () => {
-  const store = setupStore();
-  const outer = asNodeId('outer');
-  const inner = asNodeId('inner');
-  const owned = asNodeId('owned');
-  const window = asNodeId('window');
-  const side = asNodeId('side');
-  const destination = asNodeId('destination');
-  store.registerNode(
-    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
-  );
-  const tree = (show: boolean) => (
-    <Provider store={store}>
-      {show && (
-        <Zone id={outer} strategyId="strip" parentId={asNodeId('root')} autoUnsplit>
-          <Zone id={inner} strategyId="strip" autoUnsplit rehome={destination}>
-            <Panel id={owned} />
+it.each([false, true])(
+  'rehomes the inner binding’s surviving panes (imperative replacement: %s)',
+  async (replace) => {
+    const store = setupStore();
+    const outer = asNodeId('outer');
+    const inner = asNodeId('inner');
+    const owned = asNodeId('owned');
+    const window = asNodeId('window');
+    const side = asNodeId('side');
+    const destination = asNodeId('destination');
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    const tree = (show: boolean) => (
+      <Provider store={store}>
+        {show && (
+          <Zone id={outer} strategyId="strip" parentId={asNodeId('root')} autoUnsplit>
+            <Zone id={inner} strategyId="strip" autoUnsplit={!replace} rehome={destination}>
+              <Panel id={owned} />
+            </Zone>
           </Zone>
-        </Zone>
-      )}
-    </Provider>
-  );
-  const { rerender } = render(tree(true));
-  store.registerNode(createNode({ id: window, parentId: inner }));
-  store.registerNode(createNode({ id: side, parentId: outer }));
-  const ends = vi.fn();
-  const off = store.events.on('transaction.end', ends);
-  await act(async () => rerender(tree(false)));
-  off();
-  expect(store.truth.getNode(outer)).toBeUndefined();
-  expect(store.truth.getNode(inner)).toBeUndefined();
-  expect(store.truth.getNode(owned)).toBeUndefined();
-  expect(store.truth.getNode(side)).toBeUndefined();
-  expect(store.getContainerView(destination)?.childOrder).toEqual([window]);
-  expect(ends).toHaveBeenCalledTimes(1);
-});
+        )}
+      </Provider>
+    );
+    const { rerender } = render(tree(true));
+    store.registerNode(createNode({ id: window, parentId: inner }));
+    store.registerNode(createNode({ id: side, parentId: outer }));
+    const replacement = createNode({ id: owned, parentId: inner });
+    if (replace) {
+      store.unregisterNode(owned);
+      store.registerNode(replacement);
+    }
+    const ends = vi.fn();
+    const off = store.events.on('transaction.end', ends);
+    await act(async () => rerender(tree(false)));
+    off();
+    expect(store.truth.getNode(outer)).toBeUndefined();
+    expect(store.truth.getNode(inner)).toBeUndefined();
+    expect(store.truth.getNode(owned)?.lifecycle).toBe(replace ? replacement.lifecycle : undefined);
+    expect(store.truth.getNode(side)).toBeUndefined();
+    expect(store.getContainerView(destination)?.childOrder).toEqual(
+      replace ? [window, owned] : [window],
+    );
+    expect(ends).toHaveBeenCalledTimes(1);
+  },
+);
 
-it('rehomes a separately mounted JSX pane when its nested store parent leaves', async () => {
-  const store = setupStore();
-  const outer = asNodeId('outer');
-  const inner = asNodeId('inner');
-  const editor = asNodeId('editor');
-  const destination = asNodeId('destination');
-  store.registerNode(
-    createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
-  );
-  const tree = (show: boolean) => (
-    <Provider store={store}>
-      {show && (
-        <Zone id={outer} parentId={asNodeId('root')} strategyId="strip">
-          <Zone id={inner} strategyId="strip" rehome={destination} />
-        </Zone>
-      )}
-      <Panel id={editor} parentId={inner} />
-    </Provider>
-  );
-  const { rerender } = render(tree(true));
-  const owner = store.truth.getNode(editor)?.meta?.__windease_jsxOwner;
-  await act(async () => rerender(tree(false)));
-  expect(store.truth.getNode(editor)?.membership?.parentId).toBe(destination);
-  expect(store.truth.getNode(editor)?.meta?.__windease_jsxOwner).toBe(owner);
-});
+it.each([false, true])(
+  'routes a separately mounted JSX pane from a nested departing parent (new: %s)',
+  async (newPane) => {
+    const store = setupStore();
+    const outer = asNodeId('outer');
+    const inner = asNodeId('inner');
+    const editor = asNodeId('editor');
+    const destination = asNodeId('destination');
+    store.registerNode(
+      createNode({ id: destination, container: { strategyId: 'strip', config: {} } }),
+    );
+    const tree = (show: boolean) => (
+      <Provider store={store}>
+        {show && (
+          <Zone id={outer} parentId={asNodeId('root')} strategyId="strip">
+            <Zone id={inner} strategyId="strip" rehome={destination} />
+          </Zone>
+        )}
+        {(!newPane || !show) && <Panel id={editor} parentId={inner} />}
+      </Provider>
+    );
+    const { rerender } = render(tree(true));
+    const owner = store.truth.getNode(editor)?.meta?.__windease_jsxOwner;
+    await act(async () => rerender(tree(false)));
+    expect(store.truth.getNode(editor)?.membership?.parentId).toBe(destination);
+    if (!newPane) expect(store.truth.getNode(editor)?.meta?.__windease_jsxOwner).toBe(owner);
+  },
+);
 
 it('settles a store swap for a rehoming zone and a pane that names it from outside', async () => {
   const zone = asNodeId('zone');
@@ -1195,3 +1208,42 @@ it('notifies the host when a drawn child disconnects its registration', () => {
     off();
   }
 });
+
+it.each([true, false])(
+  'reconciles a React commit after store rollback (mount: %s)',
+  async (mount) => {
+    const store = setupStore();
+    const zone = asNodeId('rollback-zone');
+    const nested = asNodeId('rollback-nested');
+    const pane = asNodeId('rollback-pane');
+    const archive = asNodeId('rollback-archive');
+    const imperative = asNodeId('rollback-imperative');
+    store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
+    const tree = (shown: boolean) => (
+      <Provider store={store}>
+        {shown && (
+          <Zone id={zone} parentId={asNodeId('root')} strategyId="strip">
+            <Zone id={nested} strategyId="strip" rehome={archive}>
+              <Panel id={pane} pinned={0} />
+            </Zone>
+          </Zone>
+        )}
+      </Provider>
+    );
+    const { rerender } = render(tree(!mount));
+    if (!mount) store.registerNode(createNode({ id: imperative, parentId: nested }));
+    await act(async () => {
+      expect(() =>
+        store.transact(() => {
+          flushSync(() => rerender(tree(mount)));
+          expect(store.truth.getNode(pane) !== undefined).toBe(mount);
+          throw new Error('rollback');
+        }),
+      ).toThrow('rollback');
+    });
+    expect(store.truth.getNode(zone) !== undefined).toBe(mount);
+    expect(store.truth.getNode(pane)?.membership?.parentId).toBe(mount ? nested : undefined);
+    if (mount) expect(store.getPinnedIndex(pane)).toBe(0);
+    else expect(store.truth.getNode(imperative)?.membership?.parentId).toBe(archive);
+  },
+);

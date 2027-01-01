@@ -17,7 +17,7 @@ import {
   REHOME_NESTED_BINDINGS,
 } from '../store/options.js';
 import { rehomeKeepsTarget } from '../store/reads.js';
-import { mutate } from '../store/transaction.js';
+import { mutate, whenTransactionSettles } from '../store/transaction.js';
 import { useNodeSelector } from './hooks.js';
 import { useChildRegistryFromContext, useDeferInitialHide, useParentId } from './ParentContext.js';
 import { useStore } from './Provider.js';
@@ -149,25 +149,43 @@ function deferTeardown(scope: BindingScope, id: NodeId, teardown: Register): voi
   scope.pendingTeardown.set(id, teardown);
 }
 
-function belongsToJSXParent(scope: BindingScope, id: NodeId, parent: NodeId): boolean {
+type BindingRecords = Pick<BindingScope['mounted'], 'get'>;
+
+function belongsToJSXParent(bindings: BindingRecords, id: NodeId, parent: NodeId): boolean {
   const seen = new Set<NodeId>();
-  let current = scope.mounted.get(id)?.jsxParent();
+  let current = bindings.get(id)?.jsxParent();
   while (current != null && !seen.has(current)) {
     if (current === parent) return true;
     seen.add(current);
-    current = scope.mounted.get(current)?.jsxParent();
+    current = bindings.get(current)?.jsxParent();
   }
   return false;
 }
 
-function ownedDescendants(store: Store, scope: BindingScope, node: Node): Node[] {
+function bindingRehome(
+  store: Store,
+  bindings: BindingRecords,
+  node: Node,
+  departing: NodeId,
+  target: Parameters<typeof rehomeTarget>[2],
+) {
+  const to = rehomeTarget(store, node.id, target);
+  if (to === undefined) return undefined;
+  const owned = (node.container?.childOrder ?? []).filter((id) => {
+    const binding = bindings.get(id);
+    return binding?.owns(store.truth.getNode(id)) && belongsToJSXParent(bindings, id, departing);
+  });
+  return { to, owned };
+}
+
+function ownedDescendants(store: Store, bindings: BindingRecords, node: Node): Node[] {
   const owned: Node[] = [];
   const parents = [node];
   for (const parent of parents) {
     for (const id of parent.container?.childOrder ?? []) {
       const child = store.truth.getNode(id);
       if (!child) continue;
-      const binding = scope.mounted.get(id);
+      const binding = bindings.get(id);
       if (binding !== undefined && child.meta?.[JSX_OWNER_META_KEY] === binding.owner) {
         owned.push(child);
       }
@@ -198,19 +216,19 @@ function rehomeWaitsForDeletion(
   destination: NodeId | undefined,
 ): boolean {
   if (!node.container) return false;
-  const descendants = ownedDescendants(store, scope, node);
+  const descendants = ownedDescendants(store, scope.mounted, node);
   const rehoming = new Set<NodeId>(destination === undefined ? [] : [node.id]);
   for (const child of descendants) {
     if (
       child.container &&
-      belongsToJSXParent(scope, child.id, node.id) &&
+      belongsToJSXParent(scope.mounted, child.id, node.id) &&
       rehomeTarget(store, child.id, scope.mounted.get(child.id)?.rehome()) !== undefined
     )
       rehoming.add(child.id);
   }
   if (rehoming.size === 0) return false;
   return descendants.some((child) => {
-    if (belongsToJSXParent(scope, child.id, node.id)) return false;
+    if (belongsToJSXParent(scope.mounted, child.id, node.id)) return false;
     const chain = store.truth.getAncestors(child.id);
     return chain.some(({ id }, index) => {
       const branch = chain[index + 1];
@@ -218,7 +236,7 @@ function rehomeWaitsForDeletion(
         rehoming.has(id) &&
         branch !== undefined &&
         branch.lifecycle.state !== 'destroyed' &&
-        !belongsToJSXParent(scope, branch.id, node.id)
+        !belongsToJSXParent(scope.mounted, branch.id, node.id)
       );
     });
   });
@@ -345,6 +363,12 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
     let departed: typeof latest.current | undefined;
     const declared = () => departed ?? latest.current;
     const owns = (node: Node | undefined): node is Node => ownsAs(node, registered);
+    const releaseClaim = () => {
+      if (mounted.current === store) mounted.current = null;
+      if (mountedLifecycle.current === registered) mountedLifecycle.current = null;
+      if (scope.mounted.get(id)?.owner === ownerToken) scope.mounted.delete(id);
+      registered = null;
+    };
     const attempt = (recovery: boolean): void => {
       cancelWait?.();
       cancelWait = undefined;
@@ -435,16 +459,17 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             rehome: () => declared().opts.rehome,
             recover: () => attempt(true),
           });
+          const claimed = registered;
+          whenTransactionSettles(store, (stood) => {
+            if (stood || !live || registered !== claimed || owns(store.truth.getNode(id))) return;
+            releaseClaim();
+            writeDuringRender(() => attempt(true));
+          });
           // Arrange locks must be in place before any declared child reconciles.
           current.reconcile?.(store, id);
         });
       } catch (error) {
-        if (registered && !owns(store.truth.getNode(id))) {
-          if (mounted.current === store) mounted.current = null;
-          if (mountedLifecycle.current === registered) mountedLifecycle.current = null;
-          if (scope.mounted.get(id)?.owner === ownerToken) scope.mounted.delete(id);
-          registered = null;
-        }
+        if (registered && !owns(store.truth.getNode(id))) releaseClaim();
         registrationError.current = { error };
         return;
       }
@@ -462,7 +487,7 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             store.moveNode(id, destination, undefined, { force: true });
           } else {
             // Switching between a root and a member needs a different set of capabilities.
-            const descendants = ownedDescendants(store, scope, node);
+            const descendants = ownedDescendants(store, scope.mounted, node);
             store.unregisterNode(id, { force: true });
             attempt(true);
             for (const child of descendants) {
@@ -502,13 +527,15 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
       waiting.current = null;
       retryParent.current = null;
       // Forced teardown belongs to JSX even when the host locks user removal.
-      const teardown = () =>
+      const teardown = (previous?: BindingRecords) =>
         writeDuringRender(() => {
+          const bindings = previous ?? scope.mounted;
+          const departingBinding = bindings.get(id);
           const node = store.truth.getNode(id);
           const owned = owns(node);
           if (mountedLifecycle.current === registered) mountedLifecycle.current = null;
           const parent = node?.membership?.parentId;
-          const departsJSXParent = parent !== undefined && belongsToJSXParent(scope, id, parent);
+          const departsJSXParent = parent !== undefined && belongsToJSXParent(bindings, id, parent);
           if (scope.mounted.get(id)?.owner === ownerToken) {
             scope.mounted.delete(id);
             scope.pendingContainers.delete(id);
@@ -517,22 +544,13 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
             if (!node) ready(scope.owners, id);
             return;
           }
-          const to = rehomeTarget(store, id, declared().opts.rehome);
-          const descendants = ownedDescendants(store, scope, node);
+          const route = bindingRehome(store, bindings, node, id, declared().opts.rehome);
+          const to = route?.to;
+          const descendants = ownedDescendants(store, bindings, node);
           const removal: BindingRehomeOptions = { force: true };
-          if (to !== undefined) {
-            removal.rehome = to;
-            // Only the bindings rendered under this JSX parent are going away.
-            removal[DESTROY_BEFORE_REHOME] = (node.container?.childOrder ?? []).filter(
-              (childId) => {
-                const binding = scope.mounted.get(childId);
-                return (
-                  binding !== undefined &&
-                  store.truth.getNode(childId)?.meta?.[JSX_OWNER_META_KEY] === binding.owner &&
-                  belongsToJSXParent(scope, childId, id)
-                );
-              },
-            );
+          if (route) {
+            removal.rehome = route.to;
+            removal[DESTROY_BEFORE_REHOME] = route.owned;
           }
           const binding = parent !== undefined ? scope.mounted.get(parent) : undefined;
           if (parent !== undefined && !departsJSXParent && binding?.rehome() !== undefined) {
@@ -546,8 +564,8 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
           const nested = new Map<NodeId, { to: NodeId; owned: ReadonlySet<NodeId> }>();
           const recovering: NodeId[] = [];
           for (const child of [...descendants].reverse()) {
-            const childBinding = scope.mounted.get(child.id);
-            if (!belongsToJSXParent(scope, child.id, id)) {
+            const childBinding = bindings.get(child.id);
+            if (!belongsToJSXParent(bindings, child.id, id)) {
               // A retained binding can have changed its parent earlier in this
               // commit. A pane merely dragged here has no declaration to recover.
               const from = child.membership?.parentId;
@@ -555,13 +573,14 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
               continue;
             }
             if (!child.container) continue;
-            const destination = rehomeTarget(store, child.id, childBinding?.rehome());
-            if (destination === undefined) continue;
-            const owned = new Set(
-              child.container.childOrder.filter((member) => belongsToJSXParent(scope, member, id)),
-            );
-            nested.set(child.id, { to: destination, owned });
+            const childRoute = bindingRehome(store, bindings, child, id, childBinding?.rehome());
+            if (childRoute)
+              nested.set(child.id, { to: childRoute.to, owned: new Set(childRoute.owned) });
           }
+          const rememberRoute = (from: NodeId, destination: NodeId) => {
+            if (scope.rehomedParents.size === 0) queueMicrotask(() => finishTeardowns(scope));
+            scope.rehomedParents.set(from, destination);
+          };
           if (nested.size > 0) {
             const surviving = new Map(
               [...nested].filter(([, { to: destination }]) =>
@@ -569,12 +588,26 @@ export function useNodeBinding(opts: NodeBindingOptions): NodeBindingResult {
               ),
             );
             if (surviving.size > 0) removal[REHOME_NESTED_BINDINGS] = surviving;
+            for (const [from, { to: destination }] of surviving) rememberRoute(from, destination);
           }
-          if (to !== undefined) {
-            if (scope.rehomedParents.size === 0) queueMicrotask(() => finishTeardowns(scope));
-            scope.rehomedParents.set(id, to);
-          }
+          if (to !== undefined) rememberRoute(id, to);
           store.unregisterNode(id, removal);
+          let saved: BindingScope['mounted'] | undefined;
+          if (
+            whenTransactionSettles(store, (stood) => {
+              if (!stood && owns(store.truth.getNode(id))) {
+                teardown({ get: (id) => saved?.get(id) ?? scope.mounted.get(id) });
+              }
+            })
+          ) {
+            // React may clear these bindings before the store restores their records.
+            saved = new Map();
+            if (departingBinding) saved.set(id, departingBinding);
+            for (const child of descendants) {
+              const binding = bindings.get(child.id);
+              if (binding) saved.set(child.id, binding);
+            }
+          }
           for (const child of recovering.reverse()) {
             if (!store.truth.getNode(child)) scope.mounted.get(child)?.recover();
           }

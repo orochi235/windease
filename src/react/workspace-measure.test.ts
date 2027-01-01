@@ -156,6 +156,10 @@ it('clips workspace roots at an SVG viewport with hidden overflow', () => {
   const svg = workspace.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
   svg.style.cssText = 'width: 100px; height: 60px; overflow-x: hidden; overflow-y: hidden';
   vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 100, 60));
+  svg.setAttribute('viewBox', '0 0 50 30');
+  Object.defineProperty(svg, 'getScreenCTM', {
+    value: () => ({ a: 2, b: 0, c: 0, d: 2, e: 10, f: 20 }),
+  });
   const foreign = svg.appendChild(document.createElementNS(svg.namespaceURI, 'foreignObject'));
   foreign.setAttribute('style', 'overflow: visible');
   const root = box(foreign, '', new DOMRect(10, 20, 150, 120));
@@ -165,4 +169,21 @@ it('clips workspace roots at an SVG viewport with hidden overflow', () => {
   svg.style.overflowX = 'visible';
   svg.style.overflowY = 'visible';
   expect(measure(workspace, roots).get(id)!.clip).toEqual({ x: 0, y: 0, w: 300, h: 200 });
+});
+
+it('keeps the visible edge of an absolute root in workspace padding', () => {
+  const workspace = box(
+    document.body,
+    'box-sizing: border-box; width: 300px; height: 200px; padding: 24px 0; position: relative',
+    new DOMRect(0, 0, 300, 200),
+    { clientWidth: 300, clientHeight: 200 },
+  );
+  const root = box(
+    workspace,
+    'position: absolute; inset: 0 150px 0 0',
+    new DOMRect(0, 0, 150, 200),
+  );
+  const id = asNodeId('root');
+  const measured = measure(workspace, new Map([[id, root]])).get(id)!;
+  expect(measured).toMatchObject({ y: 0, h: 200, clip: { y: 0, h: 200 } });
 });

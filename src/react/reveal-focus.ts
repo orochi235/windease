@@ -7,12 +7,12 @@ import {
   closestInComposedTree,
   findInDomScope,
   findInFocusScope,
-  hasFocusBox,
   isFocusRootFor,
   isRenderedFor,
+  isVisibleCaretTarget,
   isVisibleFocusTarget,
   nativeModalFor,
-  openShadowAncestry,
+  shadowAncestry,
   visibleFocusWrapper,
   watchFocusRoot,
 } from './focus/domFocusAdapter.js';
@@ -92,7 +92,7 @@ export function revealAndFocus(
   const workspace = store.truth.getNode(id)?.membership === undefined ? workspaceScope : null;
   const scope = binding ?? workspaceScope ?? (composedParent(button) as HTMLElement | null);
   // Capture ownership before showing the pane, whose listeners can move focus.
-  const hosts = new Set<Element>([...openShadowAncestry(button)].map((tree) => tree.host));
+  const hosts = new Set<Element>([...shadowAncestry(button)].map((tree) => tree.host));
   const selected = store.truth.focusedId;
   const caret = activeElementFor(button);
   const lifecycle = store.truth.getNode(id)?.lifecycle;
@@ -113,8 +113,9 @@ export function revealAndFocus(
     return owner === workspace || (binding !== null && owner === null);
   };
   const visibleRoot = (candidate: HTMLElement) =>
-    ownsRoot(candidate) && isVisibleFocusTarget(candidate);
+    ownsRoot(candidate) && isVisibleCaretTarget(candidate);
   let fallback: HTMLElement | null = null;
+  let returnTabIndex: (() => void) | undefined;
   let cancelled = false;
   let frame: number | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -123,13 +124,15 @@ export function revealAndFocus(
   const cancel = () => {
     if (cancelled) return;
     cancelled = true;
+    if (fallback && activeElementFor(fallback) !== fallback) returnTabIndex?.();
     for (const release of releases) release();
     clearTimeout(expiry);
     if (frame !== undefined) view?.cancelAnimationFrame(frame);
     for (const tree of trees) unlisten(tree);
   };
-  const onFocus = (event: Event) => {
-    const target = event.composedPath()[0];
+  const onFocus = () => {
+    const target = activeElementFor(button);
+    if (fallback && activeElementFor(fallback) === fallback) return;
     if (target !== button && target !== fallback && target !== doc.body) cancel();
   };
   const onBlur = (event: Event) => {
@@ -165,8 +168,8 @@ export function revealAndFocus(
     return;
   }
   if (releaseHold) releases.push(releaseHold);
-  trees = new Set<Tree>([doc, ...openShadowAncestry(button)]);
-  if (scope) for (const tree of openShadowAncestry(scope)) trees.add(tree);
+  trees = new Set<Tree>([doc, ...shadowAncestry(button)]);
+  if (scope) for (const tree of shadowAncestry(scope)) trees.add(tree);
   for (const tree of trees) listen(tree);
   try {
     show();
@@ -185,16 +188,17 @@ export function revealAndFocus(
     const shadows = searchedTrees(root);
     const next = new Set<Tree>([
       doc,
-      ...openShadowAncestry(button),
-      ...openShadowAncestry(root),
+      ...shadowAncestry(button),
+      ...shadowAncestry(root),
       ...shadows,
     ]);
     for (const tree of trees) if (!next.has(tree)) unlisten(tree);
     for (const tree of next) if (!trees.has(tree)) listen(tree);
     trees = next;
   };
+  let started = false;
   const retry = () => {
-    if (cancelled) return;
+    if (!started || cancelled) return;
     if (
       !scope.isConnected ||
       workspaceScope?.isConnected === false ||
@@ -216,14 +220,22 @@ export function revealAndFocus(
       retry();
     });
     // The host can replace the root's element while its pane loads.
-    if (fallback && !(fallback.isConnected && ownsRoot(fallback))) fallback = null;
+    if (fallback && activeElementFor(fallback) !== fallback) {
+      returnTabIndex?.();
+      returnTabIndex = undefined;
+    }
+    if (fallback && !(fallback.isConnected && ownsRoot(fallback))) {
+      returnTabIndex?.();
+      returnTabIndex = undefined;
+      fallback = null;
+    }
     const modal = binding ? nativeModalFor(binding) : null;
-    if (!fallback && workspace) {
+    if (!fallback && workspace && caretUnclaimed()) {
       fallback = binding
         ? (findInFocusScope(binding, rootSelector, visibleRoot) ??
           visibleFocusWrapper(binding, id, undefined, modal, ownsRoot))
         : findInDomScope(workspace, rootSelector, visibleRoot);
-      if (fallback) takeCaret(fallback);
+      if (fallback) returnTabIndex = takeCaret(fallback);
     }
     if (store.truth.focusedId !== selected || cancelled) {
       cancel();
@@ -237,8 +249,7 @@ export function revealAndFocus(
       return findInDomScope(
         search,
         `[data-node="${CSS.escape(candidate)}"]`,
-        (element) =>
-          isRenderedFor(store, element) && isVisibleFocusTarget(element) && hasFocusBox(element),
+        (element) => isRenderedFor(store, element) && isVisibleCaretTarget(element),
       );
     };
     const target = revealedFocusTarget(store, id, (candidate) => wrapperOf(candidate) !== null);
@@ -259,27 +270,39 @@ export function revealAndFocus(
       cancel();
     }
   };
-  whenTransactionSettles(store, (stood) => {
-    if (!stood) cancel();
+  const start = () => {
+    started = true;
+    retry();
+  };
+  const waits = whenTransactionSettles(store, (stood) => {
+    if (stood) queueMicrotask(start);
+    else cancel();
   });
   if (binding) releases.push(watchFocusRoot(binding, store, cancel));
   if (cancelled) return;
   track();
   releases.push(store.subscribe(() => queueMicrotask(retry)));
-  retry();
+  if (!waits) queueMicrotask(start);
 }
 
-function takeCaret(element: HTMLElement): void {
+function takeCaret(element: HTMLElement): (() => void) | undefined {
   if (element.hasAttribute('tabindex')) {
     element.focus({ preventScroll: true });
     return;
   }
+  let borrowed = true;
   const restore = () => {
+    if (!borrowed) return;
+    borrowed = false;
+    element.removeEventListener('blur', restore);
     if (element.getAttribute('tabindex') === '-1') element.removeAttribute('tabindex');
   };
   element.tabIndex = -1;
   element.focus({ preventScroll: true });
-  if (activeElementFor(element) === element)
-    element.addEventListener('blur', restore, { once: true });
-  else restore();
+  if (activeElementFor(element) !== element) {
+    restore();
+    return;
+  }
+  element.addEventListener('blur', restore);
+  return restore;
 }

@@ -2,11 +2,12 @@ import {
   clippingBorderSize,
   clippingBoxes,
   containsPaint,
+  overflowClipAxes,
   overflowOf,
   shapeClipBounds,
   visibleClips,
 } from '../clip-box.js';
-import { elementFrame } from '../element-frame.js';
+import { elementFrame, elementFrameWithBorder } from '../element-frame.js';
 import type { NodeId, Rect, Size } from '../index.js';
 import type { ExtentAxis } from '../layout/limits.js';
 import type { ScreenDelta } from '../space.js';
@@ -154,12 +155,16 @@ export function measure(
   };
   const parents = new Map<
     Element,
-    { content: Box; edge: Box; paint: boolean; clipX: boolean; clipY: boolean; shape?: Box }
+    { padding: Box; edge: Box; clipX: boolean; clipY: boolean; shape?: Box }
   >();
   const contentOf = (parent: Element) => {
     const cached = parents.get(parent);
     if (cached) return cached;
-    const { box: screen, matrix: frame, origin: screenOrigin } = elementFrame(parent);
+    const {
+      box: screen,
+      borderMatrix: frame,
+      origin: screenOrigin,
+    } = elementFrameWithBorder(parent);
     const style = parent.ownerDocument.defaultView?.getComputedStyle(parent);
     const across = toLayoutDelta({ dx: frame.a, dy: frame.b } as ScreenDelta);
     const down = toLayoutDelta({ dx: frame.c, dy: frame.d } as ScreenDelta);
@@ -181,10 +186,9 @@ export function measure(
       const bounds = transformedBounds(relative, box);
       return { ...bounds, x: bounds.x + origin.x, y: bounds.y + origin.y };
     };
-    const { content, edge } = clippingBoxes(parent, style, { w: outerW, h: outerH });
+    const { padding, edge } = clippingBoxes(parent, style, { w: outerW, h: outerH });
     const hasBox = style?.display !== 'contents';
     const clipsOverflow = hasBox && !(style && isOrdinaryInline(parent, style));
-    const paint = clipsOverflow && containsPaint(style);
     const clipPath = style?.clipPath;
     let shape: Box | undefined;
     if (hasBox && style && clipPath && clipPath !== 'none') {
@@ -192,18 +196,14 @@ export function measure(
       if (box) shape = { ...box, x: box.x + origin.x, y: box.y + origin.y };
       else trace('workspace', 'Cannot resolve a workspace clip-path', { parent, clipPath });
     }
-    const clips = {
-      x: clipsOverflow && overflowOf(style, 'x') !== 'visible',
-      y: clipsOverflow && overflowOf(style, 'y') !== 'visible',
-    };
+    const clips = clipsOverflow ? overflowClipAxes(style) : { x: false, y: false };
     // A quarter turn swaps the axes. At any other angle a single clipped axis
     // leaves a slanted band, whose bounds have no edge.
     const swapped = turned && flat(across.dx, down.dy);
     const both = clips.x && clips.y;
     const bounds = {
-      content: project(content),
+      padding: project(padding),
       edge: project(edge),
-      paint,
       clipX: swapped ? clips.y : turned ? both : clips.x,
       clipY: swapped ? clips.x : turned ? both : clips.y,
       ...(shape ? { shape } : {}),
@@ -212,7 +212,7 @@ export function measure(
     return bounds;
   };
   const workspace = contentOf(wrapper);
-  const budget = workspace.content;
+  const area = workspace.padding;
   const wrapperStyle = wrapper.ownerDocument.defaultView?.getComputedStyle(wrapper);
   const scrollable = (overflow: string | undefined) =>
     overflow === 'auto' || overflow === 'scroll' || overflow === 'hidden' || overflow === 'overlay';
@@ -227,7 +227,7 @@ export function measure(
     const bounds = rectOf(el);
     // A root out of view has no box; a seam must not be drawn against one.
     if (bounds.w === 0 && bounds.h === 0) continue;
-    const rect = clipBox(bounds, budget, !scrollsX, !scrollsY);
+    const rect = clipBox(bounds, area, !scrollsX, !scrollsY);
     // Compare the uncut border boxes at CSS precision. Rounded offsets make
     // the same unscaled pane report different scales during a subpixel drag.
     // Bounds-only adapters may report a screen box without running layout.
@@ -260,13 +260,13 @@ export function measure(
       : axis('h', upright && own?.h ? bounds.h / own.h : hh, upright ? 0 : hw);
     // Overflow frames constrain the handle, while the full pane extent within
     // the workspace still determines the resize budget and starting size.
-    let clip = budget;
+    let clip = area;
     const style = el.ownerDocument.defaultView?.getComputedStyle(el);
     if (style) {
       let reachedWorkspace = false;
       for (const { element, hidden, shape, overflow } of visibleClips(el, style)) {
         if (hidden) {
-          clip = { ...budget, w: 0, h: 0 };
+          clip = { ...area, w: 0, h: 0 };
           break;
         }
         if (reachedWorkspace) continue;
@@ -277,12 +277,7 @@ export function measure(
         if (element === wrapper) reachedWorkspace = true;
         else if (overflow) {
           const bounds = contentOf(element);
-          clip = clipBox(
-            clip,
-            bounds.edge,
-            bounds.paint || bounds.clipX,
-            bounds.paint || bounds.clipY,
-          );
+          clip = clipBox(clip, bounds.edge, bounds.clipX, bounds.clipY);
         }
       }
     }

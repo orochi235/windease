@@ -21,8 +21,12 @@ const CONSTANTS: Record<string, number> = {
 // Quoted strings, comments and escapes are opaque to CSS value readers.
 const OPAQUE = /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\\[\s\S]/;
 const opaqueAt = new RegExp(OPAQUE.source, 'y');
+const CSS_ESCAPE = /\\(?:[\da-f]{1,6}(?:\r\n|[\t\n\f\r ])?|[^\da-f\n\f\r])/;
+const NAME_START = `(?:[a-z_\\u0080-\\uffff]|${CSS_ESCAPE.source})`;
+const NAME_CHAR = `(?:[\\w\\u0080-\\uffff-]|${CSS_ESCAPE.source})`;
+const IDENT = `(?:-?${NAME_START}|--)${NAME_CHAR}*`;
 const DIMENSIONS = new RegExp(
-  `url\\((?:${OPAQUE.source}|[^)"'\\\\])*\\)|${OPAQUE.source}|(${NUMBER.source})([a-z]+)(?![\\w-])|[a-z_-][\\w-]*`,
+  `url\\((?:${OPAQUE.source}|[^)"'\\\\])*\\)|(${NUMBER.source})(${IDENT})?|${IDENT}|${OPAQUE.source}`,
   'gi',
 );
 
@@ -32,7 +36,7 @@ export function replaceDimensions(
   replace: (amount: number, unit: string, token: string) => string,
 ): string {
   return value.replace(DIMENSIONS, (token, amount, unit) =>
-    amount === undefined ? token : replace(Number(amount), unit.toLowerCase(), token),
+    unit && /^[a-z]+$/i.test(unit) ? replace(Number(amount), unit.toLowerCase(), token) : token,
   );
 }
 

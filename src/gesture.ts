@@ -251,7 +251,7 @@ export class Gesture<T> {
       this.end('cancel', 'released unarmed');
       return false;
     }
-    const { name, permits, commit, undo, same = Object.is } = this.options;
+    const { name, permits, commit, undo, settle, same = Object.is } = this.options;
     let committed = false;
     this.releasing = generation;
     try {
@@ -341,14 +341,17 @@ export class Gesture<T> {
     if (this.committing === generation) this.committing = null;
     if (this.committed === generation) this.committed = null;
     const endedAsCommit = committed && this.isCurrent(generation);
-    if (endedAsCommit) this.settleRelease(generation);
+    if (endedAsCommit) this.settleRelease(generation, name, settle);
     else this.finishRelease(generation, 'cancel', 'armed action declined');
     return endedAsCommit;
   }
 
   /** End a release that committed, once any enclosing transaction has settled. */
-  private settleRelease(generation: number): void {
-    const { name, settle } = this.options;
+  private settleRelease(
+    generation: number,
+    name: string,
+    settle: GestureOptions<T>['settle'],
+  ): void {
     if (!settle) {
       this.finishRelease(generation, 'commit', '');
       return;

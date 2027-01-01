@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cssLength } from '../css-length.js';
+import { cssLength, replaceDimensions } from '../css-length.js';
 
 it.each([
   ['calc(40px * sin(atan2(50%, 100px)))', 40 * Math.SQRT1_2],
@@ -27,4 +27,21 @@ it.each(['10deg', 'pi', 'e', 'calc(NaN * 1px)', 'calc(40px * sine(1))', 'calc(2p
 
 it('reads signed groups, nested functions and exponent lengths', () => {
   expect(cssLength('calc(-(10% + 1e1px) + max(20px, 30px))', 110)).toBeCloseTo(9);
+});
+
+it.each([
+  '--café2em',
+  'é2em',
+  String.raw`--a\.2em`,
+  String.raw`--a\0000e92em`,
+  String.raw`--a\e9 2em`,
+  '2emé',
+  String.raw`2em\66`,
+  '--2em',
+  'url(2em)',
+  '"2em"',
+  '/*2em*/',
+])('preserves the CSS token %s when rewriting dimensions', (token) => {
+  const value = `${token}, 1em`;
+  expect(replaceDimensions(value, () => '16px')).toBe(`${token}, 16px`);
 });

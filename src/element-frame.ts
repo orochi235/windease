@@ -176,6 +176,13 @@ function svgScale({ a, b, c, d }: ElementTransform): AxisScale {
 }
 
 export function elementFrame(el: Element, measured = el.getBoundingClientRect()): ElementFrame {
+  return elementFrameWithBorder(el, measured);
+}
+
+export function elementFrameWithBorder(
+  el: Element,
+  measured = el.getBoundingClientRect(),
+): ElementFrame & { borderMatrix: LinearTransform } {
   const outer = completeRect(measured);
   const matrix = linearTransform(el);
   const svg = svgTransform(el);
@@ -214,6 +221,7 @@ export function elementFrame(el: Element, measured = el.getBoundingClientRect())
     origin: onScreen({ x: border.x, y: border.y }),
     scroll,
     matrix: { a: frame.a, b: frame.b, c: frame.c, d: frame.d },
+    borderMatrix: border === frame ? frame : border,
     toLayout,
     within:
       border === frame

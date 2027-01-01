@@ -8,6 +8,8 @@ import {
 } from 'react';
 import { Gesture, type GestureOptions, type GestureState } from '../gesture.js';
 
+const noSettlement = () => false;
+
 /**
  * One {@link Gesture} for the life of the component, run by the options of the
  * latest committed render, and its state as React state. Unmounting mid-gesture cancels
@@ -42,11 +44,15 @@ export function useGesture<T>(options: GestureOptions<T>): [Gesture<T>, GestureS
           return mounted.current ? refusal : 'unmounted';
         },
         permits: (target) => latest.current.permits?.(target) ?? true,
-        commit: (target, admit) => latest.current.commit(target, admit),
+        get commit() {
+          return latest.current.commit;
+        },
         get undo() {
           return latest.current.undo;
         },
-        settle: (done) => latest.current.settle?.(done) ?? false,
+        get settle() {
+          return latest.current.settle ?? noSettlement;
+        },
         describe: (target) => latest.current.describe?.(target) ?? '',
         same: (a, b) => (latest.current.same ?? Object.is)(a, b),
         get show() {
