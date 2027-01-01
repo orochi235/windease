@@ -29,6 +29,7 @@ const STYLE_INTERACTION_EVENTS = ['focusin', 'focusout', 'pointerover', 'pointer
 const STYLE_STATE_EVENTS = [...STYLE_INTERACTION_EVENTS, 'input', 'change', 'reset', 'toggle'];
 const FRAME_ATTRIBUTES: ReadonlySet<string> = new Set(['style', 'aria-valuenow', 'aria-valuetext']);
 const STYLE_PRESS_EVENTS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+export const computedStyleEvents = [...STYLE_STATE_EVENTS, ...STYLE_PRESS_EVENTS];
 
 function changesTopology({ type, attributeName }: MutationRecord): boolean {
   return (
@@ -232,7 +233,7 @@ export function watchComputedStyle(
       );
     },
     [],
-    [...STYLE_STATE_EVENTS, ...STYLE_PRESS_EVENTS],
+    computedStyleEvents,
     ({ target }) => target !== el && el.contains(target),
   );
   sync();

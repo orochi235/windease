@@ -42,7 +42,7 @@ import { GeometryConcealed } from './focus/useGeometrySource.js';
 import { useNode } from './hooks.js';
 import { useStore } from './Provider.js';
 import { ResizeGestureContext } from './resize-gesture.js';
-import { watchStylesheets } from './stylesheet-watch.js';
+import { computedStyleEvents, watchStyleInputs } from './stylesheet-watch.js';
 import type { ContainerLayout } from './useContainerLayout.js';
 import { type FinalResize, recordFinalResize, useResizePaintPending } from './useSettle.js';
 import {
@@ -452,8 +452,24 @@ export function Workspace({
       remeasure();
     };
     const ro = view?.ResizeObserver && new view.ResizeObserver(refresh);
-    const changes = view?.MutationObserver && new view.MutationObserver(refresh);
-    const sheets = watchStylesheets(doc, refresh);
+    const styles = watchStyleInputs(
+      doc,
+      refresh,
+      ({ target, type, attributeName, oldValue }) => {
+        if (type !== 'attributes') return true;
+        if (attributeName?.startsWith('data-workspace-')) return false;
+        if (frames.has(target as Element)) return true;
+        return (
+          attributeName !== 'style' ||
+          oldValue === null ||
+          !(target as Element).hasAttribute('style')
+        );
+      },
+      [],
+      computedStyleEvents,
+      ({ attributeName }) => attributeName === 'style',
+      false,
+    );
     const borderBoxes = new Set<Element>([wrapper, ...els.values()]);
     let pageFrame: number | undefined;
     const onMove = (event: Event) => {
@@ -488,22 +504,16 @@ export function Workspace({
       for (const tree of shadows) {
         if (scopes.has(tree)) continue;
         ignoreMoves(tree, onMove);
-        tree.removeEventListener('slotchange', refresh);
       }
       for (const tree of scopes) {
         if (shadows.has(tree)) continue;
         listenForMoves(tree, onMove);
-        tree.addEventListener('slotchange', refresh);
       }
       frames = next;
       shadows = scopes;
       for (const frame of added)
         ro?.observe(frame, borderBoxes.has(frame) ? { box: 'border-box' } : undefined);
-      changes?.disconnect();
-      // Unfiltered: a host's CSS can move or clip a root from any attribute.
-      for (const frame of next) changes?.observe(frame, { attributes: true });
-      for (const tree of scopes) changes?.observe(tree, { childList: true, subtree: true });
-      sheets.follow(scopes);
+      styles.follow(scopes);
     };
     observeAncestry();
     if (view) listenForMoves(view, onMove);
@@ -511,14 +521,12 @@ export function Workspace({
     return () => {
       for (const tree of shadows) {
         ignoreMoves(tree, onMove);
-        tree.removeEventListener('slotchange', refresh);
       }
       if (pageFrame !== undefined) view?.cancelAnimationFrame(pageFrame);
       if (view) ignoreMoves(view, onMove);
       ro?.disconnect();
-      changes?.disconnect();
       view?.removeEventListener('resize', refresh);
-      sheets.stop();
+      styles.stop();
     };
   }, [els, remeasure, zoomId]);
 
