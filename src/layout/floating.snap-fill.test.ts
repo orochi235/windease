@@ -549,3 +549,24 @@ it('uses free geometry while a filled pane is collapsed', () => {
       .placements.get('win')?.w,
   ).toBe(200);
 });
+
+it.each([
+  [
+    { snapToPanes: false },
+    { anchor: 'bottom-right', anchorTo: 'right', anchoredAt: { x: 40, y: 50 } },
+  ],
+  [{ snap: 'corner' }, { anchor: null, fill: 'right' }],
+  [{ snap: 'fill' }, { anchor: 'bottom-right', anchorTo: 'right', anchoredAt: { x: 40, y: 50 } }],
+] as const)(
+  'releases a disabled pane attachment at its drawn position (%j)',
+  (options, placement) => {
+    const row = [...zones, { ...win, lock: { resize: true } }];
+    const before = state({ x: 40, y: 50, ...placement });
+    const context = { items: row, container, options };
+    const after = s.depart!('right', before, context);
+    expect(after.at.win?.detachedSize).toBeUndefined();
+    expect(s.layout({ ...context, state: after }).placements.get('win')).toEqual(
+      s.layout({ ...context, state: before }).placements.get('win'),
+    );
+  },
+);
