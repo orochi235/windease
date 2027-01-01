@@ -3307,6 +3307,13 @@ Handle an omitted `canAccept` context and an undefined state whenever the
 corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
 that hold strategies with different state and affordance metadata types.
 
+### Ranged and free-travel affordances
+
+Custom strategies should supply `bounds` on a ranged affordance. Only that
+form accepts `bury` and `buryTravel`. Free-travel affordances can supply
+`travel` with their keyboard axes and omit `bounds`. Extend the `Affordance`
+type with an intersection when attaching strategy-specific fields.
+
 ### Strategy placement patches reserve `pinned`
 
 Remove any explicit `pinned` field from patches returned by `renameChild`, float

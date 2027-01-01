@@ -435,9 +435,9 @@ export const DEFAULT_ANCHOR: Corner = 'bottom-left';
 
 /** The tiles a fill drag can land on, carried by its handle for an enclosing deformation. */
 export const FLOAT_FILL_PANES = Symbol('floatFillPanes');
-export interface FloatDragAffordance extends Affordance {
+export type FloatDragAffordance = Affordance & {
   [FLOAT_FILL_PANES]?: ReadonlyMap<string, PlacedRect>;
-}
+};
 
 /** Affordance id prefix, so `reduce` can route without knowing the inner strategy. */
 export const FLOATING_DRAG_PREFIX = 'floating:drag:';

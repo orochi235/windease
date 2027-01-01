@@ -682,7 +682,7 @@ describe('desktop affordances in <Container>', () => {
   ] as const)('binds a held click by its action (%o to %o)', (before, after, clicks) => {
     const store = new Store();
     const dispatch = vi.fn();
-    const control = (wording: Partial<Affordance>) => (
+    const control = (wording: Pick<Affordance, 'name' | 'label' | 'action'>) => (
       <AffordanceLayer
         render
         affordances={[
@@ -777,6 +777,14 @@ describe('desktop affordances in <Container>', () => {
         id: 'seam',
         kind: 'resize-x',
         rect: { x: 0, y: 0, z: 0, w: 10, h: 10 },
+        bounds: {
+          orientation: 'horizontal',
+          valueNow: 10,
+          valueMin: 0,
+          valueMax: 20,
+          atMin: false,
+          atMax: false,
+        },
         bury: { action: 'hide', threshold: 20 },
       };
       let live = seam;

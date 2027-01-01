@@ -305,7 +305,7 @@ export interface StickyInset {
  * the core free of the DOM: `bounds` carries `orientation` / `valueNow` and an
  * adapter maps those onto `aria-*`.
  */
-export interface Affordance<TMeta = unknown> {
+interface AffordanceBase<TMeta> {
   id: string;
   kind: BuiltinAffordanceKind | string;
   rect: Rect;
@@ -354,7 +354,17 @@ export interface Affordance<TMeta = unknown> {
    */
   resizeParticipants?: (NodeId | string)[];
   /**
-   * The extent this affordance adjusts, and the range it can actually reach.
+   * Present on a seam that belongs to a sticky placement, so it moves with the
+   * pane. Same meaning as `LayoutResult.sticky`.
+   */
+  sticky?: StickyInset;
+  /** Present on a handle that shows a hidden node rather than resizing one. */
+  reveal?: AffordanceReveal;
+}
+
+interface RangedAffordance {
+  /**
+   * The extent a ranged affordance adjusts, and the range it can actually reach.
    *
    * Emitted by the strategy because only the strategy knows the *effective*
    * bounds: a child's own `maxSize` is not the ceiling when siblings' minimums
@@ -371,7 +381,7 @@ export interface Affordance<TMeta = unknown> {
    * collapsed palette) reports its own extent as the floor rather than an
    * unreachable one.
    */
-  bounds?: {
+  bounds: {
     orientation: 'horizontal' | 'vertical';
     valueNow: number;
     valueMin: number;
@@ -391,28 +401,32 @@ export interface Affordance<TMeta = unknown> {
     pointerStep?: number;
   };
   /**
-   * Present on an affordance that moves freely, with no range to report: the
-   * axes it moves on. `bounds` is one extent between two limits, which a
-   * position on two axes is not. A host with a keyboard sends one `drag` of
-   * `step` layout pixels per arrow key on a set axis, or picks the step itself.
-   */
-  travel?: { x?: boolean; y?: boolean; step?: number };
-  /**
-   * Present on a seam that belongs to a sticky placement, so it moves with the
-   * pane. Same meaning as `LayoutResult.sticky`.
-   */
-  sticky?: StickyInset;
-  /**
-   * Present when overshooting this affordance buries a node: destroys or hides
+   * On a ranged affordance, present when overshooting this affordance buries a node: destroys or hides
    * it. The host reads it through `trackBury`; absent means the seam only ever
    * resizes.
    */
   bury?: AffordanceBury;
   /** Pointer travel to each bury limit in the rendered layout's pixels. */
   buryTravel?: { min: number; max: number };
-  /** Present on a handle that shows a hidden node rather than resizing one. */
-  reveal?: AffordanceReveal;
+  travel?: never;
 }
+
+interface UnrangedAffordance {
+  bounds?: never;
+  bury?: never;
+  buryTravel?: never;
+  /**
+   * Present on an affordance that moves freely, with no range to report: the
+   * axes it moves on. `bounds` is one extent between two limits, which a
+   * position on two axes is not. A host with a keyboard sends one `drag` of
+   * `step` layout pixels per arrow key on a set axis, or picks the step itself.
+   */
+  travel?: { x?: boolean; y?: boolean; step?: number };
+}
+
+/** A handle with either a resize range or optional free-travel axes. */
+export type Affordance<TMeta = unknown> = AffordanceBase<TMeta> &
+  (RangedAffordance | UnrangedAffordance);
 
 /**
  * A live drop preview passed to `LayoutStrategy.layout()`. For an insert or

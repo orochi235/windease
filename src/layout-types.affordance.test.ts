@@ -1,26 +1,22 @@
-import { describe, expect, it } from 'vitest';
-import type { Affordance, LayoutStrategy } from './layout-types.js';
+import { expect, it } from 'vitest';
+import type { Affordance } from './layout-types.js';
 
-describe('Affordance + LayoutStrategy extensions', () => {
-  it('Affordance accepts resize kinds and optional childId', () => {
-    const a: Affordance = {
-      id: 'resize-z',
-      kind: 'resize-y',
-      rect: { x: 0, y: 0, z: 0, w: 10, h: 4 },
-      childId: 'child-a',
-    };
-    expect(a.kind).toBe('resize-y');
-    expect(a.childId).toBe('child-a');
-  });
-
-  it('LayoutStrategy may declare a dispatchAffordance hook', () => {
-    const strat: LayoutStrategy = {
-      name: 'test',
-      layout: () => ({ placements: new Map(), affordances: [] }),
-      dispatchAffordance: (_ctx) => {
-        // no-op
-      },
-    };
-    expect(typeof strat.dispatchAffordance).toBe('function');
-  });
+it('keeps free-travel axes and bounded resize metadata in separate forms', () => {
+  const base = { id: 'handle', kind: 'resize-x' as const, rect: { x: 0, y: 0, z: 0, w: 5, h: 20 } };
+  const bounds = {
+    orientation: 'horizontal' as const,
+    valueNow: 10,
+    valueMin: 5,
+    valueMax: 20,
+    atMin: false,
+    atMax: false,
+  };
+  const bury = { atMax: 'pane', threshold: 15 };
+  const range: Affordance = { ...base, bounds, bury, buryTravel: { min: 5, max: 10 } };
+  const free: Affordance = { ...base, travel: { x: true } };
+  // @ts-expect-error bounded handles use their range instead of free-travel axes
+  const mixed: Affordance = { ...base, bounds, travel: { y: true } };
+  // @ts-expect-error a bury action needs the bounds it can overshoot
+  const unbounded: Affordance = { ...base, bury };
+  expect([range, free, mixed, unbounded]).toHaveLength(4);
 });

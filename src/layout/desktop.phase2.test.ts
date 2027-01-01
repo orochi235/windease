@@ -2093,6 +2093,14 @@ describe('desktop icon and resize projections', () => {
       kind: 'resize-x',
       rect: { x: 30, y: 10, z: 2, w: 5, h: 80 },
       seamSlice: { index: 0, count: 2 },
+      bounds: {
+        orientation: 'horizontal',
+        valueNow: 10,
+        valueMin: 0,
+        valueMax: 20,
+        atMin: false,
+        atMax: false,
+      },
       buryTravel: { min: 10, max: 30 },
       [GRID_SEAM_BANDS]: [
         { x: 30, y: 10, z: 2, w: 5, h: 35 },

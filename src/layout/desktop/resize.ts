@@ -105,9 +105,9 @@ export interface ResizePlan {
 }
 
 export const DESKTOP_RESIZE_PLAN = Symbol('desktopResizePlan');
-export interface DesktopResizeAffordance extends Affordance {
+export type DesktopResizeAffordance = Affordance & {
   [DESKTOP_RESIZE_PLAN]?: ResizePlan;
-}
+};
 
 /** The desktop's movable edges and the coordinates it can commit. */
 export function resizePlan(
@@ -222,7 +222,7 @@ export function resizeAffordances(
     if (!at) continue;
     const { x, y } = sidesOf(edge, item.lock?.move);
     if (!x && !y) continue;
-    const aff: DesktopResizeAffordance = {
+    const aff = {
       id: `${DESKTOP_RESIZE_PREFIX}${edge}:${item.id}`,
       kind: x && y ? 'resize-xy' : x ? 'resize-x' : 'resize-y',
       rect: at,
@@ -230,7 +230,7 @@ export function resizeAffordances(
       label: 'resize',
       childId: item.id,
       affects: [item.id],
-    };
+    } as DesktopResizeAffordance;
     if (edge.length === 2) aff[DESKTOP_RESIZE_PLAN] = resizePlan(edge, rect, item, container, cfg);
     if (x && y) aff.travel = { x: true, y: true };
     const side = x ?? y;

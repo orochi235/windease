@@ -16,6 +16,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
+- Strategy affordances declare either a resize range or free-travel axes. Bury actions require a range.
+
 - Strategy placement patches reserve `pinned` for the store.
 
 - Flow targets in `LayoutDropCell` can omit `col` and `row`. Check `flowBefore` before using coordinates for a reservation.
