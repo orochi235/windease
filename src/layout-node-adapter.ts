@@ -455,7 +455,6 @@ function itemIn(
     } else {
       delete item.lock;
     }
-    else delete item.lock;
   }
   if (strip) {
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
