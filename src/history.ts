@@ -308,17 +308,13 @@ function sameSnapshotProperties(
   pairs: SnapshotPairs,
   ignored?: (key: PropertyKey) => boolean,
 ): boolean {
-  const keys = Reflect.ownKeys(first);
+  const firstKeys = Reflect.ownKeys(first);
   const secondKeys = Reflect.ownKeys(second);
-  if (ignored) {
-    if (
-      keys.filter((key) => !ignored(key)).length !==
-      secondKeys.filter((key) => !ignored(key)).length
-    )
-      return false;
-  } else if (keys.length !== secondKeys.length) return false;
-  return keys.every((key) => {
-    if (ignored?.(key)) return true;
+  const aKeys = ignored ? firstKeys.filter((key) => !ignored(key)) : firstKeys;
+  const bKeys = ignored ? secondKeys.filter((key) => !ignored(key)) : secondKeys;
+  if (aKeys.length !== bKeys.length) return false;
+  return aKeys.every((key, index) => {
+    if (key !== bKeys[index]) return false;
     const a = Object.getOwnPropertyDescriptor(first, key);
     const b = Object.getOwnPropertyDescriptor(second, key);
     if (!a || !b || a.enumerable !== b.enumerable) return false;
