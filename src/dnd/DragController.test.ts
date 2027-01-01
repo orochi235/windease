@@ -1082,6 +1082,7 @@ describe('DragController', () => {
     const parent = makeFakeElement(0, 0, 100, 100);
     const target = Object.assign(makeFakeElement(0, 0, 100, 100), { parentElement: parent });
     const mask = carrier === 'target' ? target : parent;
+    Object.assign(mask, { offsetWidth: 100, offsetHeight: 100 });
     const document = {
       defaultView: {
         getComputedStyle: (element: Element) =>
@@ -1227,7 +1228,9 @@ describe('DragController', () => {
           top = Math.round(value) || 0;
         },
       });
-      controller.registerDropTarget(asNodeId('z2'), scroller, { scrollEl: scroller });
+      const registration = controller.registerDropTarget(asNodeId('z2'), scroller, {
+        scrollEl: scroller,
+      });
       controller.tryBegin(asNodeId('p'));
       const pointerY = reverse ? 47 : 103;
       controller.updateHoverByPoint(75, pointerY);
@@ -1245,6 +1248,7 @@ describe('DragController', () => {
       controller.updateHoverByPoint(75, pointerY);
       runFrame(frames);
       expect(top).toBe(0);
+      registration.update({ scrollEl: scroller, acceptPolicy: () => true });
       runFrame(frames);
       expect(top).toBe(reverse ? -1 : 1);
       controller.cancel();
