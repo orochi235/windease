@@ -70,7 +70,9 @@ export function isTopLayer(
   return (
     isNativeModal(element) ||
     isOpenPopover(element) ||
-    (!!fullscreen && (element === fullscreen || isFullscreen(element)))
+    (!!fullscreen &&
+      (element === fullscreen || isFullscreen(element)) &&
+      !element.shadowRoot?.fullscreenElement)
   );
 }
 

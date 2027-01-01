@@ -6,6 +6,7 @@ import {
   elementScale,
   establishesPositionedBlock,
   fixedMargins,
+  isTopLayer,
   type LinearTransform,
   linearTransform,
   observeFit,
@@ -973,5 +974,24 @@ it('excludes an auto margin resolved to pixels without Typed OM', () => {
     expect(root.nextSibling).toBeNull();
   } finally {
     root.remove();
+  }
+});
+
+it('keeps a fullscreen shadow host in its ordinary transform tree', () => {
+  const ancestor = document.body.appendChild(document.createElement('div'));
+  ancestor.style.scale = '-1 1';
+  const host = ancestor.appendChild(document.createElement('div'));
+  const root = host.attachShadow({ mode: 'open' });
+  const video = root.appendChild(document.createElement('video'));
+  Object.defineProperty(root, 'fullscreenElement', { value: video });
+  const matches = vi
+    .spyOn(host, 'matches')
+    .mockImplementation((selector) => selector === ':fullscreen');
+  try {
+    expect(isTopLayer(host, host)).toBe(false);
+    expect(isTopLayer(video, host)).toBe(true);
+  } finally {
+    matches.mockRestore();
+    ancestor.remove();
   }
 });
