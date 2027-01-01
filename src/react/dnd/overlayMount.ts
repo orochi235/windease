@@ -97,6 +97,7 @@ export function useOverlayMount(
       width: '0',
       height: '0',
       pointerEvents: 'none',
+      visibility: 'visible',
       zIndex: '2147483647',
     });
     const view = target.defaultView;

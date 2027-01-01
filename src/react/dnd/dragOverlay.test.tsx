@@ -761,6 +761,21 @@ describe('DragProvider overlay', () => {
       expect(mount()).toBe(popover);
     });
 
+    it('keeps the fallback visible inside a hidden popover', () => {
+      const { begin, mount } = dragging();
+      begin();
+      const popover = attach(document.body, document.createElement('div'));
+      const matches = popover.matches.bind(popover);
+      vi.spyOn(popover, 'matches').mockImplementation(
+        (selector) => selector === ':popover-open' || matches(selector),
+      );
+      openedPopover(popover);
+      popover.style.visibility = 'hidden';
+      const chip = popover.querySelector('[data-testid="windease-drag-overlay"]')!;
+      expect(mount()).toBe(popover);
+      expect(getComputedStyle(chip).visibility).toBe('visible');
+    });
+
     it('raises over a popover whose shadow target just left', () => {
       const show = popovers();
       const { begin, register } = dragging();
