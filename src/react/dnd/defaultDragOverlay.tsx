@@ -43,6 +43,7 @@ const BASE_STYLE: CSSProperties = {
   whiteSpace: 'nowrap',
   boxSizing: 'border-box',
   maxWidth: `calc(${VISIBLE.right} - ${VISIBLE.left} - ${2 * EDGE_GAP}px)`,
+  maxHeight: `calc(${VISIBLE.bottom} - ${VISIBLE.top} - ${2 * EDGE_GAP}px)`,
   textOverflow: 'ellipsis',
   overflow: 'hidden',
   userSelect: 'none',

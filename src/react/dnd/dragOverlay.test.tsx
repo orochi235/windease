@@ -61,6 +61,25 @@ describe('DragProvider overlay', () => {
     return { store, source, parent };
   }
 
+  it('limits the default chip along both viewport axes', () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              controller = value;
+            }}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    act(() => expect(controller.tryBegin(source)).toBe(true));
+    const chip = getByTestId('windease-drag-overlay');
+    expect(chip.style.maxHeight).toContain('--windease-visible-bottom');
+  });
+
   it('refreshes a stationary split preview when creation defaults change', async () => {
     const { store, source, parent } = dragScene();
     const onto = asNodeId('onto');
