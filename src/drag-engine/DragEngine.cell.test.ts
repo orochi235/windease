@@ -72,7 +72,7 @@ describe('DragEngine — a drop onto an empty grid cell', () => {
     const engine = dropOnCell(s, 'p');
     engine.subscribe((state) => {
       const intent = state?.hover?.intent;
-      if (intent?.kind === 'cell') intent.cell.col += 1;
+      if (intent?.kind === 'cell' && intent.cell.flowBefore === undefined) intent.cell.col += 1;
     });
     engine.drop({ x: 51, y: 50 });
     expect(s.getPlacement(asNodeId('p')).cell).toEqual(CELL);

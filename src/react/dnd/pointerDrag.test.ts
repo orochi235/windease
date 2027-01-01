@@ -147,6 +147,26 @@ it.each(['open', 'closed'] as const)('refuses a native drag in a %s shadow root'
   }
 });
 
+it('guards native events local to an open root surrounding a slotted grip', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.appendChild(document.createElement('slot'));
+  const image = shadow.appendChild(document.createElement('img'));
+  const grip = host.appendChild(document.createElement('button'));
+  const dispatch = (type: string) =>
+    image.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+  try {
+    const press = trackPress(controller(), A, { ...start, currentTarget: grip, target: grip }, 4);
+    expect(dispatch('dragstart')).toBe(false);
+    expect(dispatch('selectstart')).toBe(false);
+    press.dispose();
+    expect(dispatch('dragstart')).toBe(true);
+    expect(dispatch('selectstart')).toBe(true);
+  } finally {
+    host.remove();
+  }
+});
+
 it('refuses native drags while a mouse holds a grip', () => {
   const drag = controller();
   const card = document.createElement('div');

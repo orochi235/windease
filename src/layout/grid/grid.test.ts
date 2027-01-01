@@ -482,7 +482,7 @@ describe('gridStrategy — preview', () => {
       container: { w: 300, h: 200 },
       state: undefined,
       options: { cols: 3 },
-      preview: { insertId: 'ghost', insertIndex: 1, cursor: { x: 150, y: 100 } },
+      preview: { reorder: false, insertId: 'ghost', insertIndex: 1, cursor: { x: 150, y: 100 } },
     });
     expect(result.isPreview).toBe(true);
     expect(result.placements.get('ghost')).toBeDefined();

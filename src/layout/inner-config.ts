@@ -47,11 +47,20 @@ type InnerPointer = (
   },
 ) => LayoutPoint | undefined;
 
+/** Non-tiled children whose size is taken from a tiled child by this wrapper. */
+type SizeSource = (
+  options: Record<string, unknown>,
+  state: unknown,
+) => ((item: LayoutItem) => string | undefined) | undefined;
+
+export type SizeDependents = Map<string, LayoutItem[]>;
+
 interface InnerStrategy {
   inner: object;
   options: WrapperOptions;
   items: ForwardedItems | undefined;
   pointer?: InnerPointer;
+  sizeSource?: SizeSource;
   crossSizeAxis?: (config: Record<string, unknown>) => CrossSizeAxis | undefined;
 }
 
@@ -63,6 +72,7 @@ export function withInnerStrategy<T extends object>(
   items?: ForwardedItems,
   crossSizeAxis?: NonNullable<InnerStrategy['crossSizeAxis']>,
   pointer?: InnerPointer,
+  sizeSource?: SizeSource,
 ): T {
   return inner
     ? Object.assign(wrapper, {
@@ -71,6 +81,7 @@ export function withInnerStrategy<T extends object>(
           options,
           items,
           ...(pointer ? { pointer } : {}),
+          ...(sizeSource ? { sizeSource } : {}),
           ...(crossSizeAxis ? { crossSizeAxis } : {}),
         } satisfies InnerStrategy,
       })

@@ -333,9 +333,8 @@ describe('controlled child order', () => {
     }
     const routing: typeof stackStrategy = {
       ...stackStrategy,
-      land: ({ store: landing, state }) => {
+      land: ({ store: landing }) => {
         landing.moveNode(moved, bare);
-        return state;
       },
     };
     const host = new ContainerHost(store, Z2, new Map([['stack', routing]]));

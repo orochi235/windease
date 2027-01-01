@@ -40,6 +40,7 @@ import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
 import {
   availableDropElement,
+  collectShadowRoots,
   composedParent,
   contentBoxSize,
   isNativeModal,
@@ -1194,12 +1195,7 @@ export class DragController {
         (view && element.ownerDocument !== view.document)
       )
         return;
-      for (let node: Element | null = element; node; node = composedParent(node)) {
-        const root = node.getRootNode?.();
-        if (root && 'host' in root && (root as ShadowRoot).host.isConnected !== false) {
-          wanted.add(root as ShadowRoot);
-        }
-      }
+      collectShadowRoots(wanted, element, true);
     };
     // A layer that cannot be read must not hide the roots of the others.
     const addRootsOf = (read: () => Element | null) => {

@@ -117,6 +117,17 @@ describe('what a nested container is asked with', () => {
     expect(reach(outer)).toBeNull();
   });
 
+  it('propagates a leaf minimum through several nested strips', () => {
+    const store = tree([
+      root,
+      { id: GROUP, in: ROOT, as: 'strip' },
+      { id: INNER, in: GROUP, as: 'strip' },
+      { id: A, in: INNER, as: 'strip' },
+      { id: B, in: A, hints: { minSize: { w: 120, h: 10 } } },
+    ]);
+    expect(childToLayoutItem(store.truth, store.truth.getNode(GROUP)!).hints?.minSize?.w).toBe(120);
+  });
+
   it('hands `limits` the sizes measured for the panes it asks about', () => {
     const measuring: AnyStrategy = {
       ...strip,
@@ -139,6 +150,7 @@ describe('what a nested container is asked with', () => {
     expect(outer.layout().placements.get(GROUP)?.w).toBe(300);
     inner.setNaturalSize(A, { w: 420, h: 20 });
     expect(outer.layout().placements.get(GROUP)?.w).toBe(420);
+    expect(childToLayoutItem(store.published, store.published.getNode(A)!).natural?.w).toBe(420);
   });
 
   const openForDrag: CollapsePolicy = ({ drag }) => (drag ? null : { extent: 0 });
@@ -288,18 +300,22 @@ describe('a resize lock while locks are suspended', () => {
 });
 
 describe('consistent projections for nested strip locks and collapse', () => {
-  it('uses the requested assigned page with a mounted host on another page', () => {
+  it.each([false, true])('uses the requested assigned page under throttling=%s', (throttled) => {
     const paged = pageStrategy(stripStrategy);
     const group: Row = { id: GROUP, in: ROOT, as: 'strip' };
-    const store = tree([
-      { ...root, as: 'paged', config: { mode: 'assigned' } },
-      group,
-      side,
-      { id: A, in: GROUP, locked: true },
-      { id: B, in: ROOT },
-    ]);
+    const store = tree(
+      [
+        { ...root, as: 'paged', config: { mode: 'assigned' } },
+        group,
+        side,
+        { id: A, in: GROUP, locked: true },
+        { id: B, in: ROOT },
+      ],
+      throttled ? { throttle: { notifyMs: 120 } } : undefined,
+    );
     store.patchPlacement(GROUP, { page: 1 });
     store.patchPlacement(SIDE, { page: 1 });
+    store.flushNow();
     const strategies = new Map(registry('strip'));
     strategies.set('paged', paged as AnyStrategy);
     const host = mount(store, ROOT, strategies);
@@ -311,6 +327,54 @@ describe('consistent projections for nested strip locks and collapse', () => {
     expect(bounds?.valueMin).toBe(bounds?.valueMax);
     host.destroy();
   });
+
+  it.each([false, true])(
+    'holds an outer seam for a locked fill float (throttled=%s)',
+    (throttled) => {
+      const store = tree(
+        [
+          root,
+          { id: GROUP, in: ROOT, as: 'float', config: { snap: 'fill' } },
+          side,
+          { id: A, in: GROUP },
+          { id: INNER, in: GROUP },
+          { id: B, in: GROUP, locked: true, hints: { preferredSize: { w: 60, h: 60 } } },
+        ],
+        throttled ? { clock: new FakeClock(), throttle: { notifyMs: 120 } } : undefined,
+      );
+      store.patchPlacement(B, { floating: true });
+      store.flushNow();
+      const strategies = new Map(registry('strip'));
+      strategies.set('float', floatingStrategy(stripStrategy) as AnyStrategy);
+      const outer = mount(store, ROOT, strategies);
+      const inner = mount(store, GROUP, strategies);
+      const set = (placement: Record<string, unknown>) =>
+        store.setContainerState(GROUP, { at: { [B]: { x: 0, y: 0, anchor: null, ...placement } } });
+
+      expect(reach(outer)).not.toBeNull();
+      set({ anchorTo: A, anchor: 'top-left' });
+      expect(reach(outer)).not.toBeNull();
+      set({ fill: 'absent' });
+      expect(reach(outer)).not.toBeNull();
+      set({ fill: A });
+      store.updateContainerConfig(GROUP, { zoom: INNER });
+      expect(reach(outer)).not.toBeNull();
+      store.updateContainerConfig(GROUP, { zoom: undefined });
+      const seam = outer.layout().affordances.find(({ affects }) => affects?.includes(GROUP))!;
+      expect(reach(outer)).toBeNull();
+      expect(
+        outer.dispatchAffordance({
+          affordanceId: seam.id,
+          kind: 'drag',
+          payload: { dx: 20, dy: 0 },
+        }),
+      ).toBe(false);
+      set({});
+      expect(reach(outer)).not.toBeNull();
+      inner.destroy();
+      outer.destroy();
+    },
+  );
 
   it('inherits the same resize lock for a projected arrival and a moved strip', () => {
     const strategies = new Map(registry('strip'));

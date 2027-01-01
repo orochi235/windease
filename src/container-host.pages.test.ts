@@ -665,7 +665,7 @@ it.each(['single', 'batch'] as const)(
 it('keeps a landing hook’s placement and drops its state under an arrange lock', () => {
   const store = build();
   const arrival = asNodeId('stray');
-  const strategy: LayoutStrategy = {
+  const strategy: LayoutStrategy<{ landed: boolean } | undefined> = {
     name: 'locked landing',
     layout: ({ items }) => ({
       placements: new Map(

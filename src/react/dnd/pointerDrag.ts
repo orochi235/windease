@@ -16,6 +16,7 @@ import type { NodeId } from '../../index.js';
 import { trace } from '../../index.js';
 import { type ClientPoint, screenDistance, screenPoint } from '../../space.js';
 import {
+  collectShadowRoots,
   composedContains,
   composedParent,
   isElement,
@@ -515,8 +516,10 @@ export function trackPress(
   const modalGrip = options?.modalGrip ?? grip;
   const underModal = modalGrip && watchModals(modalGrip, start, start.path?.[0], grip ?? modalGrip);
   const eligible = () => options?.canBegin?.() !== false && !underModal?.blocks();
-  const nativeDragRoot = grip?.getRootNode();
-  const shadow = nativeDragRoot && 'host' in nativeDragRoot ? nativeDragRoot : undefined;
+  const shadows = new Set<ShadowRoot>();
+  collectShadowRoots(shadows, grip);
+  collectShadowRoots(shadows, target);
+  if (start.path) for (const origin of start.path) collectShadowRoots(shadows, origin);
   let begun = false;
   let startSession: CollapseDrag | null = null;
   let stopped = false;
@@ -723,11 +726,13 @@ export function trackPress(
         : undefined,
     );
     targetWindow.removeEventListener('selectstart', suppressSelection, true);
-    shadow?.removeEventListener('selectstart', suppressSelection, true);
+    for (const shadow of shadows)
+      shadow.removeEventListener('selectstart', suppressSelection, true);
     targetWindow.removeEventListener('dragstart', suppressNativeDrag, true);
-    shadow?.removeEventListener('dragstart', suppressNativeDrag, true);
+    for (const shadow of shadows) shadow.removeEventListener('dragstart', suppressNativeDrag, true);
     targetWindow.removeEventListener('contextmenu', suppressHoldMenu, true);
-    shadow?.removeEventListener('contextmenu', suppressShadowMenu, true);
+    for (const shadow of shadows)
+      shadow.removeEventListener('contextmenu', suppressShadowMenu, true);
     releaseClaim?.();
     releaseClaim = null;
     releaseGuard?.();
@@ -783,9 +788,9 @@ export function trackPress(
   };
   targetWindow.addEventListener('pointerout', onOut, true);
   targetWindow.addEventListener('selectstart', suppressSelection, true);
-  shadow?.addEventListener('selectstart', suppressSelection, true);
+  for (const shadow of shadows) shadow.addEventListener('selectstart', suppressSelection, true);
   targetWindow.addEventListener('dragstart', suppressNativeDrag, true);
-  shadow?.addEventListener('dragstart', suppressNativeDrag, true);
+  for (const shadow of shadows) shadow.addEventListener('dragstart', suppressNativeDrag, true);
   if (start.pointerType === 'touch') {
     targetWindow.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
   }
@@ -807,7 +812,7 @@ export function trackPress(
     releaseGuard = retainTouchMoveGuardFor(targetWindow);
     // A long press is the browser's context menu gesture too.
     targetWindow.addEventListener('contextmenu', suppressHoldMenu, true);
-    shadow?.addEventListener('contextmenu', suppressShadowMenu, true);
+    for (const shadow of shadows) shadow.addEventListener('contextmenu', suppressShadowMenu, true);
   } else if (threshold <= 0) {
     if (begin(start)) hoverAt(start);
     else stop('drag was refused', true);

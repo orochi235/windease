@@ -7,6 +7,7 @@ import {
   combineCrossSizeAxes,
   innerConfig,
   innerConfigPatch,
+  type SizeDependents,
   wrappedStrategy,
 } from '../layout/inner-config.js';
 import { pageFrame } from '../layout/page/config.js';
@@ -380,7 +381,8 @@ function buildArrangement(
   let authoredOptions = outer;
   const tabFilters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
   const outerOptions: { options: Record<string, unknown>; flat: boolean }[] = [];
-  const filters: ((items: LayoutItem[]) => LayoutItem[])[] = [];
+  const filters: ((items: LayoutItem[], dependents?: SizeDependents) => LayoutItem[])[] = [];
+  let hasSizeDependents = false;
   const areas: ((size: Size) => { size: Size; dy: number })[] = [];
   let paged = false;
   let deformed = false;
@@ -414,7 +416,26 @@ function buildArrangement(
       const current = options;
       const select = (items: LayoutItem[]) => filter(items, current);
       tabFilters.push(select);
-      filters.push(select);
+      const source = wrapper.sizeSource?.(current, state);
+      if (source) {
+        hasSizeDependents = true;
+        filters.push((items, dependents) => {
+          const selected = select(items);
+          if (dependents) {
+            let ids: Set<string> | undefined;
+            for (const item of items) {
+              const target = source(item);
+              if (target === undefined) continue;
+              ids ??= new Set(selected.map(({ id }) => id));
+              if (!ids.has(target)) continue;
+              const attached = dependents.get(target);
+              if (attached) attached.push(item);
+              else dependents.set(target, [item]);
+            }
+          }
+          return selected;
+        });
+      } else filters.push(select);
     }
     if (wrapper.options === 'shared') deformed = true;
     else {
@@ -429,8 +450,8 @@ function buildArrangement(
   }
   const arranges = (strategy as Partial<LayoutStrategyHooks> | undefined)?.arranges;
   if (!arranges) return undefined;
-  const items = (candidates: LayoutItem[]) =>
-    filters.reduce((result, filter) => filter(result), candidates);
+  const items = (candidates: LayoutItem[], dependents?: SizeDependents) =>
+    filters.reduce((result, filter) => filter(result, dependents), candidates);
   const matchesKind = previewStrategy === undefined || arrangementKind(drawnStrategy) === arranges;
   const oneView =
     host !== undefined ||
@@ -463,7 +484,7 @@ function buildArrangement(
       if (candidates.length === 0) candidates.push([item]);
       else for (const group of candidates) group.push(item);
     }
-    return candidates.map(items);
+    return candidates.map((group) => items(group));
   };
   /** Whether the arrangement tiles this child, whatever the host filters out. */
   const tiles = (child: Node): boolean => {
@@ -481,6 +502,7 @@ function buildArrangement(
     children: readonly Node[],
     admitted?: Node['id'][],
     buildItem = nodeToLayoutItem,
+    dependents?: SizeDependents,
   ): LayoutItem[] {
     const accepts = admissions();
     return items(
@@ -490,6 +512,7 @@ function buildArrangement(
           admitted?.push(child.id);
           return buildItem(child);
         }),
+      dependents,
     );
   }
   const takesTab = (child: Node): boolean =>
@@ -505,6 +528,7 @@ function buildArrangement(
     outer,
     items,
     filtersItems: filters.length > 0,
+    hasSizeDependents,
     crossSizeAxis,
     paged,
     /** A flowed pager moves a child that does not fit to the next page. */

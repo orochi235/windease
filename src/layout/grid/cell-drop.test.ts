@@ -380,6 +380,7 @@ it('preserves an incoming two-column span in the direct cell preview', () => {
     options: { cols: 3 },
     state: undefined,
     preview: {
+      reorder: false,
       insertId: incoming.id,
       insertItem: incoming,
       cursor: { x: 0, y: 0 },
@@ -401,6 +402,7 @@ it('refuses a preview of a strict cell drop with a clipped span', () => {
     },
     state: undefined,
     preview: {
+      reorder: false,
       insertId: 'incoming',
       insertItem: { id: 'incoming', placement: { span: { cols: 2 } } },
       cell: { col: 1, row: 0 },
@@ -431,7 +433,13 @@ it('refuses a cell arrival that culls a visible resident', () => {
     container,
     options,
     state: undefined,
-    preview: { insertId: insertItem.id, insertItem, cell: { col: 1, row: 0 }, cursor: point },
+    preview: {
+      reorder: false,
+      insertId: insertItem.id,
+      insertItem,
+      cell: { col: 1, row: 0 },
+      cursor: point,
+    },
   });
   expect(result.isPreview).toBe(false);
 });

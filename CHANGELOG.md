@@ -10,14 +10,30 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ## Unreleased
 
+- Equivalent offers during an interruptible commit keep the payload already given to the commit callback.
+
 - A `renameChild` placement patch takes over floating position only when it writes a key declared by the float hook.
 
 ### Breaking changes
+
+- Stateless strategy hooks accept only `undefined` as a state result.
+
+- Direct strategy previews require `reorder` to distinguish an arrival from a local reorder.
+
+- Split preview requests use `HostPreview`. Direct strategy layouts receive the prepared replacement row.
+
+- Strategy affordances declare either a resize range or free-travel axes. Bury actions require a range.
+
+- Strategy placement patches reserve `pinned` for the store.
+
+- Flow targets in `LayoutDropCell` can omit `col` and `row`. Check `flowBefore` before using coordinates for a reservation.
 
 - A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` scrolls under a swipe
   instead of dragging. See [the migration note](README.md#320--a-boxless-drag-source-scrolls-under-a-swipe).
 
 ### Added
+
+- Strategy navigation hooks receive the hidden slots of the row they navigate.
 
 - `<PaneStrip>` in `windease/react`: panes in a row or a stack that keep the sizes they are dragged to, one of them
   filling, any of them hidden or folded, with no store or registry to set up. See

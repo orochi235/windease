@@ -3,6 +3,7 @@ import { claimStrategySize } from './layout/float-size-record.js';
 import { mergeConfigRecord } from './layout/inner-config.js';
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
+import { assertUnpinnedPlacementPatch } from './store/patches.js';
 import { captureRow, keptSlotPosition, promotedSlotPlacement } from './store/replace-slot.js';
 import { ProjectedView, type StoreView } from './store/view.js';
 import { floatSlotIn } from './tear.js';
@@ -155,7 +156,7 @@ function projectPromotion(
   const slot = floatSlotIn(row, group, survivor.id, renamed);
   const placement = promotedSlotPlacement(group, survivor, slot?.size, true);
   if (renamed?.placement && !renamed.carriesPosition)
-    applySlotPlacement([], placement, renamed.placement);
+    applySlotPlacement(survivor.id, [], placement, renamed.placement);
   const size = slot?.record?.record.wrote && slot.size;
   const promoted = {
     ...survivor,
@@ -208,7 +209,7 @@ function projectPromotion(
     else if (slot?.slot?.renamed) placed = slot.slot.place(survivor.id, input.state, true);
   } else if (placed?.implicitAt) placed = undefined;
   const patch = renamed?.carriesPosition ? renamed.placement : placed?.placement;
-  if (patch) applySlotPlacement(row?.float?.hook.keys ?? [], placement, patch);
+  if (patch) applySlotPlacement(survivor.id, row?.float?.hook.keys ?? [], placement, patch);
   return {
     group,
     survivor: promoted,
@@ -220,10 +221,12 @@ function projectPromotion(
 
 /** Apply a slot patch to a private projection of the incoming child's placement. */
 export function applySlotPlacement(
+  id: NodeId,
   keys: readonly string[],
   placement: Record<string, unknown>,
   patch: Record<string, unknown>,
 ): void {
+  assertUnpinnedPlacementPatch(id, patch);
   for (const [key, value] of Object.entries(claimStrategySize(keys, placement, patch))) {
     if (value === undefined) delete placement[key];
     else

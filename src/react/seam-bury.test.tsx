@@ -695,9 +695,8 @@ describe('seam bury — from the keyboard', () => {
     const failure = new Error('reduce failed');
     const strip: typeof stripStrategy = {
       ...stripStrategy,
-      reduce: (state, event) => {
+      reduce: (_state, event) => {
         if ((event.payload.dx ?? 0) < 0) throw failure;
-        return state;
       },
     };
     const { container } = render(

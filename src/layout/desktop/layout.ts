@@ -65,9 +65,8 @@ export function desktopGeometry<TInner>(
 ): DesktopGeometryResult {
   const hasInner = inner !== undefined;
   const cfg = options as DesktopConfig;
-  const arrival =
-    preview?.insertItem && !preview.split && !resident.some(({ id }) => id === preview.insertId);
-  const reorder = preview?.reorder ?? !arrival;
+  const arrival = preview?.insertItem && !resident.some(({ id }) => id === preview.insertId);
+  const reorder = preview?.reorder === true;
   const items = arrival ? withPreviewItem(resident, preview) : resident;
   const hidden =
     arrival && originalHidden
@@ -93,7 +92,6 @@ export function desktopGeometry<TInner>(
       ? {
           ...preview,
           insertIndex,
-          reorder,
           cursor: carryPoint(preview.cursor, into),
         }
       : undefined;
@@ -146,7 +144,6 @@ export function desktopGeometry<TInner>(
   }
   const windowPreview =
     preview !== undefined &&
-    !preview.split &&
     !preview.cell &&
     (!projected.has(preview.insertId) || (reorder && shaded.has(preview.insertId))) &&
     placed.windows.some(({ item }) => item.id === preview.insertId);

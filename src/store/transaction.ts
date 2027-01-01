@@ -1,4 +1,5 @@
 import {
+  changeStands,
   InvariantViolationError,
   noteCommittedWrite,
   noteRolledBack,
@@ -105,6 +106,35 @@ const notifications = new WeakMap<
   }
 >();
 const nothing = () => {};
+
+interface RestoreWrites {
+  readonly transactions: Map<StoreCore, { tx: Transaction; version: number }>;
+  readonly previous: RestoreWrites | undefined;
+}
+
+let restoreWrites: RestoreWrites | undefined;
+
+/** Put a history visit in every still-open transaction written by its restore. */
+export function journalRestore(fn: () => void, undo: () => void): void {
+  const scope: RestoreWrites = { transactions: new Map(), previous: restoreWrites };
+  restoreWrites = scope;
+  let stood = false;
+  try {
+    fn();
+    stood = true;
+  } catch (error) {
+    stood = changeStands(error);
+    throw error;
+  } finally {
+    restoreWrites = scope.previous;
+    if (stood) {
+      for (const [core, { tx, version }] of scope.transactions) {
+        if (core.transaction === tx && core.version !== version)
+          core.journal.note(scope, undo, undo);
+      }
+    }
+  }
+}
 
 /**
  * Run `fn` as part of the open transaction, or in one of its own. Either way a
@@ -231,6 +261,11 @@ function savepoint<T>(
     throw error;
   }
   c.journal.release(mark);
+  if (restoreWrites && !c.trial && c.version !== version) {
+    for (let scope: RestoreWrites | undefined = restoreWrites; scope; scope = scope.previous) {
+      if (scope.transactions.get(c)?.tx !== tx) scope.transactions.set(c, { tx, version });
+    }
+  }
   return result;
 }
 

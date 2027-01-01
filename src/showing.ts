@@ -284,7 +284,7 @@ function askHost(
       const child = projectedNodes.get(replacement.survivor.id);
       if (child?.membership && !projection.placements?.has(child.id)) {
         const placement = { ...child.membership.placement };
-        applySlotPlacement(strategy.float?.keys ?? [], placement, renamed.placement);
+        applySlotPlacement(child.id, strategy.float?.keys ?? [], placement, renamed.placement);
         projectedNodes.set(child.id, { ...child, membership: { ...child.membership, placement } });
       }
     }

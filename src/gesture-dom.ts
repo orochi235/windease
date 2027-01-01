@@ -1,5 +1,6 @@
 import { type ClientPoint, screenDistance } from './space.js';
 import { trace } from './trace.js';
+import { collectShadowRoots } from './view-dom.js';
 
 /**
  * Cancel a gesture when Escape is pressed anywhere in the window, until the
@@ -34,6 +35,19 @@ export interface PointerPress {
   /** The button that went down, as `PointerEvent.button` counts them. The press ends
    *  when this one is let go. Default 0, the primary button; negative means the same. */
   button?: number | undefined;
+}
+
+function resolvePress(press: PointerPress): PointerPress {
+  const native = press.nativeEvent;
+  if (!native) return press;
+  return {
+    currentTarget: press.currentTarget ?? native.currentTarget,
+    target: press.target ?? native.target,
+    pointerId: press.pointerId ?? native.pointerId,
+    pointerType: press.pointerType ?? native.pointerType,
+    button: press.button ?? native.button,
+    composedPath: press.composedPath?.bind(press) ?? native.composedPath.bind(native),
+  };
 }
 
 /** The bit `buttons` holds for a `button`: the two count middle and right in opposite orders. */
@@ -77,6 +91,7 @@ export function watchRelease(
         : window
       : options.targetWindow;
   if (!targetWindow) return () => {};
+  press = resolvePress(press);
   const capture = options?.capture ?? true;
   const ours = (e: PointerEvent) => {
     if (comesFrom(press, e)) return true;
@@ -125,7 +140,8 @@ export interface PointerSessionOptions {
   /** Whether losing the capture {@link PointerSession.capture} took cancels
    *  the session. Default `'cancel'`. */
   onLostCapture?: 'cancel' | 'continue';
-  /** Who prevents native drag and text selection in the window and the press and capture shadow roots. Default 'session'. */
+  /** Who prevents native drag and selection in the window and the press and capture roots.
+   *  A slot in a closed root can only be discovered from the native press path. Default 'session'. */
   nativeDrag?: 'session' | 'caller';
   move?(e: PointerEvent): void;
   release(e: PointerRelease): void;
@@ -235,6 +251,7 @@ export function startPointerSession(
   press: PointerPress,
   options: PointerSessionOptions,
 ): PointerSession {
+  press = resolvePress(press);
   const { pointerId, pointerType } = press;
   const button = Math.max(0, press.button ?? 0);
   const bit = buttonBit(button);
@@ -262,41 +279,40 @@ export function startPointerSession(
   let settled = false;
   let waiting = true;
   let captured: Element | null = null;
+  let captureDocument: Document | undefined;
   let afterRelease: ((e: PointerRelease) => void) | null = null;
   let expiry: number | undefined;
 
   const guardNative = targetWindow && options.nativeDrag !== 'caller';
-  const nativeRoots = guardNative ? new Set<ShadowRoot>() : undefined;
+  const pressRoots = guardNative ? new Set<ShadowRoot>() : undefined;
+  let captureRoots: Set<ShadowRoot> | undefined;
   const refuseNative = (event: Event) => event.preventDefault();
-  const guardOrigin = (origin: EventTarget | null | undefined) => {
-    if (!nativeRoots || !origin || !('getRootNode' in origin)) return;
-    let root = (origin as Node).getRootNode();
-    while (root.nodeType === 11 && 'host' in root) {
-      const shadow = root as ShadowRoot;
-      if (!nativeRoots.has(shadow)) {
-        nativeRoots.add(shadow);
-        shadow.addEventListener('dragstart', refuseNative, true);
-        shadow.addEventListener('selectstart', refuseNative, true);
-      }
-      root = shadow.host.getRootNode();
-    }
+  const guardRoot = (root: ShadowRoot) => {
+    root.addEventListener('dragstart', refuseNative, true);
+    root.addEventListener('selectstart', refuseNative, true);
   };
-  if (guardNative) {
-    const path = press.composedPath?.() ?? press.nativeEvent?.composedPath();
-    if (path) for (const origin of path) guardOrigin(origin);
-    guardOrigin(press.currentTarget);
-    guardOrigin(press.target ?? press.nativeEvent?.target);
+  const unguardRoot = (root: ShadowRoot) => {
+    root.removeEventListener('dragstart', refuseNative, true);
+    root.removeEventListener('selectstart', refuseNative, true);
+  };
+  if (guardNative && pressRoots) {
+    const path = press.composedPath?.();
+    if (path) for (const origin of path) collectShadowRoots(pressRoots, origin);
+    collectShadowRoots(pressRoots, press.currentTarget);
+    collectShadowRoots(pressRoots, press.target);
+    for (const root of pressRoots) guardRoot(root);
     targetWindow.addEventListener('dragstart', refuseNative, true);
     targetWindow.addEventListener('selectstart', refuseNative, true);
   }
 
   const detach = () => {
-    if (guardNative) {
-      for (const root of nativeRoots!) {
-        root.removeEventListener('dragstart', refuseNative, true);
-        root.removeEventListener('selectstart', refuseNative, true);
+    if (guardNative && pressRoots) {
+      if (captureRoots) {
+        for (const root of captureRoots) if (!pressRoots.has(root)) unguardRoot(root);
+        captureRoots = undefined;
       }
-      nativeRoots!.clear();
+      for (const root of pressRoots) unguardRoot(root);
+      pressRoots.clear();
       targetWindow.removeEventListener('dragstart', refuseNative, true);
       targetWindow.removeEventListener('selectstart', refuseNative, true);
     }
@@ -386,7 +402,7 @@ export function startPointerSession(
     if (captured.hasPointerCapture?.(e.pointerId ?? pointerId)) return;
     // Removal can report loss on the document even if the element was reparented meanwhile.
     const target = e.composedPath()[0] ?? e.target;
-    if (target !== captured && target !== captured.ownerDocument) return;
+    if (target !== captured && target !== captureDocument) return;
     cancel('lost pointer capture', e);
   };
   // The window sees only the host of a closed shadow root, so the element listens too.
@@ -394,6 +410,7 @@ export function startPointerSession(
     const listener = onLostCapture as EventListener;
     captured?.removeEventListener('lostpointercapture', listener, true);
     captured = el;
+    captureDocument = el?.ownerDocument;
     if (targetWindow) captured?.addEventListener('lostpointercapture', listener, true);
   };
   const onPress = (e: PointerEvent) => {
@@ -433,7 +450,6 @@ export function startPointerSession(
     },
     capture(el) {
       if (!active) return false;
-      guardOrigin(el);
       if (pointerId === undefined) return false;
       try {
         el.setPointerCapture(pointerId);
@@ -443,6 +459,19 @@ export function startPointerSession(
         return false;
       }
       watchCapture(el);
+      if (pressRoots) {
+        const next = new Set<ShadowRoot>();
+        collectShadowRoots(next, el);
+        for (const root of next) {
+          if (!pressRoots.has(root) && !captureRoots?.has(root)) guardRoot(root);
+        }
+        if (captureRoots) {
+          for (const root of captureRoots) {
+            if (!pressRoots.has(root) && !next.has(root)) unguardRoot(root);
+          }
+        }
+        captureRoots = next;
+      }
       return true;
     },
     end(after) {

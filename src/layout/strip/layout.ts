@@ -152,14 +152,14 @@ export function layoutStrip(
     // the seam.
     if (trailing && free <= PACK_EPSILON && !item.lock?.resize)
       affects = next.lock?.resize ? [item.id] : [item.id, next.id];
-    const seam: Affordance = {
+    const seam = {
       ...drawn,
       childId: item.id,
       sharedPaint: true,
       affects,
       // What the seam resizes changes as the row fills; the press must not.
       ...(anchorsEnd(cfg) ? { resizeParticipants: [item.id, next.id] } : {}),
-    };
+    } satisfies Affordance;
     // Which pane a bury takes depends on where the seam stops, so a seam that
     // can bury measures its reach now. Any other measures it when read.
     if (!neighbor || !buryFor(cfg, before, after))

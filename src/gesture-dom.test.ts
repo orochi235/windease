@@ -33,6 +33,17 @@ describe('watchRelease', () => {
     },
   );
 
+  it('tracks the initiating pointer in a wrapped native press', () => {
+    const up = vi.fn();
+    const nativeEvent = new PointerEvent('pointerdown', { pointerId: 7, pointerType: 'touch' });
+    const stop = watchRelease({ nativeEvent }, { up, cancel: vi.fn() });
+    onTestFinished(stop);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch' }));
+    expect(up).not.toHaveBeenCalled();
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch' }));
+    expect(up).toHaveBeenCalledOnce();
+  });
+
   it('supports explicitly listening during bubbling', () => {
     const target = document.createElement('button');
     document.body.append(target);
@@ -230,6 +241,58 @@ describe('startPointerSession', () => {
     },
   );
 
+  it('guards the nested shadow roots that enclose a slotted capture target', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const outer = host.attachShadow({ mode: 'open' });
+    const innerHost = outer.appendChild(document.createElement('div'));
+    const inner = innerHost.attachShadow({ mode: 'open' });
+    inner.appendChild(document.createElement('slot'));
+    const grip = innerHost.appendChild(document.createElement('div'));
+    grip.setPointerCapture = vi.fn();
+    const on = session();
+    expect(on.held.capture(grip)).toBe(true);
+    const check = (guarded: boolean) => {
+      for (const root of [inner, outer]) {
+        for (const type of ['selectstart', 'dragstart']) {
+          expect(root.dispatchEvent(new Event(type, { cancelable: true }))).toBe(!guarded);
+        }
+      }
+    };
+    check(true);
+    on.held.end();
+    check(false);
+  });
+
+  it.each([undefined, 7])('guards only successful capture roots for pointer %s', (pointerId) => {
+    const grip = (succeeds: boolean) => {
+      const host = document.body.appendChild(document.createElement('div'));
+      onTestFinished(() => host.remove());
+      const element = host
+        .attachShadow({ mode: 'open' })
+        .appendChild(document.createElement('div'));
+      element.setPointerCapture = vi.fn();
+      element.hasPointerCapture = () => succeeds;
+      return element;
+    };
+    const guarded = (el: Element) =>
+      !el.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }));
+    const first = grip(true);
+    const refused = grip(false);
+    const last = grip(true);
+    const on = session({}, { pointerId });
+    expect(on.held.capture(first)).toBe(pointerId !== undefined);
+    expect(guarded(first)).toBe(pointerId !== undefined);
+    expect(on.held.capture(refused)).toBe(false);
+    expect(guarded(refused)).toBe(false);
+    expect(guarded(first)).toBe(pointerId !== undefined);
+    expect(on.held.capture(last)).toBe(pointerId !== undefined);
+    expect(guarded(first)).toBe(false);
+    expect(guarded(last)).toBe(pointerId !== undefined);
+    on.held.end();
+    expect(guarded(last)).toBe(false);
+  });
+
   it('reports a silently refused capture and still follows the window', () => {
     const el = document.createElement('div');
     el.setPointerCapture = vi.fn();
@@ -256,21 +319,38 @@ describe('startPointerSession', () => {
     expect(unbound.move).toHaveBeenCalledOnce();
   });
 
-  it('recognizes document capture loss after the capturing element is reparented', () => {
-    const el = document.body.appendChild(document.createElement('div'));
-    onTestFinished(() => el.remove());
+  it('follows the pointer and button of a wrapped press', () => {
+    const nativeEvent = new PointerEvent('pointerdown', { ...mouse, button: 2 });
+    const on = session({}, { nativeEvent });
+    const el = document.createElement('div');
     el.setPointerCapture = vi.fn();
-    let holdsCapture = true;
-    el.hasPointerCapture = () => holdsCapture;
-    const on = session();
     expect(on.held.capture(el)).toBe(true);
-    const parent = document.body.appendChild(document.createElement('div'));
-    onTestFinished(() => parent.remove());
-    parent.append(el);
-    holdsCapture = false;
-    document.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
-    expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
+    expect(el.setPointerCapture).toHaveBeenCalledWith(7);
+    send('pointerup', { pointerId: 9, button: 2 });
+    expect(on.held.active).toBe(true);
+    send('pointerup', { button: 2 });
+    expect(on.release).toHaveBeenCalledOnce();
   });
+
+  it.each([false, true])(
+    'recognizes document capture loss after reparenting (adopt=%s)',
+    (adopt) => {
+      const el = document.body.appendChild(document.createElement('div'));
+      onTestFinished(() => el.remove());
+      el.setPointerCapture = vi.fn();
+      let holdsCapture = true;
+      el.hasPointerCapture = () => holdsCapture;
+      const on = session();
+      expect(on.held.capture(el)).toBe(true);
+      const owner = adopt ? document.implementation.createHTMLDocument() : document;
+      owner.body.append(el);
+      holdsCapture = false;
+      window.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse }));
+      expect(on.held.active).toBe(true);
+      document.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
+      expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
+    },
+  );
 
   it('reports its own pointer’s moves and release, then nothing', () => {
     const on = session();

@@ -34,6 +34,24 @@ export function composedParent(el: Element): Element | null {
   return root && 'host' in root ? (root as ShadowRoot).host : null;
 }
 
+/** Collect roots along an origin's composed path, including slots in open roots. */
+export function collectShadowRoots(
+  roots: Set<ShadowRoot>,
+  origin: EventTarget | null | undefined,
+  connectedOnly = false,
+): void {
+  if (!origin || !('getRootNode' in origin)) return;
+  for (let node: Node | null = origin as Node; node; ) {
+    const root: Node | undefined = node.getRootNode?.();
+    const shadow: ShadowRoot | undefined =
+      root && 'host' in root ? (root as ShadowRoot) : undefined;
+    if (shadow && (!connectedOnly || shadow.host.isConnected !== false)) roots.add(shadow);
+    node = isElement(node)
+      ? composedParent(node)
+      : ((node as Text).assignedSlot ?? node.parentElement ?? shadow?.host ?? null);
+  }
+}
+
 /** Whether this is a dialog in the browser's top layer, which escapes the `inert` of its ancestors. */
 export function isNativeModal(el: Element): boolean {
   if (el.localName !== 'dialog' || !el.isConnected) return false;

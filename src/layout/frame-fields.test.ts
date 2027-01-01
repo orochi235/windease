@@ -23,8 +23,11 @@ const FRAMES: [string, FrameSpec][] = [
   ['between bars, mirrored', { inner, flipX: true, flipY: true, top: 20, bottom: 30 }],
 ];
 
-/** A seam with every field set. `Required` fails to compile when one is missing. */
-const seam: Required<GridSeam & DesktopResizeAffordance> = {
+/** A ranged seam with every applicable field set. */
+const seam: Omit<
+  Required<Extract<GridSeam & DesktopResizeAffordance, { bounds: object }>>,
+  'travel'
+> = {
   id: 'desktop:resize:nw:a',
   kind: 'resize-y',
   rect: { x: 10, y: 20, w: 30, h: 4, z: 2 },
@@ -50,7 +53,6 @@ const seam: Required<GridSeam & DesktopResizeAffordance> = {
     atMin: false,
     atMax: true,
   },
-  travel: { x: true },
   sticky: { x: 5, y: 7, trailingX: true, trailingY: false },
   bury: { atMin: 'a', atMax: 'b', threshold: 8 },
   buryTravel: { min: 30, max: 50 },

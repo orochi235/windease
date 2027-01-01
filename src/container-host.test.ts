@@ -1352,7 +1352,7 @@ it.each(['depart', 'round trip', 'command'] as const)(
       if (action === 'round trip') store.setStrategy(Z, 'stack');
       return { outgoing: false };
     };
-    const strategy: LayoutStrategy = {
+    const strategy: LayoutStrategy<{ outgoing: boolean } | undefined> = {
       name: 'outgoing',
       layout: () => ({ placements: new Map(), affordances: [] }),
       command: replace,
@@ -1420,7 +1420,7 @@ it.each(['config write', 'arrange lock'] as const)(
     const store = build();
     const target = asNodeId('target');
     store.registerNode(createNode({ id: target, container: { strategyId: 'other', config: {} } }));
-    const strategy: LayoutStrategy = {
+    const strategy: LayoutStrategy<{ departed: boolean } | undefined> = {
       name: 'departing',
       layout: () => ({ placements: new Map(), affordances: [] }),
       depart: () => {

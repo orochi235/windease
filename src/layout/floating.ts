@@ -243,6 +243,9 @@ export function resolveOrigin(
 /** Floating items sit a layer above whatever the inner strategy tiled. */
 const FLOATING_Z = 1;
 
+const fillTarget = (place: FloatingPlacement, fill: boolean): string | undefined =>
+  fill ? place.fill : undefined;
+
 export function rectOf(
   item: LayoutItem,
   place: FloatingPlacement,
@@ -252,7 +255,8 @@ export function rectOf(
   fill = false,
   overflow?: Overflow,
 ): Rect {
-  const filled = fill && place.fill !== undefined ? panes?.get(place.fill) : undefined;
+  const target = fillTarget(place, fill);
+  const filled = target === undefined ? undefined : panes?.get(target);
   if (filled) return { x: filled.x, y: filled.y, z: FLOATING_Z, w: filled.w, h: filled.h };
   const size = ((item[drawnResizeLock] ?? item.lock?.resize) && place.detachedSize) || sizeOf(item);
   // The seed has a corner and has never acquired free coordinates.
@@ -435,9 +439,9 @@ export const DEFAULT_ANCHOR: Corner = 'bottom-left';
 
 /** The tiles a fill drag can land on, carried by its handle for an enclosing deformation. */
 export const FLOAT_FILL_PANES = Symbol('floatFillPanes');
-export interface FloatDragAffordance extends Affordance {
+export type FloatDragAffordance = Affordance & {
   [FLOAT_FILL_PANES]?: ReadonlyMap<string, PlacedRect>;
-}
+};
 
 /** Affordance id prefix, so `reduce` can route without knowing the inner strategy. */
 export const FLOATING_DRAG_PREFIX = 'floating:drag:';
@@ -609,9 +613,7 @@ export function floatingStrategy<TInner>(
     const inset = cfg.inset ?? DEFAULT_INSET;
     const handleSize = cfg.handleSize ?? 0;
     const resident = preview && items.find((item) => item.id === preview.insertId);
-    const arrival = preview &&
-      !resident &&
-      !preview.split && { ...preview.insertItem, id: preview.insertId };
+    const arrival = preview && !resident && { ...preview.insertItem, id: preview.insertId };
     const ownPreview = resident ? floats(resident) : arrival && floats(arrival);
     const shownItems = ownPreview && !resident && preview ? withPreviewItem(items, preview) : items;
     const floating = shownItems.filter(floats);
@@ -667,11 +669,12 @@ export function floatingStrategy<TInner>(
       const fill = cfg.snap === 'fill';
       const overflowBounds = fill || cfg.snapToPanes ? result.overflow : undefined;
       const rect = rectOf(item, place, container, inset, panes, fill, overflowBounds);
-      if (fill && place.fill !== undefined && panes?.has(place.fill) && result.affordances.length) {
+      const target = fillTarget(place, fill);
+      if (target !== undefined && panes?.has(target) && result.affordances.length) {
         filledBy ??= new Map();
-        const dependents = filledBy.get(place.fill);
+        const dependents = filledBy.get(target);
         if (dependents) dependents.push(item.id);
-        else filledBy.set(place.fill, [item.id]);
+        else filledBy.set(target, [item.id]);
       }
       rect.z = onTopLayer(item) ? baseOfTop + ++topRank : innerRank + ++normalRank;
       placements.set(item.id, rect);
@@ -723,8 +726,7 @@ export function floatingStrategy<TInner>(
     if (unplaced.length > 0) out.unplaced = unplaced;
     if (sticky.size > 0) out.sticky = sticky;
     if (overflow.w > 0 || overflow.h > 0 || overflow.left || overflow.top) out.overflow = overflow;
-    if (ownPreview && preview && !preview.cell && !preview.split)
-      out.isPreview = placements.has(preview.insertId);
+    if (ownPreview && preview && !preview.cell) out.isPreview = placements.has(preview.insertId);
     return out;
   };
 
@@ -972,5 +974,21 @@ export function floatingStrategy<TInner>(
 
     float,
   };
-  return withInnerStrategy(strategy, inner, 'flat', tiledItems);
+  return withInnerStrategy(
+    strategy,
+    inner,
+    'flat',
+    tiledItems,
+    undefined,
+    undefined,
+    (options, value) => {
+      const state = value as FloatingState | undefined;
+      if ((options as FloatingConfig).snap !== 'fill' || !state?.at) return undefined;
+      return (item) => {
+        if (!floats(item) || !Object.hasOwn(state.at, item.id)) return undefined;
+        const target = fillTarget(state.at[item.id]!, true);
+        return target !== undefined && usableSize(sizeOf(item)) ? target : undefined;
+      };
+    },
+  );
 }

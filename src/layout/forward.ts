@@ -8,6 +8,7 @@ import type {
   LayoutStrategy,
   LayoutStrategyHooks,
   Size,
+  StateResult,
 } from '../layout-types.js';
 import type { NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -261,10 +262,9 @@ export function forwardInner<TState, TInner>(
     };
   };
   const unwrap = (s: TState) => (view.state ? view.state.inner(s) : (s as unknown as TInner));
-  const rewrap = (s: TState, next: TInner) => {
-    if (next === unwrap(s)) return s;
-    return view.state ? view.state.wrap(s, next) : (next as unknown as TState);
-  };
+  // A wrapper preserves its own state type when it carries an inner result out.
+  const rewrap = (s: TState, next: TInner): StateResult<TState> =>
+    (next === unwrap(s) ? s : view.state ? view.state.wrap(s, next) : next) as StateResult<TState>;
   const owned = (id: string) => view.owns?.(id) ?? false;
   const originalId = (id: string) =>
     view.scopedAffordances && id.startsWith(INNER_PREFIX) ? id.slice(INNER_PREFIX.length) : id;
@@ -361,7 +361,7 @@ export function forwardInner<TState, TInner>(
 
   if (reduce && has('reduce')) {
     out.reduce = (state, e, context) => {
-      if (owned(e.affordanceId)) return state;
+      if (owned(e.affordanceId)) return state as StateResult<TState>;
       const ctx = { ...context, state, ...(e.layoutPointer ? { pointer: e.layoutPointer } : {}) };
       const shown = items(ctx);
       const hidden =
@@ -510,11 +510,14 @@ export function forwardInner<TState, TInner>(
   }
   if (navigate && has('navigate')) {
     out.navigate = (input) => {
-      const { pointer: outerPointer, ...rest } = input;
+      const { hidden, pointer: outerPointer, ...rest } = input;
+      const shown = items(input);
+      const localHidden = hidden && (view.hidden?.(hidden, input, shown) ?? hidden);
       const pointer = hover(outerPointer, input);
       return navigate.call(inner, {
         ...rest,
-        items: items(input),
+        items: shown,
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
         options: options(input.options),
         direction: view.direction?.(input.direction, input.options) ?? input.direction,
         ...(input.container ? { container: container(input.container, input.options) } : {}),

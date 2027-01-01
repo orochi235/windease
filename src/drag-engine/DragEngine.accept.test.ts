@@ -1163,12 +1163,14 @@ describe('DragEngine — wrap drops', () => {
       engine.updateHoverByPoint(50, 50);
       expect(engine.state()?.hover?.accepted).toBe(verdict === true);
       if (verdict === true) expect(canAccept).not.toHaveBeenCalled();
-      else
+      else {
         expect(canAccept.mock.lastCall).toEqual([
           expect.any(Array),
           expect.anything(),
           expect.objectContaining({ reorder: true, sourceId: 'p' }),
         ]);
+        expect(canAccept.mock.lastCall?.[0].map(({ id }) => id)).not.toContain('p');
+      }
     },
   );
 

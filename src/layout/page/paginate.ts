@@ -226,14 +226,13 @@ export function paginate<TInner>(
     const pages: LayoutItem[][] = [];
     const trials: (LayoutResult<string> | undefined)[] = [];
     let trial: LayoutResult<string> | undefined;
-    const flowed =
-      preview && !preview.split
-        ? items.map((item) => {
-            if (item.id !== preview.insertId || placementOf(item).cell === undefined) return item;
-            const { cell: _cell, ...placement } = placementOf(item);
-            return { ...item, placement };
-          })
-        : items;
+    const flowed = preview
+      ? items.map((item) => {
+          if (item.id !== preview.insertId || placementOf(item).cell === undefined) return item;
+          const { cell: _cell, ...placement } = placementOf(item);
+          return { ...item, placement };
+        })
+      : items;
     const fits = (prefix: LayoutItem[]): boolean => {
       const result = inner.layout({
         items: prefix,
@@ -274,12 +273,12 @@ export function paginate<TInner>(
     const localHidden = hidden && flowedHidden(hidden, items, onPage);
     const localIndex = preview ? onPage.findIndex((item) => item.id === preview.insertId) : -1;
     const flowPreview =
-      preview && !preview.split && localIndex >= 0
+      preview && localIndex >= 0
         ? {
             insertId: preview.insertId,
             cursor: preview.cursor,
             insertIndex: localIndex,
-            ...(preview.reorder !== undefined ? { reorder: preview.reorder } : {}),
+            reorder: preview.reorder,
             ...(preview.landed ? { landed: preview.landed } : {}),
           }
         : undefined;
@@ -292,7 +291,7 @@ export function paginate<TInner>(
       ...(localHidden?.length ? { hidden: localHidden } : {}),
     };
     const result = inner.layout(flowPreview ? { ...flowInput, preview: flowPreview } : flowInput);
-    if (preview && !preview.split) {
+    if (preview) {
       // Flowed drops add to the ordered page sequence, including items that
       // need a singleton page. An inner refusal only describes that page.
       const laid = flowPreview && result.isPreview === false ? inner.layout(flowInput) : result;
@@ -304,17 +303,13 @@ export function paginate<TInner>(
   // Arrivals preview on the page where `land` will pin them. Reordering an
   // incumbent changes order without writing its page.
   const ghost = preview?.insertId;
-  const reorder = preview?.reorder === true && !preview.split;
+  const reorder = preview?.reorder;
   const pages = assignedPages(
-    preview?.reorder === false ? items.filter((item) => item.id !== ghost) : items,
+    preview && !reorder ? items.filter((item) => item.id !== ghost) : items,
     cfg,
   );
   const shown = clampPage(state.page, pages.length);
-  if (ghost !== undefined && !reorder) {
-    const source = items.find((item) => item.id === ghost);
-    const former = source ? assignedPage(source) : shown;
-    if (former !== shown && preview?.reorder !== false)
-      pages[former] = (pages[former] ?? []).filter((item) => item.id !== ghost);
+  if (preview && !reorder) {
     const onPage = new Set(pages[shown]);
     pages[shown] = items.filter((i) => i.id === ghost || onPage.has(i));
   }

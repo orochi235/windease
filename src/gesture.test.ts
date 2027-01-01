@@ -1066,3 +1066,123 @@ it.each([null, 'b', 'a'])('checks the offer %s again at interruptible admission'
   g.offer({ id: 'a' });
   expect(g.release()).toBe(offer === 'a');
 });
+
+it.each([null, 'other'])(
+  'cancels when admission rejects a void commit after offering %s',
+  (target) => {
+    const onEnd = vi.fn();
+    const { g } = make({
+      interruptibleCommit: true,
+      onEnd,
+      commit: (_target, admit) => {
+        g.offer(target);
+        expect(admit()).toBe(false);
+      },
+    });
+    g.begin();
+    g.offer('start');
+    expect(g.release()).toBe(false);
+    expect(onEnd).toHaveBeenCalledWith('cancel');
+  },
+);
+
+it.each([
+  { waits: true, stood: true },
+  { waits: false, stood: true },
+  { waits: true, stood: false },
+  { waits: false, stood: false },
+])('reports synchronous settlement (waits=$waits, stood=$stood)', ({ waits, stood }) => {
+  const onEnd = vi.fn();
+  const { g } = make({
+    onEnd,
+    settle: (done) => {
+      done(stood);
+      return waits;
+    },
+  });
+  g.begin();
+  g.offer('start');
+  expect(g.release()).toBe(stood);
+  expect(onEnd).toHaveBeenCalledExactlyOnceWith(stood ? 'commit' : 'cancel');
+});
+
+it('keeps the published payload stable while an interruptible commit checks admission', () => {
+  const g = new Gesture<{ id: string; offset: number }>({
+    name: 'edit',
+    same: (a, b) => a.id === b.id,
+    interruptibleCommit: true,
+    commit: (target, admit) => {
+      expect(g.offer({ id: 'a', offset: 2 })).toBe(true);
+      expect(g.state().armed).toEqual(target);
+      expect(admit()).toBe(true);
+    },
+  });
+  g.begin();
+  g.offer({ id: 'a', offset: 1 });
+  expect(g.release()).toBe(true);
+});
+
+it('refuses a nested begin while asking whether to start', () => {
+  const refuse = vi.fn(() => {
+    expect(g.begin()).toBe(false);
+    return null;
+  });
+  const { g } = make({ refuse });
+  expect(g.begin()).toBe(true);
+  expect(refuse).toHaveBeenCalledOnce();
+});
+
+it('bounds reentrant permission checks and still arms a finite fallback chain', () => {
+  let looping = true;
+  const { g } = make({
+    permits: (target) => {
+      if (target === 'a') g.offer('b');
+      else if (target === 'b') g.offer(looping ? 'a' : 'c');
+      return target === 'c';
+    },
+  });
+  g.begin();
+  expect(() => g.offer('a')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+  looping = false;
+  g.offer('a');
+  expect(g.state().armed).toBe('c');
+});
+
+it('bounds reentrant descriptions and can offer again afterward', () => {
+  let looping = true;
+  const { g } = make({
+    describe: (target) => {
+      if (looping) g.offer(target === 'a' ? 'b' : 'a');
+      return target;
+    },
+  });
+  g.begin();
+  expect(() => g.offer('a')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+  looping = false;
+  expect(g.offer('a')).toBe(true);
+});
+
+it('retries publication when the host reoffers an abandoned arm unchanged', () => {
+  const onArm = vi.fn();
+  const gesture = new Gesture({
+    name: 'feedback',
+    same: (a: { id: number }, b: { id: number }) => a.id === b.id,
+    commit: () => true,
+    onArm,
+  });
+  const stop = gesture.subscribe(({ armed }) => {
+    if (armed) gesture.offer({ ...armed });
+  });
+  const heard = vi.fn();
+  gesture.subscribe(({ armed }) => {
+    if (armed) heard(armed);
+  });
+  gesture.begin();
+  expect(() => gesture.offer({ id: 0 })).toThrow(/past .* responses/);
+  expect(() => gesture.offer(gesture.state().armed)).toThrow(/past .* responses/);
+  stop();
+  const { armed } = gesture.state();
+  expect(gesture.offer(armed)).toBe(true);
+  expect(heard).toHaveBeenCalledExactlyOnceWith(armed);
+  expect(onArm).toHaveBeenCalledExactlyOnceWith(armed);
+});

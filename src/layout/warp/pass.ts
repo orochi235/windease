@@ -122,9 +122,9 @@ export interface TiltPass extends TranslatingPass, FloatGrabPass {
   [INVERT_PANE_EDGE]: InvertPaneEdge;
   [SPLIT_GRID_SEAMS](args: PassArgs): boolean;
 }
-export interface TrackBand extends Affordance {
+export type TrackBand = Affordance & {
   [FLAT_TRACK_SEAM]: Affordance;
-}
+};
 
 export function desktopResizeEdge(affordance: Affordance | undefined): string | undefined {
   if (!affordance?.kind.startsWith('resize-')) return undefined;

@@ -533,3 +533,137 @@ describe('HistoryController', () => {
     expect(undos).toBe(2);
   });
 });
+
+it.each(['undo', 'redo'] as const)(
+  'rolls back the history cursor when a store %s rolls back',
+  (visit) => {
+    const store = new Store();
+    const pane = asNodeId('panel');
+    store.registerNode(createNode({ id: pane, meta: { value: 1 } }));
+    const first = serialize(store);
+    store.setMeta(pane, { value: 2 });
+    const second = serialize(store);
+    const history = new HistoryController<SerializedStore>();
+    history.push(first);
+    history.push(second);
+    const restore = (snapshot: SerializedStore) => {
+      deserialize(store, snapshot);
+    };
+    if (visit === 'redo') history.undo(restore);
+    const previous = history.current();
+    expect(() =>
+      store.transact(() => {
+        history[visit](restore);
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    expect(serialize(store)).toEqual(previous);
+    expect(history.current()).toBe(previous);
+  },
+);
+
+it('records replacement instances of subclasses with private state', () => {
+  class DateWithZone extends Date {
+    #zone: string;
+    constructor(zone: string) {
+      super(0);
+      this.#zone = zone;
+    }
+    get timeZone() {
+      return this.#zone;
+    }
+  }
+  class CustomView extends Uint8Array {}
+  class CustomArray extends Array {}
+  class CustomError extends TypeError {}
+  const firstError = new CustomError('pane');
+  const secondError = new CustomError('pane');
+  firstError.stack = secondError.stack = 'shared stack';
+  for (const [before, after] of [
+    [new DateWithZone('UTC'), new DateWithZone('Europe/Paris')],
+    [new CustomView(4), new CustomView(4)],
+    [new CustomArray(4), new CustomArray(4)],
+    [firstError, secondError],
+  ]) {
+    const history = new HistoryController();
+    history.push(before);
+    history.beginTransaction();
+    history.endTransaction(after);
+    expect(history.undo()).toBe(before);
+    history.beginTransaction();
+    history.endTransaction(before);
+    expect(history.redo()).toBe(after);
+  }
+});
+
+for (const type of ['TypeError', 'WebAssembly.RuntimeError']) {
+  it(`reads a foreign ${type} stack`, ({ skip }) => {
+    const [before, after] = runInNewContext(`[
+    new ${type}('pane'),
+    new ${type}('pane'),
+  ]`) as [Error, Error];
+    if (!Object.getOwnPropertyDescriptor(before, 'stack')?.get) skip();
+    expect(before.stack).not.toBe(after.stack);
+    const history = new HistoryController<Error>();
+    history.push(before);
+    history.beginTransaction();
+    history.endTransaction(after);
+    expect(history.undo()).toBe(before);
+  });
+}
+
+it('unwinds multiple history visits at savepoints and keeps committed visits', () => {
+  const store = new Store();
+  const pane = asNodeId('panel');
+  store.registerNode(createNode({ id: pane, meta: { step: 3 } }));
+  const history = new HistoryController<number>();
+  for (const step of [1, 2, 3]) history.push(step);
+  const restore = (step: number) => {
+    store.setMeta(pane, { step });
+  };
+  expect(() =>
+    store.transact(() => {
+      history.undo(restore);
+      history.undo(restore);
+      throw new Error('rollback both');
+    }),
+  ).toThrow('rollback both');
+  expect(history.current()).toBe(3);
+  expect(store.getNode(pane)?.meta?.step).toBe(3);
+  store.transact(() => {
+    expect(() =>
+      store.transact(() => {
+        history.undo(restore);
+        throw new Error('rollback savepoint');
+      }),
+    ).toThrow('rollback savepoint');
+    expect(history.current()).toBe(3);
+    history.undo(restore);
+  });
+  expect(history.current()).toBe(2);
+  expect(store.getNode(pane)?.meta?.step).toBe(2);
+});
+
+it('undoes the cursor move when one of two restored stores rolls back', () => {
+  const [first, second] = [new Store(), new Store()] as const;
+  const pane = asNodeId('panel');
+  for (const store of [first, second])
+    store.registerNode(createNode({ id: pane, meta: { step: 2 } }));
+  const history = new HistoryController<number>();
+  history.push(1);
+  history.push(2);
+  expect(() =>
+    first.transact(() => {
+      second.transact(() => {
+        history.undo((step) => {
+          first.setMeta(pane, { step });
+          second.setMeta(pane, { step });
+        });
+      });
+      throw new Error('rollback first store');
+    }),
+  ).toThrow('rollback first store');
+  expect(first.getNode(pane)?.meta?.step).toBe(2);
+  expect(second.getNode(pane)?.meta?.step).toBe(1);
+  expect(history.current()).toBe(2);
+});

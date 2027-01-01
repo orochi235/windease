@@ -19,13 +19,9 @@ import {
  */
 export function projectGridDrop(
   items: readonly LayoutItem[],
-  preview: Pick<
-    LayoutPreview,
-    'insertId' | 'insertIndex' | 'insertOrder' | 'cell' | 'insertItem' | 'split'
-  >,
+  preview: Pick<LayoutPreview, 'insertId' | 'insertIndex' | 'insertOrder' | 'cell' | 'insertItem'>,
   slots?: CellDropOrder[typeof CELL_DROP_ORDER],
 ): LayoutItem[] {
-  if (preview.split) return [...items];
   const cell = preview.cell;
   if (cell?.flowBefore !== undefined) {
     const before = cell.flowBefore;

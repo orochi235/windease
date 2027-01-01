@@ -241,10 +241,10 @@ export interface GridSeamBand extends Rect {
   sticky?: StickyInset;
 }
 
-export interface GridSeam extends Affordance {
+export type GridSeam = Affordance & {
   [GRID_SEAM_BANDS]?: GridSeamBand[];
   [GRID_SEAM_NEIGHBORS]?: string[];
-}
+};
 
 /** The seams of a tracked axis, one after each track that has one. */
 export function trackSeams(

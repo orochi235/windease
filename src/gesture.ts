@@ -29,7 +29,8 @@ export interface GestureOptions<T> {
   /** Let `cancel` end the gesture while `commit` is still running its own checks. Such a commit
    *  must call `admit` before it writes, and write nothing if that answers false: the gesture was
    *  canceled first. From then on `cancel` is ignored, so a listener that hears of the write
-   *  cannot report it as canceled. */
+   *  cannot report it as canceled. An equivalent offer keeps the target
+   *  already supplied to `commit`. */
   interruptibleCommit?: boolean;
   /** Make the commit one undo step. A `label` that answers undefined for a
    *  target leaves the commit to be one already, through the store call it
@@ -97,6 +98,9 @@ export class Gesture<T> {
   /** The release whose commit waits on an enclosing transaction. */
   private settling: number | null = null;
   private ending = false;
+  private checkingBegin = false;
+  private offerDepth = 0;
+  private offerError: InvariantViolationError | undefined;
   private notificationDepth = 0;
   private notificationError: InvariantViolationError | undefined;
   private publishing = false;
@@ -125,6 +129,7 @@ export class Gesture<T> {
   }
 
   begin(): boolean {
+    if (this.checkingBegin) return false;
     const { name, refuse } = this.options;
     // An admitted begin can immediately deliver both active and idle.
     if (this.notificationDepth >= NOTIFICATION_LIMIT - 1 || this.notificationError) {
@@ -143,7 +148,15 @@ export class Gesture<T> {
       return false;
     }
     const previousGeneration = this.generation;
-    const reason = refuse?.() ?? null;
+    let reason: string | null = null;
+    if (refuse) {
+      this.checkingBegin = true;
+      try {
+        reason = refuse();
+      } finally {
+        this.checkingBegin = false;
+      }
+    }
     if (this.generation !== previousGeneration || this.current.active) return false;
     if (reason !== null) {
       trace('dnd', `${name}: begin refused (${reason})`);
@@ -157,19 +170,47 @@ export class Gesture<T> {
 
   /** Arm `target`, or disarm with null. Answers whether it is armed now. */
   offer(target: T | null): boolean {
+    if (this.offerDepth >= NOTIFICATION_LIMIT || this.offerError) {
+      this.offerError ??= new InvariantViolationError(
+        'event-loop',
+        `${this.options.name}: reentrant gesture offer loop`,
+        {},
+      );
+      return false;
+    }
+    this.offerDepth++;
+    try {
+      return this.checkOffer(target);
+    } finally {
+      this.finishOffer();
+    }
+  }
+
+  private finishOffer(): void {
+    this.offerDepth--;
+    if (this.offerDepth === 0 && this.offerError) {
+      const error = this.offerError;
+      this.offerError = undefined;
+      trace('dnd', error.message);
+      throw error;
+    }
+  }
+
+  private checkOffer(target: T | null): boolean {
     const initial = this.current;
     const generation = this.generation;
     if (!initial.active || this.sealed(generation)) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
-    if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.offerError || this.current !== initial || this.sealed(generation)) return false;
     const was = initial.armed;
     const changed = next === null || was === null ? next !== was : !matches(was, next, same);
-    if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.offerError || this.current !== initial || this.sealed(generation)) return false;
+    if (this.committing === generation && !changed && next !== null) return true;
     const message = this.describe(next);
-    if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.offerError || this.current !== initial || this.sealed(generation)) return false;
     if (changed) this.trace(next, was);
-    if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.offerError || this.current !== initial || this.sealed(generation)) return false;
     const messageChanged = message !== initial.message;
     const offered =
       changed || !Object.is(next, was) || messageChanged
@@ -191,18 +232,21 @@ export class Gesture<T> {
       if (forRelease) this.reportArm(this.current);
       return;
     }
+    const retry = this.abandonedArm !== null;
+    if (retry && forRelease) return;
+    this.abandonedArm = null;
     this.publishing = true;
     try {
       for (let responses = 0; responses <= RESPONSE_LIMIT; responses++) {
         const state = this.current;
         if (!state.active || this.sealed(this.generation)) return;
-        if (state !== this.published) this.notify(state);
+        if (state !== this.published || (retry && responses === 0)) this.notify(state);
         if (this.current === state && !this.sealed(this.generation)) this.reportArm(state);
         if (this.current === state) return;
       }
       const message = `${this.options.name}: gesture callbacks kept offering past ${RESPONSE_LIMIT} responses`;
       trace('dnd', message);
-      this.published = this.abandonedArm = this.current;
+      this.abandonedArm = this.current;
       throw new InvariantViolationError('event-loop', message, { name: this.options.name });
     } finally {
       this.publishing = false;
@@ -291,20 +335,17 @@ export class Gesture<T> {
         )
           return;
         this.committing = generation;
-        const admit = () => {
+        let admission: boolean | undefined;
+        const admit = () => (admission = checkAdmission());
+        const checkAdmission = () => {
           if (this.committing !== generation || !this.isCurrent(generation)) return false;
-          const current = this.current;
-          if (
-            current.armed === null ||
-            !matches(armed, current.armed, same) ||
-            this.current !== current
-          )
-            return false;
+          if (this.current !== current) return false;
           this.admitted = generation;
           return true;
         };
         try {
-          committed = runSynchronous('Gesture.commit', () => commit(armed, admit)) !== false;
+          const result = runSynchronous('Gesture.commit', () => commit(armed, admit));
+          committed = result !== false && admission !== false;
         } catch (error) {
           committed = changeStands(error);
           throw error;
@@ -340,10 +381,10 @@ export class Gesture<T> {
     }
     if (this.committing === generation) this.committing = null;
     if (this.committed === generation) this.committed = null;
-    const endedAsCommit = committed && this.isCurrent(generation);
-    if (endedAsCommit) this.settleRelease(generation, name, settle);
-    else this.finishRelease(generation, 'cancel', 'armed action declined');
-    return endedAsCommit;
+    if (committed && this.isCurrent(generation))
+      return this.settleRelease(generation, name, settle) !== 'cancel';
+    this.finishRelease(generation, 'cancel', 'armed action declined');
+    return false;
   }
 
   /** End a release that committed, once any enclosing transaction has settled. */
@@ -351,15 +392,17 @@ export class Gesture<T> {
     generation: number,
     name: string,
     settle: GestureOptions<T>['settle'],
-  ): void {
+  ): GestureEnd | 'waiting' {
     if (!settle) {
       this.finishRelease(generation, 'commit', '');
-      return;
+      return 'commit';
     }
     this.settling = generation;
+    let outcome: GestureEnd | undefined;
     const finish = (how: GestureEnd) => {
       if (this.settling !== generation) return;
       this.settling = null;
+      outcome = how;
       this.finishRelease(generation, how, 'the enclosing transaction rolled back');
     };
     let waits = false;
@@ -384,8 +427,14 @@ export class Gesture<T> {
       callingSettle = false;
     }
     if (deliveryError) throw deliveryError;
-    if (waits) trace('dnd', `${name}: commit waits on an open transaction`);
-    else finish('commit');
+    if (outcome) return outcome;
+    if (!this.isCurrent(generation)) return 'cancel';
+    if (waits) {
+      trace('dnd', `${name}: commit waits on an open transaction`);
+      return 'waiting';
+    }
+    finish('commit');
+    return 'commit';
   }
 
   private isCurrent(generation: number): boolean {

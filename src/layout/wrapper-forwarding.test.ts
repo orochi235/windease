@@ -179,7 +179,12 @@ describe('floatingStrategy over a grid', () => {
       const options = { inner: { cols: 2 } };
       const state = strategy.initialState?.(items);
       const input = { container, options, state };
-      const preview = { insertId: insertItem.id, insertItem, cursor: { x: 25, y: 25 } };
+      const preview = {
+        reorder: false,
+        insertId: insertItem.id,
+        insertItem,
+        cursor: { x: 25, y: 25 },
+      };
       const direct = strategy.layout({ ...input, items, preview });
       const spliced = strategy.layout({ ...input, items: [...items, insertItem], preview });
       expect(direct.placements).toEqual(spliced.placements);
@@ -249,7 +254,7 @@ describe('floatingStrategy over a grid', () => {
       container,
       state,
       options,
-      preview: { insertId: 'float', cursor, cell: { col: 1, row: 1 } },
+      preview: { reorder: true, insertId: 'float', cursor, cell: { col: 1, row: 1 } },
     });
     expect(
       strategy.cellAt?.({ items, container, options, sourceId: 'float', point: cursor }),
@@ -699,9 +704,8 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
       {
         name: 'reducer',
         layout: () => ({ placements: new Map(), affordances: [handle] }),
-        reduce(state, event, context) {
+        reduce(_state, event, context) {
           seen.push({ point: event.payload.point, affordance: context.affordance });
-          return state;
         },
       },
       [tilt({ tilt: 1 })],

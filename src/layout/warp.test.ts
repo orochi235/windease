@@ -122,6 +122,7 @@ it('delegates prototype float methods with their original receiver', () => {
     }
     release() {
       expect(this).toBe(hook);
+      return undefined;
     }
   }
   const hook = new Hook();
@@ -171,11 +172,10 @@ function fixedStrategy(rects: Record<string, Rect>): LayoutStrategy<void, string
     configSpec: { gap: 'number' },
     initialState: () => undefined,
     canAccept: (items) => items.length < 4,
-    command: (state) => state,
+    command: () => undefined,
     layout: () => resultOf(rects),
-    reduce: (state, event) => {
+    reduce: (_state, event) => {
       seen.push(event);
-      return state;
     },
   };
 }
@@ -2419,7 +2419,7 @@ describe('warp preserves strategy geometry', () => {
     const pane = strategy.layout(input).placements.get('a')!;
     const point = { x: pane.x + pane.w / 2, y: pane.y + pane.h / 2 };
     strategy.cellAt?.({ ...input, point });
-    strategy.layout({ ...input, preview: { insertId: 'a', cursor: point } });
+    strategy.layout({ ...input, preview: { reorder: true, insertId: 'a', cursor: point } });
     expect(hit!.y).toBeCloseTo(150);
     expect(cursor).toEqual(hit);
   });
@@ -2442,7 +2442,11 @@ describe('warp preserves strategy geometry', () => {
     const input = { items: [item('a')], container: { w: 400, h: 400 }, options: {} };
     const point = { x: 200, y: 45 };
     strategy.cellAt?.({ ...input, point });
-    strategy.layout({ ...input, state: undefined, preview: { insertId: 'a', cursor: point } });
+    strategy.layout({
+      ...input,
+      state: undefined,
+      preview: { reorder: true, insertId: 'a', cursor: point },
+    });
     expect(hit!.y).toBeGreaterThan(0);
     expect(cursor).toEqual(hit);
   });

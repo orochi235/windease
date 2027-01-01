@@ -364,6 +364,6 @@ export interface WarpFrames {
   shown?: ReadonlyMap<string, PlacedRect>;
   sticky?: ReadonlyMap<string, StickyInset>;
 }
-export interface WarpedAffordance extends Affordance {
+export type WarpedAffordance = Affordance & {
   [WARPED_AFFORDANCE]?: WarpFrames;
-}
+};

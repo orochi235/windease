@@ -272,6 +272,7 @@ export type {
   Size,
   StickyInset,
   StrategyCommand,
+  StrategyPlacementPatch,
   StrategyRegistry,
   StrategyRegistryEntry,
   Turn,

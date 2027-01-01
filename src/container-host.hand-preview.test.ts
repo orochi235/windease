@@ -441,9 +441,8 @@ describe('a preview set by hand', () => {
 
 it('invalidates a cached landing when its host pointer moves', () => {
   const store = scene();
-  const land = vi.fn<NonNullable<LayoutStrategy['land']>>(({ ids, store, pointer, state }) => {
+  const land = vi.fn<NonNullable<LayoutStrategy['land']>>(({ ids, store, pointer }) => {
     store.patchPlacement(ids[0]!, { x: pointer?.x });
-    return state;
   });
   const strategy: LayoutStrategy = {
     name: 'pointer landing',

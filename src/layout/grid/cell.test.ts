@@ -546,6 +546,7 @@ describe('gridStrategy — placement.cell', () => {
         options: { cols: 2 },
         state: undefined,
         preview: {
+          reorder: false,
           insertId: 'arrival',
           insertItem: flow('arrival'),
           insertIndex: 0,
@@ -928,6 +929,7 @@ it('refuses an incoming preview with no explicit reorder flag when the grid is f
     options: { maxItems: 1 },
     state: undefined,
     preview: {
+      reorder: false,
       insertId: 'candidate',
       insertIndex: 0,
       insertItem: { id: 'candidate' },

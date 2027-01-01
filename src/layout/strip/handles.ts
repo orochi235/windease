@@ -14,9 +14,9 @@ import type { StripConfig } from './config.js';
 import { EPS } from './step.js';
 
 export const REVEAL_ANCHOR = Symbol('revealAnchor');
-export interface RevealAffordance extends Affordance {
+export type RevealAffordance = Affordance & {
   [REVEAL_ANCHOR]?: string;
-}
+};
 
 /** How far a seam travels before it arms. */
 const thresholdOf = (cfg: StripConfig) => cfg.buryThreshold ?? DEFAULT_BURY_THRESHOLD;

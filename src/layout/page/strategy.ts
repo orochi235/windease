@@ -237,16 +237,12 @@ export function pageStrategy<TInner>(
     const { items, container, state, options, preview, pointer, hidden } = input;
     // Paging decides from the row the drop will leave, so an arrival the
     // caller left out of it goes in first.
-    if (
-      preview?.insertItem &&
-      !preview.split &&
-      !items.some((item) => item.id === preview.insertId)
-    ) {
+    if (preview?.insertItem && !items.some((item) => item.id === preview.insertId)) {
       const spliced = withPreviewItem(items, preview);
       return compose({
         ...input,
         items: spliced,
-        preview: { ...preview, reorder: false },
+        preview,
         ...(hidden && {
           hidden: withPreviewHidden(hidden, items, spliced, preview),
         }),
@@ -285,7 +281,6 @@ export function pageStrategy<TInner>(
       preview?.reorder === false &&
       !preview.landed &&
       cfg.mode !== 'flowed' &&
-      !preview.split &&
       (local.isPreview === false ||
         (!local.placements.has(preview.insertId) &&
           (local.isPreview !== true || local.unplaced?.includes(preview.insertId))))
@@ -540,7 +535,7 @@ export function pageStrategy<TInner>(
 
     navigate(input) {
       if (!inner.navigate) return undefined;
-      const { items, options, container, pointer, state, from: id } = input;
+      const { items, options, container, pointer, state, hidden, from: id, ...rest } = input;
       const from = items.find((item) => item.id === id);
       if (!from) return undefined;
       const cfg = options as PageConfig;
@@ -549,17 +544,33 @@ export function pageStrategy<TInner>(
         pointer && container ? carryPoint(pointer, inward(pageFrame(cfg, container))) : pointer;
       const pageState = state ?? initialState(items, options);
       let onPage: LayoutItem[] | undefined;
+      const page = assignedPage(from);
       if (cfg.mode === 'flowed') {
         if (!size) return undefined;
-        const { pages } = paginate(inner, items, size, pageState, options, undefined, localPointer);
+        const { pages } = paginate(
+          inner,
+          items,
+          size,
+          pageState,
+          options,
+          undefined,
+          localPointer,
+          hidden,
+        );
         onPage = pages.find((page) => page.includes(from));
       } else {
-        const page = assignedPage(from);
         onPage = items.filter((item) => assignedPage(item) === page);
       }
       if (!onPage) return undefined;
+      const localHidden =
+        hidden &&
+        (cfg.mode === 'flowed'
+          ? flowedHidden(hidden, items, onPage)
+          : innerHidden(hidden, items, onPage, (item) => assignedPage(item) === page));
       return inner.navigate({
-        ...input,
+        ...rest,
+        from: id,
+        ...(localHidden?.length ? { hidden: localHidden } : {}),
         items: onPage,
         options: innerOptions(options, inner),
         ...(size ? { container: size } : {}),

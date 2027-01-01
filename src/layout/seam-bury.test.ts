@@ -273,6 +273,14 @@ describe('seam action transaction guards', () => {
     id: 'seam',
     kind: 'resize-x',
     rect: { x: 0, y: 0, w: 4, h: 100, z: 0 },
+    bounds: {
+      orientation: 'horizontal',
+      valueNow: 10,
+      valueMin: 0,
+      valueMax: 20,
+      atMin: false,
+      atMax: false,
+    },
     bury: { atMin: a, action: 'hide', threshold: 24 },
     reveal: { id: a, direction: 1, threshold: 24 },
   };
