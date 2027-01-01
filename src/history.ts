@@ -131,7 +131,7 @@ function nativePrototypeName(prototype: object): string | undefined {
     Object.getOwnPropertyDescriptor(factory, 'prototype')?.value !== prototype
   )
     return;
-  return /^function (\w+)\(\) \{ \[native code\] \}$/.exec(
+  return /^function\s+(\w+)\s*\(\s*\)\s*\{\s*\[native code\]\s*\}$/.exec(
     Function.prototype.toString.call(factory),
   )?.[1];
 }
