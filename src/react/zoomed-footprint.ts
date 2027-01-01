@@ -249,7 +249,10 @@ class Footprint {
   }
 
   settle(): void {
-    if (this.key() === this.settled) return;
+    if (this.styles.takePending()) {
+      this.topologyDirty = true;
+      this.transitionsDirty = true;
+    } else if (this.key() === this.settled) return;
     const { el, overlay, frame } = this;
     const { x, y, scale } = this.view.current;
     overlay.strip();

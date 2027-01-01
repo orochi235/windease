@@ -199,3 +199,33 @@ it('observes the available area of a scroll parent for scrollbar changes', () =>
   expect(observed.get(row)).toBe('content-box');
   expect(observed.get(box)).toBe('border-box');
 });
+
+it('updates layout sibling observations when a style edit precedes a view change', () => {
+  const { marker, ref } = fixture('flex');
+  const sibling = marker.appendChild(document.createElement('div'));
+  const observed = new Set<Element>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(element: Element) {
+        observed.add(element);
+      }
+      unobserve(element: Element) {
+        observed.delete(element);
+      }
+      disconnect() {}
+    },
+  );
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = '.boxless { display: contents }';
+  try {
+    const { rerender } = zoom(ref);
+    expect(observed.has(marker)).toBe(true);
+    marker.className = 'boxless';
+    rerender({ scale: 0.6 });
+    expect(observed.has(marker)).toBe(false);
+    expect(observed.has(sibling)).toBe(true);
+  } finally {
+    style.remove();
+  }
+});

@@ -38,7 +38,7 @@ export function watchStyleInputs(
   deferredEvents: readonly string[] = [],
   deferMutation?: (record: MutationRecord) => boolean,
   watchViewport = true,
-): StylesheetWatch & { settled(): void } {
+): StylesheetWatch & { takePending(): boolean; settled(): void } {
   const view = doc.defaultView;
   const options = {
     attributes: true,
@@ -50,7 +50,7 @@ export function watchStyleInputs(
   const read = (topologyChanged = false) => {
     report(topologyChanged);
   };
-  const hear = (records: MutationRecord[]) => {
+  const hear = (records: MutationRecord[], notify = true): boolean => {
     let topologyChanged = false;
     let stylesheetChanged = false;
     let textChanged = false;
@@ -80,11 +80,15 @@ export function watchStyleInputs(
       textChanged ||
       (attributes && changesAttribute(attributes))
     ) {
-      if (deferred && !stylesheetChanged) schedule(topologyChanged);
-      else read(topologyChanged);
+      if (notify) {
+        if (deferred && !stylesheetChanged) schedule(topologyChanged);
+        else read(topologyChanged);
+      }
+      return true;
     }
+    return false;
   };
-  const changes = view?.MutationObserver && new view.MutationObserver(hear);
+  const changes = view?.MutationObserver && new view.MutationObserver((records) => hear(records));
   const onEffect = () => hearPending(false);
   const onSlot = () => hearPending(true);
   const onLoad = (event: Event) => {
@@ -146,6 +150,10 @@ export function watchStyleInputs(
           if (!stopped) hear(pending);
         });
     },
+    takePending() {
+      const records = changes?.takeRecords();
+      return records !== undefined && records.length > 0 && hear(records, false);
+    },
     settled() {
       changes?.takeRecords();
     },
@@ -175,7 +183,7 @@ export function watchComputedStyle(
   el: Element,
   report: () => void,
   { ownStyle = true }: { ownStyle?: boolean } = {},
-): { settled(): void; stop(): void } {
+): { takePending(): boolean; settled(): void; stop(): void } {
   const ancestors = new Set<Element>();
   const sync = () => {
     ancestors.clear();
@@ -213,5 +221,12 @@ export function watchComputedStyle(
     ({ target }) => target !== el && el.contains(target),
   );
   sync();
-  return watch;
+  return {
+    ...watch,
+    takePending() {
+      if (!watch.takePending()) return false;
+      sync();
+      return true;
+    },
+  };
 }
