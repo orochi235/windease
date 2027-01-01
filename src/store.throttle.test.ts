@@ -6,6 +6,7 @@ import { HistoryController } from './history.js';
 import { floatingStrategy } from './layout/floating.js';
 import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
+import { stripStrategy } from './layout/strip/strategy.js';
 import { swell, warp } from './layout/warp.js';
 import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
@@ -2614,6 +2615,7 @@ describe('a container publishes with the child its layout has chosen', () => {
   const strategies: Record<string, LayoutStrategy<unknown, string, unknown>> = {
     warped: warp(stackStrategy, [swell({})]) as never,
     paged: pageStrategy(stackStrategy) as never,
+    'paged-strip': pageStrategy(stripStrategy) as never,
     floating: floatingStrategy(stackStrategy) as never,
   };
   type Layout = readonly [strategyId: string, choose: (id: NodeId) => Record<string, unknown>];
@@ -2685,6 +2687,120 @@ describe('a container publishes with the child its layout has chosen', () => {
     expect(seen).toEqual([]);
     clock.advance(1);
     expect(seen).toEqual([['a', a]]);
+  });
+
+  it.each(['stack', 'strip'])(
+    'holds the %s config for a replacement sole visible choice',
+    (strategyId) => {
+      const layout = layouts.find(([id]) => id === strategyId)!;
+      const { clock, store, choose } = shown(layout, { notifyMs: 10, dwell: { lifecycle: 100 } });
+      store.blurAll();
+      store.hideNode(a);
+      store.flushNow();
+      store.transact(() => {
+        store.hideNode(b);
+        store.showNode(a);
+        store.updateContainerConfig(region, choose(a));
+      });
+      clock.advance(10);
+      expect(store.published.getNode(region)?.container?.config).toEqual(choose(b));
+      clock.advance(90);
+      expect(store.published.getNode(region)?.container?.config).toEqual(choose(a));
+    },
+  );
+
+  it('holds a stack fallback for the hide that removes the first tab', () => {
+    const { clock, store, choose } = shown(layouts[0], { notifyMs: 10, dwell: { lifecycle: 100 } });
+    store.blurAll();
+    store.registerNode(panel(c, region));
+    store.showNode(c);
+    store.updateContainerConfig(region, choose(c));
+    store.flushNow();
+    store.transact(() => {
+      store.hideNode(a);
+      store.updateContainerConfig(region, { activeId: undefined });
+    });
+    clock.advance(10);
+    expect(store.published.getNode(region)?.container?.config).toEqual(choose(c));
+    clock.advance(90);
+    expect(shownChildren(store.published, store.published.getNode(region)!)).toEqual(new Set([b]));
+  });
+
+  it.each(['stack', 'strip'])(
+    'publishes an independent %s edit while a child is withheld',
+    (strategyId) => {
+      const layout = layouts.find(([id]) => id === strategyId)!;
+      const { clock, store } = shown(layout, {
+        notifyMs: 10,
+        dwell: { lifecycle: 100, focus: 200 },
+      });
+      store.blurAll();
+      store.hideNode(a);
+      if (strategyId === 'strip') store.updateContainerConfig(region, { zoom: undefined });
+      store.flushNow();
+      store.transact(() => {
+        store.showNode(a);
+        store.focusNode(b);
+        store.updateContainerConfig(region, { headerSize: 32 });
+      });
+      clock.advance(10);
+      expect(store.published.getNode(region)?.container?.config.headerSize).toBe(32);
+      expect(store.published.getNode(a)?.lifecycle.state).not.toBe('visible');
+      expect(store.published.focusedId).toBeNull();
+    },
+  );
+
+  it('publishes a page switch with the arrival of the newly focused pane', () => {
+    const { clock, store } = shown(['paged-strip', () => ({ mode: 'assigned' })], {
+      notifyMs: 10,
+      dwell: { lifecycle: 100 },
+    });
+    store.blurAll();
+    store.hideNode(a);
+    store.patchPlacement(a, { page: 1 });
+    store.registerNode(panel(c, region));
+    store.patchPlacement(c, { page: 1 });
+    store.showNode(c);
+    store.setContainerState(region, { page: 0 });
+    store.flushNow();
+    store.transact(() => {
+      store.showNode(a);
+      store.setContainerState(region, { page: 1 });
+      store.focusNode(a);
+    });
+    clock.advance(10);
+    expect(store.published.getContainerState(region)).toEqual({ page: 0 });
+    clock.advance(90);
+    expect(store.published.getContainerState(region)).toEqual({ page: 1 });
+    expect(store.published.focusedId).toBe(a);
+  });
+
+  it('includes a moved group on the destination focus path', () => {
+    const { clock, store } = shown(['paged-strip', () => ({ mode: 'assigned' })], {
+      notifyMs: 10,
+      stagger: { batch: 1, ms: 40 },
+    });
+    store.registerNode(
+      createNode({ id: c, parentId: region, container: { strategyId: 'strip', config: {} } }),
+    );
+    store.patchPlacement(c, { page: 1 });
+    store.showNode(c);
+    store.registerNode(panel(d, c));
+    store.showNode(d);
+    store.setContainerState(region, { page: 0 });
+    store.flushNow();
+    const placementsAtFocus: unknown[] = [];
+    store.subscribe(() => {
+      if (store.published.focusedId === d)
+        placementsAtFocus.push(store.published.getNode(c)?.membership?.placement.page);
+    });
+    store.transact(() => {
+      store.focusNode(d);
+      store.patchPlacement(c, { page: 0 });
+    });
+    clock.advance(150);
+    expect(store.published.focusedId).toBe(d);
+    expect(placementsAtFocus).toEqual([0]);
   });
 
   it('waits for the lifecycle dwell of the tab it switches to', () => {

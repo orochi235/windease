@@ -740,6 +740,24 @@ export function shownChildren(
   return new Set(answers.flatMap(([id, showing]) => (ENTERABLE[showing] ? [id] : [])));
 }
 
+/** The records actually drawn by a publication projection of this parent. */
+export function publicationDrawnChildren(view: StoreView, parent: Node): ReadonlySet<NodeId> {
+  const order = parent.container?.childOrder.filter(
+    (id) => view.getNode(id)?.membership?.parentId === parent.id,
+  );
+  const drawn = new Set<NodeId>();
+  for (const [id, showing] of childrenShowing(view, parent, { ...(order && { order }) })) {
+    if (
+      showing === 'open' ||
+      showing === 'small' ||
+      showing === 'collapsed' ||
+      (showing === 'unknown' && parent.hints?.render === 'flow')
+    )
+      drawn.add(id);
+  }
+  return drawn;
+}
+
 /**
  * Whether `parent`'s layout draws a child or leaves it out for another tab, page,
  * or zoom, or for want of room. Undefined where the layout has no say in it.

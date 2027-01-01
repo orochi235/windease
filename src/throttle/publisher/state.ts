@@ -58,11 +58,12 @@ export interface ShownLookup {
   version(): number;
   /** Undefined when a layout answer cannot be cached across reads. */
   inputs(view: LayoutView, parent: NodeId): readonly unknown[] | undefined;
-  /** Whether the parent's layout draws the child or leaves it out; undefined
-   *  where the layout has no say. */
-  draws(view: 'published' | 'mixed', parent: NodeId, child: NodeId): boolean | undefined;
-  /** The one child the parent's layout draws in place of others. */
-  chosen(view: 'truth' | 'mixed', parent: NodeId): NodeId | undefined;
+  /** The drawn children, optionally installing specified truth child records. */
+  drawn(
+    view: LayoutView,
+    parent: NodeId,
+    children?: ReadonlySet<NodeId>,
+  ): ReadonlySet<NodeId> | undefined;
 }
 
 /** What publishes together beyond structural groups, kept while nothing it reads has changed. */

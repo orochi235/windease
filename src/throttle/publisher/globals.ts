@@ -92,52 +92,92 @@ export function publicationLinks(s: PublisherState): PublicationLinks {
 
 type TrackLayout = (view: LayoutView, parent: NodeId) => void;
 
-/**
- * A container published without the child its layout has chosen would show
- * another one until that child arrives, so the two publish together.
- */
+/** A container must wait for withheld children that change which other records it draws. */
 function chosenLinks(
   s: PublisherState,
   dirty: ReadonlyMap<NodeId, DirtyEntry>,
   track: TrackLayout,
 ): Map<NodeId, NodeId[]> {
   const links = new Map<NodeId, NodeId[]>();
-  if (!s.shown) return links;
-  const chosen = new Map<NodeId, NodeId | undefined>();
+  const shown = s.shown;
+  if (!shown) return links;
+  const candidates = new Map<NodeId, Set<NodeId>>();
   for (const id of dirty.keys()) {
-    const node = s.truth.get(id);
-    const parent = node?.membership?.parentId;
-    if (parent === undefined || node?.lifecycle.state !== 'visible' || !dirty.has(parent)) continue;
-    if (!chosen.has(parent)) {
-      track('truth', parent);
-      chosen.set(parent, s.shown.chosen('truth', parent));
+    const before = s.publishedNodes?.get(id)?.membership?.parentId;
+    const after = s.truth.get(id)?.membership?.parentId;
+    const record = (parent: NodeId | undefined) => {
+      if (parent === undefined || !dirty.has(parent)) return;
+      let children = candidates.get(parent);
+      if (!children) candidates.set(parent, (children = new Set()));
+      children.add(id);
+    };
+    record(before);
+    if (after !== before) record(after);
+  }
+  const link = (from: NodeId, to: NodeId) => {
+    const others = links.get(from);
+    if (others) others.push(to);
+    else links.set(from, [to]);
+  };
+  for (const [parent, children] of candidates) {
+    track('truth', parent);
+    track('mixed', parent);
+    const truth = shown.drawn('truth', parent);
+    const mixed = shown.drawn('mixed', parent);
+    if (!truth || !mixed) continue;
+    let emptiesChoice = false;
+    if (mixed.size === 0 && truth.size === 1) {
+      track('published', parent);
+      const before = shown.drawn('published', parent);
+      emptiesChoice = before !== undefined && [...before].some((id) => !truth.has(id));
     }
-    if (chosen.get(parent) !== id) continue;
-    const published = s.publishedNodes?.get(id);
-    if (published?.membership?.parentId === parent) {
-      track('mixed', parent);
-      if (s.shown.chosen('mixed', parent) === id) continue;
+    if (!emptiesChoice && ![...mixed].some((id) => !truth.has(id))) continue;
+
+    const accountsForDifference = (answer: ReadonlySet<NodeId>, changes: ReadonlySet<NodeId>) => {
+      // A strip adding or removing a pane independently leaves every other pane alone.
+      for (const id of mixed)
+        if (!changes.has(id) && !answer.has(id) && !truth.has(id)) return true;
+      for (const id of answer) if (!changes.has(id) && !mixed.has(id) && truth.has(id)) return true;
+      return false;
+    };
+    const linked = new Set<NodeId>();
+    for (const id of children) {
+      const one = new Set([id]);
+      const answer = shown.drawn('mixed', parent, one);
+      if (
+        answer &&
+        (accountsForDifference(answer, one) || (emptiesChoice && truth.has(id) && answer.has(id)))
+      )
+        linked.add(id);
     }
-    for (const [from, to] of [
-      [id, parent],
-      [parent, id],
-    ] as const) {
-      const linked = links.get(from);
-      if (linked) linked.push(to);
-      else links.set(from, [to]);
+    if (children.size > 1 && linked.size < children.size) {
+      // Several records can be needed to change a choice. Compare the whole batch
+      // with and without each remaining candidate so independent additions stay free.
+      const together = shown.drawn('mixed', parent, children);
+      if (together) {
+        for (const id of children) {
+          if (linked.has(id)) continue;
+          const others = new Set(children);
+          others.delete(id);
+          const without = shown.drawn('mixed', parent, others);
+          if (!without) continue;
+          const affectsOther = [...mixed, ...truth].some(
+            (other) =>
+              other !== id &&
+              mixed.has(other) !== truth.has(other) &&
+              together.has(other) === truth.has(other) &&
+              without.has(other) !== together.has(other),
+          );
+          if (affectsOther) linked.add(id);
+        }
+      }
+    }
+    for (const id of linked) {
+      link(id, parent);
+      link(parent, id);
     }
   }
   return links;
-}
-
-/** Whether the layout of `parent` draws `child` in one view and leaves it out in the other. */
-function switches(s: PublisherState, parent: NodeId, child: NodeId, track: TrackLayout): boolean {
-  if (!s.shown) return false;
-  track('mixed', parent);
-  const next = s.shown.draws('mixed', parent, child);
-  if (next === undefined) return false;
-  track('published', parent);
-  return s.shown.draws('published', parent, child) === !next;
 }
 
 function focusLinks(
@@ -169,12 +209,28 @@ function focusLinks(
     )
       links.add(id);
   }
-  for (const path of [before, after]) {
-    path.forEach((id, index) => {
-      const child = path[index - 1];
-      if (child !== undefined && dirty.has(id) && !links.has(id) && switches(s, id, child, track))
-        links.add(id);
-    });
+  const shown = s.shown;
+  if (shown) {
+    for (const path of [before, after]) {
+      path.forEach((parent, index) => {
+        const child = path[index - 1];
+        if (child === undefined || (!dirty.has(parent) && !dirty.has(child))) return;
+        track('published', parent);
+        track('truth', parent);
+        const was = shown.drawn('published', parent)?.has(child) ?? false;
+        const will = shown.drawn('truth', parent)?.has(child) ?? false;
+        if (was === will) return;
+        if (dirty.has(child)) links.add(child);
+        if (dirty.has(parent)) {
+          track('mixed', parent);
+          const parentAlone = shown.drawn('mixed', parent)?.has(child) ?? false;
+          const childAlone = dirty.has(child)
+            ? (shown.drawn('published', parent, new Set([child]))?.has(child) ?? false)
+            : was;
+          if (parentAlone !== was || childAlone !== will) links.add(parent);
+        }
+      });
+    }
   }
   return links;
 }
