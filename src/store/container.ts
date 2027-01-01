@@ -33,7 +33,9 @@ import { linkChanges, markDirty } from './transaction.js';
 import { writeIdentity, writeNode, writePopulating } from './write.js';
 
 type SelectionWrite =
-  { kind: 'explicit' } | { kind: 'arrival'; explicit: SelectionWrite | undefined };
+  { kind: 'explicit' } | { kind: 'arrival'; explicit: SelectionWrite | undefined; sequence: number };
+
+let arrivalSequence = 0;
 
 const activeSelectionWrites = new WeakMap<LifecycleCap, SelectionWrite>();
 
@@ -77,13 +79,13 @@ function writeContainerConfig(
   {
     departing,
     automatic = departing !== undefined,
-    arrival = false,
+    arrival,
     host,
   }: {
     /** The tab an automatic fallback replaces, which is no selection of the user's. */
     departing?: NodeId;
     automatic?: boolean;
-    arrival?: boolean;
+    arrival?: number;
     host?: AttachedHost | undefined;
   } = {},
 ): void {
@@ -115,7 +117,7 @@ function writeContainerConfig(
     writePopulating(c, id, false);
     if (!automatic) {
       const write: SelectionWrite = arrival
-        ? { kind: 'arrival', explicit: explicitSelectionWrite(selectionWrite(node.lifecycle)) }
+        ? { kind: 'arrival', explicit: explicitSelectionWrite(selectionWrite(node.lifecycle)), sequence: arrival }
         : { kind: 'explicit' };
       writeIdentity(c, activeSelectionWrites, node.lifecycle, write);
     }
@@ -142,14 +144,15 @@ export function markPopulating(c: StoreCore, id: NodeId): void {
 export function captureArrivalSelection(
   c: StoreCore,
   parentId: NodeId,
-): (deferred?: boolean) => boolean {
+): ((deferred?: boolean, pending?: boolean) => boolean) & { sequence: number } {
+  const sequence = ++arrivalSequence;
   const parent = c.nodes.get(parentId);
-  if (!parent?.container) return () => false;
+  if (!parent?.container) return Object.assign(() => false, { sequence });
   const { lifecycle } = parent;
   const selection = selectionWrite(lifecycle);
   const installation = containerInstallations.get(lifecycle);
   const strategy = strategyInstallations.get(lifecycle);
-  return (deferred = false) => {
+  const keeps = (deferred = false, pending = false) => {
     const current = c.nodes.get(parentId);
     const currentSelection = selectionWrite(lifecycle);
     return (
@@ -158,11 +161,13 @@ export function captureArrivalSelection(
       current.container !== undefined &&
       containerInstallations.get(lifecycle) === installation &&
       strategyInstallations.get(lifecycle) === strategy &&
-      (deferred
-        ? explicitSelectionWrite(currentSelection) === explicitSelectionWrite(selection)
+      (deferred || pending
+        ? explicitSelectionWrite(currentSelection) === explicitSelectionWrite(selection) &&
+          (!pending || currentSelection?.kind !== 'arrival' || currentSelection.sequence < sequence)
         : currentSelection === selection)
     );
   };
+  return Object.assign(keeps, { sequence });
 }
 
 type ArrivalKind = 'moved' | 'registered';
@@ -172,19 +177,19 @@ interface PendingArrival {
   parentId: NodeId;
   how: ArrivalKind;
   stacked: boolean;
-  keepsSelection: () => boolean;
+  selection: ReturnType<typeof captureArrivalSelection>;
 }
 
 /** @internal Exported for tests: an entry holds its store for as long as its pane's record is held. */
 export const pendingArrivals = new WeakMap<LifecycleCap, PendingArrival>();
 
-/** Select a child shown for the first time, if it arrived in this stack and nothing was selected since. */
+/** Select a child shown for the first time, unless a newer arrival or an explicit choice took selection. */
 export function selectPendingArrival(c: StoreCore, id: NodeId, lifecycle: LifecycleCap): void {
   const pending = pendingArrivals.get(lifecycle);
   if (!pending) return;
   writeIdentity(c, pendingArrivals, lifecycle, undefined);
-  if (pending.keepsSelection()) {
-    selectArrival(c, pending.parentId, id, pending.how, pending.stacked);
+  if (pending.selection(false, true)) {
+    selectArrival(c, pending.parentId, id, pending.how, pending.stacked, pending.selection);
   }
 }
 
@@ -201,6 +206,7 @@ export function selectArrival(
   id: NodeId,
   how: ArrivalKind,
   stacked = false,
+  selection = captureArrivalSelection(c, parentId),
 ): boolean {
   const child = c.nodes.get(id);
   if (
@@ -220,8 +226,7 @@ export function selectArrival(
   if (!drawing) {
     const building = how === 'registered' && c.populating.has(parentId);
     if (child.lifecycle.state === 'mounted' && !building) {
-      const keepsSelection = captureArrivalSelection(c, parentId);
-      const pending = { parentId, how, stacked, keepsSelection };
+      const pending = { parentId, how, stacked, selection };
       writeIdentity(c, pendingArrivals, child.lifecycle, pending);
     }
     return false;
@@ -237,7 +242,7 @@ export function selectArrival(
     { force: true },
     {
       host: drawing.host ?? undefined,
-      arrival: true,
+      arrival: selection.sequence,
     },
   );
   trace('store', `show: ${id} in ${parentId} (dropped)`);
