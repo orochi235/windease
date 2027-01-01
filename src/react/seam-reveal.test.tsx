@@ -511,8 +511,11 @@ describe('reveal handle — keyboard', () => {
 
   it.each([false, true])(
     'releases the focus subscription with no eligible descendants (hidden child=%s)',
-    (hiddenChild) => {
+    async (hiddenChild) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
       const store = seed(['side']);
       if (hiddenChild) {
         const id = asNodeId('hidden-descendant');
@@ -523,6 +526,7 @@ describe('reveal handle — keyboard', () => {
       }
       const off = vi.fn();
       const subscribe = vi.spyOn(store, 'subscribe').mockReturnValue(off);
+      onTestFinished(() => subscribe.mockRestore());
       const { getByRole } = render(
         <RevealHandle
           affordance={REVEAL_SIDE}
@@ -534,7 +538,9 @@ describe('reveal handle — keyboard', () => {
           onActiveChange={() => {}}
         />,
       );
-      fireEvent.keyDown(getByRole('button', { name: 'Reveal sidebar' }), { key: 'Enter' });
+      await act(async () => {
+        fireEvent.keyDown(getByRole('button', { name: 'Reveal sidebar' }), { key: 'Enter' });
+      });
       expect(stateOf(store, SIDE)).toBe('visible');
       // A container may still be waiting for its first focusable child.
       if (hiddenChild) {
@@ -542,12 +548,10 @@ describe('reveal handle — keyboard', () => {
         vi.advanceTimersByTime(2000);
       }
       expect(off).toHaveBeenCalledOnce();
-      subscribe.mockRestore();
-      vi.useRealTimers();
     },
   );
 
-  it('focuses the active tab when the revealed pane contains a stack', () => {
+  it('focuses the active tab when the revealed pane contains a stack', async () => {
     const store = seed(['side'], 'x', true);
     for (const name of ['first', 'second']) {
       const id = asNodeId(name);
@@ -562,7 +566,9 @@ describe('reveal handle — keyboard', () => {
     first.style.display = 'none';
     handle.parentElement?.append(first, wrapper);
     expect(container.contains(wrapper)).toBe(true);
-    fireEvent.keyDown(handle, { key: 'Enter' });
+    await act(async () => {
+      fireEvent.keyDown(handle, { key: 'Enter' });
+    });
     expect(store.truth.focusedId).toBe('second');
   });
 
