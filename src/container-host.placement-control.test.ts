@@ -1727,3 +1727,22 @@ it('leaves a replacement container’s matching config alone on cancel', () => {
   expect(store.truth.getNode(Z)?.container?.config).toMatchObject({ track: 120 });
   h.destroy();
 });
+it('rolls back a direct placement owner that throws after writing', () => {
+  const store = build();
+  const h = host(store);
+  const error = new Error('owner failed');
+  const changed = vi.fn();
+  store.events.on('node.placementChanged', changed);
+  h.registerPlacementControl(P1, (placement) => {
+    store.patchPlacement(P1, placement);
+    throw error;
+  });
+  try {
+    expect(() => h.writePlacement(P1, { size: { h: 125 } }, 'resize')).toThrow(error);
+    expect(sizeOf(store, P1)).toBeUndefined();
+    expect(changed).not.toHaveBeenCalled();
+  } finally {
+    h.destroy();
+  }
+});
+

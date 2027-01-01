@@ -21,7 +21,7 @@ import {
 import type { Affordance, PlacedRect, PlacementProposal } from '../layout-types.js';
 import type { Node, NodeId } from '../node.js';
 import { samePlacementValue } from '../same-config.js';
-import type { StoreCore } from '../store/core.js';
+import { coreOf, type StoreCore } from '../store/core.js';
 import type { MutateOptions, Store } from '../store/index.js';
 import { isResizePatch } from '../store/patches.js';
 import { mutate } from '../store/transaction.js';
@@ -118,22 +118,23 @@ export function writePlacement(
   }
   const node = s.store.truth.getNode(id)!;
   s.store.assertPlacementPatch(id, patch, opts);
-  const notify = () => {
-    if (s.destroyed || controlFor(s, id) !== control) return;
-    const live = s.store.truth.getNode(id);
-    if (live?.lifecycle !== node.lifecycle || live.membership?.parentId !== s.parentId) return;
-    const current = delivery?.[REFRESH_PLACEMENT_PATCH]?.(live.membership.placement) ?? patch;
-    if (current !== patch && Object.keys(current).length === 0) return;
-    const { placement } = s.store.assertPlacementPatch(id, current, opts);
-    trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
-    const track = delivery?.[TRACK_PLACEMENT_OFFER];
-    const handoff = track && handOff(s.store, live, current, track, control);
-    control.commit(patchedPlacement(placement, current), {
-      affordanceId,
-      parentId: s.parentId,
-      ...(handoff?.acknowledge ? { acknowledge: handoff.acknowledge } : {}),
+  const notify = () =>
+    mutate(coreOf(s.store), () => {
+      if (s.destroyed || controlFor(s, id) !== control) return;
+      const live = s.store.truth.getNode(id);
+      if (live?.lifecycle !== node.lifecycle || live.membership?.parentId !== s.parentId) return;
+      const current = delivery?.[REFRESH_PLACEMENT_PATCH]?.(live.membership.placement) ?? patch;
+      if (current !== patch && Object.keys(current).length === 0) return;
+      const { placement } = s.store.assertPlacementPatch(id, current, opts);
+      trace('layout', `placement write diverted to host: ${id} (${affordanceId})`);
+      const track = delivery?.[TRACK_PLACEMENT_OFFER];
+      const handoff = track && handOff(s.store, live, current, track, control);
+      control.commit(patchedPlacement(placement, current), {
+        affordanceId,
+        parentId: s.parentId,
+        ...(handoff?.acknowledge ? { acknowledge: handoff.acknowledge } : {}),
+      });
     });
-  };
   if (deferred) deferred.push(notify);
   else notify();
 }
