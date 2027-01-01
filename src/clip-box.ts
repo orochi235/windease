@@ -88,7 +88,7 @@ export function paddingClipBox(
   w: number,
   h: number,
 ): Box {
-  const { clientLeft: x, clientTop: y, clientWidth, clientHeight } = element;
+  const { clientLeft: x = 0, clientTop: y = 0, clientWidth, clientHeight } = element;
   // A laid-out scrollport can be zero on either axis.
   const measured =
     (clientWidth === 0 || clientHeight === 0) &&
