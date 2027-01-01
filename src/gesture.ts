@@ -98,6 +98,9 @@ export class Gesture<T> {
   /** The release whose commit waits on an enclosing transaction. */
   private settling: number | null = null;
   private ending = false;
+  private checkingBegin = false;
+  private offerDepth = 0;
+  private offerError: InvariantViolationError | undefined;
   private notificationDepth = 0;
   private notificationError: InvariantViolationError | undefined;
   private publishing = false;
@@ -126,6 +129,7 @@ export class Gesture<T> {
   }
 
   begin(): boolean {
+    if (this.checkingBegin) return false;
     const { name, refuse } = this.options;
     // An admitted begin can immediately deliver both active and idle.
     if (this.notificationDepth >= NOTIFICATION_LIMIT - 1 || this.notificationError) {
@@ -144,7 +148,15 @@ export class Gesture<T> {
       return false;
     }
     const previousGeneration = this.generation;
-    const reason = refuse?.() ?? null;
+    let reason: string | null = null;
+    if (refuse) {
+      this.checkingBegin = true;
+      try {
+        reason = refuse();
+      } finally {
+        this.checkingBegin = false;
+      }
+    }
     if (this.generation !== previousGeneration || this.current.active) return false;
     if (reason !== null) {
       trace('dnd', `${name}: begin refused (${reason})`);
@@ -158,20 +170,43 @@ export class Gesture<T> {
 
   /** Arm `target`, or disarm with null. Answers whether it is armed now. */
   offer(target: T | null): boolean {
+    if (this.offerDepth >= NOTIFICATION_LIMIT || this.offerError) {
+      this.offerError ??= new InvariantViolationError(
+        'event-loop',
+        `${this.options.name}: reentrant gesture offer loop`,
+        {},
+      );
+      return false;
+    }
+    this.offerDepth++;
+    try {
+      return this.checkOffer(target);
+    } finally {
+      this.offerDepth--;
+      if (this.offerDepth === 0 && this.offerError) {
+        const error = this.offerError;
+        this.offerError = undefined;
+        trace('dnd', error.message);
+        throw error;
+      }
+    }
+  }
+
+  private checkOffer(target: T | null): boolean {
     const initial = this.current;
     const generation = this.generation;
     if (!initial.active || this.sealed(generation)) return false;
     const { permits, same = Object.is } = this.options;
     const next = target !== null && (permits?.(target) ?? true) ? target : null;
-    if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.offerError || this.current !== initial || this.sealed(generation)) return false;
     const was = initial.armed;
     const changed = next === null || was === null ? next !== was : !matches(was, next, same);
-    if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.offerError || this.current !== initial || this.sealed(generation)) return false;
     if (this.committing === generation && !changed && next !== null) return true;
     const message = this.describe(next);
-    if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.offerError || this.current !== initial || this.sealed(generation)) return false;
     if (changed) this.trace(next, was);
-    if (this.current !== initial || this.sealed(generation)) return false;
+    if (this.offerError || this.current !== initial || this.sealed(generation)) return false;
     const messageChanged = message !== initial.message;
     const offered =
       changed || !Object.is(next, was) || messageChanged

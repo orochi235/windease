@@ -1067,21 +1067,24 @@ it.each([null, 'b', 'a'])('checks the offer %s again at interruptible admission'
   expect(g.release()).toBe(offer === 'a');
 });
 
-it.each([null, 'other'])('cancels when admission rejects a void commit after offering %s', (target) => {
-  const onEnd = vi.fn();
-  const { g } = make({
-    interruptibleCommit: true,
-    onEnd,
-    commit: (_target, admit) => {
-      g.offer(target);
-      expect(admit()).toBe(false);
-    },
-  });
-  g.begin();
-  g.offer('start');
-  expect(g.release()).toBe(false);
-  expect(onEnd).toHaveBeenCalledWith('cancel');
-});
+it.each([null, 'other'])(
+  'cancels when admission rejects a void commit after offering %s',
+  (target) => {
+    const onEnd = vi.fn();
+    const { g } = make({
+      interruptibleCommit: true,
+      onEnd,
+      commit: (_target, admit) => {
+        g.offer(target);
+        expect(admit()).toBe(false);
+      },
+    });
+    g.begin();
+    g.offer('start');
+    expect(g.release()).toBe(false);
+    expect(onEnd).toHaveBeenCalledWith('cancel');
+  },
+);
 
 it.each([
   { waits: true, stood: true },
@@ -1117,4 +1120,30 @@ it('keeps the published payload stable while an interruptible commit checks admi
   g.begin();
   g.offer({ id: 'a', offset: 1 });
   expect(g.release()).toBe(true);
+});
+
+it('refuses a nested begin while asking whether to start', () => {
+  const refuse = vi.fn(() => {
+    expect(g.begin()).toBe(false);
+    return null;
+  });
+  const { g } = make({ refuse });
+  expect(g.begin()).toBe(true);
+  expect(refuse).toHaveBeenCalledOnce();
+});
+
+it('bounds reentrant permission checks and still arms a finite fallback chain', () => {
+  let looping = true;
+  const { g } = make({
+    permits: (target) => {
+      if (target === 'a') g.offer('b');
+      else if (target === 'b') g.offer(looping ? 'a' : 'c');
+      return target === 'c';
+    },
+  });
+  g.begin();
+  expect(() => g.offer('a')).toThrow(expect.objectContaining({ code: 'event-loop' }));
+  looping = false;
+  g.offer('a');
+  expect(g.state().armed).toBe('c');
 });
