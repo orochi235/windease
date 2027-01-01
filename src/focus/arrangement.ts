@@ -381,7 +381,7 @@ function buildArrangement(
       if (candidates.length === 0) candidates.push([item]);
       else for (const group of candidates) group.push(item);
     }
-    return candidates.map(items);
+    return candidates.map((group) => items(group));
   };
   /** Whether the arrangement tiles this child, whatever the host filters out. */
   const tiles = (child: Node): boolean => {

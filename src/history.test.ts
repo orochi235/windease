@@ -609,3 +609,59 @@ it('reads native error stacks from their own realm', ({ skip }) => {
   history.endTransaction(after);
   expect(history.undo()).toBe(before);
 });
+
+it('unwinds multiple history visits at savepoints and keeps committed visits', () => {
+  const store = new Store();
+  const pane = asNodeId('panel');
+  store.registerNode(createNode({ id: pane, meta: { step: 3 } }));
+  const history = new HistoryController<number>();
+  for (const step of [1, 2, 3]) history.push(step);
+  const restore = (step: number) => {
+    store.setMeta(pane, { step });
+  };
+  expect(() =>
+    store.transact(() => {
+      history.undo(restore);
+      history.undo(restore);
+      throw new Error('rollback both');
+    }),
+  ).toThrow('rollback both');
+  expect(history.current()).toBe(3);
+  expect(store.getNode(pane)?.meta?.step).toBe(3);
+  store.transact(() => {
+    expect(() =>
+      store.transact(() => {
+        history.undo(restore);
+        throw new Error('rollback savepoint');
+      }),
+    ).toThrow('rollback savepoint');
+    expect(history.current()).toBe(3);
+    history.undo(restore);
+  });
+  expect(history.current()).toBe(2);
+  expect(store.getNode(pane)?.meta?.step).toBe(2);
+});
+
+it('undoes the cursor move when one of two restored stores rolls back', () => {
+  const [first, second] = [new Store(), new Store()] as const;
+  const pane = asNodeId('panel');
+  for (const store of [first, second])
+    store.registerNode(createNode({ id: pane, meta: { step: 2 } }));
+  const history = new HistoryController<number>();
+  history.push(1);
+  history.push(2);
+  expect(() =>
+    first.transact(() => {
+      second.transact(() => {
+        history.undo((step) => {
+          first.setMeta(pane, { step });
+          second.setMeta(pane, { step });
+        });
+      });
+      throw new Error('rollback first store');
+    }),
+  ).toThrow('rollback first store');
+  expect(first.getNode(pane)?.meta?.step).toBe(2);
+  expect(second.getNode(pane)?.meta?.step).toBe(1);
+  expect(history.current()).toBe(2);
+});

@@ -721,7 +721,7 @@ function withSizeDependents(items: readonly LayoutItem[], dependents: SizeDepend
     const attached = dependents.get((expanded ?? items)[i]!.id);
     if (!attached) continue;
     expanded ??= [...items];
-    expanded.push(...attached);
+    for (const item of attached) expanded.push(item);
   }
   return expanded ?? items;
 }

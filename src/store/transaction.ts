@@ -107,7 +107,7 @@ const notifications = new WeakMap<
 const nothing = () => {};
 
 interface RestoreWrites {
-  readonly transactions: Map<StoreCore, Transaction>;
+  readonly transactions: Map<StoreCore, { tx: Transaction; version: number }>;
   readonly previous: RestoreWrites | undefined;
 }
 
@@ -127,8 +127,9 @@ export function journalRestore(fn: () => void, undo: () => void): void {
   } finally {
     restoreWrites = scope.previous;
     if (stood) {
-      for (const [core, tx] of scope.transactions) {
-        if (core.transaction === tx) core.journal.note(scope, undo, undo);
+      for (const [core, { tx, version }] of scope.transactions) {
+        if (core.transaction === tx && core.version !== version)
+          core.journal.note(scope, undo, undo);
       }
     }
   }
@@ -261,7 +262,7 @@ function savepoint<T>(
   c.journal.release(mark);
   if (restoreWrites && !c.trial && c.version !== version) {
     for (let scope: RestoreWrites | undefined = restoreWrites; scope; scope = scope.previous) {
-      scope.transactions.set(c, tx);
+      if (scope.transactions.get(c)?.tx !== tx) scope.transactions.set(c, { tx, version });
     }
   }
   return result;
