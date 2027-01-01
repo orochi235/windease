@@ -27,7 +27,7 @@ import { containerControl } from '../container-controls.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
-import { type DropChild, flexLines } from './flowSeams.js';
+import { type DropChild, seamInLines } from './flowSeams.js';
 import {
   type DropIntentContext,
   type DropIntentTargetOptions,
@@ -1202,6 +1202,28 @@ it.each([
     ...sample,
   })),
   {
+    name: 'a wrapped row separated by an ordinary flex item',
+    css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
+    boxes: [
+      [0, 0, 100, 50],
+      [250, 50, 50, 50],
+      [0, 100, 100, 50],
+    ],
+    point: [290, 25],
+    index: 1,
+  },
+  {
+    name: 'overlapping main-axis boxes on the same wrapped row',
+    css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
+    boxes: [
+      [0, 0, 100, 100],
+      [80, 0, 100, 30],
+      [0, 100, 100, 50],
+    ],
+    point: [150, 70],
+    index: 2,
+  },
+  {
     name: 'start- and end-aligned cards on the same flex line',
     css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
     boxes: [
@@ -1210,7 +1232,7 @@ it.each([
       [0, 100, 150, 100],
     ],
     point: [290, 10],
-    index: 2,
+    index: 1,
   },
   {
     name: 'start- and end-aligned cards on a reverse flex line',
@@ -1221,7 +1243,7 @@ it.each([
       [0, 0, 150, 100],
     ],
     point: [290, 190],
-    index: 2,
+    index: 1,
   },
   {
     name: 'the second flex line after its translate overlaps the first',
@@ -1777,10 +1799,6 @@ it('uses a wrapped flex row’s declared axis when every pane fills its line', a
 it.each([false, true])(
   'groups a CSS-reordered short pane with its tall neighbor (reverse: %s)',
   (reverse) => {
-    const element = document.createElement('div');
-    element.style.display = 'flex';
-    element.style.flexWrap = 'wrap';
-    element.style.columnGap = '0px';
     const tall: DropChild = {
       id: HEADER,
       rect: { x: reverse ? 0 : 100, y: 0, w: 100, h: 100, z: 0 } as DropChild['rect'],
@@ -1791,20 +1809,15 @@ it.each([false, true])(
       rect: { x: reverse ? 100 : 0, y: 0, w: 100, h: 30, z: 0 } as DropChild['rect'],
       flowInline: false,
     };
-    const shortElement = document.createElement('div');
-    shortElement.style.order = '-1';
-    const lines = flexLines(
-      [tall, short],
-      element,
-      element.style,
-      'x',
-      'x',
-      1,
-      reverse,
-      new Map([[BODY, shortElement.style]]),
-    );
-    expect(lines.get(tall)).toBe(lines.get(short));
-    expect(lines.get(short)).toEqual({ start: 0, end: 100 });
+    expect(
+      seamInLines([tall, short], undefined, { x: reverse ? 125 : 75, y: 70 }, 'x', {
+        oneLine: false,
+        gutter: 0,
+        spanningGutter: 0,
+        descending: reverse,
+        backwards: false,
+      }),
+    ).toBe(2);
   },
 );
 
