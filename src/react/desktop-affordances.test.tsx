@@ -1099,7 +1099,14 @@ describe('desktop affordances in <Container>', () => {
       createNode({ id: ZONE, container: { strategyId: 'desktop', config: { raise: 'click' } } }),
     );
     for (const id of ['a', 'b']) {
-      store.registerNode(createNode({ id: asNodeId(id), kind: 'window', parentId: ZONE }));
+      store.registerNode(
+        createNode({
+          id: asNodeId(id),
+          kind: 'window',
+          parentId: ZONE,
+          placement: { size: { w: 80, h: 60 } },
+        }),
+      );
       store.showNode(asNodeId(id));
     }
     const active = vi.fn();
