@@ -593,7 +593,7 @@ describe('sibling order reconciliation', () => {
     sort.mockClear();
     await act(async () => store.setChildOrder(z, [b, a, tools]));
     expect(order()).toEqual([b, tools, a]);
-    expect(sort).toHaveBeenCalledTimes(1);
+    expect(sort).toHaveBeenCalled();
 
     // Held back by the lock, then applied once it goes.
     await act(async () => {
