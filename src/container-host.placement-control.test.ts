@@ -7,6 +7,7 @@ import { desktopStrategy } from './layout/desktop/index.js';
 import { floatingStrategy } from './layout/floating.js';
 import { gridStrategy } from './layout/grid/index.js';
 import { pageStrategy } from './layout/page.js';
+import { HAND_OFF_COMMITTED_PLACEMENT } from './layout/placement-proposal.js';
 import { captureSeam, commitBury, coordinatedSeamWriter } from './layout/seam-bury.js';
 import { stripStrategy } from './layout/strip/index.js';
 import { bow, type Pass, swell, tilt, warp } from './layout/warp.js';
@@ -1997,6 +1998,61 @@ it('does not draw a replacement pane with its predecessor’s measurement during
     });
     expect(during).toEqual([height()]);
     expect(height()).not.toBe(120);
+  } finally {
+    h.destroy();
+  }
+});
+
+it('hands a committed placement to the owner installed by an observer that locks arrange', () => {
+  const store = build();
+  const strategy: LayoutStrategy = {
+    name: 'committed hold',
+    layout: () => ({
+      placements: new Map(),
+      affordances: [{ id: 'hold', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+    }),
+    dispatchAffordance: () =>
+      Object.assign([{ id: P1, patch: { x: 15 } }], { [HAND_OFF_COMMITTED_PLACEMENT]: true }),
+  };
+  const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+  h.setViewport({ w: 200, h: 400 });
+  const owner = vi.fn();
+  const off = store.events.on('node.placementChanged', ({ id }) => {
+    if (id !== P1) return;
+    off();
+    h.registerPlacementControl(P1, owner);
+    store.setLock(Z, { arrange: true });
+  });
+  try {
+    h.dispatchAffordance({ affordanceId: 'hold', kind: 'click', payload: {} });
+    expect(owner).toHaveBeenCalledExactlyOnceWith({ x: 15 }, { affordanceId: 'hold', parentId: Z });
+  } finally {
+    off();
+    h.destroy();
+  }
+});
+
+it('rolls back a deferred placement owner’s writes when it throws during drag cancel', () => {
+  const store = build();
+  const h = host(store);
+  const log = createDragLog();
+  const node = store.truth.getNode(P1)!;
+  const patch = { size: { h: 125 } };
+  logPlacement(log, P1, node.lifecycle, node.membership!.placement, patch, { hold: false });
+  store.patchPlacement(P1, patch);
+  const error = new Error('deferred owner failed');
+  const changed = vi.fn();
+  store.events.on('node.placementChanged', changed);
+  h.registerPlacementControl(P1, (placement) => {
+    store.patchPlacement(P1, { ...placement, size: placement.size });
+    throw error;
+  });
+  try {
+    expect(() =>
+      undoDrag(store, Z, log, (id, next, opts) => h.writePlacement(id, next, 'cancel', opts)),
+    ).toThrow(error);
+    expect(sizeOf(store, P1)).toBe(125);
+    expect(changed).not.toHaveBeenCalled();
   } finally {
     h.destroy();
   }
