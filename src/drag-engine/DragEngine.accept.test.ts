@@ -16,6 +16,7 @@ import {
 } from '../index.js';
 import { gridStrategy } from '../layout/grid/index.js';
 import { pageStrategy } from '../layout/page.js';
+import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import { applyMove } from '../move.js';
 import { captureTrace } from '../test-utils/capture-trace.js';
@@ -2093,4 +2094,61 @@ it.each([
   if (wraps) expect(projected?.container).toMatchObject({ strategyId: 'stack', autoPrune: true });
   engine.drop();
   expect(store.truth.getParent(source)?.id).toBe(projected?.id);
+});
+
+it('selects the configured fallback on a plain insert out of a headless stack', () => {
+  const store = fullStore();
+  const parent = asNodeId('z1');
+  const target = asNodeId('z2');
+  const source = asNodeId('p');
+  const successor = asNodeId('next');
+  store.setStrategy(parent, 'custom-tabs');
+  store.updateContainerConfig(parent, { fallback: 'next', activeId: source });
+  for (const id of [asNodeId('first'), successor]) {
+    store.registerNode(createNode({ id, parentId: parent }));
+    store.showNode(id);
+  }
+  store.setChildOrder(parent, [asNodeId('first'), source, successor]);
+  const engine = new DragEngine(store, {
+    getStrategy: (id) => (id === 'custom-tabs' ? stackStrategy : undefined),
+  });
+  engine.addDropTarget(target, at(SQUARE, { getInsertionIndex: () => 0 }));
+
+  expect(engine.tryBegin(source)).toBe(true);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.previewOutcome?.reader.getNode(parent)?.container?.config).toMatchObject({
+    activeId: successor,
+  });
+  engine.drop();
+  expect(store.truth.getNode(parent)?.container?.config).toMatchObject({ activeId: successor });
+});
+
+it('measures and releases a pinned pane entering a new insert wrapper', () => {
+  const store = fullStore();
+  const parent = asNodeId('z1');
+  const target = asNodeId('z2');
+  const source = asNodeId('p');
+  store.setStrategy(parent, 'strip');
+  store.setPinned(source, 0);
+  store.setHints(source, { sizing: { w: 'content' } });
+  store.updateContainerConfig(target, {
+    drop: { wrapInsert: true, wrap: { strategyId: 'stack' } },
+  });
+  const natural = { w: 120, h: 80 };
+  const engine = new DragEngine(store, {
+    naturalSizeOf: (slot, child) => (slot === parent && child === source ? natural : undefined),
+  });
+  engine.addDropTarget(
+    target,
+    at(SQUARE, {
+      getDropIntent: () => ({ kind: 'insert', index: 0, [WRAPPED_INSERT_EDGE]: true }),
+      acceptPolicy: ({ items }) => items[0]?.natural?.w === natural.w,
+    }),
+  );
+  expect(engine.tryBegin(source)).toBe(true);
+  engine.updateHoverByPoint(50, 50);
+  expect(engine.state()?.hover?.accepted).toBe(true);
+  engine.drop();
+  expect(store.truth.getParent(source)?.container?.strategyId).toBe('stack');
+  expect(store.getPlacement(source).pinned).toBeFalsy();
 });
