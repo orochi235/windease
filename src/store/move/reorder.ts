@@ -17,9 +17,11 @@ import { linkChanges } from '../transaction.js';
 import { arrange } from './order.js';
 import { assertMoveSource, assertParentLives } from './transit.js';
 
+export const PIN_ON_REORDER = Symbol('pin on reorder');
+
 interface ReorderOptions extends MoveOptions {
   /** Pin it at its resolved slot. */
-  pinOnReorder?: boolean;
+  [PIN_ON_REORDER]?: boolean;
 }
 
 export function reorderInParent(
@@ -59,14 +61,14 @@ export function reorderInParent(
   const previous = parent.container.childOrder;
   const targetIndex = clampIndex(at, previous.length - 1);
   const { after } =
-    targetIndex === fromIndex && !opts?.pinOnReorder && !isPinned(c.nodes, id)
+    targetIndex === fromIndex && !opts?.[PIN_ON_REORDER] && !isPinned(c.nodes, id)
       ? { after: previous }
       : arrange(c, parentId, { run: [id], at: targetIndex });
   const changedOrder = after !== previous;
   const finalIndex = after.indexOf(id);
   const focusedBefore = finalIndex !== fromIndex ? focusedChildOf(c, parentId) : null;
   const peers = focusedBefore ? peerRecords(c.nodes, previous) : undefined;
-  const changedPin = opts?.pinOnReorder === true && pin(c, id, { bypass: changedOrder });
+  const changedPin = opts?.[PIN_ON_REORDER] === true && pin(c, id, { bypass: changedOrder });
   const releasesCell = !preserveCell && (opts?.clearCell === true || finalIndex !== fromIndex);
   if (applyArrival(c, id, arrival, releasesCell) && (changedPin || changedOrder)) {
     linkChanges(c, [id, parentId]);

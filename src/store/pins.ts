@@ -3,7 +3,7 @@ import type { NodeId } from '../node.js';
 import { trace } from '../trace.js';
 import { assertUnlocked, requireNode, type StoreCore } from './core.js';
 import type { StoreEvents } from './events.js';
-import { reorderInParent } from './move/reorder.js';
+import { PIN_ON_REORDER, reorderInParent } from './move/reorder.js';
 import { assertMoveSource, assertParentLives } from './move/transit.js';
 import type { MutateOptions } from './options.js';
 import { getPinnedIndex, isPinned } from './reads.js';
@@ -42,7 +42,7 @@ export function setPinned(c: StoreCore, id: NodeId, at?: number, opts?: PinOptio
   if (target < 0 || target >= length) throw new PinIndexError(id, target, length);
 
   if (target !== current) {
-    reorderInParent(c, id, target, { force: true, pinOnReorder: true }, opts?.preserveCell);
+    reorderInParent(c, id, target, { force: true, [PIN_ON_REORDER]: true }, opts?.preserveCell);
     return;
   }
   if (isPinned(c.nodes, id)) return;
