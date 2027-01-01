@@ -1300,3 +1300,30 @@ it('gives focus to the branch promoted out of a split when its sibling subtree c
 
   expect(store.truth.focusedId).toBe('b');
 });
+
+it.each(['replacement id', 'refill', 'prune'] as const)(
+  'settles deferred focus after %s',
+  (mode) => {
+    const store = new Store();
+    box(store, 'root');
+    box(store, 'group', 'root', { autoPrune: mode !== 'replacement id' });
+    pane(store, 'a', 'group');
+    pane(store, 'next', 'root');
+    store.focusNode(id('a'));
+    if (mode === 'replacement id') {
+      onDepart(store, 'group', 'a', () => {
+        store.unregisterNode(id('a'));
+        pane(store, 'a', 'group');
+        store.focusNode(id('a'));
+      });
+    } else if (mode === 'refill') {
+      onDepart(store, 'group', 'a', () => pane(store, 'new', 'group'));
+    }
+
+    store.unregisterNode(id('a'), { [DEFER_PARENT_COALESCENCE]: () => {} } as BindingRehomeOptions);
+
+    expect(store.truth.focusedId).toBe(
+      mode === 'replacement id' ? 'a' : mode === 'refill' ? 'new' : 'next',
+    );
+  },
+);

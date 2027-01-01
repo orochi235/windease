@@ -210,6 +210,7 @@ export function chooseSettledSuccessor(
   view: TruthView,
   { slots, promoted }: ReturnType<typeof captureSuccessorPlace>,
   usable: (id: NodeId) => boolean,
+  departure?: FocusDeparture,
 ): NodeId | null {
   const same = (node: Node) => view.getNode(node.id)?.lifecycle === node.lifecycle;
   if (
@@ -222,7 +223,8 @@ export function chooseSettledSuccessor(
     if (leaf !== null) return leaf;
   }
   for (const { parent, child, predecessors } of slots) {
-    if (parent && !same(parent)) continue;
+    if (parent && (!same(parent) || (departure && isWithin(view, parent.id, departure.departing))))
+      continue;
     const live = parent && view.getNode(parent.id);
     if (
       live &&

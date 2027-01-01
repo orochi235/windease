@@ -33,8 +33,6 @@ interface OwedFocus {
   readonly reason: 'destroyed' | 'hidden';
   readonly choice: NodeId | null | undefined;
   readonly place: ReturnType<typeof captureSuccessorPlace>;
-  readonly projection: FocusDeparture | undefined;
-  readonly projectedChoice: NodeId | null | undefined;
 }
 
 const removalFocus = new WeakMap<StoreCore, object>();
@@ -58,7 +56,6 @@ export function captureRemovalFocus(
   c: StoreCore,
   from: Node,
   reason: OwedFocus['reason'],
-  projection?: FocusDeparture,
 ): boolean {
   const frame = removalFocus.get(c);
   if (!frame) return false;
@@ -73,25 +70,22 @@ export function captureRemovalFocus(
         from,
         outerDeparture(c, { departing: from.id, removeSlot: reason === 'destroyed' }).departing,
       ),
-      projection,
-      projectedChoice:
-        projection &&
-        chooseSuccessorForDeparture(c.store.truth, projection, (id) => !isDeparting(c, id)),
     });
   }
   return true;
 }
 
 /** Share one handoff across the removal, its hooks, and the coalescence they trigger. */
-export function withRemovalFocus(c: StoreCore, remove: () => void): void {
+export function withRemovalFocus(c: StoreCore, remove: () => FocusDeparture | undefined): void {
   if (removalFocus.has(c)) {
     remove();
     return;
   }
   const frame = {};
   removalFocus.set(c, frame);
+  let projection: FocusDeparture | undefined;
   try {
-    remove();
+    projection = remove();
   } finally {
     removalFocus.delete(c);
   }
@@ -99,16 +93,14 @@ export function withRemovalFocus(c: StoreCore, remove: () => void): void {
   if (!owed) return;
   const { store } = c;
   const usable = (id: NodeId) =>
-    !isDeparting(c, id) && isShownSuccessor(store.truth, id, owed.projection);
+    !isDeparting(c, id) && isShownSuccessor(store.truth, id, projection);
   if (c.focusedId !== null && !usable(c.focusedId)) store.blurAll();
   if (c.focusedId === null && owed.choice !== null) {
     const successor =
       owed.choice !== undefined && usable(owed.choice)
         ? owed.choice
-        : owed.projectedChoice && usable(owed.projectedChoice)
-          ? owed.projectedChoice
-          : chooseSettledSuccessor(store.truth, owed.place, usable);
-    if (successor !== null) focusNode(c, successor, owed.projection);
+        : chooseSettledSuccessor(store.truth, owed.place, usable, projection);
+    if (successor !== null) focusNode(c, successor, projection);
   }
   const to = c.focusedId;
   emitSuccessor(

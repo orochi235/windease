@@ -444,6 +444,18 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
         }, 'coalesceParent'),
       );
     });
+    const parent = c.nodes.get(wasIn.id);
+    const grandparent = parent?.membership && c.nodes.get(parent.membership.parentId);
+    if (
+      order.length === 0 &&
+      parent?.container?.autoPrune &&
+      !parent.lock?.destroy &&
+      grandparent &&
+      !grandparent.lock?.arrange &&
+      !c.coalescing.has(parent.lifecycle)
+    ) {
+      return { departing: focusDepartureScope(c.store.truth, parent.id), removeSlot: true };
+    }
   };
   c.store.transact(() => withRemovalFocus(c, removeBranch), 'unregisterNode');
 }
@@ -552,23 +564,9 @@ function unregisterSubtree(
   const fallbackAfter = ({ parent, siblings, standings }: DepartureStanding) => {
     fallback(c, parent, standings, siblings, 'unregistered');
   };
-  const deferredProjection = () => {
-    if (!opts?.[DEFER_PARENT_COALESCENCE]) return undefined;
-    const current = c.nodes.get(id);
-    const parentId = current?.membership?.parentId;
-    const parent = parentId === undefined ? undefined : c.nodes.get(parentId);
-    const coalescing =
-      (current && c.coalescing.has(current.lifecycle)) ||
-      (parent && c.coalescing.has(parent.lifecycle));
-    return {
-      departing: coalescing ? id : focusDepartureScope(c.store.truth, id),
-      removeSlot: true,
-    };
-  };
   const detach = (record: Node) => {
     const current = c.nodes.get(record.id);
-    if (current && c.focusedId === record.id)
-      captureRemovalFocus(c, current, 'destroyed', deferredProjection());
+    if (current && c.focusedId === record.id) captureRemovalFocus(c, current, 'destroyed');
     return detachAndRemove(c, record, record === node ? opts?.[REPLACED_SLOT_TABS] : undefined);
   };
   const descendants = collectDescendants(c, node.container?.childOrder ?? []);
