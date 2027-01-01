@@ -497,7 +497,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_1",
+    "area": "layout.grid.cells",
     "id": "D21"
    }
   },
@@ -530,7 +530,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_1",
+    "area": "layout.grid.cells",
     "id": "D22"
    }
   },
@@ -558,7 +558,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_2",
+    "area": "layout.grid.drop-resize",
     "id": "D28"
    }
   },
@@ -588,7 +588,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_2",
+    "area": "layout.grid.drop-resize",
     "id": "D29"
    }
   },
@@ -618,7 +618,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_2",
+    "area": "layout.grid.drop-resize",
     "id": "D30"
    }
   },
@@ -648,7 +648,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_2",
+    "area": "layout.grid.drop-resize",
     "id": "D31"
    }
   },
@@ -752,7 +752,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_2",
+    "area": "layout.grid.drop-resize",
     "id": "D32"
    }
   },
@@ -850,7 +850,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_1",
+    "area": "layout.grid.cells",
     "id": "D23"
    },
    "fix": [
@@ -880,7 +880,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_1",
+    "area": "layout.grid.cells",
     "id": "D24"
    },
    "fix": [
@@ -917,7 +917,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_2",
+    "area": "layout.grid.drop-resize",
     "id": "D33"
    }
   },
@@ -1118,7 +1118,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_1",
+    "area": "layout.grid.cells",
     "id": "D25"
    }
   },
@@ -1211,7 +1211,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_1",
+    "area": "layout.grid.cells",
     "id": "D26"
    }
   },
@@ -1277,7 +1277,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_2",
+    "area": "layout.grid.drop-resize",
     "id": "D34"
    }
   },
@@ -1303,7 +1303,7 @@
     ]
    },
    "movedTo": {
-    "area": "layout.grid_1",
+    "area": "layout.grid.cells",
     "id": "D27"
    }
   },

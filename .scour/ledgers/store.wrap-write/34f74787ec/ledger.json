@@ -1,0 +1,2088 @@
+{
+ "area": "store.wrap-write",
+ "commit": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+ "files": [
+  "src/store/view.ts",
+  "src/store/wrap.ts",
+  "src/store/write.ts"
+ ],
+ "occasions": [
+  {
+   "n": 1,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/01-codex.md",
+   "costUsd": 0.3496722,
+   "minutes": 2.3898166666666665,
+   "at": "2026-12-31T01:57:26.763Z",
+   "findings": 4
+  },
+  {
+   "n": 2,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/02-codex.md",
+   "costUsd": 0.5719901000000001,
+   "minutes": 3.557466666666667,
+   "at": "2026-12-31T02:01:24.995Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 3,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/03-codex.md",
+   "costUsd": 0.47379129999999997,
+   "minutes": 3.7135000000000002,
+   "at": "2026-12-31T02:05:22.947Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 4,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "kind": "review",
+   "file": "reviews/04-codex.md",
+   "costUsd": 0.6090517,
+   "minutes": 4.044183333333333,
+   "at": "2026-12-31T02:09:45.320Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  }
+ ],
+ "defects": [
+  {
+   "id": "D1",
+   "claim": "A departure hook can move the new wrapper out of the slot it is meant to replace",
+   "where": "src/store/wrap.ts:495 (assertWrapIntact)",
+   "severity": "medium",
+   "scenario": "Split a pane from one root onto a pane in a second root with edge 'start'. In the first root's depart hook, move the newly registered split wrapper to a third root. Both pane moves can finish and the identity checks pass, while slot.restore silently skips the relocated wrapper. splitInto returns successfully with both panes in the third root and the target's promised replacement absent from the second root.",
+   "size": "function",
+   "cause": "wrapper identity is checked without checking its parent",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/store/wrap.ts"
+   ]
+  },
+  {
+   "id": "D2",
+   "claim": "Store node map iteration skips registrations made during traversal",
+   "where": "src/store/write.ts:295 (TruthNodeMap.#iterate)",
+   "severity": "low",
+   "scenario": "Iterate store.truth.nodes with forEach and register a second pane while visiting the first. The second pane is absent from the traversal, whereas ReadonlyMap.forEach visits entries added before traversal finishes. A keys iterator taken before registration also misses the new pane even if its first next() runs afterward.",
+   "size": "design",
+   "cause": "iterator captures the entire key list at creation",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "fix": [
+    "src/store/write.ts"
+   ]
+  },
+  {
+   "id": "D3",
+   "claim": "Wrapping both children of an auto-unsplit group dissolves the parent that owns the target slot",
+   "where": "src/store/wrap.ts:441 (moveIntoWrapper)",
+   "severity": "medium",
+   "scenario": "Split pane A onto its sibling B in a two-pane nested strip with autoUnsplit enabled, as created by an earlier split. Registering the wrapper makes three children. Moving the two panes leaves just the new wrapper, so the second move auto-unsplits the old strip and lifts the wrapper into the grandparent. The split returns with the old strip gone, although splitInto promises the new group in B's slot under the same parent. The protection already used when replacing a sole target with an external source misses the two-sibling case.",
+   "size": "function",
+   "cause": "source-parent protection assumes only one departing child",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1
+   ],
+   "sources": {
+    "codex": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "D4",
+   "claim": "A new wrapped stack overwrites an explicit nested active tab",
+   "where": "src/store/wrap.ts:187 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Register floatingStrategy(stackStrategy) under 'stack' in the store and stack two visible, non-floating panes A and B with config { inner: { activeId: B } }. The wrapper's inner strategy reads B, but stackNodes checks only the top-level activeId. Its automatic arrival selection then writes A into inner.activeId. The equivalent top-level config for a plain stack preserves B.",
+   "size": "function",
+   "cause": "initial selection bypasses effective stack config",
+   "confidence": "sure",
+   "firstOccasion": 1,
+   "sightings": [
+    1,
+    4
+   ],
+   "sources": {
+    "codex": [
+     1,
+     4
+    ]
+   },
+   "fix": [
+    "src/store/wrap.ts"
+   ]
+  },
+  {
+   "id": "D5",
+   "claim": "A split drop with a source wrapper still rejects a resize-locked source",
+   "where": "src/store/wrap.ts:297 (assertSplitAllowed)",
+   "severity": "medium",
+   "scenario": "Configure the destination with `drop.wrap` and drag a pane that has a fixed `placement.size` and `lock.resize` into a split. The intent check in `src/dnd/DragEngine/accept/intent.ts` exempts the source when it gets its own wrapper, but the store rejects the split for the locked size. The source should keep its size inside its wrapper and the split should commit.",
+   "size": "function",
+   "cause": "wrapped source takes the same extent validation and clearing path as a direct split pane",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2,
+    3
+   ],
+   "sources": {
+    "codex": [
+     2,
+     3
+    ]
+   },
+   "fix": [
+    "src/dnd/DragEngine/accept/intent.ts"
+   ]
+  },
+  {
+   "id": "D6",
+   "claim": "Stacking can erase a new floating position written by a landing hook",
+   "where": "src/store/wrap.ts:161 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Float a pane in a container using `floatingStrategy`, then call `store.stackNodes` to join an existing stack whose attached `land` hook sends the arriving pane back with `floatNode` at a new position. The nested float restores the pane and writes its new `at` entry, then the outer stack operation runs the original dock release against the updated state and deletes that new entry. The returned pane should keep the position the landing hook chose.",
+   "fix": [
+    "src/tear/departure.ts"
+   ],
+   "size": "function",
+   "cause": "dock release checks strategy identity but ignores the pane's new visit to the source",
+   "confidence": "sure",
+   "firstOccasion": 2,
+   "sightings": [
+    2
+   ],
+   "sources": {
+    "codex": [
+     2
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "claim": "Splitting onto a sibling pinned in the final slot throws after moving both panes",
+   "where": "src/store.ts:2124 (splitInto)",
+   "severity": "high",
+   "scenario": "A root has children [source, onto], with onto pinned at index 1. Split source onto onto. Both now belong to the new strip, the root has one child, and setPinned throws because index 1 is out of range. The transaction retains the new strip and both moves. The inherited pin should follow the replacement into the remaining slot.",
+   "size": "function",
+   "cause": "reuses the pre-split index after removing a sibling",
+   "confidence": "sure",
+   "fix": [
+    "src/store.split-into.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D1",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D1",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D1",
+      "sightings": [],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D1",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D1",
+        "sightings": [
+         1,
+         2,
+         3
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D8",
+   "claim": "Splitting a pane onto its auto-pruning parent can leave a partial split",
+   "where": "src/store.ts:2070 (splitInto)",
+   "severity": "high",
+   "scenario": "A nested autoPrune container onto has one child source. Call splitInto(source, onto, { axis: 'x', edge: 'start', id: freshId }). The first move empties and prunes onto. The second move throws NodeNotFoundError after registering the strip and moving source. This input needs to be handled or refused before changing the tree.",
+   "size": "design",
+   "cause": "unchecked reverse ancestry across a move that coalesces its source",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D2",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D2",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D2",
+      "sightings": [
+       2,
+       3
+      ],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D2",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D2",
+        "sightings": [
+         1,
+         3
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D9",
+   "claim": "Stacking a pane onto its auto-pruning parent deletes the onto pane",
+   "where": "src/store.ts:2018 (stackNodes)",
+   "severity": "medium",
+   "scenario": "A nested non-stack autoPrune container onto holds only source. Stack source onto onto. The operation moves onto into the new stack, then moves source out of onto. That second move prunes onto and can immediately unsplit the new stack, so the call returns without the promised two tabs and deletes one of the inputs.",
+   "size": "function",
+   "cause": "wrapping permits a source inside the target that prunes when emptied",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D3",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D3",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D3",
+      "sightings": [],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D3",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D3",
+        "sightings": [
+         1
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D10",
+   "claim": "Stacking onto a pinned pane displaces a neighboring pinned pane",
+   "where": "src/store.ts:1996 (stackNodes)",
+   "severity": "medium",
+   "scenario": "A parent has [onto, neighbor, other], with onto pinned at 0 and neighbor pinned at 1. Stack a source from another parent onto onto. The wrapper is routed past both pins into index 2. Removing onto shifts neighbor to 0 and the wrapper to 1, then clampPins records those swapped slots. The wrapper should take slot 0 and neighbor should retain slot 1.",
+   "size": "function",
+   "cause": "the retiring pane's pin still participates in wrapper insertion",
+   "confidence": "sure",
+   "fix": [
+    "src/store.stack.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D4",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D4",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D4",
+      "sightings": [],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D4",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D4",
+        "sightings": [
+         1,
+         2
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D11",
+   "claim": "Splitting or stacking a celled pane can drop the wrapper's grid cell",
+   "where": "src/store.ts:2017 (stackNodes), src/store.ts:2107 (splitInto)",
+   "severity": "medium",
+   "scenario": "A grid child with placement.cell occupies an explicit cell and appears before another child in childOrder. Stack or split a pane from another parent onto it. The wrapper starts with the cell copied, but reordering it from the tail to the onto index calls releaseCell. The wrapper then auto-places in the grid instead of inheriting the occupied cell.",
+   "size": "function",
+   "cause": "wrapper insertion uses public reordering that clears grid placement",
+   "confidence": "sure",
+   "fix": [
+    "src/store.split-into.test.ts",
+    "src/store.stack.test.ts",
+    "src/store/wrap.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D5",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D5",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D5",
+      "sightings": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11,
+       12,
+       13
+      ],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D5",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D5",
+        "sightings": [
+         1,
+         2
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D12",
+   "claim": "Split validation and layout can use different axes",
+   "where": "src/store.ts:2099 (splitInto)",
+   "severity": "medium",
+   "scenario": "Call splitInto with axis 'x', config { axis: 'y' }, and strict size { w: 300, h: 120 } for two panes whose minimum widths and heights are each 80. The strict horizontal calculation fits, then config overrides the new strip to vertical, where the two 80px height floors cannot fit. The rendered split must use the axis checked by strict.",
+   "size": "design",
+   "cause": "config spread overrides the explicit validated axis",
+   "confidence": "sure",
+   "fix": [
+    "src/store.split-into.test.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D6",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D6",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D6",
+      "sightings": [],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D6",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D6",
+        "sightings": [
+         1,
+         2,
+         3
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D13",
+   "claim": "Splitting onto a pinned target can move a different pinned sibling out of its slot",
+   "where": "src/store.ts:2124 (splitInto)",
+   "severity": "medium",
+   "scenario": "Parent order is [A, B, C, D], with B pinned at 1 and C pinned at 2. Split a pane from another parent onto B. The temporary strip is routed to slot 3, then removing B shifts and re-pins C at 1. The final setPinned call routes the strip around C's new pin and leaves [A, C, strip, D]. Replacing B should leave C's pin at 2.",
+   "fix": [
+    "src/store.split-into.test.ts"
+   ],
+   "size": "function",
+   "cause": "sibling pins clamped before the replacement slot is finalized",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D8",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D9",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D9",
+      "sightings": [],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D11",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D20",
+        "sightings": [
+         2
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D14",
+   "claim": "Dropping onto an existing stack silently discards the supplied stack configuration",
+   "where": "src/store.ts:1966 (stackNodes)",
+   "severity": "low",
+   "scenario": "Call stackNodes(A, B, { id: G, config: { headerSize: 28 } }). The config takes effect when B is outside a stack. When B is already in a stack, A arrives and activates but headerSize is ignored. The shared options type accepts the configuration in both cases and gives a caller no way to distinguish the paths.",
+   "size": "design",
+   "cause": "one options shape advertises config for both stacking paths but only the constructor consumes it",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D10",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D12",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D12",
+      "sightings": [],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D15",
+       "sightings": [],
+       "from": {
+        "area": "core.store",
+        "commit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+        "id": "D26",
+        "sightings": [
+         3
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D15",
+   "claim": "Wrapping reverses the order of a neighboring group that dissolves",
+   "where": "src/store/wrap.ts:274 (restoreWrappedSlot)",
+   "severity": "medium",
+   "scenario": "A parent contains [G, T]. G is an autoUnsplit group containing [source, survivor]. Stack or split source onto T. Moving source out dissolves G and places survivor ahead of the wrapper, but restoreWrappedSlot counts only surviving original IDs before T. G no longer exists, so it places the wrapper at index zero and produces [wrapper, survivor]. The wrapper should replace T after the survivor that inherited G's slot.",
+   "size": "function",
+   "cause": "original slot reconstruction ignores automatic replacements",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D12",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D14",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D14",
+      "sightings": [],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D18",
+       "sightings": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D16",
+   "claim": "Stacking into an existing stack can dissolve it before activation and throw after the source has moved",
+   "where": "src/store/wrap.ts:108 (stackNodes)",
+   "severity": "medium",
+   "scenario": "A nested autoUnsplit stack P has one tab G, an autoPrune container whose only child is S. Call stackNodes(S, G, …). Moving S into P empties and prunes G, then autoUnsplit lifts S out of P and destroys P. The following activeId write throws for missing P after the move and both removals. The composite should account for coalescing before it mutates.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "size": "function",
+   "cause": "existing-stack path assumes the destination survives settle",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D13",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D17",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D17",
+      "sightings": [
+       1,
+       2,
+       3,
+       12,
+       13,
+       17,
+       18
+      ],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D23",
+       "sightings": [
+        2
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D17",
+   "claim": "A pin clamped from a deleted slot can take the wrapper's inherited slot",
+   "where": "src/store/wrap.ts:275 (restoreWrappedSlot)",
+   "severity": "medium",
+   "scenario": "The outer order is [source, free, onto, tail], with onto pinned at 2 and tail pinned at 3. Stack or split source onto onto. While the wrapper is still unpinned, the final removal shrinks the outer order to three and clamps tail to 2. The wrapper is then routed around tail and pinned at 1, even though onto's held slot 2 still exists and the operation promises to transfer that slot to the wrapper.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/pinning.ts",
+    "src/dnd/DragEngine/accept/prospective.ts"
+   ],
+   "size": "design",
+   "cause": "wrapper takes its pin after intermediate removal settlement",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D14",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D18",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D18",
+      "sightings": [
+       16
+      ],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D25",
+       "sightings": [
+        2
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D18",
+   "claim": "Wrap validation refuses a safe wrap whenever an inner group could dissolve",
+   "where": "src/store/wrap.ts:244 (assertWrapKeepsTarget)",
+   "severity": "medium",
+   "scenario": "A non-stack parent contains target, and target contains an autoUnsplit group with source and survivor. Stack source onto target. Moving source would lift survivor one level into target and leave target in the new stack. Preflight refuses the whole operation because it treats dissolution anywhere inside target as dissolution of target itself. The same refusal applies to splitInto.",
+   "size": "function",
+   "cause": "preflight tests ancestry without distinguishing a surviving ancestor from the group being removed",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D15",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D20",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D20",
+      "sightings": [
+       1,
+       2,
+       3
+      ],
+      "from": {
+       "area": "store.focus-locks",
+       "commit": "77edb81fc61138432414a376b43f93d82123aabf",
+       "id": "D30",
+       "sightings": [
+        3,
+        4
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "D19",
+   "claim": "Splitting a zoomed pane can throw after the split has already been applied",
+   "where": "src/store/wrap.ts:254 (splitInto)",
+   "severity": "high",
+   "scenario": "A nested autoUnsplit strip contains exactly two children and its zoom names the onto-child. Split one child onto the other. The new wrapper temporarily becomes the third child, then moving both panes into it leaves the wrapper as the sole child and dissolves the old strip. The final zoom update addresses the deleted strip and throws after the moves. The active-tab update has the same failure when the dissolved parent is a stack.",
+   "size": "function",
+   "cause": "configuration writes use the pre-move parent after coalescing",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D17",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D24",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D24",
+      "sightings": [
+       1
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D20",
+   "claim": "Wrapping a zoomed pane in a stack or split silently exits zoom",
+   "where": "src/store/wrap.ts:175 (stackNodes), src/store/wrap.ts:222 (splitInto)",
+   "severity": "medium",
+   "scenario": "Stack a panel onto the zoomed pane of a strip with another surviving sibling. The strip still names the old pane, now nested in the new stack, so it shows its other children again. The split operation preserves zoom on a strip but makes the same mistake when splitting a zoomed tab in a stack.",
+   "size": "function",
+   "cause": "replacement wrapper does not inherit the parent's zoom reference on both paths",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D18",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D25",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D25",
+      "sightings": [
+       1,
+       2,
+       3
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D21",
+   "claim": "A registration observer can leave an empty wrapper behind when a stack or split fails",
+   "where": "src/store/wrap.ts:169 (stackNodes), src/store/wrap.ts:240 (splitInto)",
+   "severity": "medium",
+   "scenario": "A host applies its group permissions in a node.registered listener and sets arrange on each new group. Wrapping two unlocked panes registers and shows the wrapper, then setAutoUnsplit throws LockedError against the newly locked wrapper. Both panes keep their old parents and the empty visible group remains, changing the layout after the rejected call.",
+   "size": "design",
+   "cause": "generated wrapper is exposed before its required setup completes",
+   "confidence": "sure",
+   "fix": [
+    "src/store/store.ts",
+    "src/store/wrap.ts",
+    "src/store/core.ts",
+    "src/store.stack.test.ts",
+    "src/store.split-into.test.ts",
+    "src/store/move/move-node.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D19",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D26",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D26",
+      "sightings": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D22",
+   "claim": "Wrapper preflight predicts an auto-unsplit for destroy-locked groups even when locks are suspended",
+   "where": "src/store/wrap.ts:315 (stackKeepsDestination), src/store/wrap.ts:342 (wrapKeepsTarget)",
+   "severity": "low",
+   "scenario": "A host suspends locks while reorganizing a saved workspace. An auto-unsplit stack has lock.destroy and one tab, an auto-pruning group whose only child is the pane being moved. Calling stackNodes to promote the pane into that stack is rejected as dissolving the destination. In the actual move, pruning the empty tab would leave the pane as the sole child, but coalesceParent explicitly honors the stack's raw destroy lock even during lock suspension, so the stack would survive. wrapKeepsTarget has the same mismatch for a destroy-locked auto-unsplit target.",
+   "fix": [
+    "src/store/wrap.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "preflight uses a suspension-aware destroy check for an automatic side effect with a raw destroy guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D25",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D35",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D35",
+      "sightings": [
+       4
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D23",
+   "claim": "Wrapper selection transfer overwrites a selection that a move listener made later",
+   "where": "src/store/wrap.ts:275 (transferWrappedSelection)",
+   "severity": "low",
+   "scenario": "Split the active tab of a stack whose other tab is C. A node.moved listener reacts when the active tab leaves the outer stack by selecting C through setActiveChild. At the end of splitInto the parent still exists and the wrapper is in it, so transferWrappedSelection uses the old parent's activeId and replaces C with the wrapper, undoing the listener's later selection. The same stale comparison affects a strip or stack whose zoom is cleared during the move.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "selection transfer reads the pre-wrap config without accounting for intervening selection writes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D26",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D36",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D36",
+      "sightings": [
+       4,
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D24",
+   "claim": "Inserting into an existing stack uses a destination that the target has already left",
+   "where": "src/store/wrap.ts:125 (stackNodes)",
+   "severity": "low",
+   "scenario": "A `transaction.begin` listener moves the target tab to a second stack while the original stack remains alive. The in-transaction check only asks if the cached stack would dissolve, so the source gets appended and selected in the original stack. The source and target end in different stacks even though `stackNodes` returns successfully.",
+   "size": "function",
+   "cause": "destination recheck omits target membership",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D27",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D38",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D38",
+      "sightings": [
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D25",
+   "claim": "Restoring an inherited pin reorders a sibling without emitting a reorder event",
+   "where": "src/store/wrap.ts:388 (restoreWrappedSlot)",
+   "severity": "low",
+   "scenario": "Split Source onto Target in sibling order [Source, A, Target, P], with Target pinned at 2 and P at 3. Their departure clamps P to 2 and leaves order [A, Wrapper, P]. Restoring the inherited pin changes the order to [A, P, Wrapper], but the operation emits that reorder only for Wrapper. A consumer tracking P's rank through reorder events misses the final move to index 1.",
+   "size": "function",
+   "cause": "reorder events cover only the replacement node",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D28",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D39",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D39",
+      "sightings": [
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D26",
+   "claim": "Stack preflight rejects a locked stack even when its destroy lock prevents it from dissolving",
+   "where": "src/store/wrap.ts:316 (stackKeepsDestination)",
+   "severity": "low",
+   "scenario": "A nested auto-unsplit stack has a destroy lock and one tab, an auto-pruning group containing Source. Run `stackNodes(Source, group, opts)` inside `withLocksSuspended`. The guard sees the destroy lock as suspended and predicts that the stack will disappear when the group prunes. But auto-unsplit deliberately checks the stack’s raw destroy lock, so the stack would survive with Source as its sole tab. The guard refuses the valid insertion.",
+   "size": "line",
+   "cause": "preflight and automatic unsplit use different destroy-lock reads",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D29",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D40",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D40",
+      "sightings": [
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D27",
+   "claim": "Wrap preflight rejects a forced wrap even when the parent's arrange lock prevents it from dissolving",
+   "where": "src/store/wrap.ts:353 (wrapKeepsTarget)",
+   "severity": "low",
+   "scenario": "A group with `autoUnsplit` contains Source and one sibling. Its parent has `lock.arrange`. Call `splitInto(Source, group, { id, axis: 'x', edge: 'start', force: true })`. The check predicts the group would dissolve when Source leaves. Automatic unsplit would actually refuse because the parent’s arrange lock still applies to that separate operation. The split could safely proceed with the group and its remaining child intact.",
+   "size": "line",
+   "cause": "wrap preflight omits the automatic unsplit parent’s arrange guard",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D32",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D43",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D43",
+      "sightings": [
+       5
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D28",
+   "claim": "When the source is a descendant, it can land on the wrong edge of the split",
+   "where": "src/store/wrap.ts:281 (moveIntoWrapper)",
+   "severity": "medium",
+   "scenario": "Pin a pane as the first child of a regular container and split that pane onto the container with edge 'end'. The descendant source moves into the wrapper first, carrying its pin to index 0. The target is then inserted at 0 but routed around the source pin to index 1. Clearing the pins after both moves leaves the source first, so the pane appears at the start edge.",
+   "fix": [
+    "src/store.split-into.test.ts",
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "outgoing pin remains active during second insertion",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D33",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D44",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D44",
+      "sightings": [
+       6,
+       7,
+       8,
+       9,
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D29",
+   "claim": "A new stack can make the onto pane active instead of the pane being stacked",
+   "where": "src/store/wrap.ts:174 (stackNodes), src/store/wrap.ts:281 (moveIntoWrapper)",
+   "severity": "medium",
+   "scenario": "Stack a visible pane onto its own non-pruning container with config { show: 'dropped' }. The new stack starts with activeId set to the source. To keep the target subtree intact, the source moves first and the onto container moves second. The second move's arrival hook overwrites activeId with the onto container. The resulting stack shows the old container and withholds the pane just dropped, although the same configuration selects the source when stacking onto a sibling.",
+   "fix": [
+    "src/store.stack.test.ts"
+   ],
+   "size": "function",
+   "cause": "internal move order overrides the requested active tab",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D35",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D46",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D46",
+      "sightings": [
+       6,
+       7,
+       9,
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D30",
+   "claim": "Locks set at transaction begin can make a stack or split fail midway and leave a partially built wrapper behind",
+   "where": "src/store/wrap.ts:163 (stackNodes), src/store/wrap.ts:232 (splitInto)",
+   "severity": "medium",
+   "scenario": "A transaction.begin observer sets lock.move on the source when a wrap begins, using the same observer pattern as src/store.structural-observers.test.ts. Both wrap paths validate before the observer runs and then register and show the wrapper. The source move subsequently throws LockedError. The wrapper survives, and if the target moved first it stays reparented, despite the refused operation.",
+   "size": "function",
+   "cause": "preflight precedes synchronous transaction begin",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D36",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D47",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D47",
+      "sightings": [
+       7,
+       9
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D31",
+   "claim": "Creating a new stack or split wrapper can move the target back into the parent it has just left",
+   "where": "src/store/wrap.ts:232 (splitInto)",
+   "severity": "medium",
+   "scenario": "Start a stack or split targeting a child of a strip. In a transaction.begin listener for that operation, move the target to another strip, as the existing-stack observer test does with tabs. The new-wrapper path still creates the group using the previous parent, order and placement, then moves the target out of its new strip into the stale slot. The existing-stack path detects the departed target and refuses the operation before writing.",
+   "size": "function",
+   "cause": "new-wrapper paths retain preflight topology across the begin event",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D40",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D53",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D53",
+      "sightings": [
+       10
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D32",
+   "claim": "A drop onto an existing stack can land in a replacement stack that a listener mounted during transaction begin, instead of the stack that was validated",
+   "where": "src/store/wrap.ts:169 (stackNodes)",
+   "severity": "low",
+   "scenario": "A transaction.begin listener replaces the destination stack and its tab with newly constructed nodes using the same IDs, as in a synchronous document reload. If the replacement has the same strategy and tab membership, the second destination check passes and the drop moves the source into the replacement. The new-wrapper branch checks lifecycle identity and rejects the equivalent stale operation.",
+   "size": "function",
+   "cause": "destination revalidation checks IDs without node identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D41",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D54",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D54",
+      "sightings": [
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D33",
+   "claim": "A wrapper registration listener can turn on auto-pruning after the target was validated, so the wrap's preflight checks no longer hold",
+   "where": "src/store/wrap.ts:351 (moveIntoWrapper)",
+   "severity": "medium",
+   "scenario": "Split a panel onto its parent group, which initially has autoPrune disabled and contains only that panel. A node.registered listener enables autoPrune on the old group when the new wrapper is registered. The wrapper build moves the panel first and prunes its now-empty target, then throws trying to move that target. The wrapper and first move remain committed. The structural build needs to keep its validated target alive through both moves.",
+   "fix": [
+    "src/store/move/settle.ts",
+    "src/store/container.ts"
+   ],
+   "size": "design",
+   "cause": "coalescence policy can change during the guarded build",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D42",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D55",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D55",
+      "sightings": [
+       11
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D34",
+   "claim": "Stacking into an existing stack can move a replacement source node instead of the one that was validated",
+   "where": "src/store/wrap.ts:205 (stackNodes)",
+   "severity": "low",
+   "scenario": "Start stacking tab A onto B in an existing stack. A transaction.begin listener handling stackNodes rebuilds A by unregistering and registering a new node with the same ID under its original parent, while leaving B and the stack alone. The destination check passes and moveNode moves the replacement A. The new-wrapper path detects the changed source lifecycle and rejects the operation before moving it.",
+   "size": "function",
+   "cause": "the existing-stack path revalidates destination identity only",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D43",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D59",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D59",
+      "sightings": [
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D35",
+   "claim": "Slot restoration emits an out-of-date reorder event after a listener has changed the sibling order",
+   "where": "src/store/wrap.ts:531 (restoreWrappedSlot)",
+   "severity": "low",
+   "scenario": "Start with siblings [A, B, C], pin A at 0, and stack B onto A as W. Final slot restoration changes [C, W] to [W, C]. In the reorder event for W, a listener calls setChildOrder to put C first. The outer loop then emits C's obsolete move to index 1 even though C is now at index 0. A listener consuming the event sees a destination that disagrees with the live order.",
+   "size": "function",
+   "cause": "reorder notifications continue iterating an order superseded by an observer",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D44",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D60",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D60",
+      "sightings": [
+       12
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D36",
+   "claim": "While an inherited pin is being restored, a pin-change listener can see two children holding the same inherited slot",
+   "where": "src/store/wrap.ts:542 (restoreWrappedSlot)",
+   "severity": "low",
+   "scenario": "Start with [source, sibling, target, tail], with target pinned at 2 and tail at 3. Stack source onto target. Removing both panes shrinks tail's pin to 2. The final replacement order puts tail at 1 and the wrapper at 2, then the wrapper's node.pinnedChanged event runs before tail's pin is corrected. A listener reading getPinnedIndex sees both claiming 2 even though the new order is already in truth.",
+   "fix": [
+    "src/store/pins.ts"
+   ],
+   "size": "function",
+   "cause": "pin event emitted before dependent pins are reconciled",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D46",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D62",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D62",
+      "sightings": [
+       13
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D37",
+   "claim": "Stacking sets the stack's active tab after the moves, overwriting a tab that a synchronous move observer selected",
+   "where": "src/store/wrap.ts:186 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Start with a stack whose active tab is A and another tab B. Stack an external visible pane C onto A. A `node.moved` observer reacts to C's arrival by calling `setActiveChild(stack, B)`. With default stack config, the move itself leaves B selected, but `stackNodes` immediately writes C over it. The new-wrapper path also reapplies the default selection when `show: 'dropped'` is enabled. The explicit selection made during the arrival should survive, as selections made during `splitInto` already do.",
+   "size": "function",
+   "cause": "default activation replayed after synchronous arrival observers",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D48",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D64",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D64",
+      "sightings": [
+       14,
+       15
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D38",
+   "claim": "Splitting clears pane sizes that were written for the new split strip",
+   "where": "src/store/wrap.ts:356 (splitInto)",
+   "severity": "medium",
+   "scenario": "A host listens for `node.moved` into the new strip and sets the arriving pane's `placement.size` to match a saved width in that strip. The handler runs after the pane has joined the strip, but the split then clears both panes' `size` and `share` unconditionally, so the layout discards the new width. The cleanup is for sizes carried from the old parent and should preserve sizes written for the destination.",
+   "size": "function",
+   "cause": "outgoing placement cleanup runs after arrival observers",
+   "confidence": "sure",
+   "fix": [
+    "src/store/move/move-node.ts"
+   ],
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D49",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D65",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D65",
+      "sightings": [
+       14,
+       15,
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D39",
+   "claim": "Strict splitting installs minimum sizes on hidden panes without checking them",
+   "where": "src/store/wrap.ts:350 (splitInto)",
+   "severity": "low",
+   "scenario": "Hide the source pane after setting its maximum width to 100px. Split it beside a visible pane with `strict.minSize.w: 150` and enough space for the visible pane. The strict check skips the hidden source before checking its maximum, but the commit writes a 150px minimum to it anyway. Showing it later gives layout contradictory size hints. For panes omitted from the fit check, the split should either leave their floors alone or validate their ceilings before installing new floors.",
+   "fix": [
+    "src/split.ts"
+   ],
+   "size": "function",
+   "cause": "floor application covers panes that floor validation skips",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D50",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D66",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D66",
+      "sightings": [
+       14,
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D40",
+   "claim": "A wrapper-registration observer can destroy the new wrapper, and the wrap then goes on and throws after part of the change is already applied",
+   "where": "src/store/wrap.ts:229 (stackNodes)",
+   "severity": "low",
+   "scenario": "A node.registered listener that rejects a generated group by sending its public lifecycle machine a destroy event sees a newly registered wrapper. Direct destroy leaves the record registered. The next showNode throws illegal-transition, and the transaction leaves the destroyed wrapper in the parent's childOrder alongside both original panes. splitInto has the same registration/show sequence. The store should finish the replacement or leave the original children without a failed wrapper in their row.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "design",
+   "cause": "registration exposes a mounted wrapper before the mandatory show",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D51",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D67",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D67",
+      "sightings": [
+       15,
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D41",
+   "claim": "A selection of the target made while the wrapper is being registered is lost when the wrap transfers selection",
+   "where": "src/store/wrap.ts:429 (transferWrappedSelection)",
+   "severity": "low",
+   "scenario": "A strip initially zooms child A. While stackNodes wraps sibling B, a node.registered listener switches the strip's zoom to B. The live config targets B, but transferWrappedSelection still requires the pre-registration config to target B as well. B then moves inside the stack and the strip is left zoomed to an ID that is no longer a direct child. The wrapper should inherit the currently selected slot.",
+   "size": "function",
+   "cause": "selection transfer requires a stale config to agree with the live selection",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D52",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D68",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D68",
+      "sightings": [
+       15
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D42",
+   "claim": "Strict split checks whether panes would collapse in their old parents rather than in the new split",
+   "where": "src/store/wrap.ts:310 (splitPlan)",
+   "severity": "medium",
+   "scenario": "An app collapses empty sidebar groups to 24px under its sidebar container and leaves them expanded elsewhere. Split an empty sidebar group with an 80px minimum onto a visible editor with an 80px minimum, using an available width of 300px. The strict check calls the policy while the group still belongs to the sidebar, sees a 24px placement and throws NoSpaceError. Under the new strip the policy would leave the group expanded, and both 80px floors fit.",
+   "fix": [
+    "src/split.ts",
+    "src/collapse.ts"
+   ],
+   "size": "design",
+   "cause": "preflight projects departure but resolves collapse against old parentage",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D53",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D69",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D69",
+      "sightings": [
+       15
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D43",
+   "claim": "Panes arriving in a new split still carry their old parent's size placement, and arrival listeners see it",
+   "where": "src/store/wrap.ts:354 (splitInto)",
+   "severity": "medium",
+   "scenario": "Split a pane with a fixed width into a new strip. In a node.moved listener for that strip, the host sees the old width and sets a width for the new strip. Both moves have already emitted their arrival events before splitInto clears size and share, so the listener sees stale placement and its new width disappears. The move should clear the old placement before announcing arrival so that a size set in the new parent survives.",
+   "size": "function",
+   "cause": "placement reset after arrival events",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D54",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D70",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D70",
+      "sightings": [
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D44",
+   "claim": "A floating pane disappears when a stack or split wrapper takes its place",
+   "where": "src/store/wrap.ts:217 (stackNodes), src/store/wrap.ts:335 (splitInto)",
+   "severity": "medium",
+   "scenario": "Give a pane hints.preferredSize and drag it to a free position under floatingStrategy, then wrap it with another pane. The wrapper inherits placement.floating but receives no preferred size and no entry for its ID in the parent's floating state. The floating strategy withholds the unsized wrapper, while the pane's departure clears the old position. The wrapper should occupy the floating slot that was split or stacked.",
+   "fix": [
+    "src/layout/floating.ts",
+    "src/container-host/strategy-calls.ts"
+   ],
+   "size": "design",
+   "cause": "wrapper replaces placement fields without transferring the floating slot",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D55",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D71",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D71",
+      "sightings": [
+       16
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D45",
+   "claim": "Stacking a hidden panel into an existing stack switches the stack to an unrelated tab",
+   "where": "src/store/wrap.ts:184 (stackNodes)",
+   "severity": "medium",
+   "scenario": "An existing stack has visible tabs A and B in that order and B selected. Call stackNodes with a hidden panel C and onto A. The ordinary move's showArrival skips C because it is hidden, but stackNodes then overwrites activeId with C. Layout cannot select C and falls back to A, switching away from B even though the added panel cannot be shown. The visible selection should stay B until a visible tab is selected.",
+   "size": "line",
+   "cause": "unconditional activation after moving a hidden child",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D56",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D72",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D72",
+      "sightings": [
+       16,
+       17,
+       18
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D46",
+   "claim": "Creating a new stack ignores the active tab the caller asked for",
+   "where": "src/store/wrap.ts:211 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Stack two visible siblings with `config: { activeId: ontoId }` and no `show` override → the wrapper discards the selection and activates the source through the explicit stacked-arrival path. The public method says the config seeds a newly created stack, so it should show the supplied onto tab.",
+   "fix": [
+    "src/store/wrap.ts",
+    "src/store/store.ts",
+    "README.md"
+   ],
+   "size": "design",
+   "cause": "unconditional removal of activeId from new-stack config",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D57",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D74",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D74",
+      "sightings": [
+       19,
+       21,
+       23
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D47",
+   "claim": "A float hook can throw after a stack or split wrapper has already been inserted, leaving the wrap half-applied",
+   "where": "src/store/wrap.ts:246 (stackNodes), src/store/wrap.ts:441 (splitInto)",
+   "severity": "medium",
+   "scenario": "A custom floating strategy's replacement hook accepts its current state but throws on an unsupported mode. A synchronous `node.registered` observer initializes that mode with `setContainerState` when the wrapper appears, which the structural guard permits. The deferred `replaceSlot` reruns the hook against that state and throws, leaving an empty wrapper in the old parent and both panes in their original locations. A rejected wrap should leave the tree intact.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "design",
+   "cause": "fallible float slot recomputation after structural writes",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D58",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D75",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D75",
+      "sightings": [
+       19,
+       20,
+       21,
+       22,
+       23
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D48",
+   "claim": "If a provisional wrapper is destroyed as it becomes visible, it stays in its parent's child order",
+   "where": "src/store/wrap.ts:227 (stackNodes), src/store/wrap.ts:388 (splitInto)",
+   "severity": "medium",
+   "scenario": "Use the same lifecycle rejection exercised by the wrapper registration tests, but have a `node.transitioned` observer send `destroy` when the new wrapper becomes visible. The registration helper checks survival before calling `showNode`, so wrapping proceeds until `moveNode` refuses the destroyed destination. The destroyed wrapper remains registered in the original parent order. The rejected wrapper should be removed before attempting to move either pane.",
+   "fix": [
+    "src/store/lifecycle.ts"
+   ],
+   "size": "function",
+   "cause": "wrapper survival checked before the last synchronous lifecycle callback",
+   "confidence": "sure",
+   "recurs": "D67",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D59",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D76",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D76",
+      "sightings": [
+       19,
+       20,
+       21,
+       22,
+       23
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D49",
+   "claim": "A wrap can fail halfway when the source's automatic promotion targets a container that has been destroyed",
+   "where": "src/store/wrap.ts:83 (assertWrapAllowed), src/store/wrap.ts:493 (moveIntoWrapper)",
+   "severity": "low",
+   "scenario": "Keep a root record after sending its lifecycle `destroy`, as in the retained-destroyed-parent tests. A nested autoUnsplit group under that root still holds two panes. Split one pane out onto a pane in a separate live root. The wrapper is inserted and the source is moved into it, then automatic unsplit tries to promote the remaining pane into the destroyed root and throws `move-destroyed-parent`. The split should leave the original tree intact on rejection or complete without promoting into the destroyed root.",
+   "fix": [
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "unchecked destination of automatic promotion during wrapper fill",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D60",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D77",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D77",
+      "sightings": [
+       19
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D50",
+   "claim": "Inheriting a pin clamped to the tail slot can reverse the order of the surviving pinned siblings",
+   "where": "src/store/wrap.ts:637 (restoreWrappedSlot)",
+   "severity": "medium",
+   "scenario": "A row has `[source, A, B, C, D, target]`, with A, C, D, and target pinned at 1, 3, 4, and 5. Stack source onto target in a new wrapper. The wrapper inherits the target pin clamped to 4. The restore releases D's conflicting pin while holding C at 3, so D is placed before C and then pinned there. The surviving pins should retain their relative order, with C and D shifting left to make room for the inherited tail pin.",
+   "fix": [
+    "src/pinning.ts"
+   ],
+   "size": "function",
+   "cause": "pin collision resolved by treating the displaced sibling as unpinned",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D61",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D78",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D78",
+      "sightings": [
+       20
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D51",
+   "claim": "Splitting a pinned tab that is active by default switches the outer stack's active tab to its neighbor",
+   "where": "src/store/wrap.ts:531 (transferWrappedSelection)",
+   "severity": "medium",
+   "scenario": "A stack has visible tabs `[A, B]`, A pinned at 0, no `activeId`, and `fallback: 'next'`. Split an external pane onto A. The replacement is appended provisionally because A still holds its pin. Selection transfer sees no explicit `activeId`, so when A moves out, departure fallback selects B. The replacement eventually inherits A's slot but B stays active. The outer stack should show the replacement for its selected tab, as it does when A was selected explicitly.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "function",
+   "cause": "selection transfer ignores the strategy's default active tab",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D62",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D79",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D79",
+      "sightings": [
+       20
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D52",
+   "claim": "When a floating pane is wrapped after its parent changes layout strategy, the wrap writes the old strategy's state",
+   "where": "src/store/wrap.ts:441 (splitInto), src/store/wrap.ts:246 (stackNodes)",
+   "severity": "medium",
+   "scenario": "Wrap a floating pane in a parent whose floating strategy is still using its implicit initial state. A wrapper registration listener switches the parent to `strip`, which clears persisted strategy state. The float replacement prepared before registration reads `undefined` before and after the switch, treats the state as unchanged, and installs floating position state on the strip. A strategy switch should leave the new strategy with its own state and should invalidate pending slot writes from the old strategy.",
+   "fix": [
+    "src/tear.ts"
+   ],
+   "size": "function",
+   "cause": "prepared float slot write checks state identity without checking strategy identity",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D63",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D80",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D80",
+      "sightings": [
+       20,
+       22
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D53",
+   "claim": "A strict split can accept panes that no longer fit once wrapper callbacks have run, because the fit check is not repeated after them",
+   "where": "src/store/wrap.ts:381 (splitInto)",
+   "severity": "medium",
+   "scenario": "Strictly split two visible panes whose width floors are 50px each into 120px with no gaps. A `node.registered` listener for the new strip writes a 100px width floor to one pane. The preflight passed with the old hints, and `splitInto` completes with floors totaling 150px. A strict split should refuse before committing the pane moves when the current floors cannot fit.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "design",
+   "cause": "strict fit becomes stale across provisional registration",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D64",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D81",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D81",
+      "sightings": [
+       21,
+       23
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D54",
+   "claim": "A strict split loses the measured width of the slot it replaces",
+   "where": "src/store/wrap.ts:386 (splitInto)",
+   "severity": "medium",
+   "scenario": "A hint-sized outer strip contains a content-sized target with no preferred width. The host measures it at 500px and passes that width in both the strict slot size and `strict.naturalSizes`. Two 220px panes fit the admission check. The replacement is a new ID with no measurement, and its hints have no preferred width because `splitInto` omits the strict options when deriving replacement hints. Until the wrapper acquires its own measurement, the outer strip can allocate it zero width under `fill: false`, invalidating the slot the split checked. The wrapper should carry the target's measured preferred width, as the corresponding `split` wrap does.",
+   "fix": [
+    "src/store/wrap.ts"
+   ],
+   "size": "line",
+   "cause": "strict measurement omitted when deriving replacement hints",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D66",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D83",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D83",
+      "sightings": [
+       21,
+       22
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "D55",
+   "claim": "Restoring an unpinned wrapper's slot can move it past a trailing sibling",
+   "where": "src/store/wrap.ts:627 (restoreWrappedSlot)",
+   "severity": "medium",
+   "scenario": "In a row ordered [source, A, pinned, target, B], hold pinned at index 2 and stack source onto the unpinned target. After both panes leave, pin preservation can already give [A, wrapper, pinned, B]. Slot restoration counts A and pinned as two surviving predecessors, asks for index 2, and routes the wrapper around the pin to index 3. The result is [A, B, pinned, wrapper], putting B ahead of the slot it originally followed even though [A, wrapper, pinned, B] satisfies the pin.",
+   "size": "function",
+   "cause": "Counts pinned predecessors toward a physical index even when their held positions have shifted relative to the replacement.",
+   "confidence": "sure",
+   "sightings": [],
+   "sources": {},
+   "carried": {
+    "area": "store.transactions",
+    "commit": "881b756aa37e9993034df2d8649cb990d39a670c",
+    "id": "D68",
+    "sightings": [],
+    "from": {
+     "area": "store.reads-pins",
+     "commit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+     "id": "D85",
+     "sightings": [],
+     "from": {
+      "area": "store.move",
+      "commit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+      "id": "D85",
+      "sightings": [
+       23
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "target": 1600,
+ "parent": "store",
+ "lines": 1355,
+ "reviewAt": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+ "fixMoves": [
+  {
+   "run": 667,
+   "after": 4,
+   "from": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+   "to": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "changed": true
+  }
+ ],
+ "firstArea": "store_6"
+}
