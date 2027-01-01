@@ -1,9 +1,11 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { StrictMode, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pointerDragSource } from '../../dnd/DragController.js';
 import { asNodeId, createNode, Store } from '../../index.js';
 import { Provider } from '../Provider.js';
+import { DragHandle } from './DragHandle.js';
 import { DragProvider, useDragController } from './DragProvider.js';
 import { useDropPreview } from './useDropPreview.js';
 import { useDropTarget } from './useDropTarget.js';
@@ -60,6 +62,52 @@ describe('DragProvider overlay', () => {
     store.showNode(source);
     return { store, source, parent };
   }
+
+  it('limits the default chip along both viewport axes', () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              controller = value;
+            }}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    act(() => expect(controller.tryBegin(source)).toBe(true));
+    const chip = getByTestId('windease-drag-overlay');
+    expect(chip.style.maxHeight).toContain('--windease-visible-bottom');
+  });
+
+  it('restores the mouse cursor style when the document head changes', async () => {
+    const { store, source } = dragScene();
+    let controller!: ReturnType<typeof useDragController>;
+    render(
+      <Provider store={store}>
+        <DragProvider>
+          <ControllerHandle
+            onReady={(value) => {
+              controller = value;
+            }}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    act(() => expect(controller.tryBegin(source, { pointerType: 'mouse' })).toBe(true));
+    const head = document.head;
+    const replacement = document.createElement('head');
+    head.replaceWith(replacement);
+    try {
+      await waitFor(() =>
+        expect(replacement.querySelector('style')?.textContent).toContain('cursor: grabbing'),
+      );
+    } finally {
+      replacement.replaceWith(head);
+    }
+  });
 
   it('refreshes a stationary split preview when creation defaults change', async () => {
     const { store, source, parent } = dragScene();
@@ -281,6 +329,45 @@ describe('DragProvider overlay', () => {
       }
     },
   );
+
+  it('tracks an iframe pointer pressed before the first grip press', () => {
+    const { store, source } = dragScene();
+    const iframe = document.body.appendChild(document.createElement('iframe'));
+    const doc = iframe.contentDocument!;
+    const win = iframe.contentWindow! as Window & typeof globalThis;
+    const view = render(
+      <Provider store={store}>
+        <DragProvider>
+          {createPortal(
+            <>
+              <div id="editor" />
+              <DragHandle nodeId={source} touchScroll>
+                <span id="grip">Grip</span>
+              </DragHandle>
+            </>,
+            doc.body,
+          )}
+        </DragProvider>
+      </Provider>,
+    );
+    const editor = doc.querySelector('#editor')!;
+    const grip = doc.querySelector('#grip')!;
+    const press = (target: Element, pointerId: number, pointerType: string) => {
+      const event = new win.MouseEvent('pointerdown', { bubbles: true, button: 0, buttons: 1 });
+      Object.assign(event, { pointerId, pointerType, isPrimary: true });
+      fireEvent(target, event);
+    };
+    try {
+      press(editor, 1, 'mouse');
+      press(grip, 2, 'pen');
+      expect(
+        editor.dispatchEvent(new win.Event('selectstart', { bubbles: true, cancelable: true })),
+      ).toBe(true);
+    } finally {
+      view.unmount();
+      iframe.remove();
+    }
+  });
 
   it('renders an imperative iframe drag in the controller’s document', () => {
     const store = new Store();
@@ -592,7 +679,13 @@ describe('DragProvider overlay', () => {
           ? root.querySelector('[data-testid="windease-drag-overlay"]')
           : view.getByTestId('windease-drag-overlay')
         )?.parentElement?.parentElement;
-      return { begin, register, mount, move: (x: number) => controller.updateHoverByPoint(x, 0) };
+      return {
+        begin,
+        register,
+        mount,
+        controller,
+        move: (x: number) => controller.updateHoverByPoint(x, 0),
+      };
     }
 
     function popovers() {
@@ -634,6 +727,40 @@ describe('DragProvider overlay', () => {
         expect(mount()?.querySelector('[popover]')).toBeNull();
       },
     );
+
+    it('compensates document zoom on the native overlay host', () => {
+      popovers();
+      define(document.body, 'currentCSSZoom', { value: 1.25 });
+      const { begin } = dragging();
+      begin();
+      const host = document.querySelector<HTMLElement>('[popover]');
+      expect(host?.style.zoom).toBe('0.8');
+    });
+
+    it('leaves the fallback host zero-sized inside a transformed scrollable modal', () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const dialog = modalDialog(document.body);
+      dialog.open = true;
+      Object.assign(dialog.style, { transform: 'scale(1.25)', overflow: 'auto' });
+      const { begin } = dragging();
+      begin(attach(dialog, document.createElement('button')));
+      const host = dialog.querySelector('[data-testid="windease-drag-overlay"]')?.parentElement;
+      expect(host?.style.width).toBe('0px');
+      expect(host?.style.height).toBe('0px');
+    });
+
+    it('starts a fresh fallback host when drags hand off in one batch', () => {
+      const { begin, controller } = dragging();
+      begin();
+      const chip = document.querySelector('[data-testid="windease-drag-overlay"]');
+      const host = chip?.parentElement;
+      act(() => {
+        controller.cancel();
+        begin();
+      });
+      expect(host?.isConnected).toBe(false);
+      expect(document.querySelector('[data-testid="windease-drag-overlay"]')).toBeTruthy();
+    });
 
     it('raises the ghost over a modal already open in a root a new target brings in', () => {
       const show = popovers();
@@ -681,7 +808,7 @@ describe('DragProvider overlay', () => {
       define(document, 'elementFromPoint', { value: () => hit });
       const { begin, mount, move } = dragging();
       begin();
-      expect(mount()).toBe(document.body);
+      expect(mount()).toBe(layers[1]);
       for (const [index, layer] of layers.entries()) {
         hit = layer;
         act(() => move(20 * (index + 1)));
@@ -730,6 +857,70 @@ describe('DragProvider overlay', () => {
       },
     );
 
+    it('seeds the fallback with an open popover in a watched root', () => {
+      const { begin, mount, register } = dragging();
+      const root = attach(document.body, document.createElement('div')).attachShadow({
+        mode: 'closed',
+      });
+      const layer = attach(root, document.createElement('div'));
+      layer.setAttribute('popover', 'manual');
+      const matches = layer.matches.bind(layer);
+      vi.spyOn(layer, 'matches').mockImplementation(
+        (selector) => selector === ':popover-open' || matches(selector),
+      );
+      undo.push(register(layer));
+      begin();
+      expect(mount(root)).toBe(layer);
+    });
+
+    it('keeps the source modal above a later sibling after a background edit', async () => {
+      const { begin, mount } = dragging();
+      const source = modalDialog(document.body);
+      const background = modalDialog(document.body);
+      source.open = background.open = true;
+      begin(attach(source, document.createElement('button')));
+      expect(mount()).toBe(source);
+      await act(async () => {
+        attach(background, document.createElement('span'));
+      });
+      expect(mount()).toBe(source);
+    });
+
+    it.each([false, true])(
+      'orders a reentrant popover before its outer opening, canceled: %s',
+      (cancel) => {
+        const { begin, mount } = dragging();
+        begin();
+        const layer = () => {
+          const element = attach(document.body, document.createElement('div'));
+          element.setAttribute('popover', 'manual');
+          const matches = element.matches.bind(element);
+          let open = false;
+          vi.spyOn(element, 'matches').mockImplementation((selector) =>
+            selector === ':popover-open' ? open : matches(selector),
+          );
+          return {
+            element,
+            show() {
+              const event = new Event('beforetoggle', { cancelable: true });
+              Object.defineProperty(event, 'newState', { value: 'open' });
+              open = element.dispatchEvent(event);
+            },
+          };
+        };
+        const outer = layer();
+        const inner = layer();
+        outer.element.addEventListener('beforetoggle', (event) => {
+          inner.show();
+          if (cancel) event.preventDefault();
+        });
+        outer.show();
+        openedPopover(inner.element);
+        if (!cancel) openedPopover(outer.element);
+        expect(mount()).toBe(cancel ? inner.element : outer.element);
+      },
+    );
+
     it('moves a fallback ghost into a newly opened popover', () => {
       const { begin, mount } = dragging();
       begin();
@@ -740,6 +931,36 @@ describe('DragProvider overlay', () => {
       );
       openedPopover(popover);
       expect(mount()).toBe(popover);
+    });
+
+    it('keeps the fallback visible inside a hidden popover', () => {
+      const { begin, mount } = dragging();
+      begin();
+      const popover = attach(document.body, document.createElement('div'));
+      const matches = popover.matches.bind(popover);
+      vi.spyOn(popover, 'matches').mockImplementation(
+        (selector) => selector === ':popover-open' || matches(selector),
+      );
+      openedPopover(popover);
+      popover.style.visibility = 'hidden';
+      const chip = popover.querySelector('[data-testid="windease-drag-overlay"]')!;
+      expect(mount()).toBe(popover);
+      expect(getComputedStyle(chip).visibility).toBe('visible');
+    });
+
+    it('keeps watching a registered root through a detach and reattach', async () => {
+      const show = popovers();
+      const { begin, register } = dragging();
+      const host = attach(document.body, document.createElement('div'));
+      const root = host.attachShadow({ mode: 'closed' });
+      undo.push(register(attach(root, document.createElement('div'))));
+      begin();
+      host.remove();
+      // Let the mutation observer run without crossing a drag sampling frame.
+      await Promise.resolve();
+      document.body.append(host);
+      openedPopover(attach(root, document.createElement('div')));
+      expect(show).toHaveBeenCalledTimes(2);
     });
 
     it('raises over a popover whose shadow target just left', () => {
@@ -837,6 +1058,18 @@ describe('DragProvider overlay', () => {
         expect(shadow.querySelector('[data-testid="windease-drag-overlay"]')).not.toBeNull();
       },
     );
+
+    it('mounts the fullscreen fallback in the source SVG foreignObject', () => {
+      define(HTMLElement.prototype, 'showPopover', { value: undefined });
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = attach(document.body, document.createElementNS(svgNS, 'svg'));
+      const foreign = attach(svg, document.createElementNS(svgNS, 'foreignObject'));
+      const grip = attach(foreign, document.createElement('button'));
+      define(document, 'fullscreenElement', { value: svg });
+      const { begin, mount } = dragging();
+      begin(grip);
+      expect(mount()).toBe(foreign);
+    });
 
     it('mounts the fallback ghost in a fullscreen section of the source dialog', () => {
       define(HTMLElement.prototype, 'showPopover', { value: undefined });

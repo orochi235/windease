@@ -1,4 +1,4 @@
-import { components, cssLength } from '../../css-length.js';
+import { cssLength } from '../../css-length.js';
 import { axisFromRects } from '../../dnd/insertionIndex.js';
 import type { Rect } from '../../layout-types.js';
 import type { ScreenPoint, ScreenRect } from '../../space.js';
@@ -38,10 +38,18 @@ export function gridFlow(css: CSSStyleDeclaration | undefined) {
   if (!isGrid(css)) return undefined;
   const columns = css.gridAutoFlow.includes('column');
   const template = columns ? css.gridTemplateRows : css.gridTemplateColumns;
-  // A used auto-fit track that collapsed holds nothing.
   let tracks = 0;
-  for (const size of template.split(/\s+/)) {
-    if (Number.parseFloat(size) > 0 && ++tracks === 2) break;
+  if (template.startsWith('subgrid ')) {
+    // A used subgrid serializes one line-name list per edge, even for unnamed lines.
+    for (let line = template.indexOf('['); line !== -1 && tracks < 2; ) {
+      line = template.indexOf('[', line + 1);
+      if (line !== -1) tracks++;
+    }
+  } else {
+    // A used auto-fit track that collapsed holds nothing.
+    for (const size of template.split(/\s+/)) {
+      if (Number.parseFloat(size) > 0 && ++tracks === 2) break;
+    }
   }
   const block = isVerticalWriting(css) ? 'x' : 'y';
   return { preferred: columns ? block : otherAxis(block), tracks };
@@ -64,7 +72,8 @@ export function flowInline(el: Element, css: CSSStyleDeclaration | undefined): b
   if (css?.display !== 'contents') {
     if (css?.position === 'absolute' || css?.position === 'fixed' || css?.display === 'none')
       return undefined;
-    return css?.display.startsWith('inline') ?? false;
+    // A bare ruby display has an inline outer role.
+    return css?.display === 'ruby' || (css?.display.startsWith('inline') ?? false);
   }
   let inline: boolean | undefined;
   const view = el.ownerDocument.defaultView;
@@ -95,137 +104,12 @@ function descendingFlow(
   return naturalReverse !== (main && isFlex(css) && css.flexDirection.endsWith('-reverse'));
 }
 
-type CrossLine = { start: number; end: number };
 type PaneRect = (pane: DropChild) => Rect | ScreenRect;
 const screenPaneRect: PaneRect = (pane) => pane.rect;
 export const layoutPaneRect: PaneRect = (pane) => pane.layoutRect ?? pane.rect;
 
-export function wrapsFlex(css: CSSStyleDeclaration | undefined): css is CSSStyleDeclaration {
-  return isFlex(css) && css.flexWrap.startsWith('wrap');
-}
-
-export function flexLines(
-  panes: DropChild[],
-  element: Element,
-  css: CSSStyleDeclaration,
-  axis: 'x' | 'y',
-  layoutAxis: 'x' | 'y',
-  direction: number,
-  descending: boolean,
-  styles: ReadonlyMap<string, CSSStyleDeclaration>,
-  rectOf: PaneRect = screenPaneRect,
-): Map<DropChild, CrossLine> {
-  const across = otherAxis(axis);
-  const mainLength = axis === 'x' ? 'w' : 'h';
-  const crossLength = across === 'x' ? 'w' : 'h';
-  const gap = layoutAxis === (isVerticalWriting(css) ? 'y' : 'x') ? css.columnGap : css.rowGap;
-  const content = gap.includes('%') ? contentBoxSize(element) : undefined;
-  const mainSize = layoutAxis === 'x' ? content?.w : content?.h;
-  const scale = Math.abs(direction);
-  const spacing = (cssLength(gap, mainSize ?? 0) || 0) * scale;
-  const localDescending = descending !== direction < 0;
-  const low = layoutAxis === 'x' ? 'marginLeft' : 'marginTop';
-  const high = layoutAxis === 'x' ? 'marginRight' : 'marginBottom';
-  const lines = new Map<DropChild, CrossLine>();
-  let edge = -Infinity;
-  let line: CrossLine | undefined;
-  // Flex fills its lines in order-modified document order. The input array
-  // belongs to this sample, and a stable sort preserves the DOM ties.
-  const orderOf = (pane: DropChild) => Number(styles.get(pane.id)?.order) || 0;
-  panes.sort((a, b) => orderOf(a) - orderOf(b));
-  for (const pane of panes) {
-    if (pane.flowInline === undefined) continue;
-    const rect = rectOf(pane);
-    const style = styles.get(pane.id);
-    const before = (Number.parseFloat(style?.[localDescending ? high : low] ?? '') || 0) * scale;
-    const after = (Number.parseFloat(style?.[localDescending ? low : high] ?? '') || 0) * scale;
-    const start = descending ? -rect[axis] - rect[mainLength] : rect[axis];
-    const crossStart = rect[across];
-    const crossEnd = crossStart + rect[crossLength];
-    if (!line || start - before < edge + spacing - 0.5) line = { start: crossStart, end: crossEnd };
-    else {
-      line.start = Math.min(line.start, crossStart);
-      line.end = Math.max(line.end, crossEnd);
-    }
-    edge = start + rect[mainLength] + after;
-    lines.set(pane, line);
-  }
-  return lines;
-}
-
 /** A test for whether a pane starts in the same cross-axis track as the reference pane. */
 export type GridLine = (reference: DropChild) => ((pane: DropChild) => boolean) | undefined;
-
-export function cssGridLine(
-  el: Element,
-  css: CSSStyleDeclaration,
-  layoutAxis: 'x' | 'y',
-  rectOf: PaneRect,
-): GridLine {
-  const across = otherAxis(layoutAxis);
-  const inline = across === (isVerticalWriting(css) ? 'y' : 'x');
-  const reverse = descendingFlow(css, across, false);
-  const leading = (pane: DropChild) => {
-    const rect = rectOf(pane);
-    return reverse ? rect[across] + (across === 'x' ? rect.w : rect.h) : rect[across];
-  };
-  return (reference) => {
-    const template = inline ? css.gridTemplateColumns : css.gridTemplateRows;
-    const sizes = components(template.replace(/\[[^\]]*\]/g, '')).map((track) =>
-      cssLength(track, 0),
-    );
-    if (sizes.length < 2 || sizes.some(Number.isNaN)) return undefined;
-    const content = contentBoxSize(el);
-    const span = across === 'x' ? content.w : content.h;
-    const gap = cssLength(inline ? css.columnGap : css.rowGap, span) || 0;
-    if (reverse) sizes.reverse();
-    const unoccupied =
-      span - sizes.reduce((total, size) => total + size, 0) - gap * (sizes.length - 1);
-    const align = inline ? css.justifyContent : css.alignContent;
-    const shared = Math.max(0, unoccupied);
-    const extra =
-      align === 'space-between'
-        ? shared / (sizes.length - 1)
-        : align === 'space-around'
-          ? shared / sizes.length
-          : align === 'space-evenly'
-            ? shared / (sizes.length + 1)
-            : 0;
-    const alignment = align.replace(/^(safe|unsafe) /, '');
-    const offset =
-      alignment === 'center'
-        ? unoccupied / 2
-        : align === 'space-around'
-          ? extra / 2
-          : align === 'space-evenly'
-            ? extra
-            : alignment === 'right' ||
-                ((alignment === 'end' || alignment === 'flex-end') && !reverse) ||
-                ((alignment === 'start' ||
-                  alignment === 'flex-start' ||
-                  alignment === 'normal' ||
-                  !alignment) &&
-                  reverse)
-              ? unoccupied
-              : 0;
-    const padding = Number.parseFloat(across === 'x' ? css.paddingLeft : css.paddingTop) || 0;
-    // Layout coordinates start inside the border. The track starts at the content box.
-    let start = padding + (align.startsWith('safe ') ? Math.max(0, offset) : offset);
-    const at = leading(reference) + (reverse ? -0.25 : 0.25);
-    for (const size of sizes) {
-      const end = start + size;
-      if (at >= start && at <= end) {
-        const min = start;
-        return (pane) => {
-          const edge = leading(pane) + (reverse ? -0.25 : 0.25);
-          return edge >= min && edge <= end;
-        };
-      }
-      start = end + gap + extra;
-    }
-    return undefined;
-  };
-}
 
 /**
  * The seam a point asks for among panes that CSS or a grid laid out in lines: the near side of the
@@ -240,7 +124,6 @@ export function seamInLines(
   axis: 'x' | 'y',
   { oneLine, gutter, spanningGutter, descending, backwards }: FlowDirection,
   rectOf: PaneRect = screenPaneRect,
-  lines?: ReadonlyMap<DropChild, CrossLine>,
   gridLine?: GridLine,
 ): number {
   const across = otherAxis(axis);
@@ -249,27 +132,44 @@ export function seamInLines(
     const rect = rectOf(pane);
     return Math.max(rect[on] - point[on], point[on] - end(rect, on), 0);
   };
-  const crossStart = (pane: DropChild) => lines?.get(pane)?.start ?? rectOf(pane)[across];
-  const crossEnd = (pane: DropChild) => lines?.get(pane)?.end ?? end(rectOf(pane), across);
+  const crossStart = (pane: DropChild) => rectOf(pane)[across];
+  const crossEnd = (pane: DropChild) => end(rectOf(pane), across);
   const crossDistance = (pane: DropChild) =>
     Math.max(crossStart(pane) - point[across], point[across] - crossEnd(pane), 0);
   const overlaps = (pane: DropChild, other: DropChild) => {
-    if (lines) return lines.get(pane) === lines.get(other);
-
     const a = rectOf(pane);
     const b = rectOf(other);
     return a[across] === b[across] || (a[across] < end(b, across) && end(a, across) > b[across]);
   };
   let near = front && away(front, axis) === 0 && away(front, across) === 0 ? front : undefined;
   if (!near) {
-    const isAhead = (pane: DropChild) => crossStart(pane) > point[across] !== backwards;
+    const isAhead = (pane: DropChild) =>
+      backwards ? crossEnd(pane) < point[across] : crossStart(pane) > point[across];
     const firstOnLine = (next: DropChild): number => {
       let first = next;
-      let start = rectOf(next)[axis];
+      const mainStart = (pane: DropChild) =>
+        descending ? end(rectOf(pane), axis) : rectOf(pane)[axis];
+      let start = mainStart(next);
       const startsOnLine = gridLine?.(next);
+      const leading = backwards ? crossEnd : crossStart;
+      const trailing = backwards ? crossStart : crossEnd;
+      const direction = backwards ? -1 : 1;
+      let lineEnd = Infinity;
+      if (!startsOnLine) {
+        for (const pane of panes) {
+          if (isAhead(pane) && overlaps(pane, next))
+            lineEnd = Math.min(lineEnd, direction * trailing(pane));
+        }
+      }
       for (const pane of panes) {
-        if (!isAhead(pane) || !(startsOnLine ? startsOnLine(pane) : overlaps(pane, next))) continue;
-        const at = rectOf(pane)[axis];
+        if (!isAhead(pane)) continue;
+        if (
+          startsOnLine
+            ? !startsOnLine(pane)
+            : !overlaps(pane, next) || (pane !== next && direction * leading(pane) >= lineEnd)
+        )
+          continue;
+        const at = mainStart(pane);
         if (
           (descending ? at > start : at < start) ||
           (at === start && away(pane, across) < away(first, across))
@@ -314,20 +214,35 @@ export function seamInLines(
       }
     }
     if (!oneLine && !nearestLine && spanningGutter > 0) {
+      let previous: DropChild | undefined;
       let next: DropChild | undefined;
       let before = Infinity;
       let after = Infinity;
+      let previousSide = Infinity;
+      let nextSide = Infinity;
       for (const pane of panes) {
-        if (away(pane, axis) !== 0) continue;
-        const distance = away(pane, across);
-        if (distance === 0) continue;
-        if (!isAhead(pane)) before = Math.min(before, distance);
-        else if (distance < after) {
-          after = distance;
-          next = pane;
+        const acrossGap = away(pane, across);
+        if (acrossGap === 0 || acrossGap > spanningGutter + 0.5) continue;
+        const alongGap = away(pane, axis);
+        if (isAhead(pane)) {
+          if (alongGap < nextSide || (alongGap === nextSide && acrossGap < after)) {
+            next = pane;
+            nextSide = alongGap;
+            after = acrossGap;
+          }
+        } else if (alongGap < previousSide || (alongGap === previousSide && acrossGap < before)) {
+          previous = pane;
+          previousSide = alongGap;
+          before = acrossGap;
         }
       }
-      if (next && before + after <= spanningGutter + 0.5) return firstOnLine(next);
+      if (previous && next && before + after <= spanningGutter + 0.5) {
+        // The same row gutter remains reachable from an inline gap when the
+        // boxes on either side of the row gutter share an inline interval.
+        const a = rectOf(previous);
+        const b = rectOf(next);
+        if (a[axis] <= end(b, axis) && b[axis] <= end(a, axis)) return firstOnLine(next);
+      }
     }
     for (const pane of panes) {
       // A pane spanning two lines shares each with the panes beside it, but does not join them.

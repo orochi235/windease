@@ -1527,8 +1527,8 @@ itself. See the **Reorder / Touch Hold** story.
 `touch-action: none` yourself for an immediate touch drag, or leave it alone
 under `'hold'`. A scrollable element inside a grip still scrolls by touch.
 Give that element `touch-action: none` to make a swipe there drag.
-The hook returns a touch-listener `ref` for immediate touch dragging and hold
-mode. Attach it to the grip. If the grip already has a ref, compose the two
+The hook returns a `ref` that listens for presses and touches. Attach it to the
+grip. If the grip already has a ref, compose the two
 callbacks and run both cleanups when it unmounts.
 
 ### Drop intent
@@ -3206,10 +3206,10 @@ starts a drag from a swipe. Give it a box, or put a `data-windease-handle` insid
 `reorder: 'handle'`. A mouse, a pen and `touchScroll: 'hold'` are unchanged. An inline grip still drags
 by touch and now stays inline, where it used to be forced to `inline-block`.
 
-### 3.2.0 — `useDragHandle` returns a ref for immediate touch drags
+### 3.2.0 — `useDragHandle` returns a ref for every grip
 
-`useDragHandle` used to return a `ref` only under `touchScroll: 'hold'`. It now returns one for an immediate
-touch drag too. Spreading the result over a grip that has no ref needs no change. If the grip has its own ref,
+`useDragHandle` used to return a `ref` only under `touchScroll: 'hold'`. It now returns one for every enabled
+grip. Spreading the result over a grip that has no ref needs no change. If the grip has its own ref,
 whichever `ref` comes last in the JSX wins, so call both from one callback and run both cleanups.
 
 ### 3.2.0 — stateless strategy hooks return undefined

@@ -12,8 +12,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
-- `useDragHandle` returns a `ref` for an immediate touch drag, so a grip with its own ref must call both. See
-  [the migration note](README.md#320--usedraghandle-returns-a-ref-for-immediate-touch-drags).
+- `useDragHandle` returns a `ref` for every enabled grip, so a grip with its own ref must call both. See
+  [the migration note](README.md#320--usedraghandle-returns-a-ref-for-every-grip).
 - A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` scrolls under a swipe
   instead of dragging. See [the migration note](README.md#320--a-boxless-drag-source-scrolls-under-a-swipe).
 - A strategy with no state can only return `undefined` from the hooks that return state. See

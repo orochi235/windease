@@ -43,6 +43,7 @@ A decision here changes only by a new ruling; add its date.
   panes than CSS would say. Following each fragment took hundreds of lines for layouts no app has asked for; a
   scour defect about one is a dismissal, as is one asking back the reverted fixes for `react.dnd_2` D235, D240, D242, and D246.
   The browser's paint stack says which of several overlapping panes is on top.
+  On 2027-01-01, the flex line and CSS grid track simulation that had come back was removed again.
 - **A split's wrapper is not held to a turned pane's cross extent** (2026-12-30). A turned pane stops at
   its footprint, and the wrapper that replaces it carries only an aspect, so it grows with its slot. It
   now holds several panes, and a cap would take a new hint (scour `core.part2_2` D259).

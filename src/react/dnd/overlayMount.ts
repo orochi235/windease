@@ -5,9 +5,11 @@ import { elementFrame, holdingAncestors } from '../../element-frame.js';
 import {
   composedContains,
   composedParent,
+  cumulativeZoom,
   isFullscreen,
   isNativeModal,
   isTopLayer,
+  SVG_NS,
 } from '../../view-dom.js';
 
 const dragOverlays = new WeakSet<HTMLElement>();
@@ -34,6 +36,15 @@ function topLayerAncestor(
   return undefined;
 }
 
+/** SVG only renders HTML descendants inside a foreignObject. */
+function htmlMount(layer: Element, source: Element | undefined): Element | null {
+  if (layer.namespaceURI !== SVG_NS) return layer;
+  for (let at = source; at && at !== layer; at = composedParent(at) ?? undefined) {
+    if (at.localName === 'foreignObject' && composedContains(layer, at)) return at;
+  }
+  return layer.localName === 'foreignObject' ? layer : layer.querySelector('foreignObject');
+}
+
 /** Tell the ghost what of the document is on screen: less than `100vw` by `100vh` under a pinch
  *  zoom, or beside a classic scrollbar. */
 function publishVisibleBox(host: HTMLElement, document: Document): void {
@@ -49,22 +60,22 @@ function publishVisibleBox(host: HTMLElement, document: Document): void {
 }
 
 /** Keep the fallback portal's fixed coordinate system aligned to the viewport. */
-function alignFallback(host: HTMLElement, view: Window): void {
+function alignFallback(host: HTMLElement): void {
   host.style.transform = '';
-  host.style.width = '0';
-  host.style.height = '0';
   // CSS zoom scales fixed descendants even when their containing block is the viewport.
   let needsAlignment = false;
-  for (const { holds, style } of holdingAncestors(host)) {
+  for (const { element, holds, style } of holdingAncestors(host)) {
     const zoom = Number.parseFloat(style.zoom);
-    if (holds || (zoom > 0 && zoom !== (style.zoom.endsWith('%') ? 100 : 1))) {
+    if (
+      (element.namespaceURI === SVG_NS && element.localName === 'foreignObject') ||
+      holds ||
+      (zoom > 0 && zoom !== (style.zoom.endsWith('%') ? 100 : 1))
+    ) {
       needsAlignment = true;
       break;
     }
   }
   if (!needsAlignment) return;
-  host.style.width = `${view.innerWidth}px`;
-  host.style.height = `${view.innerHeight}px`;
   host.style.transformOrigin = '0 0';
   const { matrix, origin } = elementFrame(host);
   const { a, b, c, d } = matrix;
@@ -80,10 +91,15 @@ export function useOverlayMount(
   target: Document | null,
   controller: DragController,
 ): HTMLElement | null {
-  const [layer, setLayer] = useState<{ document: Document; host: HTMLElement } | null>(null);
+  const session = controller.collapseDrag();
+  const [layer, setLayer] = useState<{
+    document: Document;
+    host: HTMLElement;
+    session: NonNullable<typeof session>;
+  } | null>(null);
   useLayoutEffect(() => {
     const body = target?.body;
-    if (!target || !body) return;
+    if (!target || !body || !session) return;
     const host = target.createElement('div');
     dragOverlays.add(host);
     Object.assign(host.style, {
@@ -97,6 +113,7 @@ export function useOverlayMount(
       width: '0',
       height: '0',
       pointerEvents: 'none',
+      visibility: 'visible',
       zIndex: '2147483647',
     });
     const view = target.defaultView;
@@ -108,13 +125,18 @@ export function useOverlayMount(
     view?.addEventListener('resize', publish);
     // Keep each root while it belongs to the drag document, even after its last target leaves.
     const seen = new Set<ShadowRoot>();
-    // The modals, popovers and fullscreen elements that opened while this watched, oldest first. What was
-    // open before is never listed, since nothing says in what order it opened.
-    const observed: Element[] = [];
+    const registered = new Set<ShadowRoot>();
+    // Bottom to top, including openings announced before entering the layer.
+    const layers: Element[] = [];
+    const pending = new Set<Element>();
+    const remove = (element: Element) => {
+      const index = layers.indexOf(element);
+      if (index >= 0) layers.splice(index, 1);
+      pending.delete(element);
+    };
     const enter = (element: Element) => {
-      const at = observed.indexOf(element);
-      if (at >= 0) observed.splice(at, 1);
-      observed.push(element);
+      remove(element);
+      layers.push(element);
     };
     // The fullscreen elements known to be open, which tells one opening from one coming back
     // when another closes.
@@ -139,117 +161,93 @@ export function useOverlayMount(
       }
       return topLayerAncestor(hit, fullscreen);
     };
-    /** A guess for when the pointer is over nothing: the last modal in DOM order, or the
-     *  fullscreen element when it holds no modal. */
-    const likelyLayer = (fullscreen: Element | null) => {
-      for (const root of [target, ...seen]) {
-        const modal = [...root.querySelectorAll('dialog[open]')]
-          .reverse()
-          .find(
-            (dialog) =>
-              isNativeModal(dialog) && (!fullscreen || composedContains(fullscreen, dialog)),
-          );
-        if (modal) return modal;
-      }
-      return fullscreen ?? undefined;
-    };
-    let uncertainOrder = false;
-    const preexisting = new Set<Element>();
-    const discoverLayers = (root: Document | ShadowRoot) => {
-      for (const element of root.querySelectorAll<HTMLElement>('dialog[open], [popover]')) {
-        if (!dragOverlays.has(element) && !observed.includes(element) && isTopLayer(element))
-          preexisting.add(element);
-      }
-    };
-    let provisional = false;
+    let guessed = false;
     let lastX: number | undefined;
     let lastY: number | undefined;
     let front: Element | undefined;
     let currentFullscreen: Element | null = null;
-    const pruneObserved = (fullscreen: Element | null) => {
-      for (let i = observed.length - 1; i >= 0; i--) {
-        const element = observed[i];
-        if (
-          element &&
-          (element.ownerDocument !== target ||
-            !element.isConnected ||
-            (element !== fullscreen && !isTopLayer(element)))
+    const open = (element: Element) =>
+      element.ownerDocument === target &&
+      element.isConnected &&
+      (element === currentFullscreen || isTopLayer(element));
+    const pruneLayers = (expiredAnnouncements: boolean) => {
+      for (let index = layers.length - 1; index >= 0; index--) {
+        const element = layers[index]!;
+        if (open(element)) pending.delete(element);
+        else if (
+          expiredAnnouncements ||
+          !pending.has(element) ||
+          !element.isConnected ||
+          element.ownerDocument !== target
         )
-          observed.splice(i, 1);
+          remove(element);
       }
     };
-    const resolveMount = (joined?: 'start' | ShadowRoot, frameOnly = false) => {
-      let frameHit: Element | undefined;
-      if (
-        frameOnly &&
-        (!front ||
-          (front.ownerDocument === target &&
-            front.isConnected &&
-            (front === currentFullscreen || isTopLayer(front))))
-      ) {
-        if (!provisional) return;
-        const at = controller.state()?.cursor;
-        if (!at || (at.x === lastX && at.y === lastY)) return;
-        lastX = at.x;
-        lastY = at.y;
-        frameHit = layerAtCursor(currentFullscreen);
-        if (!frameHit) return;
+    const discoverLayers = (
+      roots: readonly (Document | ShadowRoot)[],
+      fullscreen: Element | null,
+    ) => {
+      const modals: Element[] = [];
+      const add = (element: Element) => {
+        if (!layers.includes(element)) {
+          layers.push(element);
+          guessed = true;
+        }
+      };
+      for (const root of roots) {
+        for (const element of root.querySelectorAll<HTMLElement>('dialog[open], [popover]')) {
+          if (dragOverlays.has(element) || !open(element)) continue;
+          if (isNativeModal(element)) {
+            if (!fullscreen || composedContains(fullscreen, element)) modals.push(element);
+          } else if (element !== fullscreen) add(element);
+        }
       }
+      if (fullscreen) add(fullscreen);
+      for (const modal of modals) add(modal);
+    };
+    const resolveMount = (joined?: 'start' | ShadowRoot, frameOnly = false) => {
+      const at = controller.state()?.cursor;
+      const moved = at && (at.x !== lastX || at.y !== lastY);
+      if (frameOnly && !pending.size && (!front || open(front)) && (!guessed || !moved)) return;
+      lastX = at?.x;
+      lastY = at?.y;
       const fullscreen = fullscreenIn(target, seen);
       currentFullscreen = fullscreen;
+      pruneLayers(frameOnly);
       if (joined === 'start') {
-        discoverLayers(target);
-        for (const root of seen) discoverLayers(root);
-      } else if (joined) discoverLayers(joined);
-      if (joined && fullscreen && !observed.includes(fullscreen)) preexisting.add(fullscreen);
-      for (const element of preexisting) {
-        if (element.ownerDocument !== target || !element.isConnected || !isTopLayer(element))
-          preexisting.delete(element);
-      }
-      // One found deeper in the root now joining was open all along.
-      if (
-        joined &&
-        fullscreen &&
-        (joined === 'start' || fullscreens.some((outer) => composedContains(outer, fullscreen)))
-      )
-        fullscreens.push(fullscreen);
-      pruneObserved(fullscreen);
-      uncertainOrder ||= joined !== undefined && joined !== 'start';
+        discoverLayers([...Array.from(seen).reverse(), target], fullscreen);
+        const source = topLayerAncestor(controller.dragSourceElement, fullscreen);
+        if (source) enter(source);
+      } else if (joined) discoverLayers([joined], fullscreen);
+      if (fullscreen && !fullscreens.includes(fullscreen)) fullscreens.push(fullscreen);
       const hit =
-        frameHit ?? (uncertainOrder || !observed.length ? layerAtCursor(fullscreen) : undefined);
-      if (hit && uncertainOrder) {
-        if (hit !== observed.at(-1)) {
-          for (const layer of observed) preexisting.add(layer);
-          observed.length = 0;
-        }
-        uncertainOrder = false;
+        guessed && (joined || moved || (front && !open(front)))
+          ? layerAtCursor(fullscreen)
+          : undefined;
+      if (hit && open(hit)) {
+        enter(hit);
+        // Moving the pointer can reveal a previously unobserved layer.
       }
-      front =
-        observed.at(-1) ??
-        hit ??
-        (joined === 'start'
-          ? topLayerAncestor(controller.dragSourceElement, fullscreen)
-          : undefined) ??
-        likelyLayer(fullscreen) ??
-        (front && preexisting.has(front) ? front : undefined);
-      if (!front) uncertainOrder = false;
-      provisional =
-        uncertainOrder ||
-        (!observed.length &&
-          (preexisting.size > (front && preexisting.has(front) ? 1 : 0) || (!!front && !hit)));
-      if (!frameOnly) {
-        const at = controller.state()?.cursor;
-        lastX = at?.x;
-        lastY = at?.y;
+      front = undefined;
+      for (let index = layers.length - 1; index >= 0; index--) {
+        const layer = layers[index]!;
+        if (open(layer)) {
+          front = layer;
+          break;
+        }
       }
       // A shadow host counts as fullscreen for the element inside it that really is.
       if (front && fullscreen && !isNativeModal(front) && composedContains(front, fullscreen))
         front = fullscreen;
-      const mount = front ? (shadowOf(front) ?? front) : target.body;
+      const mount = front
+        ? (shadowOf(front) ?? htmlMount(front, controller.dragSourceElement))
+        : target.body;
       if (mount && host.parentNode !== mount) mount.append(host);
-      if (!frameOnly && view) alignFallback(host, view);
+      if (!frameOnly && view) alignFallback(host);
     };
     const openPopover = () => {
+      const zoom = host.parentElement ? cumulativeZoom(host.parentElement) : 1;
+      host.style.zoom = zoom === 1 ? '' : String(1 / zoom);
       try {
         host.showPopover();
       } catch {
@@ -285,7 +283,9 @@ export function useOverlayMount(
         resolveMount(joined);
         return;
       }
-      pruneObserved(fullscreens.at(-1) ?? null);
+
+      currentFullscreen = fullscreens.at(-1) ?? null;
+      pruneLayers(false);
       const detached = !host.isConnected || host.ownerDocument !== target;
       if (detached) target.body?.append(host);
       if (opened || detached) raise();
@@ -311,7 +311,10 @@ export function useOverlayMount(
       const element = toggledPopover(event);
       if (!element) return;
       const opened = (event as ToggleEvent).newState === 'open';
-      if (opened && !observed.includes(element) && isTopLayer(element)) enter(element);
+      if (opened && isTopLayer(element)) {
+        if (!layers.includes(element)) enter(element);
+        pending.delete(element);
+      } else if (!isTopLayer(element)) remove(element);
       respond(opened);
     };
     const onHostToggle = (event: Event) => {
@@ -328,8 +331,13 @@ export function useOverlayMount(
       if (!element || (event as ToggleEvent).newState !== 'open') return;
       const changes = observer?.takeRecords();
       if (changes?.length) onMutations(changes);
-      preexisting.delete(element);
-      enter(element);
+      if (pending.has(element)) return;
+      remove(element);
+      // A reentrant opening enters before any enclosing beforetoggle finishes.
+      const firstPending = layers.findIndex((layer) => pending.has(layer) && !open(layer));
+      if (firstPending === -1) layers.push(element);
+      else layers.splice(firstPending, 0, element);
+      pending.add(element);
     };
     const options = {
       subtree: true,
@@ -341,7 +349,8 @@ export function useOverlayMount(
     const onMutations = (changes: MutationRecord[]) => {
       let pruned = false;
       for (const root of seen) {
-        if (root.host.isConnected && root.host.ownerDocument === target) continue;
+        if (root.host.ownerDocument === target && (root.host.isConnected || registered.has(root)))
+          continue;
         root.removeEventListener('toggle', onToggle, true);
         root.removeEventListener('beforetoggle', onBeforeToggle, true);
         seen.delete(root);
@@ -368,7 +377,7 @@ export function useOverlayMount(
           continue;
         opened = true;
         if (isNativeModal(dialog)) {
-          preexisting.delete(dialog);
+          if (pending.size) guessed = true;
           enter(dialog);
         }
       }
@@ -385,9 +394,14 @@ export function useOverlayMount(
     let started = false;
     const unwatch = controller.watchDragShadows((root, present) => {
       if (!present) {
+        registered.delete(root);
         // Drain openings already queued, while retaining the listener for pending toggles.
         onMutations(observer?.takeRecords() ?? []);
-      } else if (!seen.has(root) && root.host.isConnected && root.host.ownerDocument === target) {
+        return;
+      }
+      if (root.host.ownerDocument !== target) return;
+      registered.add(root);
+      if (!seen.has(root) && root.host.isConnected) {
         seen.add(root);
         observer?.observe(root, options);
         root.addEventListener('toggle', onToggle, true);
@@ -401,12 +415,13 @@ export function useOverlayMount(
     const follow = () => {
       if (!view) return;
       resolveMount(undefined, true);
-      alignFallback(host, view);
+      alignFallback(host);
       frame = view.requestAnimationFrame(follow);
     };
     const startFallback = () => {
       popover = false;
       host.removeAttribute('popover');
+      host.style.zoom = '';
       resolveMount('start');
       if (view) frame = view.requestAnimationFrame(follow);
     };
@@ -418,7 +433,7 @@ export function useOverlayMount(
       startFallback();
     }
     started = true;
-    setLayer({ document: target, host });
+    setLayer({ document: target, host, session });
     // Captured, so content that stops the event cannot hide its fullscreen from the ghost.
     target.addEventListener('fullscreenchange', onFullscreen, true);
     return () => {
@@ -438,6 +453,6 @@ export function useOverlayMount(
       }
       host.remove();
     };
-  }, [controller, target]);
-  return layer?.document === target ? layer.host : null;
+  }, [controller, session, target]);
+  return layer?.document === target && layer.session === session ? layer.host : null;
 }

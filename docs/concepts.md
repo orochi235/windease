@@ -405,15 +405,14 @@ are frozen at the state they were published with, so a held record reads
 its old `lifecycle.state`; `send`, `can` and `subscribe` on one still act on
 the live machine in truth.
 
-Some records publish together, once every one of their gates is open. A
-container and the child its layout has just chosen over the others (a stack's
-front tab, a zoomed pane) publish together if the updated container would
-choose differently using the currently published children. An unpublished
-child or a child still published under another parent also waits to publish
-with the container. A focus handoff includes any dirty container whose update
-would change whether it draws a child on either focus path over the published
-children. The strategy determines the choice, including for wrappers and
-pages. Neither side opens the other's dwell.
+Some records publish together, once every one of their gates is open.
+The publisher compares what a container would draw with its updated layout
+over published child records to what it draws in truth. When a withheld
+child changes which pane the layout selects, that child and the container
+publish together. Independent siblings can keep their own deadlines. A
+focus handoff publishes with dirty records that change what the layouts
+draw along either focus path, including a group's move onto the visible
+page. Neither side opens the other's dwell.
 
 **Pending** is the third observable state: a node whose truth has moved
 but whose published record hasn't caught up yet. `store.getPending(id)`

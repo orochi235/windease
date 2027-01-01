@@ -27,7 +27,7 @@ import { containerControl } from '../container-controls.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
-import { type DropChild, flexLines } from './flowSeams.js';
+import { type DropChild, flowAxis, gridFlow, seamInLines } from './flowSeams.js';
 import {
   type DropIntentContext,
   type DropIntentTargetOptions,
@@ -1202,6 +1202,45 @@ it.each([
     ...sample,
   })),
   {
+    name: 'a wrapped row separated by an ordinary flex item',
+    css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
+    boxes: [
+      [0, 0, 100, 50],
+      [250, 50, 50, 50],
+      [0, 100, 100, 50],
+    ],
+    point: [290, 25],
+    index: 1,
+  },
+  {
+    name: 'overlapping main-axis boxes on the nearer wrapped row',
+    css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row', rowGap: '0px' },
+    boxes: [
+      [0, 0, 100, 50],
+      [0, 100, 100, 100],
+      [80, 100, 100, 30],
+    ],
+    point: [150, 85],
+    index: 3,
+  },
+  {
+    name: 'a reversed gutter before overlapping RTL panes',
+    css: {
+      display: 'flex',
+      flexWrap: 'wrap',
+      flexDirection: 'row',
+      direction: 'rtl',
+      rowGap: '20px',
+    },
+    boxes: [
+      [200, 0, 100, 50],
+      [100, 70, 200, 50],
+      [150, 70, 50, 50],
+    ],
+    point: [240, 60],
+    index: 1,
+  },
+  {
     name: 'start- and end-aligned cards on the same flex line',
     css: { display: 'flex', flexWrap: 'wrap', flexDirection: 'row' },
     boxes: [
@@ -1210,7 +1249,7 @@ it.each([
       [0, 100, 150, 100],
     ],
     point: [290, 10],
-    index: 2,
+    index: 1,
   },
   {
     name: 'start- and end-aligned cards on a reverse flex line',
@@ -1221,7 +1260,7 @@ it.each([
       [0, 0, 150, 100],
     ],
     point: [290, 190],
-    index: 2,
+    index: 1,
   },
   {
     name: 'the second flex line after its translate overlaps the first',
@@ -1777,10 +1816,6 @@ it('uses a wrapped flex row’s declared axis when every pane fills its line', a
 it.each([false, true])(
   'groups a CSS-reordered short pane with its tall neighbor (reverse: %s)',
   (reverse) => {
-    const element = document.createElement('div');
-    element.style.display = 'flex';
-    element.style.flexWrap = 'wrap';
-    element.style.columnGap = '0px';
     const tall: DropChild = {
       id: HEADER,
       rect: { x: reverse ? 0 : 100, y: 0, w: 100, h: 100, z: 0 } as DropChild['rect'],
@@ -1791,20 +1826,15 @@ it.each([false, true])(
       rect: { x: reverse ? 100 : 0, y: 0, w: 100, h: 30, z: 0 } as DropChild['rect'],
       flowInline: false,
     };
-    const shortElement = document.createElement('div');
-    shortElement.style.order = '-1';
-    const lines = flexLines(
-      [tall, short],
-      element,
-      element.style,
-      'x',
-      'x',
-      1,
-      reverse,
-      new Map([[BODY, shortElement.style]]),
-    );
-    expect(lines.get(tall)).toBe(lines.get(short));
-    expect(lines.get(short)).toEqual({ start: 0, end: 100 });
+    expect(
+      seamInLines([tall, short], undefined, { x: reverse ? 125 : 75, y: 70 }, 'x', {
+        oneLine: false,
+        gutter: 0,
+        spanningGutter: 0,
+        descending: reverse,
+        backwards: false,
+      }),
+    ).toBe(2);
   },
 );
 
@@ -3039,9 +3069,52 @@ it.each([
   },
 );
 
-it('reads the inline box of a lone display-contents pane for its seams', async () => {
+it.each([
+  {
+    name: 'a reversed gutter near a spanning grid pane',
+    css: {
+      display: 'grid',
+      writingMode: 'vertical-rl',
+      gridAutoFlow: 'row',
+      alignContent: 'stretch',
+      gridTemplateRows: '100px 100px 100px',
+      gridTemplateColumns: '100px 100px 100px',
+      rowGap: '20px',
+    },
+    boxes: [
+      [400, 0, 100, 100],
+      [160, 120, 220, 100],
+      [280, 240, 100, 100],
+      [160, 0, 100, 100],
+    ],
+    point: [390, 50],
+    scrollTop: 0,
+  },
+  {
+    name: 'a scrolled gutter over a row with a bottom-aligned leading pane',
+    css: {
+      display: 'grid',
+      gridAutoFlow: 'row',
+      gridTemplateRows: '100px 100px 100px 100px',
+      gridTemplateColumns: '100px 100px',
+      rowGap: '20px',
+      overflowY: 'auto',
+    },
+    boxes: [
+      [0, 60, 100, 100],
+      [0, 240, 100, 40],
+      [120, 180, 100, 100],
+      [0, 300, 100, 100],
+    ],
+    point: [180, 170],
+    scrollTop: 60,
+  },
+])('inserts before the leading pane after $name', async ({ css, boxes, point, scrollTop }) => {
   const store = storeWithNodes();
-  store.unregisterNode(BODY);
+  for (const id of [THIRD, FOURTH]) {
+    store.registerNode(createNode({ kind: 'panel', id, parentId: Z }));
+    store.showNode(id);
+  }
   let controller!: DragController;
   const { getByTestId } = render(
     <Provider store={store}>
@@ -3051,32 +3124,101 @@ it('reads the inline box of a lone display-contents pane for its seams', async (
             controller = value;
           }}
           flow="inferred"
-          observe={() => {}}
           preview={false}
           retarget={false}
+          observe={() => {}}
+          measureThird
+          measureFourth
         />
       </DragProvider>
     </Provider>,
   );
-  bounds(getByTestId('target'), 0, 300, 200);
-  bounds(getByTestId('inner'), 0, 300, 200);
-  const header = getByTestId('header');
-  header.style.display = 'contents';
-  const chip = header.appendChild(document.createElement('span'));
-  chip.style.display = 'inline-block';
-  const range = document.createRange();
-  range.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
-  const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
-  try {
-    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-    await sample(controller, 25, 25);
-    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
-    await sample(controller, 75, 25);
-    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
-  } finally {
-    createRange.mockRestore();
-  }
+  const target = getByTestId('target');
+  Object.assign(target.style, css);
+  for (const id of ['target', 'inner']) bounds(getByTestId(id), 0, 500, 500);
+  Object.defineProperties(target, { offsetWidth: { value: 500 }, offsetHeight: { value: 500 } });
+  target.scrollTop = scrollTop;
+  for (const [index, id] of ['header', 'body', 'third', 'fourth'].entries())
+    getByTestId(id).getBoundingClientRect = () => new DOMRect(...boxes[index]!);
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  await sample(controller, point[0]!, point[1]!);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
+
+it.each([0, 20])('finds the row gutter beside a spanning pane with inline gap %s', (gap) => {
+  const boxes = [
+    [0, 0, 100, 220],
+    [120, 0, 100, 100],
+    [220 + gap, 0, 100, 100],
+    [120, 120, 100, 100],
+    [220 + gap, 120, 100, 100],
+  ];
+  const panes: DropChild[] = boxes.map(([x, y, w, h], i) => ({
+    id: String(i),
+    rect: { x, y, w, h, z: 0 } as DropChild['rect'],
+  }));
+  expect(
+    seamInLines(panes, undefined, { x: 220 + gap * 0.75, y: 111 }, 'x', {
+      oneLine: false,
+      gutter: 20,
+      spanningGutter: 20,
+      descending: false,
+      backwards: false,
+    }),
+  ).toBe(3);
+});
+
+it('uses the block axis in a one-column CSS subgrid', () => {
+  const element = document.createElement('div');
+  Object.assign(element.style, {
+    display: 'grid',
+    gridAutoFlow: 'row',
+    gridTemplateColumns: 'subgrid [] [named line]',
+  });
+  expect(flowAxis([], element.style, false, gridFlow(element.style))).toBe('y');
+});
+
+it.each(['inline-block', 'ruby'])(
+  'reads a lone %s box in a display-contents pane for its seams',
+  async (display) => {
+    const store = storeWithNodes();
+    store.unregisterNode(BODY);
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            flow="inferred"
+            observe={() => {}}
+            preview={false}
+            retarget={false}
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    bounds(getByTestId('target'), 0, 300, 200);
+    bounds(getByTestId('inner'), 0, 300, 200);
+    const header = getByTestId('header');
+    header.style.display = 'contents';
+    const chip = header.appendChild(document.createElement('span'));
+    chip.style.display = display;
+    const range = document.createRange();
+    range.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    const createRange = vi.spyOn(document, 'createRange').mockReturnValue(range);
+    try {
+      act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+      await sample(controller, 25, 25);
+      expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 0 });
+      await sample(controller, 75, 25);
+      expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+    } finally {
+      createRange.mockRestore();
+    }
+  },
+);
 
 it.each([
   { name: 'around what a boxless pane renders', boxed: false },
