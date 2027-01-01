@@ -18,6 +18,7 @@ import { RAISE_MODES } from '../policies.js';
 import type { LayoutPoint } from '../space.js';
 import { trace } from '../trace.js';
 import { forwardInner, innerHidden, type LayoutInput, scopedAffordance } from './forward.js';
+import { copyWithLazyBounds } from './frame-fields.js';
 import {
   compositeSpec,
   forwardDropConfig,
@@ -713,7 +714,11 @@ export function floatingStrategy<TInner>(
             affects.push(...dependents);
           }
         }
-        if (affects) affordances[i] = { ...aff, affects };
+        if (affects) {
+          const copy = copyWithLazyBounds(aff);
+          copy.affects = affects;
+          affordances[i] = copy;
+        }
       }
     }
 

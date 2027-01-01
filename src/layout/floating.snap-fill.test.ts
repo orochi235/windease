@@ -570,3 +570,36 @@ it.each([
     );
   },
 );
+
+it('defers seam bounds through scoping and fill dependency updates', () => {
+  let reads = 0;
+  const bounds = { orientation: 'horizontal' as const, valueNow: 200, valueMin: 0, valueMax: 400 };
+  const floating = floatingStrategy<undefined>({
+    name: 'lazy-seam',
+    layout: (input) => ({
+      ...halves.layout(input),
+      affordances: [
+        {
+          id: 'floating:drag:inner',
+          kind: 'drag-x',
+          rect: { x: 200, y: 0, w: 8, h: 300, z: 0 },
+          affects: ['left'],
+          get bounds() {
+            reads++;
+            return bounds;
+          },
+        },
+      ],
+    }),
+  });
+  const result = floating.layout({
+    items,
+    container,
+    state: state({ x: 0, y: 0, anchor: null, fill: 'left' }),
+    options: fill,
+  });
+  expect(reads).toBe(0);
+  expect(result.affordances[0]?.affects).toEqual(['left', 'win']);
+  expect(result.affordances[0]?.bounds).toEqual(bounds);
+  expect(reads).toBe(1);
+});

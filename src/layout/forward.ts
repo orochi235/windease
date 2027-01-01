@@ -21,6 +21,7 @@ import {
   carryPoint,
   carryRect,
   carryViewport,
+  copyWithLazyBounds,
   type FrameSpec,
   inward,
   outward,
@@ -190,9 +191,10 @@ export function scopedAffordance(
   affordance: Affordance,
   owns: (id: string) => boolean,
 ): Affordance {
-  return owns(affordance.id) || affordance.id.startsWith(INNER_PREFIX)
-    ? { ...affordance, id: INNER_PREFIX + affordance.id }
-    : affordance;
+  if (!owns(affordance.id) && !affordance.id.startsWith(INNER_PREFIX)) return affordance;
+  const copy = copyWithLazyBounds(affordance);
+  copy.id = INNER_PREFIX + affordance.id;
+  return copy;
 }
 
 /** Remap hidden slots through the same item filtering as the inner layout. */
@@ -277,7 +279,8 @@ export function forwardInner<TState, TInner>(
     ctx: ViewContext<TState> & { container: Size },
   ) => {
     const id = originalId(original.id);
-    const affordance = id === original.id ? original : { ...original, id };
+    const affordance = id === original.id ? original : copyWithLazyBounds(original);
+    if (affordance !== original) affordance.id = id;
     const into = frame(ctx);
     if (into) return carryAffordance(affordance, into);
     return view.affordance ? view.affordance(affordance, ctx) : affordance;
