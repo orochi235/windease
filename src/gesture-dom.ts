@@ -1,5 +1,6 @@
 import { type ClientPoint, screenDistance } from './space.js';
 import { trace } from './trace.js';
+import { collectShadowRoots } from './view-dom.js';
 
 /**
  * Cancel a gesture when Escape is pressed anywhere in the window, until the
@@ -293,20 +294,11 @@ export function startPointerSession(
     root.removeEventListener('dragstart', refuseNative, true);
     root.removeEventListener('selectstart', refuseNative, true);
   };
-  const collectRoots = (roots: Set<ShadowRoot>, origin: EventTarget | null | undefined) => {
-    if (!origin || !('getRootNode' in origin)) return;
-    let root = (origin as Node).getRootNode();
-    while (root.nodeType === 11 && 'host' in root) {
-      const shadow = root as ShadowRoot;
-      roots.add(shadow);
-      root = shadow.host.getRootNode();
-    }
-  };
   if (guardNative && pressRoots) {
     const path = press.composedPath?.();
-    if (path) for (const origin of path) collectRoots(pressRoots, origin);
-    collectRoots(pressRoots, press.currentTarget);
-    collectRoots(pressRoots, press.target);
+    if (path) for (const origin of path) collectShadowRoots(pressRoots, origin);
+    collectShadowRoots(pressRoots, press.currentTarget);
+    collectShadowRoots(pressRoots, press.target);
     for (const root of pressRoots) guardRoot(root);
     targetWindow.addEventListener('dragstart', refuseNative, true);
     targetWindow.addEventListener('selectstart', refuseNative, true);
@@ -468,7 +460,7 @@ export function startPointerSession(
       watchCapture(el);
       if (pressRoots) {
         const next = new Set<ShadowRoot>();
-        collectRoots(next, el);
+        collectShadowRoots(next, el);
         for (const root of next) {
           if (!pressRoots.has(root) && !captureRoots?.has(root)) guardRoot(root);
         }

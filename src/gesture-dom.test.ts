@@ -230,6 +230,29 @@ describe('startPointerSession', () => {
     },
   );
 
+  it('guards the nested shadow roots that enclose a slotted capture target', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => host.remove());
+    const outer = host.attachShadow({ mode: 'open' });
+    const innerHost = outer.appendChild(document.createElement('div'));
+    const inner = innerHost.attachShadow({ mode: 'open' });
+    inner.appendChild(document.createElement('slot'));
+    const grip = innerHost.appendChild(document.createElement('div'));
+    grip.setPointerCapture = vi.fn();
+    const on = session();
+    expect(on.held.capture(grip)).toBe(true);
+    const check = (guarded: boolean) => {
+      for (const root of [inner, outer]) {
+        for (const type of ['selectstart', 'dragstart']) {
+          expect(root.dispatchEvent(new Event(type, { cancelable: true }))).toBe(!guarded);
+        }
+      }
+    };
+    check(true);
+    on.held.end();
+    check(false);
+  });
+
   it.each([undefined, 7])('guards only successful capture roots for pointer %s', (pointerId) => {
     const grip = (succeeds: boolean) => {
       const host = document.body.appendChild(document.createElement('div'));
