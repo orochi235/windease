@@ -240,7 +240,7 @@ export function applyPlacements(
     isResizePatch(patch) && s.store.truth.isLocked(id, 'resize');
   const deliverNotices = () => {
     for (const { id, control, patch, hold, lifecycle } of notices) {
-      if (!mayArrange()) return;
+      if (s.destroyed) return;
       if (controlFor(s, id) !== control) continue;
       const membership = currentMembership(id, lifecycle);
       if (!membership) continue;
@@ -320,7 +320,7 @@ export function applyPlacements(
   if (!writtenRecords) return;
   return () => {
     for (const [id, lifecycle] of writtenRecords) {
-      if (s.destroyed || !isCurrent()) return;
+      if (s.destroyed) return;
       const membership = currentMembership(id, lifecycle);
       if (membership) {
         controlFor(s, id)?.commit(membership.placement, {

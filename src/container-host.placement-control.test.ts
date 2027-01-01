@@ -1745,4 +1745,25 @@ it('rolls back a direct placement owner that throws after writing', () => {
     h.destroy();
   }
 });
+it('finishes an admitted controlled seam when the first owner locks the arrangement', () => {
+  const store = build({ resizeMode: 'neighbor' });
+  const h = host(store);
+  const first = vi.fn((placement) => {
+    store.patchPlacement(P1, placement);
+    store.setLock(Z, { arrange: true });
+  });
+  const second = vi.fn((placement) => store.patchPlacement(P2, placement));
+  h.registerPlacementControl(P1, first);
+  h.registerPlacementControl(P2, second);
+  try {
+    drag(h, 20);
+    expect(second).toHaveBeenCalledOnce();
+    expect([sizeOf(store, P1), sizeOf(store, P2)]).toEqual([220, 180]);
+    drag(h, 20);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+  } finally {
+    h.destroy();
+  }
+});
 
