@@ -1263,3 +1263,24 @@ it.each(['hide', 'shift'] as const)(
     }
   },
 );
+
+it('focuses a surviving parent that loses its container capability during removal', () => {
+  const store = new Store();
+  for (const name of ['first', 'parent', 'next']) {
+    store.registerNode(
+      createNode({
+        id: id(name),
+        focus: true,
+        ...(name === 'parent' ? { container: { strategyId: 'strip', config: {} } } : {}),
+      }),
+    );
+    store.showNode(id(name));
+  }
+  pane(store, 'a', 'parent');
+  store.focusNode(id('a'));
+  onDepart(store, 'parent', 'a', () => store.removeContainer(id('parent')));
+
+  store.unregisterNode(id('a'));
+
+  expect(store.truth.focusedId).toBe('parent');
+});
