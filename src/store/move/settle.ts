@@ -1,8 +1,10 @@
 import { zoomIsOpenIn } from '../../collapse.js';
 import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/arrangement.js';
+import { containerStrategy } from '../../focus/strategy-visibility.js';
 import { viewOf } from '../../fsm.js';
 import type { LifecycleCap, Node, NodeId } from '../../node.js';
+import { strategyOptions } from '../../same-config.js';
 import { trace } from '../../trace.js';
 import { selectArrival, selectionWrite, selectStackFallback } from '../container.js';
 import {
@@ -218,6 +220,33 @@ export interface Departure {
   readonly from: NodeId | undefined;
 }
 
+/** A container whose strategy only its renderer can name. It may turn out to be a stack, so its
+ *  declared selection is kept in step until a renderer mounts. */
+function unnamedSelection(view: StoreView, parent: Node) {
+  const config = parent.container?.config;
+  if (
+    parent.hints?.render === 'flow' ||
+    configKey(config, 'activeId') === undefined ||
+    containerStrategy(view.store, parent)
+  )
+    return undefined;
+  return {
+    drawn: undefined,
+    options: strategyOptions(config),
+    includes: (_child: Node) => true,
+    members: (children: readonly Node[]): ReadonlySet<string> =>
+      new Set(children.map(({ id }) => id)),
+    patch: (delta: Record<string, unknown>) => delta,
+  };
+}
+
+/** The tab selection a departure from `parent` can change. A strategy known not to be a stack owns
+ *  its `activeId`, and has none. */
+function tabSelection(view: StoreView, parent: Node) {
+  const stack = effectiveStack(view, parent);
+  return stack ? { ...stack, drawn: stack } : unnamedSelection(view, parent);
+}
+
 /** What `leaving` stood for in `parent`, read before a pane loses its placement. A host can filter
  *  its children by whether they are visible, so it is asked about each as shown. */
 export function captureStandings(
@@ -226,7 +255,7 @@ export function captureStandings(
   leaving: readonly Node[],
   wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
 ): Departure {
-  return readStandings(view, parent, leaving, effectiveStack(view, parent), wasVisible);
+  return readStandings(view, parent, leaving, tabSelection(view, parent), wasVisible);
 }
 
 /** Before a cascade detaches a child, retain tab history only for rows with a selection. */
@@ -235,7 +264,7 @@ export function captureCascadeStandings(
   parent: Node,
   child: Node,
 ): Departure | undefined {
-  const stack = effectiveStack(view, parent);
+  const stack = tabSelection(view, parent);
   if (!stack) return undefined;
   return readStandings(view, parent, [child], stack);
 }
@@ -244,7 +273,7 @@ function readStandings(
   view: StoreView,
   parent: Node,
   leaving: readonly Node[],
-  stack: ReturnType<typeof effectiveStack>,
+  stack: ReturnType<typeof tabSelection>,
   wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
 ): Departure {
   const selection = selectionWrite(parent.lifecycle);
@@ -272,13 +301,14 @@ function readStandings(
   });
   const tabs = stack.members(children);
   const named = configKey(stack.options, 'activeId') as NodeId | undefined;
+  if (!stack.drawn) return { selection, standings, from: named };
   const order = parent.container?.childOrder ?? [];
   const zoomOpen = zoomIsOpenIn(view, parent.id);
   const wasTab = (id: NodeId) => {
     const standing = standings.get(id)?.standing;
     return standing === 'unshown' ? id === named : tabs.has(id);
   };
-  const drawn = frontRecentTab(view, parent, stack.host, stack);
+  const drawn = frontRecentTab(view, parent, stack.host, stack.drawn);
   const effective = effectiveStackActive(stack.options, order, wasTab, zoomOpen);
   // A mounted arrival may already be named even before a host can draw it.
   const namedArrival = named !== undefined && standings.get(named)?.standing === 'unshown';
@@ -306,7 +336,7 @@ export function fallback(
   const parentId = source.id;
   const parent = c.nodes.get(parentId);
   if (!parent || !isSameRecord(c, parentId, source.lifecycle)) return;
-  const stack = effectiveStack(c.store.truth, parent);
+  const stack = tabSelection(c.store.truth, parent);
   if (!stack) return;
   const returned = (id: NodeId) => {
     const tab = c.nodes.get(id);
@@ -370,7 +400,7 @@ export function departureSelection(
 ) {
   const container = parent.container;
   if (!container || from === undefined || !standings.has(from)) return undefined;
-  const stack = effectiveStack(view, parent);
+  const stack = tabSelection(view, parent);
   if (!stack) return undefined;
   const config = stack.options;
   // A pager clamps to the pages left, so the tabs to choose from are those without the departing.
