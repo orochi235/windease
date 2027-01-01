@@ -78,7 +78,6 @@ export function writeNatural(
   );
   if (owner) measurement.reported(owner);
   s.natural.set(key, measurement);
-  if (sameSize) return;
   trace('layout', `natural: ${key} → ${Math.round(size.w)}×${Math.round(size.h)}`);
   naturalChanged(s, key);
 }

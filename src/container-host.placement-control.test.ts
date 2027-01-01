@@ -2057,3 +2057,23 @@ it('rolls back a deferred placement owner’s writes when it throws during drag 
     h.destroy();
   }
 });
+
+it('invalidates a read of an unmeasured replacement after a same-size report', () => {
+  const store = build({ fill: false });
+  const h = host(store);
+  store.setHints(P1, { sizing: { h: 'content' } });
+  h.setNaturalSize(P1, { w: 100, h: 120 });
+  const height = () => h.layout().placements.get(P1)?.h;
+  try {
+    store.transact(() => {
+      store.unregisterNode(P1);
+      store.registerNode(createNode({ id: P1, parentId: Z, hints: { sizing: { h: 'content' } } }));
+      store.showNode(P1);
+      expect(height()).toBe(0);
+      h.setNaturalSize(P1, { w: 100, h: 120 });
+      expect(height()).toBe(120);
+    });
+  } finally {
+    h.destroy();
+  }
+});
