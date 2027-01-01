@@ -1,5 +1,6 @@
 import { fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { retainTouchMoveGuardFor } from '../../dnd/touchHold-dom.js';
 import { asNodeId, createNode, DragController, Store } from '../../index.js';
 import { currentGripPath, gripShows, retainPointerPresses, trackPress } from './pointerDrag.js';
 
@@ -32,6 +33,36 @@ function blocked(type: string): boolean {
 afterEach(() => {
   fireEvent.blur(window);
   vi.useRealTimers();
+});
+
+it('leaves a contents grip’s swipe to scrolling while another grip retains the hold guard', () => {
+  const release = retainTouchMoveGuardFor(window);
+  const grip = document.body.appendChild(document.createElement('div'));
+  grip.style.display = 'contents';
+  Object.defineProperty(grip.style, 'touchAction', { value: 'none' });
+  const child = grip.appendChild(document.createElement('button'));
+  const computed = window.getComputedStyle.bind(window);
+  const style = vi
+    .spyOn(window, 'getComputedStyle')
+    .mockImplementation((element) => (element === grip ? grip.style : computed(element)));
+  const press = {
+    ...start,
+    pointerType: 'touch',
+    currentTarget: grip,
+    target: child,
+    path: [child, grip],
+  };
+  const touches = { changedTouches: [{ identifier: 1, clientX: 0, clientY: 0 }] };
+  try {
+    trackPress(controller(), A, press, 4);
+    fireEvent.touchStart(child, touches);
+    expect(fireEvent.touchMove(child, touches)).toBe(true);
+  } finally {
+    fireEvent.pointerCancel(child, press);
+    style.mockRestore();
+    release();
+    grip.remove();
+  }
 });
 
 it('refuses a pending press once the contents of its boxless grip disappear', () => {

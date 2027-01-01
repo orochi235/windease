@@ -5,9 +5,9 @@ import type { NodeId } from '../../index.js';
 import { bindGripPresses } from './pointerDrag.js';
 import { useDragHandle } from './useDragHandle.js';
 
-/** Props for {@link DragHandle}. */
 const bindClaimingGrip = bindGripPresses(listenForGripTouch);
 
+/** Props for {@link DragHandle}. */
 export interface DragHandleProps {
   nodeId: NodeId;
   children: ReactNode;
