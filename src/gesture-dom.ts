@@ -282,37 +282,44 @@ export function startPointerSession(
   let expiry: number | undefined;
 
   const guardNative = targetWindow && options.nativeDrag !== 'caller';
-  const nativeRoots = guardNative ? new Set<ShadowRoot>() : undefined;
+  const pressRoots = guardNative ? new Set<ShadowRoot>() : undefined;
+  let captureRoots: Set<ShadowRoot> | undefined;
   const refuseNative = (event: Event) => event.preventDefault();
-  const guardOrigin = (origin: EventTarget | null | undefined) => {
-    if (!nativeRoots || !origin || !('getRootNode' in origin)) return;
+  const guardRoot = (root: ShadowRoot) => {
+    root.addEventListener('dragstart', refuseNative, true);
+    root.addEventListener('selectstart', refuseNative, true);
+  };
+  const unguardRoot = (root: ShadowRoot) => {
+    root.removeEventListener('dragstart', refuseNative, true);
+    root.removeEventListener('selectstart', refuseNative, true);
+  };
+  const collectRoots = (roots: Set<ShadowRoot>, origin: EventTarget | null | undefined) => {
+    if (!origin || !('getRootNode' in origin)) return;
     let root = (origin as Node).getRootNode();
     while (root.nodeType === 11 && 'host' in root) {
       const shadow = root as ShadowRoot;
-      if (!nativeRoots.has(shadow)) {
-        nativeRoots.add(shadow);
-        shadow.addEventListener('dragstart', refuseNative, true);
-        shadow.addEventListener('selectstart', refuseNative, true);
-      }
+      roots.add(shadow);
       root = shadow.host.getRootNode();
     }
   };
-  if (guardNative) {
+  if (guardNative && pressRoots) {
     const path = press.composedPath?.();
-    if (path) for (const origin of path) guardOrigin(origin);
-    guardOrigin(press.currentTarget);
-    guardOrigin(press.target);
+    if (path) for (const origin of path) collectRoots(pressRoots, origin);
+    collectRoots(pressRoots, press.currentTarget);
+    collectRoots(pressRoots, press.target);
+    for (const root of pressRoots) guardRoot(root);
     targetWindow.addEventListener('dragstart', refuseNative, true);
     targetWindow.addEventListener('selectstart', refuseNative, true);
   }
 
   const detach = () => {
-    if (guardNative) {
-      for (const root of nativeRoots!) {
-        root.removeEventListener('dragstart', refuseNative, true);
-        root.removeEventListener('selectstart', refuseNative, true);
+    if (guardNative && pressRoots) {
+      if (captureRoots) {
+        for (const root of captureRoots) if (!pressRoots.has(root)) unguardRoot(root);
+        captureRoots = undefined;
       }
-      nativeRoots!.clear();
+      for (const root of pressRoots) unguardRoot(root);
+      pressRoots.clear();
       targetWindow.removeEventListener('dragstart', refuseNative, true);
       targetWindow.removeEventListener('selectstart', refuseNative, true);
     }
@@ -450,7 +457,6 @@ export function startPointerSession(
     },
     capture(el) {
       if (!active) return false;
-      guardOrigin(el);
       if (pointerId === undefined) return false;
       try {
         el.setPointerCapture(pointerId);
@@ -460,6 +466,19 @@ export function startPointerSession(
         return false;
       }
       watchCapture(el);
+      if (pressRoots) {
+        const next = new Set<ShadowRoot>();
+        collectRoots(next, el);
+        for (const root of next) {
+          if (!pressRoots.has(root) && !captureRoots?.has(root)) guardRoot(root);
+        }
+        if (captureRoots) {
+          for (const root of captureRoots) {
+            if (!pressRoots.has(root) && !next.has(root)) unguardRoot(root);
+          }
+        }
+        captureRoots = next;
+      }
       return true;
     },
     end(after) {
