@@ -214,20 +214,35 @@ export function seamInLines(
       }
     }
     if (!oneLine && !nearestLine && spanningGutter > 0) {
+      let previous: DropChild | undefined;
       let next: DropChild | undefined;
       let before = Infinity;
       let after = Infinity;
+      let previousSide = Infinity;
+      let nextSide = Infinity;
       for (const pane of panes) {
-        if (away(pane, axis) !== 0) continue;
-        const distance = away(pane, across);
-        if (distance === 0) continue;
-        if (!isAhead(pane)) before = Math.min(before, distance);
-        else if (distance < after) {
-          after = distance;
-          next = pane;
+        const acrossGap = away(pane, across);
+        if (acrossGap === 0 || acrossGap > spanningGutter + 0.5) continue;
+        const alongGap = away(pane, axis);
+        if (isAhead(pane)) {
+          if (alongGap < nextSide || (alongGap === nextSide && acrossGap < after)) {
+            next = pane;
+            nextSide = alongGap;
+            after = acrossGap;
+          }
+        } else if (alongGap < previousSide || (alongGap === previousSide && acrossGap < before)) {
+          previous = pane;
+          previousSide = alongGap;
+          before = acrossGap;
         }
       }
-      if (next && before + after <= spanningGutter + 0.5) return firstOnLine(next);
+      if (previous && next && before + after <= spanningGutter + 0.5) {
+        // The same row gutter remains reachable from an inline gap when the
+        // boxes on either side of the row gutter share an inline interval.
+        const a = rectOf(previous);
+        const b = rectOf(next);
+        if (a[axis] <= end(b, axis) && b[axis] <= end(a, axis)) return firstOnLine(next);
+      }
     }
     for (const pane of panes) {
       // A pane spanning two lines shares each with the panes beside it, but does not join them.

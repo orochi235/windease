@@ -3069,6 +3069,29 @@ it.each([
   },
 );
 
+it.each([0, 20])('finds the row gutter beside a spanning pane with inline gap %s', (gap) => {
+  const boxes = [
+    [0, 0, 100, 220],
+    [120, 0, 100, 100],
+    [220 + gap, 0, 100, 100],
+    [120, 120, 100, 100],
+    [220 + gap, 120, 100, 100],
+  ];
+  const panes: DropChild[] = boxes.map(([x, y, w, h], i) => ({
+    id: String(i),
+    rect: { x, y, w, h, z: 0 } as DropChild['rect'],
+  }));
+  expect(
+    seamInLines(panes, undefined, { x: 220 + gap * 0.75, y: 111 }, 'x', {
+      oneLine: false,
+      gutter: 20,
+      spanningGutter: 20,
+      descending: false,
+      backwards: false,
+    }),
+  ).toBe(3);
+});
+
 it('uses the block axis in a one-column CSS subgrid', () => {
   const element = document.createElement('div');
   Object.assign(element.style, {
