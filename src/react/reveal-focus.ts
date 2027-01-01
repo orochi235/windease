@@ -115,6 +115,7 @@ export function revealAndFocus(
   const visibleRoot = (candidate: HTMLElement) =>
     ownsRoot(candidate) && isVisibleCaretTarget(candidate);
   let fallback: HTMLElement | null = null;
+  let returnTabIndex: (() => void) | undefined;
   let cancelled = false;
   let frame: number | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -123,6 +124,7 @@ export function revealAndFocus(
   const cancel = () => {
     if (cancelled) return;
     cancelled = true;
+    if (fallback && activeElementFor(fallback) !== fallback) returnTabIndex?.();
     for (const release of releases) release();
     clearTimeout(expiry);
     if (frame !== undefined) view?.cancelAnimationFrame(frame);
@@ -218,14 +220,22 @@ export function revealAndFocus(
       retry();
     });
     // The host can replace the root's element while its pane loads.
-    if (fallback && !(fallback.isConnected && ownsRoot(fallback))) fallback = null;
+    if (fallback && activeElementFor(fallback) !== fallback) {
+      returnTabIndex?.();
+      returnTabIndex = undefined;
+    }
+    if (fallback && !(fallback.isConnected && ownsRoot(fallback))) {
+      returnTabIndex?.();
+      returnTabIndex = undefined;
+      fallback = null;
+    }
     const modal = binding ? nativeModalFor(binding) : null;
     if (!fallback && workspace && caretUnclaimed()) {
       fallback = binding
         ? (findInFocusScope(binding, rootSelector, visibleRoot) ??
           visibleFocusWrapper(binding, id, undefined, modal, ownsRoot))
         : findInDomScope(workspace, rootSelector, visibleRoot);
-      if (fallback) takeCaret(fallback);
+      if (fallback) returnTabIndex = takeCaret(fallback);
     }
     if (store.truth.focusedId !== selected || cancelled) {
       cancel();
@@ -275,17 +285,24 @@ export function revealAndFocus(
   if (!waits) queueMicrotask(start);
 }
 
-function takeCaret(element: HTMLElement): void {
+function takeCaret(element: HTMLElement): (() => void) | undefined {
   if (element.hasAttribute('tabindex')) {
     element.focus({ preventScroll: true });
     return;
   }
+  let borrowed = true;
   const restore = () => {
+    if (!borrowed) return;
+    borrowed = false;
+    element.removeEventListener('blur', restore);
     if (element.getAttribute('tabindex') === '-1') element.removeAttribute('tabindex');
   };
   element.tabIndex = -1;
   element.focus({ preventScroll: true });
-  if (activeElementFor(element) === element)
-    element.addEventListener('blur', restore, { once: true });
-  else restore();
+  if (activeElementFor(element) !== element) {
+    restore();
+    return;
+  }
+  element.addEventListener('blur', restore);
+  return restore;
 }

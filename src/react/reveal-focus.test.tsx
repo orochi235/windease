@@ -110,6 +110,17 @@ describe('keyboard reveal focus handoff', () => {
     expect(root.hasAttribute('tabindex')).toBe(false);
   });
 
+  it('returns the borrowed tabindex when a provisional root is reparented without blur', async () => {
+    const { root } = await revealRoot();
+    const foreign = document.body.appendChild(document.createElement('div'));
+    try {
+      foreign.append(root);
+      await waitFor(() => expect(root.hasAttribute('tabindex')).toBe(false));
+    } finally {
+      foreign.remove();
+    }
+  });
+
   it('waits for an unbound pane with a zero-sized box to open', async () => {
     const { store, scope } = mount();
     const pane = mountPane(scope);
