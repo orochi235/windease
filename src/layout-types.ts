@@ -666,13 +666,16 @@ export type LayoutStrategy<
   TMeta = unknown,
 > = LayoutStrategyHooks<TState, TId, TMeta> & SeedsState<TState>;
 
+/** State writers for stateless strategies return undefined. */
+export type StateResult<TState> = TState & (TState extends void ? undefined : unknown);
+
 /** The required seed of a strategy whose state cannot be `undefined`. `never`
  *  has no value to seed with, so it asks for none. */
 export type SeedsState<TState> = [TState] extends [never]
   ? unknown
   : [undefined] extends [TState]
     ? unknown
-    : { initialState(items: LayoutItem[], options?: Record<string, unknown>): TState };
+    : { initialState(items: LayoutItem[], options?: Record<string, unknown>): StateResult<TState> };
 
 /**
  * What a strategy does with the children it tiles, which is how the library
@@ -734,7 +737,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
    * when `TState` excludes `undefined`.
    * `options` is the container's strategy config.
    */
-  initialState?: (items: LayoutItem[], options?: Record<string, unknown>) => TState;
+  initialState?: (items: LayoutItem[], options?: Record<string, unknown>) => StateResult<TState>;
   /** Which children can receive focus in the current layout. Return
    *  undefined when visibility requires a layout run. This query is pure. */
   shownChildren?: (input: {
@@ -805,7 +808,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
       /** The currently rendered affordance, when dispatched through a host. */
       affordance?: Affordance<TMeta>;
     },
-  ) => TState;
+  ) => StateResult<TState>;
   /**
    * Handle an affordance and return any per-child placement patches it
    * proposes. `ContainerHost` computes the next state with `reduce`, commits
@@ -839,7 +842,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
       pointer?: LayoutPoint | undefined;
       hidden?: HiddenItem[];
     },
-  ) => TState;
+  ) => StateResult<TState>;
   /**
    * Called by `ContainerHost` when children arrive from another parent or
    * join the shown stack from another page of the same parent. Runs
@@ -860,12 +863,12 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     items: LayoutItem[];
     pointer?: LayoutPoint | undefined;
     hidden?: HiddenItem[];
-  }) => TState;
+  }) => StateResult<TState>;
   /** Drop persisted state belonging to a child that left structurally. Runs
    * synchronously while a host is attached, with persisted state and outside
    * flow mode. Seeded state does not trigger this hook. Visibility changes
    * keep the child's state. */
-  depart?: (id: ItemId, state: TState, context?: DepartureLayout) => TState;
+  depart?: (id: ItemId, state: TState, context?: DepartureLayout) => StateResult<TState>;
   /**
    * Child `from` is being replaced by `to` in the same slot, as a split, a
    * stack, or an unsplit does. Return what this strategy keeps with every
@@ -889,7 +892,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
     state: TState;
     options: Record<string, unknown>;
   }) => {
-    state?: TState | undefined;
+    state?: StateResult<TState> | undefined;
     options?: Record<string, unknown>;
     placement?: StrategyPlacementPatch;
   };
@@ -990,8 +993,8 @@ export interface FloatHook<TState = unknown> {
     incumbent?: LayoutItem;
     /** A transferring child, whose sizing is available before it joins this container. */
     incoming?: LayoutItem;
-  }) => { placement: StrategyPlacementPatch; state?: TState };
+  }) => { placement: StrategyPlacementPatch; state?: StateResult<TState> };
   /** The container's next state when child `id` stops floating there. Used for in-place
    *  docks and when the source strategy's hosted `depart` did not handle the move. Pure. */
-  release?: (input: { id: string; state: TState }) => TState;
+  release?: (input: { id: string; state: TState }) => StateResult<TState>;
 }

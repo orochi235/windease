@@ -512,9 +512,7 @@ export function warp<TState, TMeta = unknown>(
     layout: (input) => compose(input) as LayoutResult<string, TMeta>,
   };
 
-  if (strategy.initialState) {
-    composed.initialState = (items, options) => strategy.initialState?.(items, options) as TState;
-  }
+  if (strategy.initialState) composed.initialState = strategy.initialState.bind(strategy);
   if (strategy.shownChildren) {
     composed.shownChildren = (input) => {
       if (!input.pointer) return strategy.shownChildren?.(input);

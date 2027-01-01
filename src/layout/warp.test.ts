@@ -122,6 +122,7 @@ it('delegates prototype float methods with their original receiver', () => {
     }
     release() {
       expect(this).toBe(hook);
+      return undefined;
     }
   }
   const hook = new Hook();
@@ -171,11 +172,10 @@ function fixedStrategy(rects: Record<string, Rect>): LayoutStrategy<void, string
     configSpec: { gap: 'number' },
     initialState: () => undefined,
     canAccept: (items) => items.length < 4,
-    command: (state) => state,
+    command: () => undefined,
     layout: () => resultOf(rects),
-    reduce: (state, event) => {
+    reduce: (_state, event) => {
       seen.push(event);
-      return state;
     },
   };
 }

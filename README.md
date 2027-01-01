@@ -3307,6 +3307,13 @@ Handle an omitted `canAccept` context and an undefined state whenever the
 corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
 that hold strategies with different state and affordance metadata types.
 
+### Stateless strategy hooks return undefined
+
+For `LayoutStrategy<void>` and the default `LayoutStrategy`, use a hook body
+that returns nothing or explicitly returns `undefined`. A strategy that
+produces state declares the state type and supplies an initial state when
+that type requires one.
+
 ### Direct strategy previews state whether the pane is arriving
 
 Set `LayoutPreview.reorder` to false for an arrival from outside the container

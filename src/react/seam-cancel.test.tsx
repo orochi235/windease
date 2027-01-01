@@ -28,13 +28,13 @@ afterEach(() => {
 
 const Z = asNodeId('z');
 const id = asNodeId;
-const layoutHandle: LayoutStrategy['layout'] = () => ({
+const layoutHandle: LayoutStrategy<unknown>['layout'] = () => ({
   placements: new Map(),
   affordances: [
     { id: 'grow', kind: 'resize-x', rect: { x: 0, y: 0, z: 0, w: 10, h: 10 }, affects: [] },
   ],
 });
-const stateful: LayoutStrategy = {
+const stateful: LayoutStrategy<unknown> = {
   name: 'stateful',
   layout: layoutHandle,
   dispatchAffordance: ({ store, parentId }) => {
@@ -43,7 +43,10 @@ const stateful: LayoutStrategy = {
 };
 const strategies = {
   stateful,
-  reducing: { ...stateful, reduce: (state: unknown) => (state as number) + 10 } as LayoutStrategy,
+  reducing: {
+    ...stateful,
+    reduce: (state: unknown) => (state as number) + 10,
+  } satisfies LayoutStrategy<unknown>,
   strip: stripStrategy as never,
   grid: gridStrategy as never,
   desktop: desktopStrategy() as never as LayoutStrategy,

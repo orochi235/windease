@@ -16,6 +16,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
+- Stateless strategy hooks accept only `undefined` as a state result.
+
 - Direct strategy previews require `reorder` to distinguish an arrival from a local reorder.
 
 - Split preview requests use `HostPreview`. Direct strategy layouts receive the prepared replacement row.

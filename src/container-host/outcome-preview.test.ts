@@ -1321,9 +1321,8 @@ describe('hand-set drop previews', () => {
     pane(store, resident, target);
     const strategy: LayoutStrategy = {
       name: 'place after residents',
-      land: ({ ids, items, store, state }) => {
+      land: ({ ids, items, store }) => {
         store.patchPlacement(ids[0]!, { size: { w: items.length * 50 } });
-        return state;
       },
       layout: ({ items }) => ({
         placements: new Map(

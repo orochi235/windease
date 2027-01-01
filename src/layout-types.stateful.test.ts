@@ -186,3 +186,16 @@ it('keeps store-managed pins out of strategy placement patches', () => {
   });
   expect([valid, invalid]).toHaveLength(2);
 });
+
+it('accepts stateless hooks that return no state and rejects accidental results', () => {
+  const legal: LayoutStrategy<void> = {
+    ...stripStrategy,
+    command() {},
+    reduce() {},
+  };
+  // @ts-expect-error a stateless command cannot produce a new value
+  const command: LayoutStrategy<void>['command'] = () => true;
+  // @ts-expect-error a stateless reducer cannot produce a new value
+  const reduce: LayoutStrategy['reduce'] = () => 1;
+  expect([legal.command, command, reduce]).toHaveLength(3);
+});

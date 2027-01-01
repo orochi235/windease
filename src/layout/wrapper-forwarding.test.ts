@@ -704,9 +704,8 @@ describe('forwarding preserves effects and geometry in the inner frame', () => {
       {
         name: 'reducer',
         layout: () => ({ placements: new Map(), affordances: [handle] }),
-        reduce(state, event, context) {
+        reduce(_state, event, context) {
           seen.push({ point: event.payload.point, affordance: context.affordance });
-          return state;
         },
       },
       [tilt({ tilt: 1 })],

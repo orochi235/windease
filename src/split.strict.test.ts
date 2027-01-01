@@ -2637,9 +2637,8 @@ describe('strict split renderer inputs', () => {
     s.setContainerState(id('z'), {});
     const host = hostFor(s, {
       ...stripStrategy,
-      depart: (leaving, state) => {
+      depart: (leaving) => {
         if (leaving === id('b')) s.hideNode(id('left'));
-        return state;
       },
     });
     expect(catchIt(() => s.split(id('b'), { ...columns, strict }))).toMatchObject({
