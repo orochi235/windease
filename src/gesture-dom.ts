@@ -277,6 +277,7 @@ export function startPointerSession(
   let settled = false;
   let waiting = true;
   let captured: Element | null = null;
+  let captureDocument: Document | undefined;
   let afterRelease: ((e: PointerRelease) => void) | null = null;
   let expiry: number | undefined;
 
@@ -401,7 +402,7 @@ export function startPointerSession(
     if (captured.hasPointerCapture?.(e.pointerId ?? pointerId)) return;
     // Removal can report loss on the document even if the element was reparented meanwhile.
     const target = e.composedPath()[0] ?? e.target;
-    if (target !== captured && target !== captured.ownerDocument) return;
+    if (target !== captured && target !== captureDocument) return;
     cancel('lost pointer capture', e);
   };
   // The window sees only the host of a closed shadow root, so the element listens too.
@@ -409,6 +410,7 @@ export function startPointerSession(
     const listener = onLostCapture as EventListener;
     captured?.removeEventListener('lostpointercapture', listener, true);
     captured = el;
+    captureDocument = el?.ownerDocument;
     if (targetWindow) captured?.addEventListener('lostpointercapture', listener, true);
   };
   const onPress = (e: PointerEvent) => {

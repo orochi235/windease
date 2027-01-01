@@ -269,7 +269,7 @@ describe('startPointerSession', () => {
     expect(on.release).toHaveBeenCalledOnce();
   });
 
-  it('recognizes document capture loss after the capturing element is reparented', () => {
+  it.each([false, true])('recognizes document capture loss after reparenting (adopt=%s)', (adopt) => {
     const el = document.body.appendChild(document.createElement('div'));
     onTestFinished(() => el.remove());
     el.setPointerCapture = vi.fn();
@@ -277,10 +277,11 @@ describe('startPointerSession', () => {
     el.hasPointerCapture = () => holdsCapture;
     const on = session();
     expect(on.held.capture(el)).toBe(true);
-    const parent = document.body.appendChild(document.createElement('div'));
-    onTestFinished(() => parent.remove());
-    parent.append(el);
+    const owner = adopt ? document.implementation.createHTMLDocument() : document;
+    owner.body.append(el);
     holdsCapture = false;
+    window.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse }));
+    expect(on.held.active).toBe(true);
     document.dispatchEvent(new PointerEvent('lostpointercapture', { ...mouse, bubbles: true }));
     expect(on.cancel).toHaveBeenCalledExactlyOnceWith('lost pointer capture', expect.any(Event));
   });
