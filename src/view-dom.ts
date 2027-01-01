@@ -199,6 +199,7 @@ const POSITIONED_CONTAINING_PROPERTIES = [
   'rotate',
   'scale',
   'translate',
+  'offset-path',
 ] as const;
 
 export function establishesPositionedBlock(el: Element, style: CSSStyleDeclaration): boolean {
@@ -490,7 +491,6 @@ function individualRotation(value: string | undefined): LinearTransform {
 
 const OFFSET_PROPERTIES = [
   'offset-position',
-  'offset-path',
   'offset-distance',
   'offset-rotate',
   'offset-anchor',
@@ -1519,6 +1519,7 @@ export function pointInElementBox(point: ScreenPoint, el: Element): boolean {
   const dy = point.y - frame.y;
   const x = inverse.a * dx + inverse.c * dy;
   const y = inverse.b * dx + inverse.d * dy;
+  if (nested) return x >= 0 && x < w && y >= 0 && y < h;
   return (w <= 0 || (x >= 0 && x <= w)) && (h <= 0 || (y >= 0 && y <= h));
 }
 
