@@ -1082,3 +1082,23 @@ it.each([null, 'other'])('cancels when admission rejects a void commit after off
   expect(g.release()).toBe(false);
   expect(onEnd).toHaveBeenCalledWith('cancel');
 });
+
+it.each([
+  { waits: true, stood: true },
+  { waits: false, stood: true },
+  { waits: true, stood: false },
+  { waits: false, stood: false },
+])('reports synchronous settlement (waits=$waits, stood=$stood)', ({ waits, stood }) => {
+  const onEnd = vi.fn();
+  const { g } = make({
+    onEnd,
+    settle: (done) => {
+      done(stood);
+      return waits;
+    },
+  });
+  g.begin();
+  g.offer('start');
+  expect(g.release()).toBe(stood);
+  expect(onEnd).toHaveBeenCalledExactlyOnceWith(stood ? 'commit' : 'cancel');
+});

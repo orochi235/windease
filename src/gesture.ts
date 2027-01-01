@@ -343,10 +343,10 @@ export class Gesture<T> {
     }
     if (this.committing === generation) this.committing = null;
     if (this.committed === generation) this.committed = null;
-    const endedAsCommit = committed && this.isCurrent(generation);
-    if (endedAsCommit) this.settleRelease(generation, name, settle);
-    else this.finishRelease(generation, 'cancel', 'armed action declined');
-    return endedAsCommit;
+    if (committed && this.isCurrent(generation))
+      return this.settleRelease(generation, name, settle) !== 'cancel';
+    this.finishRelease(generation, 'cancel', 'armed action declined');
+    return false;
   }
 
   /** End a release that committed, once any enclosing transaction has settled. */
@@ -354,15 +354,17 @@ export class Gesture<T> {
     generation: number,
     name: string,
     settle: GestureOptions<T>['settle'],
-  ): void {
+  ): GestureEnd | 'waiting' {
     if (!settle) {
       this.finishRelease(generation, 'commit', '');
-      return;
+      return 'commit';
     }
     this.settling = generation;
+    let outcome: GestureEnd | undefined;
     const finish = (how: GestureEnd) => {
       if (this.settling !== generation) return;
       this.settling = null;
+      outcome = how;
       this.finishRelease(generation, how, 'the enclosing transaction rolled back');
     };
     let waits = false;
@@ -387,8 +389,14 @@ export class Gesture<T> {
       callingSettle = false;
     }
     if (deliveryError) throw deliveryError;
-    if (waits) trace('dnd', `${name}: commit waits on an open transaction`);
-    else finish('commit');
+    if (outcome) return outcome;
+    if (!this.isCurrent(generation)) return 'cancel';
+    if (waits) {
+      trace('dnd', `${name}: commit waits on an open transaction`);
+      return 'waiting';
+    }
+    finish('commit');
+    return 'commit';
   }
 
   private isCurrent(generation: number): boolean {
