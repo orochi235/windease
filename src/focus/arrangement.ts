@@ -10,7 +10,7 @@ import {
   wrappedStrategy,
 } from '../layout/inner-config.js';
 import { pageFrame } from '../layout/page/config.js';
-import { paginate } from '../layout/page/paginate.js';
+import { paginate, placementPage } from '../layout/page/paginate.js';
 import { initialPageState } from '../layout/page/state.js';
 import {
   areaOf,
@@ -161,7 +161,11 @@ export function desktopStacking(
     node.membership?.placement.icon !== true &&
     isIcon(node.membership?.placement, outer.options, outer.icons);
   let shades: ReturnType<typeof desktopShades> | undefined;
-  const layout = () => layoutRow(view, parent.id, inputs, { departing });
+  let arrangedRow: ReturnType<typeof layoutRow> | undefined;
+  const layout = () => {
+    arrangedRow ??= layoutRow(view, parent.id, inputs, { departing });
+    return arrangedRow;
+  };
   if (projected(child) && viewport && strategy) {
     try {
       const options = strategyOptions(parent.container?.config);
@@ -189,7 +193,9 @@ export function desktopStacking(
   };
   const stack = owner(child);
   if (stack === null) return undefined;
-  const sourcePage = stack?.assigned ? assignedPage(nodeToLayoutItem(child)) : undefined;
+  const sourcePage = stack?.assigned
+    ? placementPage(child.id, child.membership?.placement)
+    : undefined;
   const pagePeers =
     stack?.flowed && strategy && viewport
       ? flowedDesktopPeers(
@@ -214,7 +220,10 @@ export function desktopStacking(
     projected,
     inputs,
     onSamePage: (peer: Node) => {
-      if (sourcePage !== undefined && assignedPage(nodeToLayoutItem(peer)) !== sourcePage)
+      if (
+        sourcePage !== undefined &&
+        placementPage(peer.id, peer.membership?.placement) !== sourcePage
+      )
         return false;
       return !pagePeers || view.stateOf(peer.lifecycle) !== 'visible' || pagePeers.has(peer.id);
     },
@@ -261,7 +270,7 @@ function flowedDesktopPeers(
     const layer = layerInside(strategy, options);
     if (!layer) return undefined;
     const bag = isRecord(state) ? state : {};
-    pointer = layer.pointer?.(pointer, { items, options, container: size, state }) ?? pointer;
+    if (layer.pointer) pointer = layer.pointer(pointer, { items, options, container: size, state });
     if (layer.kind === 'pager') {
       size = areaOf(size, options).size;
       if (layer.assigned) {
