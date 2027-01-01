@@ -1794,3 +1794,48 @@ it('logs an admitted seam before a placement listener dispatches another step', 
   }
 });
 
+it.each(['measure', 'replace'] as const)(
+  'revalidates a permitted affordance after %s',
+  (change) => {
+    const store = build({ fill: false });
+    const strategy: LayoutStrategy = {
+      name: 'permitted handle',
+      layout: ({ items }) => ({
+        placements: new Map(),
+        affordances: items.slice(0, 1).map((item) => ({
+          id: 'handle',
+          kind: 'gutter',
+          childId: item.id,
+          affects: [item.id],
+          rect: { x: 0, y: 0, z: 0, w: 2, h: 2 },
+        })),
+      }),
+      dispatchAffordance: ({ affordance, items }) => [
+        { id: affordance!.childId as NodeId, patch: { size: { h: items[0]!.natural?.h } } },
+      ],
+    };
+    const h = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    h.setViewport({ w: 200, h: 400 });
+    h.setNaturalSize(P1, { w: 100, h: 100 });
+    const permit = vi.fn(() => {
+      if (change === 'measure') h.setNaturalSize(P1, { w: 100, h: 160 });
+      else store.hideNode(P1);
+      return true;
+    });
+    const dispatched = vi.fn();
+    try {
+      h.dispatchAffordance(
+        { affordanceId: 'handle', kind: 'drag', payload: { dx: 0, dy: 20 } },
+        undefined,
+        undefined,
+        permit,
+        dispatched,
+      );
+      expect(permit).toHaveBeenCalledOnce();
+      expect(dispatched).toHaveBeenCalledTimes(change === 'measure' ? 1 : 0);
+      expect(sizeOf(store, P1)).toBe(change === 'measure' ? 160 : undefined);
+    } finally {
+      h.destroy();
+    }
+  },
+);

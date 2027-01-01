@@ -381,6 +381,7 @@ export function dispatchAffordance(
   }
   const c = coreOf(s.store);
   let permit = permits;
+  let approved: Affordance | undefined;
   let beforeHook = container;
   let row: ReturnType<typeof hostRow>;
   let options: ReturnType<typeof hostOptions>;
@@ -396,10 +397,24 @@ export function dispatchAffordance(
     ) as LayoutResult<NodeId, unknown>;
     aff = currentLayout.affordances.find((a) => a.id === event.affordanceId);
     if (!isCurrent()) return false;
-    if (!permit) break;
+    if (!permit) {
+      if (
+        approved &&
+        (!aff ||
+          aff.kind !== approved.kind ||
+          aff.childId !== approved.childId ||
+          aff.affects?.length !== approved.affects?.length ||
+          aff.affects?.some((id, index) => id !== approved.affects?.[index]))
+      )
+        return false;
+      break;
+    }
     const version = c.version;
+    const inputs = s.inputs;
     if (!permit(aff) || !isCurrent() || !fresh()) return false;
-    if (version === c.version) break;
+    if (version === c.version && inputs === s.inputs) break;
+    if (!aff) return false;
+    approved = aff;
     beforeHook = s.store.truth.getNode(s.parentId)?.container ?? container;
     permit = undefined;
   }
@@ -492,7 +507,8 @@ export function dispatchAffordance(
       currentHolds,
       step,
     );
-    if (written && currentWrites) for (const id of currentWrites) noteDragWrite(s.store, written, id);
+    if (written && currentWrites)
+      for (const id of currentWrites) noteDragWrite(s.store, written, id);
     if (held && currentHolds) for (const id of currentHolds) noteDragWrite(s.store, held, id);
     if (log && step) mergeDragLog(log, step, s.store);
     return configChanged || stateChanged;
