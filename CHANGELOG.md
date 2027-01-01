@@ -16,6 +16,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
+- Flow targets in `LayoutDropCell` can omit `col` and `row`. Check `flowBefore` before using coordinates for a reservation.
+
 - A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` scrolls under a swipe
   instead of dragging. See [the migration note](README.md#320--a-boxless-drag-source-scrolls-under-a-swipe).
 

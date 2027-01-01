@@ -82,8 +82,10 @@ export interface LayoutCell {
 export type LayoutDropCell =
   | LayoutCell
   | {
-      col: number;
-      row: number;
+      /** Optional column aimed at by the pointer. Landing uses the anchor. */
+      col?: number;
+      /** Optional row aimed at by the pointer. Landing uses the anchor. */
+      row?: number;
       /** Insert before this flowed pane without reserving a cell. */
       flowBefore: ItemId;
       priority?: never;

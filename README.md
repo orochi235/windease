@@ -3310,7 +3310,9 @@ that hold strategies with different state and affordance metadata types.
 ### 3.1.0 — grid drop targets and stored cells
 
 Custom `cellAt` hooks return `LayoutDropCell`. A flow insertion supplies
-`flowBefore` and cannot also supply `before` or `priority`. Stored
+`flowBefore` and cannot also supply `before` or `priority`. Its `col` and `row`
+are optional pointer coordinates. Narrow to a reserved target before relying
+on either coordinate. Stored
 `LayoutPlacement.cell` takes a `LayoutCell`, which reserves a grid coordinate.
 For a flow insertion, update the child order and clear its stored cell.
 
