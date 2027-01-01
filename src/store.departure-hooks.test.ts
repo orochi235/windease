@@ -82,20 +82,23 @@ const moves = [
 ] as const;
 
 describe('moves whose hooks change the tree', () => {
-  it.each(moves)('keeps an emptied auto-prune group in an arrange-locked parent after %s', (_name, move) => {
-    const store = new Store();
-    box(store, 'root');
-    box(store, 'src', 'root', { autoPrune: true });
-    box(store, 'dst');
-    pane(store, 'a', 'src');
-    store.setLock(id('root'), { arrange: true });
+  it.each(moves)(
+    'keeps an emptied auto-prune group in an arrange-locked parent after %s',
+    (_name, move) => {
+      const store = new Store();
+      box(store, 'root');
+      box(store, 'src', 'root', { autoPrune: true });
+      box(store, 'dst');
+      pane(store, 'a', 'src');
+      store.setLock(id('root'), { arrange: true });
 
-    move(store, 'a', 'dst');
+      move(store, 'a', 'dst');
 
-    expect(childrenOf(store, 'root')).toEqual([id('src')]);
-    expect(childrenOf(store, 'src')).toEqual([]);
-    expect(parentOf(store, 'a')).toBe('dst');
-  });
+      expect(childrenOf(store, 'root')).toEqual([id('src')]);
+      expect(childrenOf(store, 'src')).toEqual([]);
+      expect(parentOf(store, 'a')).toBe('dst');
+    },
+  );
 
   it.each(moves)('lands only the current visit after a round trip through %s', (_name, move) => {
     const store = new Store();

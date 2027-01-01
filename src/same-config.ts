@@ -9,7 +9,7 @@ export function isRecord(v: unknown): v is Record<string, unknown> {
     typeof v === 'object' &&
     v !== null &&
     !Array.isArray(v) &&
-    !(isURL(v)) &&
+    !isURL(v) &&
     !(v instanceof Date) &&
     !(v instanceof RegExp) &&
     !(v instanceof Map) &&

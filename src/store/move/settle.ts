@@ -315,7 +315,14 @@ export function fallback(
   );
   const captured = c.recentTabChanges?.get(parentId);
   const priorTab = captured?.lifecycle === parent.lifecycle ? captured.tab : undefined;
-  const selection = departureSelection(c.store.truth, parent, departed, siblings, departing, priorTab);
+  const selection = departureSelection(
+    c.store.truth,
+    parent,
+    departed,
+    siblings,
+    departing,
+    priorTab,
+  );
   if (!selection) return;
   selectStackFallback(c, parentId, selection.patch, selection.from);
   trace(
