@@ -242,9 +242,10 @@ export function PresetShell({
   const shellStyle = concealed && !boxed ? { ...orderedStyle, display: 'none' } : orderedStyle;
   const gripStyle = claimsTouch ? { ...shellStyle, touchAction: 'none' as const } : shellStyle;
   const frameStyle = frameOwnsBox ? flowStyle(frame.style) : frame?.style;
+  const ranked = depth !== undefined;
   const authoredPosition = frameOwnsBox ? frame.style.position : style?.position;
   useLayoutEffect(() => {
-    if (depth === undefined || authoredPosition) return;
+    if (!ranked || authoredPosition) return;
     const el = frameOwnsBox ? wrapperRef.current?.parentElement : wrapperRef.current;
     const view = el?.ownerDocument.defaultView;
     if (!el || !view) return;
@@ -266,7 +267,7 @@ export function PresetShell({
       watch.stop();
       clearPosition();
     };
-  }, [authoredPosition, depth !== undefined, frameOwnsBox, wrapperRef]);
+  }, [authoredPosition, ranked, frameOwnsBox, wrapperRef]);
 
   const inner = (
     <ChildRegistryScope registry={registry} ownerId={id}>

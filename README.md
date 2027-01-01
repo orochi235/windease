@@ -3198,6 +3198,9 @@ the arriving subtree should take it.
 
 ## Breaking changes
 
+Immediate touch grips now receive a ref from `useDragHandle`. When a grip
+already has a ref, compose it with the hook ref so both registrations run.
+
 ### 3.2.0 — a boxless drag source scrolls under a swipe
 
 A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` no longer

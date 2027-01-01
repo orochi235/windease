@@ -598,10 +598,10 @@ function itemsIn(
       created,
       draggingId,
       before,
-      (child) => world.naturalSizeOf?.(
-        child.id === draggingId ? site.sourceParentId : before.getParent(child.id)?.id,
-        child.id,
-      ),
+      (child) => {
+        const parent = child.id === draggingId ? site.sourceParentId : before.getParent(child.id)?.id;
+        return parent === undefined ? undefined : world.naturalSizeOf?.(parent, child.id);
+      },
       (parent) => drawingStrategyFor(world, parent),
     );
   };
