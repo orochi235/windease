@@ -561,3 +561,51 @@ it.each(['undo', 'redo'] as const)(
     expect(history.current()).toBe(previous);
   },
 );
+
+it('records replacement instances of subclasses with private state', () => {
+  class DateWithZone extends Date {
+    #zone: string;
+    constructor(zone: string) {
+      super(0);
+      this.#zone = zone;
+    }
+    get timeZone() {
+      return this.#zone;
+    }
+  }
+  class CustomView extends Uint8Array {}
+  class CustomArray extends Array {}
+  class CustomError extends TypeError {}
+  const firstError = new CustomError('pane');
+  const secondError = new CustomError('pane');
+  secondError.stack = firstError.stack;
+  for (const [before, after] of [
+    [new DateWithZone('UTC'), new DateWithZone('Europe/Paris')],
+    [new CustomView(4), new CustomView(4)],
+    [new CustomArray(4), new CustomArray(4)],
+    [firstError, secondError],
+  ]) {
+    const history = new HistoryController();
+    history.push(before);
+    history.beginTransaction();
+    history.endTransaction(after);
+    expect(history.undo()).toBe(before);
+    history.beginTransaction();
+    history.endTransaction(before);
+    expect(history.redo()).toBe(after);
+  }
+});
+
+it('reads native error stacks from their own realm', ({ skip }) => {
+  const [before, after] = runInNewContext(`[
+    new TypeError('pane'),
+    new TypeError('pane'),
+  ]`) as [Error, Error];
+  if (!Object.getOwnPropertyDescriptor(before, 'stack')?.get) skip();
+  expect(before.stack).not.toBe(after.stack);
+  const history = new HistoryController<Error>();
+  history.push(before);
+  history.beginTransaction();
+  history.endTransaction(after);
+  expect(history.undo()).toBe(before);
+});

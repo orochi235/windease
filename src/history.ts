@@ -237,9 +237,14 @@ function nativePrototypeName(prototype: object): string | undefined {
 }
 
 function snapshotSlots(value: object, prototype: object | null): SnapshotSlots | undefined {
-  if (Array.isArray(value) || prototype === null || prototype === Object.prototype)
-    return { kind: 'record' };
-  if (ArrayBuffer.isView(value)) {
+  if (prototype === null || prototype === Object.prototype) return { kind: 'record' };
+  const name = prototype === urlPrototype ? 'URL' : nativePrototypeName(prototype);
+  if (!name) return;
+  if (name === 'Array' && Array.isArray(value)) return { kind: 'record' };
+  if (
+    ArrayBuffer.isView(value) &&
+    (name === 'DataView' || /^(?:Int|Uint|Float|BigInt|BigUint)\d+(?:Clamped)?Array$/.test(name))
+  ) {
     // The DataView buffer stays readable even when its byte window does not.
     let buffer: unknown;
     try {
@@ -271,48 +276,50 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
       return { ...identity, kind: 'data view', values: [buffer, ...(mode ?? [])] };
     }
   }
-  if (isNativeError?.(value)) return { kind: 'error', ignored: isErrorValueKey };
-  for (let parent: object | null = prototype; parent; parent = Object.getPrototypeOf(parent)) {
-    const name = parent === urlPrototype ? 'URL' : nativePrototypeName(parent);
-    try {
-      switch (name) {
-        case 'Object':
-          return parent === prototype && Object.getPrototypeOf(parent) === null
-            ? { kind: 'record' }
-            : undefined;
-        case 'Date':
-          return { kind: 'date', values: [Date.prototype.getTime.call(value)] };
-        case 'URL':
-          return { kind: 'url', values: [urlHref!.call(value)] };
-        case 'RegExp':
-          return {
-            kind: 'regexp',
-            values: [
-              regexpSource.call(value),
-              ...regexpFlags.map((read) => read?.call(value)),
-              Object.getOwnPropertyDescriptor(value, 'lastIndex')?.value,
-            ],
-            ignored: isRegExpValueKey,
-          };
-        case 'Map':
-          return { kind: 'map', values: [mapSize.call(value)] };
-        case 'Set':
-          return { kind: 'set', values: [setSize.call(value)] };
-        case 'ArrayBuffer':
-          return bufferState(value as ArrayBuffer, arrayBufferSlots, true);
-        case 'SharedArrayBuffer':
-          if (sharedBufferSlots.length)
-            return bufferState(value as SharedArrayBuffer, sharedBufferSlots, false);
-          return;
-        case 'Error':
-          if (!isNativeError && Object.prototype.toString.call(value) === '[object Error]')
-            return { kind: 'error', ignored: isErrorValueKey };
-          return;
-      }
-    } catch {
-      // An object can inherit the prototype without owning the built-in slots.
-      return;
+  try {
+    switch (name) {
+      case 'Object':
+        return Object.getPrototypeOf(prototype) === null ? { kind: 'record' } : undefined;
+      case 'Date':
+        return { kind: 'date', values: [Date.prototype.getTime.call(value)] };
+      case 'URL':
+        return { kind: 'url', values: [urlHref!.call(value)] };
+      case 'RegExp':
+        return {
+          kind: 'regexp',
+          values: [
+            regexpSource.call(value),
+            ...regexpFlags.map((read) => read?.call(value)),
+            Object.getOwnPropertyDescriptor(value, 'lastIndex')?.value,
+          ],
+          ignored: isRegExpValueKey,
+        };
+      case 'Map':
+        return { kind: 'map', values: [mapSize.call(value)] };
+      case 'Set':
+        return { kind: 'set', values: [setSize.call(value)] };
+      case 'ArrayBuffer':
+        return bufferState(value as ArrayBuffer, arrayBufferSlots, true);
+      case 'SharedArrayBuffer':
+        if (sharedBufferSlots.length)
+          return bufferState(value as SharedArrayBuffer, sharedBufferSlots, false);
+        return;
+      case 'Error':
+      case 'EvalError':
+      case 'RangeError':
+      case 'ReferenceError':
+      case 'SyntaxError':
+      case 'TypeError':
+      case 'URIError':
+      case 'AggregateError':
+      case 'SuppressedError':
+        if (isNativeError?.(value) ?? Object.prototype.toString.call(value) === '[object Error]')
+          return { kind: 'error', ignored: isErrorValueKey };
+        return;
     }
+  } catch {
+    // An object can inherit the prototype without owning the built-in slots.
+    return;
   }
 }
 
@@ -392,19 +399,39 @@ function errorDescriptor(error: Error, key: PropertyKey): PropertyDescriptor | u
   return undefined;
 }
 
+/** A native Error constructor provides the trusted getter for its own realm.
+ *  V8 may give that getter anonymous native source, also used by bound functions. */
+function stackGetter(error: Error, candidate: unknown): typeof nativeErrorStack {
+  if (typeof candidate !== 'function') return;
+  if (candidate === nativeErrorStack) return nativeErrorStack;
+  if (
+    !/^function\s*(?:get\s+stack)?\s*\(\s*\)\s*\{\s*\[native code\]\s*\}$/.test(
+      Function.prototype.toString.call(candidate),
+    )
+  )
+    return;
+  const prototype = Object.getPrototypeOf(error);
+  const name = prototype && nativePrototypeName(prototype);
+  if (!name) return;
+  const factory = Object.getOwnPropertyDescriptor(prototype, 'constructor')!.value;
+  const sample = Reflect.construct(factory, name === 'AggregateError' ? [[]] : []);
+  const trusted = slot(sample, 'stack');
+  if (candidate === trusted) return trusted;
+}
+
 function sameErrorValue(first: Error, second: Error, key: PropertyKey): boolean {
   const enumerable = Object.prototype.propertyIsEnumerable;
   if (enumerable.call(first, key) !== enumerable.call(second, key)) return false;
   const a = errorDescriptor(first, key);
   const b = errorDescriptor(second, key);
-  const aNative = key === 'stack' && nativeErrorStack && a?.get === nativeErrorStack;
-  const bNative = key === 'stack' && nativeErrorStack && b?.get === nativeErrorStack;
+  const aNative = key === 'stack' ? stackGetter(first, a?.get) : undefined;
+  const bNative = key === 'stack' && a?.get !== b?.get ? stackGetter(second, b?.get) : aNative;
   if (a && !('value' in a) && !aNative)
     return !!b && !('value' in b) && a.get === b.get && a.set === b.set;
   if (b && !('value' in b) && !bNative) return false;
   // Some engines expose the stored stack through a built-in own accessor.
-  const firstValue = aNative ? nativeErrorStack!.call(first) : a?.value;
-  const secondValue = bNative ? nativeErrorStack!.call(second) : b?.value;
+  const firstValue = aNative ? aNative.call(first) : a?.value;
+  const secondValue = bNative ? bNative.call(second) : b?.value;
   return Object.is(firstValue, secondValue);
 }
 
