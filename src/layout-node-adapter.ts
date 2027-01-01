@@ -14,6 +14,7 @@ import {
   focusLayoutRegistry,
   resizeLockHosts,
 } from './focus/strategy-visibility.js';
+import type { SizeDependents } from './layout/inner-config.js';
 import { type LimitScale, withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
 import {
@@ -358,6 +359,7 @@ interface StripAbove {
   warpCouplesAxes: boolean;
   truthCollapse?: CollapseOf;
   member?: (id: NodeId, read: ItemReaders) => LayoutItem | undefined;
+  dependents?: (id: NodeId) => readonly LayoutItem[] | undefined;
 }
 
 const axisOf = (options: Record<string, unknown>) => (options as StripConfig).axis ?? 'x';
@@ -401,6 +403,9 @@ function stripOver(
   if (!selection) return undefined;
   const axis = axisOf(selection.options);
   let members: Map<string, LayoutItem> | undefined;
+  const dependents: SizeDependents | undefined = selection.hasSizeDependents
+    ? new Map()
+    : undefined;
   return {
     tree: lockTree,
     options: selection.options,
@@ -428,9 +433,15 @@ function stripOver(
             includedForce ||= forced;
           }
           if (force && !includedForce && sameTree) candidates.push(project(force));
-          members = new Map(selection.items(candidates).map((item) => [item.id, item]));
+          members = new Map(selection.items(candidates, dependents).map((item) => [item.id, item]));
         }
         return members.get(id);
+      },
+    }),
+    ...(dependents && {
+      dependents: (id: NodeId) => {
+        const attached = dependents.get(id);
+        return attached && withSizeDependents(attached, dependents);
       },
     }),
     ...(lockTree === tree
@@ -471,19 +482,32 @@ function itemIn(
   if (strip) {
     if (collapse === undefined && strip.truthCollapse) read.collapse = strip.truthCollapse;
     const rootItem =
-      root?.container && !item.lock?.resize
+      root && (root.container || strip.dependents) && !item.lock?.resize
         ? strip.member
           ? strip.member(root.id, read)
           : strip.tree === tree
             ? item
             : projectItemGeometry(strip.tree, root, parentId, inside, read, nodeToLayoutItem(root))
         : undefined;
-    const resize = !!(
-      item.lock?.resize ||
-      (root &&
-        rootItem &&
-        hasLockedStripDescendant(strip.tree, root, rootItem, inside, strip, read))
-    );
+    let resize = !!item.lock?.resize;
+    if (!resize && root && rootItem) {
+      resize = hasLockedStripDescendant(strip.tree, root, rootItem, inside, strip, read);
+      if (!resize) {
+        const dependents = strip.dependents?.(root.id);
+        if (dependents) {
+          for (const fill of dependents) {
+            const child = lockTree.getNode(fill.id as NodeId);
+            if (
+              fill.lock?.resize ||
+              (child && hasLockedStripDescendant(lockTree, child, fill, inside, strip, read))
+            ) {
+              resize = true;
+              break;
+            }
+          }
+        }
+      }
+    }
     if (resize !== !!item.lock?.resize) item.lock = { ...item.lock, resize };
   }
   return item;
@@ -689,6 +713,19 @@ function stripSelection(
 const inheritedRendering = [undefined] as const;
 const headlessRendering = [null] as const;
 
+/** A tile can supply the extent of floats in more than one wrapper layer. */
+function withSizeDependents(items: readonly LayoutItem[], dependents: SizeDependents | undefined) {
+  if (!dependents?.size) return items;
+  let expanded: LayoutItem[] | undefined;
+  for (let i = 0; i < (expanded ?? items).length; i++) {
+    const attached = dependents.get((expanded ?? items)[i]!.id);
+    if (!attached) continue;
+    expanded ??= [...items];
+    expanded.push(...attached);
+  }
+  return expanded ?? items;
+}
+
 function hasLockedStripDescendant(
   tree: StoreView,
   root: Node,
@@ -697,6 +734,7 @@ function hasLockedStripDescendant(
   strip: StripAbove,
   read: ItemReaders,
 ): boolean {
+  if (!root.container) return false;
   const pending = [
     {
       node: root,
@@ -741,31 +779,41 @@ function hasLockedStripDescendant(
         row.overflowMode === 'unplaced' && !next.coupled && axis !== strip.axis
           ? entered.viewport
           : undefined;
-      const items = selection.memberItems(children, admitted, (child) => {
-        if (viewport) return projectedItem(tree, child, node.id, inside, read);
-        const item = nodeToLayoutItem(child);
-        if (child.container && tree.store.collapsePolicy) {
-          const { drag } = inside;
-          const held = read.collapse({
-            id: child.id,
-            parentId: node.id,
-            ...(drag ? { drag } : {}),
-          });
-          if (held) item.collapse = held;
-        }
-        if (
-          child.container &&
-          !next.coupled &&
-          !item.lock?.resize &&
-          child.hints?.turn !== undefined &&
-          child.hints.sizing
-        ) {
-          const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
-          const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
-          if (natural) item.natural = natural;
-        }
-        return item;
-      });
+      const dependents: SizeDependents | undefined = selection.hasSizeDependents
+        ? new Map()
+        : undefined;
+      const items = selection.memberItems(
+        children,
+        admitted,
+        (child) => {
+          if (viewport) return projectedItem(tree, child, node.id, inside, read);
+          const item = nodeToLayoutItem(child);
+          if (dependents && item.hints?.sizing)
+            return projectItemGeometry(tree, child, node.id, inside, read, item);
+          if (child.container && tree.store.collapsePolicy) {
+            const { drag } = inside;
+            const held = read.collapse({
+              id: child.id,
+              parentId: node.id,
+              ...(drag ? { drag } : {}),
+            });
+            if (held) item.collapse = held;
+          }
+          if (
+            child.container &&
+            !next.coupled &&
+            !item.lock?.resize &&
+            child.hints?.turn !== undefined &&
+            child.hints.sizing
+          ) {
+            const measure = () => measuredPreviewSize(tree, child, node.id, inside.natural);
+            const natural = read.readNatural ? read.readNatural(measure, child.id) : measure();
+            if (natural) item.natural = natural;
+          }
+          return item;
+        },
+        dependents,
+      );
       if (includeChild && admitted)
         read.recordNestedAdmission?.(tree, node.id, includeChild, admitted);
       const size = viewport && selection.area(viewport).size;
@@ -774,7 +822,7 @@ function hasLockedStripDescendant(
       const layingAxis = axisOf(selection.options);
       const warpCouplesAxes =
         selection.crossSizeAxis === strip.axis || selection.crossSizeAxis === 'both';
-      for (const item of zoomed ? [panes] : panes.placed) {
+      for (const item of withSizeDependents(zoomed ? [panes] : panes.placed, dependents)) {
         if (item.lock?.resize) return true;
         const child = tree.getNode(item.id as NodeId);
         if (!child?.container) continue;

@@ -328,6 +328,50 @@ describe('consistent projections for nested strip locks and collapse', () => {
     host.destroy();
   });
 
+  it.each([false, true])(
+    'holds an outer seam for a locked fill float (throttled=%s)',
+    (throttled) => {
+      const store = tree(
+        [
+          root,
+          { id: GROUP, in: ROOT, as: 'float', config: { snap: 'fill' } },
+          side,
+          { id: A, in: GROUP },
+          { id: B, in: GROUP, locked: true, hints: { preferredSize: { w: 60, h: 60 } } },
+        ],
+        throttled ? { clock: new FakeClock(), throttle: { notifyMs: 120 } } : undefined,
+      );
+      store.patchPlacement(B, { floating: true });
+      store.flushNow();
+      const strategies = new Map(registry('strip'));
+      strategies.set('float', floatingStrategy(stripStrategy) as AnyStrategy);
+      const outer = mount(store, ROOT, strategies);
+      const inner = mount(store, GROUP, strategies);
+      const set = (placement: Record<string, unknown>) =>
+        store.setContainerState(GROUP, { at: { [B]: { x: 0, y: 0, anchor: null, ...placement } } });
+
+      expect(reach(outer)).not.toBeNull();
+      set({ anchorTo: A, anchor: 'top-left' });
+      expect(reach(outer)).not.toBeNull();
+      set({ fill: 'absent' });
+      expect(reach(outer)).not.toBeNull();
+      set({ fill: A });
+      const seam = outer.layout().affordances.find(({ affects }) => affects?.includes(GROUP))!;
+      expect(reach(outer)).toBeNull();
+      expect(
+        outer.dispatchAffordance({
+          affordanceId: seam.id,
+          kind: 'drag',
+          payload: { dx: 20, dy: 0 },
+        }),
+      ).toBe(false);
+      set({});
+      expect(reach(outer)).not.toBeNull();
+      inner.destroy();
+      outer.destroy();
+    },
+  );
+
   it('inherits the same resize lock for a projected arrival and a moved strip', () => {
     const strategies = new Map(registry('strip'));
     strategies.set('float', floatingStrategy(stripStrategy) as AnyStrategy);
