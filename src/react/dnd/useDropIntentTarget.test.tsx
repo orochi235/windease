@@ -27,6 +27,7 @@ import { containerControl } from '../container-controls.js';
 import { Provider } from '../Provider.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import { DragProvider, useDragController } from './DragProvider.js';
+import { type DropChild, flexLines } from './flowSeams.js';
 import {
   type DropIntentContext,
   type DropIntentTargetOptions,
@@ -1765,6 +1766,40 @@ it('uses a wrapped flex row’s declared axis when every pane fills its line', a
   await sample(controller, 75, 45);
   expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
 });
+
+it.each([false, true])(
+  'groups a CSS-reordered short pane with its tall neighbor (reverse: %s)',
+  (reverse) => {
+    const element = document.createElement('div');
+    element.style.display = 'flex';
+    element.style.flexWrap = 'wrap';
+    element.style.columnGap = '0px';
+    const tall: DropChild = {
+      id: HEADER,
+      rect: { x: reverse ? 0 : 100, y: 0, w: 100, h: 100, z: 0 },
+      flowInline: false,
+    };
+    const short: DropChild = {
+      id: BODY,
+      rect: { x: reverse ? 100 : 0, y: 0, w: 100, h: 30, z: 0 },
+      flowInline: false,
+    };
+    const shortElement = document.createElement('div');
+    shortElement.style.order = '-1';
+    const lines = flexLines(
+      [tall, short],
+      element,
+      element.style,
+      'x',
+      'x',
+      1,
+      reverse,
+      new Map([[BODY, shortElement.style]]),
+    );
+    expect(lines.get(tall)).toBe(lines.get(short));
+    expect(lines.get(short)).toEqual({ start: 0, end: 100 });
+  },
+);
 
 it('returns the seam between rows when the cursor is in a wrapped cross-axis gap', async () => {
   const store = storeWithNodes();
