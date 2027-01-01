@@ -246,6 +246,32 @@ describe('declarative presets', () => {
     expect(replacement.value).toBe('second document');
   });
 
+  it('keeps the committed flow order when JSX reverses under an arrange lock', () => {
+    const store = new Store();
+    const root = asNodeId('locked-flow');
+    const a = asNodeId('locked-a');
+    const b = asNodeId('locked-b');
+    const view = (ids: readonly ReturnType<typeof asNodeId>[], locked: boolean) => (
+      <Provider store={store}>
+        <Zone
+          id={root}
+          hints={{ render: 'flow' }}
+          lock={{ arrange: locked }}
+          style={{ display: 'flex' }}
+        >
+          {ids.map((id) => (
+            <Panel key={id} id={id} data-testid={id} />
+          ))}
+        </Zone>
+      </Provider>
+    );
+    const { getByTestId, rerender } = render(view([a, b], false));
+    rerender(view([a, b], true));
+    rerender(view([b, a], true));
+    expect(store.getContainerView(root)?.childOrder).toEqual([a, b]);
+    expect([getByTestId(a).style.order, getByTestId(b).style.order]).toEqual(['0', '1']);
+  });
+
   it('positions flow children from committed order props and pinned slots', () => {
     const store = new Store();
     const root = asNodeId('flow-slots');

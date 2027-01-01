@@ -45,6 +45,7 @@ export function usePresetFlowLayout(
   imperative?: ReadonlySet<NodeId>,
 ): Pick<LayoutInfo, 'flowOrder' | 'flowDepth'> {
   const config = useNodeSelector(id, (node) => node.container?.config);
+  const arrangeLocked = useNodeSelector(id, (node) => node.lock?.arrange === true);
   const raises = readRaiseConfig(config) !== undefined;
   const ranked = isFlow && (raises || children.some((child) => paintRankOf(child) !== 0));
   const firstImperative = imperative?.size
@@ -55,7 +56,8 @@ export function usePresetFlowLayout(
     children.some((child, index) => index > firstImperative && registry.entry(child.id));
   const managesOrder =
     isFlow &&
-    (declaresSort ||
+    (arrangeLocked ||
+      declaresSort ||
       mixedOrder ||
       ranked ||
       children.some(
