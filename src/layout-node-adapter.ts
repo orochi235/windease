@@ -59,6 +59,7 @@ export function nodeToLayoutItem(node: Node): LayoutItem {
     node.hints?.minSize ||
     node.hints?.maxSize ||
     node.hints?.preferredSize ||
+    node.hints?.reservePreferredSize ||
     node.hints?.aspect !== undefined ||
     node.hints?.turn !== undefined ||
     node.hints?.sizing
@@ -67,6 +68,8 @@ export function nodeToLayoutItem(node: Node): LayoutItem {
     if (node.hints.minSize) item.hints.minSize = node.hints.minSize;
     if (node.hints.maxSize) item.hints.maxSize = node.hints.maxSize;
     if (node.hints.preferredSize) item.hints.preferredSize = node.hints.preferredSize;
+    if (node.hints.reservePreferredSize)
+      item.hints.reservePreferredSize = node.hints.reservePreferredSize;
     if (node.hints.aspect !== undefined) item.hints.aspect = node.hints.aspect;
     if (node.hints.turn !== undefined) item.hints.turn = node.hints.turn;
     if (node.hints.sizing) item.hints.sizing = node.hints.sizing;

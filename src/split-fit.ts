@@ -65,7 +65,7 @@ export function replacementSizingHints(
     size: (strip: NonNullable<ReturnType<typeof rowOf>>) => Size | undefined;
   },
 ): NodeHints | undefined {
-  const { preferredSize, minSize, aspect, sizing } = node?.hints ?? {};
+  const { preferredSize, minSize, aspect, sizing, reservePreferredSize } = node?.hints ?? {};
   const strip = rowOf(store, node, slot?.strategy);
   const declaredTurn = node?.hints?.turn;
   const turn = strip && Number.isFinite(declaredTurn) ? declaredTurn : undefined;
@@ -128,6 +128,7 @@ export function replacementSizingHints(
     ...(outerPreferred ? { preferredSize: footprint(outerPreferred) } : {}),
     ...(effectiveAspect === undefined ? {} : { aspect: effectiveAspect }),
     ...(sizing ? { sizing } : {}),
+    ...(reservePreferredSize ? { reservePreferredSize } : {}),
   };
 
   return Object.keys(outerHints).length ? outerHints : undefined;

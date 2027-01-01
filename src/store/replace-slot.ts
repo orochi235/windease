@@ -7,7 +7,6 @@ import {
   focusLayoutInputs,
   type StrategyLookup,
 } from '../focus/strategy-visibility.js';
-import { machineIdentity } from '../fsm.js';
 import { claimStrategySize, rebaseFloatSizeRecord } from '../layout/float-size-record.js';
 import type { StripConfig } from '../layout/strip/config.js';
 import { effectiveMinAxis, fillsRow, requestedAxis, shareAxis } from '../layout/strip/extent.js';
@@ -23,7 +22,7 @@ import type {
   Size,
 } from '../layout-types.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
-import { isRecord, sameConfig, strategyOptions } from '../same-config.js';
+import { sameConfig, strategyOptions } from '../same-config.js';
 import { replacementSizingHints } from '../split-fit.js';
 import type { SplitStrict } from '../split-types.js';
 import { floatLayoutContext, floatViewport } from '../tear/hosts.js';
@@ -37,11 +36,8 @@ import { pin, release } from './pins.js';
 import { getPinnedIndex } from './reads.js';
 import { readTrialSize, recordTrialInput } from './trial.js';
 import type { StoreView } from './view.js';
-import { writeIdentity } from './write.js';
 
 type AnyStrategy = AnyLayoutStrategy;
-
-const splitRequests = new WeakMap<object, { key: keyof Size; extent: number }>();
 
 /** The intrinsic request a mixed strip would lose when the replacement takes off the turn. */
 function turnedSlotRequest(view: StoreView, parent: Node, node: Node, row: CapturedRow) {
@@ -114,13 +110,6 @@ export function promotedSlotPlacement(
   if (!keepPin) delete placement.pinned;
   inheritSlotFloor(placement, survivor);
   rebaseFloatSizeRecord(placement, survivor, size);
-  const previous = splitRequests.get(machineIdentity(group.lifecycle));
-  const inherited = placement.size;
-  if (previous && isRecord(inherited) && inherited[previous.key] === previous.extent) {
-    const { [previous.key]: _written, ...rest } = inherited;
-    if (Object.keys(rest).length) placement.size = rest;
-    else delete placement.size;
-  }
   return placement;
 }
 
@@ -155,10 +144,6 @@ export function captureSlot(
     float?.applyRecord(placement);
   }
   const request = !survivor && row && turnedSlotRequest(store.truth, parent, node, row);
-  if (request) {
-    const inheritedSize = isRecord(placement.size) ? placement.size : {};
-    placement.size = { ...inheritedSize, [request.key]: request.extent };
-  }
   const hints = survivor
     ? undefined
     : replacementSizingHints(store, node, opts.strict, {
@@ -204,11 +189,17 @@ export function captureSlot(
     at,
     pinned,
     placement,
-    hints: size ? { ...hints, preferredSize: size } : hints,
+    hints: request
+      ? {
+          ...hints,
+          preferredSize: { ...(size ?? hints?.preferredSize ?? { w: 0, h: 0 }), [request.key]: request.extent },
+          reservePreferredSize: request.key,
+        }
+      : size
+        ? { ...hints, preferredSize: size }
+        : hints,
     transfer() {
       heir ??= c.nodes.get(incoming);
-      if (request && heir)
-        writeIdentity(c, splitRequests, machineIdentity(heir.lifecycle), request);
       const recent = c.nodes.get(parentId)?.container?.recentIds;
       if (recent?.includes(outgoing)) {
         const recentIds = recent.map((id) => (id === outgoing ? incoming : id));

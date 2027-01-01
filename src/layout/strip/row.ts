@@ -126,8 +126,10 @@ export function requestedRowAxis(
  *  extent beside stored pixels, as does a turned footprint. */
 function unhintedAxis(item: LayoutItem, axis: 'x' | 'y', cfg: StripConfig): number | undefined {
   if (fillsRow(item)) return undefined;
-  const content = item.hints?.sizing?.[axis === 'x' ? 'w' : 'h'] === 'content';
-  const preferred = content ? preferredAxis(item, axis) : turnedPreferredAxis(item, axis);
+  const key = axis === 'x' ? 'w' : 'h';
+  const reserve =
+    item.hints?.sizing?.[key] === 'content' || item.hints?.reservePreferredSize === key;
+  const preferred = reserve ? preferredAxis(item, axis) : turnedPreferredAxis(item, axis);
   if (preferred !== undefined) return Math.max(preferred, effectiveMinAxis(item, axis));
   return !cfg.fill && cfg.defaultItemSize !== undefined && preferredAxis(item, axis) === undefined
     ? Math.max(cfg.defaultItemSize, effectiveMinAxis(item, axis))
