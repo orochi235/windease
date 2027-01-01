@@ -11,6 +11,7 @@ import type { LayoutStrategy } from './layout-types.js';
 import { asNodeId, type NodeId } from './node.js';
 import { shownChildren } from './showing.js';
 import { deserialize, type SerializedStore, serialize } from './snapshot/index.js';
+import { coreOf } from './store/core.js';
 import { Store } from './store/index.js';
 import { captureTrace } from './test-utils/capture-trace.js';
 import { FakeClock } from './test-utils/fake-clock.js';
@@ -2752,6 +2753,20 @@ describe('a container publishes with the child its layout has chosen', () => {
     clock.advance(92);
     expect(store.published.getNode(region)?.container?.config).toEqual({ single: true });
     expect(store.published.getNode(a)?.membership?.placement.priority).toBe(4);
+  });
+
+  it('releases the old layout link inputs when resetting publication', () => {
+    const { store, choose } = shown(layouts[0], { notifyMs: 10, dwell: { focus: 100 } });
+    const snapshot = serialize(store);
+    store.updateContainerConfig(region, choose(a));
+    store.focusNode(a);
+    store.getPending(a);
+    const state = coreOf(store).publisher['state'];
+    expect(state.links?.layouts.length).toBeGreaterThan(0);
+
+    deserialize(store, snapshot);
+
+    expect(state.links).toBeUndefined();
   });
 
   function responsiveRegion(stagger?: { batch: number; ms: number }) {

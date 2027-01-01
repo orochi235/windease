@@ -46,6 +46,7 @@ function resync(s: PublisherState, settled: ReadonlyMap<DirtyEntry, number> | un
   }));
   dirty.clear();
   s.revision++;
+  s.links = undefined;
   s.globalsDirty = false;
   published.clear();
   s.publishedLifecycles?.clear();
