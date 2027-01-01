@@ -88,16 +88,16 @@ export function schedule(s: PublisherState, recheckStagger = true): void {
   const now = s.clock.now();
   const deadline = notifyDeadline(s, now);
   const scheduled = s.scheduled;
-  if (
-    scheduled &&
-    (scheduled.at <= deadline ||
-      (scheduled.kind === 'stagger' && (!recheckStagger || hasStaggerBoundary(s, now))))
-  ) {
+  if (scheduled?.kind === 'stagger') {
+    if (recheckStagger) scheduleNextWave(s, undefined);
+    else keepScheduled(s, scheduled, feedback);
+    return;
+  }
+  if (scheduled && scheduled.at <= deadline) {
     keepScheduled(s, scheduled, feedback);
     return;
   }
-  cancelScheduled(s);
-  arm(s, 'notify', deadline, s.policy?.notifyMs === undefined, feedback);
+  reconcileWake(s, 'notify', deadline, now, feedback);
 }
 
 function keepScheduled(s: PublisherState, scheduled: ScheduledFlush, feedback: number): void {
@@ -454,14 +454,6 @@ function* groupTimings(
   }
 }
 
-function hasStaggerBoundary(s: PublisherState, now: number): boolean {
-  if (!s.dirty) return false;
-  for (const { due, stagger, waitsForParent } of groupTimings(s, s.dirty, focusGate(s))) {
-    if (!waitsForParent && isStaggerBoundary(due, stagger, now)) return true;
-  }
-  return false;
-}
-
 function isStaggerBoundary(due: number, stagger: number, now: number): boolean {
   return stagger >= due && stagger > now;
 }
@@ -515,7 +507,7 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
       }
     }
   }
-  let earliest = Infinity;
+  let earliest = s.globalsDirty && dirty.size === 0 ? notifyDeadline(s, now) : Infinity;
   let staggerBoundary = Infinity;
   for (const { due, stagger, waitsForParent } of timings) {
     if (waitsForParent) continue;
@@ -526,19 +518,24 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
   }
   const staggered = Number.isFinite(staggerBoundary);
   if (staggered) earliest = Math.max(earliest, staggerBoundary);
-  if (!Number.isFinite(earliest)) return;
   const feedback = Math.max(s.waveFeedback, s.publicationFeedback());
+  const kind = staggered ? 'stagger' : earliest > (s.notifyAt ?? now) ? 'dwell' : 'notify';
+  reconcileWake(s, kind, earliest, now, feedback);
+}
+
+function reconcileWake(
+  s: PublisherState,
+  kind: ScheduledFlush['kind'],
+  at: number,
+  now: number,
+  feedback: number,
+): void {
   const scheduled = s.scheduled;
-  if (scheduled && (scheduled.kind === 'stagger' || scheduled.at <= earliest)) {
+  if (scheduled?.kind === kind && scheduled.at === at) {
     keepScheduled(s, scheduled, feedback);
     return;
   }
   cancelScheduled(s);
-  arm(
-    s,
-    staggered ? 'stagger' : 'dwell',
-    earliest,
-    earliest <= now && s.policy?.notifyMs === undefined,
-    feedback,
-  );
+  if (Number.isFinite(at))
+    arm(s, kind, at, at <= now && s.policy?.notifyMs === undefined, feedback);
 }

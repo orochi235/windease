@@ -2810,6 +2810,32 @@ describe('a container publishes with the child its layout has chosen', () => {
     host.destroy();
   });
 
+  it.each([false, true])('reconciles a stagger boundary when widening again is %s', (reopen) => {
+    const { clock, store, host, independent } = responsiveRegion({ batch: 1, ms: 40 });
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other }));
+    store.flushNow();
+    host.setViewport({ w: 300, h: 100 });
+    store.setMeta(independent, { title: 'first' });
+    store.showNode(b);
+    store.updateContainerConfig(region, { edited: true });
+    clock.advance(20);
+
+    if (reopen) {
+      host.setViewport({ w: 100, h: 100 });
+      store.setMeta(other, { title: 'waiting' });
+      host.setViewport({ w: 300, h: 100 });
+    } else {
+      store.setMeta(other, { title: 'waiting' });
+      host.setViewport({ w: 100, h: 100 });
+    }
+    clock.advance(10);
+    expect(store.published.getNode(other)?.meta?.title).toBe(reopen ? undefined : 'waiting');
+    clock.advance(reopen ? 60 : 20);
+    expect(store.published.getNode(other)?.meta?.title).toBe('waiting');
+    host.destroy();
+  });
+
   it('reconsiders a pending container as the measured host attaches and detaches', () => {
     const { clock, store, host, strategy } = responsiveRegion();
     host.destroy();
