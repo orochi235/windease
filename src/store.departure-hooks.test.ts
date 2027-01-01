@@ -1171,3 +1171,23 @@ it.each(['depart', 'land'] as const)(
     );
   },
 );
+
+it('does not defer coalescence after rolling back a removal', () => {
+  const store = new Store();
+  box(store, 'from');
+  box(store, 'to', undefined, { autoPrune: true });
+  box(store, 'group', 'from');
+  pane(store, 'a', 'group');
+  onDepart(store, 'group', 'a', () => store.moveNode(id('group'), id('to')));
+  const defer = vi.fn();
+  expect(() =>
+    store.transact(() => {
+      store.unregisterNode(id('group'), {
+        [DEFER_PARENT_COALESCENCE]: defer,
+      } as BindingRehomeOptions);
+      throw new Error('rollback');
+    }),
+  ).toThrow('rollback');
+  expect(defer).not.toHaveBeenCalled();
+  expect(parentOf(store, 'group')).toBe('from');
+});

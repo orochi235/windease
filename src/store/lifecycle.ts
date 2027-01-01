@@ -59,7 +59,13 @@ import {
 } from './options.js';
 import { captureDeparture, departFrom, departOwed } from './participants.js';
 import { rehomeKeepsTarget } from './reads.js';
-import { linkChanges, markDirty, markGlobalsDirty, markRegistered } from './transaction.js';
+import {
+  linkChanges,
+  markDirty,
+  markGlobalsDirty,
+  markRegistered,
+  whenTransactionSettles,
+} from './transaction.js';
 import {
   removeNode,
   removeRoot,
@@ -417,19 +423,22 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
     if (!order || order.length > 1) return;
     const survivor = order[0];
     const survivorLifecycle = survivor === undefined ? undefined : c.nodes.get(survivor)?.lifecycle;
-    defer(() =>
-      c.store.transact(() => {
-        const current = c.nodes.get(wasIn.id)?.container?.childOrder;
-        if (
-          isSameRecord(c, wasIn.id, wasIn.lifecycle) &&
-          current?.length === order.length &&
-          current[0] === survivor &&
-          (survivor === undefined || c.nodes.get(survivor)?.lifecycle === survivorLifecycle)
-        ) {
-          coalesceParent(c, wasIn.id);
-        }
-      }, 'coalesceParent'),
-    );
+    whenTransactionSettles(c.store, (stood) => {
+      if (!stood) return;
+      defer(() =>
+        c.store.transact(() => {
+          const current = c.nodes.get(wasIn.id)?.container?.childOrder;
+          if (
+            isSameRecord(c, wasIn.id, wasIn.lifecycle) &&
+            current?.length === order.length &&
+            current[0] === survivor &&
+            (survivor === undefined || c.nodes.get(survivor)?.lifecycle === survivorLifecycle)
+          ) {
+            coalesceParent(c, wasIn.id);
+          }
+        }, 'coalesceParent'),
+      );
+    });
   };
   c.store.transact(() => withRemovalFocus(c, removeBranch), 'unregisterNode');
 }
