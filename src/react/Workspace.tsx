@@ -761,20 +761,25 @@ export function WorkspaceRoot({ id, className, style, children }: WorkspaceRootP
     const direct = x.factor * y.factor;
     const cross = x.cross * y.cross;
     const determinant = direct - cross;
-    const independent = determinant > 1e-7 * Math.max(direct, cross);
+    const independent = Math.abs(determinant) > 1e-7 * Math.max(direct, cross);
+    const norm = x.factor ** 2 + x.cross ** 2 + y.factor ** 2 + y.cross ** 2;
     writeDraggedSize(
       sized,
       'w',
       size.w,
       measured,
-      independent ? (size.w * y.factor - size.h * x.cross) / determinant : undefined,
+      independent
+        ? (size.w * y.factor - size.h * x.cross) / determinant
+        : norm && (x.factor * size.w + y.cross * size.h) / norm,
     );
     writeDraggedSize(
       sized,
       'h',
       size.h,
       measured,
-      independent ? (size.h * x.factor - size.w * y.cross) / determinant : undefined,
+      independent
+        ? (size.h * x.factor - size.w * y.cross) / determinant
+        : norm && (x.cross * size.w + y.factor * size.h) / norm,
     );
   } else {
     if (size?.w !== undefined) writeDraggedSize(sized, 'w', size.w, measured);
