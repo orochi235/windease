@@ -890,7 +890,7 @@ it.each([false, true])(
       <Provider store={store}>
         {show && (
           <Zone id={outer} strategyId="strip" parentId={asNodeId('root')} autoUnsplit>
-            <Zone id={inner} strategyId="strip" autoUnsplit rehome={destination}>
+            <Zone id={inner} strategyId="strip" autoUnsplit={!replace} rehome={destination}>
               <Panel id={owned} />
             </Zone>
           </Zone>
