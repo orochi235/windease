@@ -458,7 +458,7 @@ export function Workspace({
       ({ target, type, attributeName, oldValue, addedNodes, removedNodes }) => {
         if (type === 'childList')
           return [...addedNodes, ...removedNodes].some((node) => !isMarginProbe(node));
-        if (type !== 'attributes') return true;
+        if (type !== 'attributes') return false;
         if (attributeName?.startsWith('data-workspace-')) return false;
         if (frames.has(target as Element)) return true;
         return (

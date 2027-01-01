@@ -186,7 +186,7 @@ function createRecords(registry: GeometryRegistry) {
       }
     },
     lookup(id: NodeId, root?: HTMLElement, modal?: Element) {
-      return (modal ? undefined : external(id)) ?? select(id, root, undefined, undefined, modal);
+      return external(id) ?? select(id, root, undefined, undefined, modal);
     },
     origin(id: NodeId, owner: GeometryOwner | undefined, element: Element | null) {
       const rect = external(id);
