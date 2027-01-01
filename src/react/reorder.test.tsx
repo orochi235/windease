@@ -402,7 +402,7 @@ describe('config.reorder on <Container>', () => {
     for (const { shadowRoot } of hosts) {
       const grip = shadowRoot?.querySelector('button');
       expect(grip?.getAttribute('data-windease-grip-policy')).toBe('claim');
-      expect(shadowRoot?.querySelector('style')?.textContent).toContain('touch-action: none');
+      expect(shadowRoot?.lastElementChild).toBe(grip);
     }
   });
 
@@ -419,10 +419,12 @@ describe('config.reorder on <Container>', () => {
       const home = grip.parentElement!;
       const root = getByTestId('label-a').attachShadow({ mode: 'open' });
       await act(async () => root.append(grip));
-      expect(root.querySelector('style')?.textContent).toContain('data-windease-grip-policy');
+      expect(root.lastElementChild).toBe(grip);
+      if (touchScroll === 'hold') expect(grip.style.userSelect).toBe('none');
       expect(grip.getAttribute('data-windease-grip-policy')).toBe(touchScroll ?? 'claim');
       await act(async () => home.append(grip));
-      expect(root.querySelector('style')).toBeNull();
+      expect(root.childElementCount).toBe(0);
+      if (touchScroll === 'hold') expect(grip.style.userSelect).toBe('');
     },
   );
 
