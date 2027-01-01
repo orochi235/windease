@@ -495,3 +495,23 @@ it.each([false, true])('releases a filled float when resize lock is %s', (locked
       : { x: 40, y: 50, anchor: null },
   );
 });
+
+it.each([undefined, 'left'])(
+  'keeps a locked drag at the edge while the pointer remains outside (%s)',
+  (target) => {
+    const row = [...zones, { ...win, lock: { resize: true } }];
+    const start = state({ x: 0, y: 0, anchor: null, ...(target ? { fill: target } : {}) });
+    const move = (st: typeof start, dx: number, x: number) =>
+      s.reduce!(
+        st,
+        {
+          ...drag(dx, 0),
+          payload: { dx, dy: 0, point: { x, y: 30 }, grabRatio: { x: 0.1, y: 0.1 } },
+        },
+        { items: row, container, options: fill },
+      );
+    const outside = move(start, 480, 500);
+    expect(move(outside, -50, 450).at.win?.x).toBe(target ? 200 : 300);
+    expect(move(outside, -250, 250).at.win?.x).toBe(target ? 200 : 240);
+  },
+);

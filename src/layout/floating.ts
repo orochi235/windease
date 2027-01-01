@@ -356,19 +356,6 @@ function dragFill(
   const shown = rectOf(item, place, ctx.container, ctx.inset, ctx.panes, true, ctx.overflow);
   const filled = place.fill !== undefined && ctx.panes.has(place.fill);
   const size = item.lock?.resize ? { w: shown.w, h: shown.h } : sizeOf(item);
-  if (item.lock?.resize) {
-    const next = clampToContent(
-      { x: shown.x + dx, y: shown.y + dy },
-      size,
-      ctx.container,
-      ctx.overflow,
-    );
-    return {
-      ...next,
-      anchor: null,
-      ...(filled || place.detachedSize ? { detachedSize: size } : {}),
-    };
-  }
   let hit = rawPoint ?? point;
   const panes = ctx.panes;
   let free: LayoutPoint;
@@ -380,7 +367,7 @@ function dragFill(
       y: shown.h > 0 ? (origin.y - dy - shown.y) / shown.h : 0,
     };
     free = { x: origin.x - ratio.x * size.w, y: origin.y - ratio.y * size.h };
-  } else if (filled) {
+  } else if (filled && !item.lock?.resize) {
     const center = { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 };
     hit = {
       x: center.x + (place.fillNudge?.x ?? 0) + dx,
@@ -392,6 +379,13 @@ function dragFill(
     free = { x: shown.x + dx, y: shown.y + dy };
   }
   const next = clampToContent(free, size, ctx.container, ctx.overflow);
+  if (item.lock?.resize) {
+    return {
+      ...next,
+      anchor: null,
+      ...(filled || place.detachedSize ? { detachedSize: size } : {}),
+    };
+  }
   const pane =
     target === undefined
       ? paneAt(hit ?? { x: next.x + size.w / 2, y: next.y + size.h / 2 }, panes, ctx.tiled)
