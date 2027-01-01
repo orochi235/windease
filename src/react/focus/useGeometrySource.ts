@@ -228,7 +228,7 @@ function createRegistry(): GeometryRegistry {
         depth: measurementDepth(read),
       }));
       ordered.sort((a, b) => a.depth - b.depth);
-      for (const { read } of ordered) read();
+      for (const { read } of ordered) if (flowMeasurements.has(read)) read();
     },
   };
   exclusionFrames.set(registry, exclusions);
