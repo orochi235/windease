@@ -955,9 +955,9 @@ describe('DragProvider overlay', () => {
       const root = host.attachShadow({ mode: 'closed' });
       undo.push(register(attach(root, document.createElement('div'))));
       begin();
-      await act(async () => {
-        host.remove();
-      });
+      host.remove();
+      // Let the mutation observer run without crossing a drag sampling frame.
+      await Promise.resolve();
       document.body.append(host);
       openedPopover(attach(root, document.createElement('div')));
       expect(show).toHaveBeenCalledTimes(2);

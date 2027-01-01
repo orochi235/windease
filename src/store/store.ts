@@ -193,7 +193,8 @@ export class Store {
         deferLayoutInputs: (parent) => {
           const tx = c.transaction;
           if (!tx) return false;
-          (tx.layoutChanges ??= new Set()).add(parent);
+          tx.layoutChanges ??= new Set();
+          tx.layoutChanges.add(parent);
           return true;
         },
         notify: () => {

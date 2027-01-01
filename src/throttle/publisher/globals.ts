@@ -102,17 +102,20 @@ function chosenLinks(
   const shown = s.shown;
   if (!shown) return links;
   const candidates = new Map<NodeId, Set<NodeId>>();
+  const record = (parent: NodeId | undefined, id: NodeId) => {
+    if (parent === undefined || !dirty.has(parent)) return;
+    let children = candidates.get(parent);
+    if (!children) {
+      children = new Set();
+      candidates.set(parent, children);
+    }
+    children.add(id);
+  };
   for (const id of dirty.keys()) {
     const before = s.publishedNodes?.get(id)?.membership?.parentId;
     const after = s.truth.get(id)?.membership?.parentId;
-    const record = (parent: NodeId | undefined) => {
-      if (parent === undefined || !dirty.has(parent)) return;
-      let children = candidates.get(parent);
-      if (!children) candidates.set(parent, (children = new Set()));
-      children.add(id);
-    };
-    record(before);
-    if (after !== before) record(after);
+    record(before, id);
+    if (after !== before) record(after, id);
   }
   const link = (from: NodeId, to: NodeId) => {
     const others = links.get(from);
