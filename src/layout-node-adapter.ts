@@ -25,6 +25,7 @@ import { stripPanes } from './layout/strip/placed.js';
 import { couplesAxes } from './layout/strip/shape.js';
 import type {
   HiddenItem,
+  HostPreview,
   LayoutCell,
   LayoutItem,
   LayoutLimits,
@@ -933,7 +934,7 @@ function landedPreview(
   tree: StoreView,
   parentId: NodeId,
   items: readonly LayoutItem[],
-  preview: LayoutPreview,
+  preview: HostPreview,
 ): LayoutPreview | undefined {
   const at = items.findIndex((item) => item.id === preview.insertId);
   if (at < 0) return undefined;
@@ -962,7 +963,7 @@ export function runStrategyWithOptions<TState>(
   state: TState,
   options: Record<string, unknown>,
   ctx: LayoutContext,
-  preview?: LayoutPreview,
+  preview?: HostPreview,
 ): LayoutResult<NodeId, unknown> {
   const row = layoutRow(tree, parentId, {
     ...ctx,

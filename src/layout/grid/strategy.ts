@@ -66,7 +66,7 @@ function previewLayout(
   cfg: GridConfig,
   preview: Pick<
     LayoutPreview,
-    'insertId' | 'insertIndex' | 'insertOrder' | 'insertItem' | 'cell' | 'reorder' | 'split'
+    'insertId' | 'insertIndex' | 'insertOrder' | 'insertItem' | 'cell' | 'reorder'
   >,
 ) {
   const projected = projectGridDrop(items, preview);
@@ -78,8 +78,7 @@ function previewLayout(
 
     const result = layoutGrid(projected, container, cfg, true, geometry);
     if (
-      preview.split ||
-      (geometry && arrival
+      geometry && arrival
         ? fitsCellDrop(
             cfg,
             arrival,
@@ -87,7 +86,7 @@ function previewLayout(
             gridGeometry(fallback, container, cfg).cells,
             fallback,
           )
-        : result.placements.has(preview.insertId))
+        : result.placements.has(preview.insertId)
     ) {
       return { ...result, accepted: true };
     }

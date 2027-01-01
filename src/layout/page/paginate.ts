@@ -219,14 +219,13 @@ export function paginate<TInner>(
     const pages: LayoutItem[][] = [];
     const trials: (LayoutResult<string> | undefined)[] = [];
     let trial: LayoutResult<string> | undefined;
-    const flowed =
-      preview && !preview.split
-        ? items.map((item) => {
-            if (item.id !== preview.insertId || placementOf(item).cell === undefined) return item;
-            const { cell: _cell, ...placement } = placementOf(item);
-            return { ...item, placement };
-          })
-        : items;
+    const flowed = preview
+      ? items.map((item) => {
+          if (item.id !== preview.insertId || placementOf(item).cell === undefined) return item;
+          const { cell: _cell, ...placement } = placementOf(item);
+          return { ...item, placement };
+        })
+      : items;
     const fits = (prefix: LayoutItem[]): boolean => {
       const result = inner.layout({
         items: prefix,
@@ -267,7 +266,7 @@ export function paginate<TInner>(
     const localHidden = hidden && flowedHidden(hidden, items, onPage);
     const localIndex = preview ? onPage.findIndex((item) => item.id === preview.insertId) : -1;
     const flowPreview =
-      preview && !preview.split && localIndex >= 0
+      preview && localIndex >= 0
         ? {
             insertId: preview.insertId,
             cursor: preview.cursor,
@@ -285,7 +284,7 @@ export function paginate<TInner>(
       ...(localHidden?.length ? { hidden: localHidden } : {}),
     };
     const result = inner.layout(flowPreview ? { ...flowInput, preview: flowPreview } : flowInput);
-    if (preview && !preview.split) {
+    if (preview) {
       // Flowed drops add to the ordered page sequence, including items that
       // need a singleton page. An inner refusal only describes that page.
       const laid = flowPreview && result.isPreview === false ? inner.layout(flowInput) : result;
@@ -297,7 +296,7 @@ export function paginate<TInner>(
   // Arrivals preview on the page where `land` will pin them. Reordering an
   // incumbent changes order without writing its page.
   const ghost = preview?.insertId;
-  const reorder = preview?.reorder === true && !preview.split;
+  const reorder = preview?.reorder === true;
   const pages = assignedPages(
     preview?.reorder === false ? items.filter((item) => item.id !== ghost) : items,
     cfg,

@@ -609,9 +609,7 @@ export function floatingStrategy<TInner>(
     const inset = cfg.inset ?? DEFAULT_INSET;
     const handleSize = cfg.handleSize ?? 0;
     const resident = preview && items.find((item) => item.id === preview.insertId);
-    const arrival = preview &&
-      !resident &&
-      !preview.split && { ...preview.insertItem, id: preview.insertId };
+    const arrival = preview && !resident && { ...preview.insertItem, id: preview.insertId };
     const ownPreview = resident ? floats(resident) : arrival && floats(arrival);
     const shownItems = ownPreview && !resident && preview ? withPreviewItem(items, preview) : items;
     const floating = shownItems.filter(floats);
@@ -723,8 +721,7 @@ export function floatingStrategy<TInner>(
     if (unplaced.length > 0) out.unplaced = unplaced;
     if (sticky.size > 0) out.sticky = sticky;
     if (overflow.w > 0 || overflow.h > 0 || overflow.left || overflow.top) out.overflow = overflow;
-    if (ownPreview && preview && !preview.cell && !preview.split)
-      out.isPreview = placements.has(preview.insertId);
+    if (ownPreview && preview && !preview.cell) out.isPreview = placements.has(preview.insertId);
     return out;
   };
 

@@ -53,8 +53,8 @@ missing arrival. A custom strategy can rely on the supplied row.
 
 For a hosted split, the parent's items include the new group in the target
 slot. The group receives the dragged pane among its items and an ordinary
-landed preview. A direct caller can supply `preview.split` when it calls
-`layout`.
+landed preview. A direct caller supplies the prepared group in the row,
+or passes a `HostPreview` with a split descriptor to `runStrategyForContainer`.
 
 ## The rules
 

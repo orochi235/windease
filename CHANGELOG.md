@@ -16,6 +16,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
+- Split preview requests use `HostPreview`. Direct strategy layouts receive the prepared replacement row.
+
 - Strategy affordances declare either a resize range or free-travel axes. Bury actions require a range.
 
 - Strategy placement patches reserve `pinned` for the store.

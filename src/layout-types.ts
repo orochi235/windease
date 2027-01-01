@@ -436,8 +436,8 @@ export type Affordance<TMeta = unknown> = AffordanceBase<TMeta> &
  * splice the incoming or reordered pane into `items`.
  *
  * The cursor is container-relative. Callers can choose an insertion seam with
- * `insertionIndexByMidpoint` or `resolveDropIntent`. Split previews use `split`
- * to describe what replaces the target slot.
+ * `insertionIndexByMidpoint` or `resolveDropIntent`. For a split, supply the
+ * replacement group in the prospective row or use a `HostPreview`.
  */
 export interface LayoutPreview {
   insertId: string;
@@ -455,7 +455,7 @@ export interface LayoutPreview {
   reorder?: boolean;
   cursor: LayoutPoint;
   /**
-   * Cell targeted by a cell drop (`drop.cell`). Ignored when `split` is present.
+   * Cell targeted by a cell drop (`drop.cell`).
    * A pane arriving from another parent joins the end of `childOrder` whatever
    * `insertIndex` says, unless the cell carries `flowBefore`, which sets its position.
    */
@@ -464,20 +464,6 @@ export interface LayoutPreview {
   originalCell?: LayoutCell | null;
   /** @internal The row already holds an admitted drop and needs no further admission. */
   landed?: true;
-  /**
-   * A direct `layout` caller can describe a group that replaces `ontoId` in
-   * its slot. Supply the prospective group's strategy config to match the
-   * committed gap and padding. `insertIndex` and `cell` are ignored.
-   * Hosted split previews already include the group in the trial tree.
-   */
-  split?: {
-    ontoId: string;
-    /** @internal The reserved wrapper ID when previewing an engaged drag. */
-    wrapperId?: string;
-    edge: 'start' | 'end';
-    axis: 'x' | 'y';
-    config?: Record<string, unknown>;
-  };
   /** @internal The hover's trial of the drop, for a host on the destination side. */
   outcome?: PreviewOutcome;
 }
@@ -487,10 +473,17 @@ export interface LayoutPreview {
  * The host reads the pane from the store and settles child order in the trial.
  */
 export interface HostPreview
-  extends Pick<
-    LayoutPreview,
-    'insertId' | 'cursor' | 'insertIndex' | 'cell' | 'split' | 'outcome'
-  > {
+  extends Pick<LayoutPreview, 'insertId' | 'cursor' | 'insertIndex' | 'cell' | 'outcome'> {
+  /** Replace the target slot through a trial split. Supply the prospective
+   *  group's strategy config to match the committed drop. Ignores cell and insertIndex. */
+  split?: {
+    ontoId: string;
+    /** @internal The reserved wrapper ID when previewing an engaged drag. */
+    wrapperId?: string;
+    edge: 'start' | 'end';
+    axis: 'x' | 'y';
+    config?: Record<string, unknown>;
+  };
   insertItem?: never;
   insertOrder?: never;
   reorder?: never;
@@ -779,7 +772,7 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
      * recognize the preview pane. Direct callers must prepare the row first.
      * For hosted splits, the parent's items hold the new group in the target
      * slot. The group receives the dragged pane among its items with an ordinary
-     * landed preview. Only direct callers supply `preview.split`.
+     * landed preview. Direct callers supply the already-prepared group in the target slot.
      * Set `result.isPreview = true` when the preview is honored.
      */
     preview?: LayoutPreview;

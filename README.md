@@ -3307,6 +3307,12 @@ Handle an omitted `canAccept` context and an undefined state whenever the
 corresponding input permits it. Use `AnyLayoutStrategy` at host boundaries
 that hold strategies with different state and affordance metadata types.
 
+### Split requests belong to host previews
+
+Supply `split` on a `HostPreview` passed to `ContainerHost.setPreview` or
+`runStrategyForContainer`. A direct call to `LayoutStrategy.layout` passes
+the prospective group in `items`, as a hosted preview does after its trial drop.
+
 ### Ranged and free-travel affordances
 
 Custom strategies should supply `bounds` on a ranged affordance. Only that

@@ -237,11 +237,7 @@ export function pageStrategy<TInner>(
     const { items, container, state, options, preview, pointer, hidden } = input;
     // Paging decides from the row the drop will leave, so an arrival the
     // caller left out of it goes in first.
-    if (
-      preview?.insertItem &&
-      !preview.split &&
-      !items.some((item) => item.id === preview.insertId)
-    ) {
+    if (preview?.insertItem && !items.some((item) => item.id === preview.insertId)) {
       const spliced = withPreviewItem(items, preview);
       return compose({
         ...input,
@@ -285,7 +281,6 @@ export function pageStrategy<TInner>(
       preview?.reorder === false &&
       !preview.landed &&
       cfg.mode !== 'flowed' &&
-      !preview.split &&
       (local.isPreview === false ||
         (!local.placements.has(preview.insertId) &&
           (local.isPreview !== true || local.unplaced?.includes(preview.insertId))))
