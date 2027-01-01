@@ -227,26 +227,42 @@ export function cycleOrder(
         children.sort(byCreation);
     }
   });
-  const entries = new Map<NodeId, { rect: CycleBox | null; ids: NodeId[] }>();
-  for (const leaf of traversal) {
-    let owner = leaf;
-    for (let parent = view.getParent(leaf); parent; parent = view.getParent(parent.id)) {
-      if (blocks.has(parent.id)) owner = parent.id;
+  type Entry = { id: NodeId; rect: CycleBox | null; children?: Entry[] };
+  const roots: Entry[] = [];
+  const groups = new Map<NodeId, Entry[]>();
+  const siblingsOf = (id: NodeId): Entry[] => {
+    for (let parent = view.getParent(id); parent; parent = view.getParent(parent.id)) {
+      if (!blocks.has(parent.id)) continue;
+      let entries = groups.get(parent.id);
+      if (!entries) {
+        entries = [];
+        groups.set(parent.id, entries);
+        siblingsOf(parent.id).push({
+          id: parent.id,
+          rect: blocks.get(parent.id) ?? null,
+          children: entries,
+        });
+      }
+      return entries;
     }
-    let entry = entries.get(owner);
-    if (!entry) {
-      entry = { rect: blocks.has(owner) ? (blocks.get(owner) ?? null) : currentBox(leaf), ids: [] };
-      entries.set(owner, entry);
+    return roots;
+  };
+  for (const id of traversal) siblingsOf(id).push({ id, rect: currentBox(id) });
+  const order: NodeId[] = [];
+  const visit = (entries: Entry[]) => {
+    // Keep unmeasured entries in their traversal slots within each local block.
+    const measured = entries.filter((entry) => entry.rect !== null);
+    measured.sort((a, b) => a.rect!.y - b.rect!.y || a.rect!.x - b.rect!.x || byCreation(a.id, b.id));
+    let next = 0;
+    for (const entry of entries) {
+      const unit = entry.rect ? measured[next++]! : entry;
+      if (unit.children) visit(unit.children);
+      else order.push(unit.id);
     }
-    entry.ids.push(leaf);
-  }
-  return [...entries]
-    .sort(([a, first], [b, second]) => {
-      if (first.rect && second.rect)
-        return first.rect.y - second.rect.y || first.rect.x - second.rect.x || byCreation(a, b);
-      return Number(second.rect !== null) - Number(first.rect !== null);
-    })
-    .flatMap(([, entry]) => entry.ids);
+  };
+  roots.sort((a, b) => Number(b.rect !== null) - Number(a.rect !== null));
+  visit(roots);
+  return order;
 }
 
 function builtinResolve(
