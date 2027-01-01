@@ -26,7 +26,7 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
   dnd_1 and dnd_2 don't compare cleanly: Sol's passes there came before the drag engine moved out of them. Without them it is $0.88 against $0.34.
   Sonnet went second, which counts against it by an amount the trial can't show. The table: `node $S experiment show models --config .scour/config.mjs`.
 - **Its 34 new defects await triage.** Ledgers from before the trial: `~/.local/state/skulkr/windease/sonnet-trial-before/`.
-- **Quota.** PW is held at 95% of its week (Mike raised it from 90% that evening, at 90% used). If it reaches 95%, ask him before
+- **Quota.** PW is held at 99% of its week (Mike, 2027-01-01), set with `guv cap`, which skulkr reads. If it reaches 99%, ask him before
   `skulkr quota resume PW`. Never `--metered`.
 - **skulkr's CLI work is on its `main`** (8a1ac533), pushed: `--sources claude:sonnet`, `--at-once`, `--now --dry`, `experiment show models`.
   Windease's drains were restarted on it at 22:35.
