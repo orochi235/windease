@@ -68,7 +68,11 @@ export function captureRemovalFocus(
       name: accessibleName(c.store.truth, from.id),
       reason,
       choice: policyChoice(c, from.id, reason),
-      place: captureSuccessorPlace(c.store.truth, from),
+      place: captureSuccessorPlace(
+        c.store.truth,
+        from,
+        outerDeparture(c, { departing: from.id, removeSlot: reason === 'destroyed' }).departing,
+      ),
       projection,
       projectedChoice:
         projection &&
@@ -145,6 +149,18 @@ export function succeedFocusLeaving(
   }
 }
 
+function outerDeparture(c: StoreCore, departure: FocusDeparture): FocusDeparture {
+  for (const pending of c.focusDepartures) {
+    if (!withinDeparture(c, departure.departing, pending)) continue;
+    if (pending.departing === departure.departing) {
+      if (pending.removeSlot) departure = pending;
+    } else {
+      departure = pending;
+    }
+  }
+  return departure;
+}
+
 /** `scope` is the subtree that is departing: `from` itself, or an ancestor
  *  of it. Nothing inside it is chosen, from the policy or the built-in. */
 function succeedFocus(
@@ -155,15 +171,7 @@ function succeedFocus(
   removeSlot: boolean,
 ): void {
   const store = c.store;
-  let departure = { departing: scope, removeSlot };
-  for (const pending of c.focusDepartures) {
-    if (!withinDeparture(c, departure.departing, pending)) continue;
-    if (pending.departing === departure.departing) {
-      if (pending.removeSlot) departure = pending;
-    } else {
-      departure = pending;
-    }
-  }
+  const departure = outerDeparture(c, { departing: scope, removeSlot });
   const accepts = (id: NodeId) => !isDeparting(c, id);
   let chosen = policyChoice(c, from, reason);
   const usable = (id: NodeId) => accepts(id) && isShownSuccessor(store.truth, id, departure);

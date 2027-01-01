@@ -1284,3 +1284,19 @@ it('focuses a surviving parent that loses its container capability during remova
 
   expect(store.truth.focusedId).toBe('parent');
 });
+
+it('gives focus to the branch promoted out of a split when its sibling subtree closes', () => {
+  const store = new Store();
+  box(store, 'root');
+  box(store, 'split', 'root', { autoUnsplit: true });
+  box(store, 'outgoing', 'split');
+  box(store, 'remaining', 'split');
+  pane(store, 'a', 'outgoing');
+  pane(store, 'b', 'remaining');
+  pane(store, 'next', 'root');
+  store.focusNode(id('a'));
+
+  store.unregisterNode(id('outgoing'));
+
+  expect(store.truth.focusedId).toBe('b');
+});

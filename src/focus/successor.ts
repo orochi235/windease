@@ -189,7 +189,7 @@ interface FormerSlot {
 }
 
 /** Capture the slots along the departing branch while those positions still exist. */
-export function captureSuccessorPlace(view: TruthView, node: Node) {
+export function captureSuccessorPlace(view: TruthView, node: Node, departing = node.id) {
   const slots: FormerSlot[] = [];
   let child = node;
   for (;;) {
@@ -201,7 +201,7 @@ export function captureSuccessorPlace(view: TruthView, node: Node) {
     if (!parent) break;
     child = parent;
   }
-  const scope = focusDepartureScope(view, node.id);
+  const scope = focusDepartureScope(view, departing);
   const promoted = projectedFocusPromotion(view, { departing: scope, removeSlot: true })?.survivor;
   return { slots, promoted };
 }
