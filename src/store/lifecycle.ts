@@ -10,6 +10,7 @@ import { focusDepartureScope, forgetHeadlessMeasurements } from '../focus/strate
 import { assertMachineOwner, liveMachine, observeTransitions, ownMachine } from '../fsm.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { LifecycleCap, Node, NodeId } from '../node.js';
+import { RESPONSE_LIMIT } from '../response-limit.js';
 import { trace } from '../trace.js';
 import {
   captureArrivalSelection,
@@ -311,7 +312,15 @@ export function unregisterRoots(c: StoreCore): void {
   const enclosing = c.rootRemovalBatch;
   c.rootRemovalBatch ??= { pending: new Set() };
   try {
+    let passes = 0;
     for (let ids = c.rootIds; ids.length > 0; ids = c.rootIds) {
+      if (passes++ > RESPONSE_LIMIT) {
+        throw new InvariantViolationError(
+          'event-loop',
+          `root removal hooks keep replacing roots: ${ids.join(', ')}`,
+          { ids },
+        );
+      }
       const roots = ids.flatMap((id) => c.nodes.get(id) ?? []);
       for (const root of roots) {
         if (isStillIn(c, root, undefined)) c.store.unregisterNode(root.id);
