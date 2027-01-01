@@ -136,6 +136,7 @@ export function watchStyleInputs(
   };
   let stopped = false;
   listen(doc);
+  view?.addEventListener('hashchange', onEffect);
   if (watchViewport) view?.addEventListener('resize', onEffect);
   return {
     follow(trees) {
@@ -151,6 +152,7 @@ export function watchStyleInputs(
     stop() {
       stopped = true;
       changes?.disconnect();
+      view?.removeEventListener('hashchange', onEffect);
       if (watchViewport) view?.removeEventListener('resize', onEffect);
       if (frame !== undefined) view?.cancelAnimationFrame(frame);
       for (const tree of watched) unlisten(tree);

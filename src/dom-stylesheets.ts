@@ -82,6 +82,7 @@ export function watchStylesheets(doc: Document, report: () => void): StylesheetW
     watched.delete(tree);
   };
   watch(doc);
+  doc.defaultView?.addEventListener('hashchange', report);
   return {
     follow(trees) {
       const pending = followStyleTrees(doc, watched, trees, changes, STYLESHEETS, watch, unwatch);
@@ -92,6 +93,7 @@ export function watchStylesheets(doc: Document, report: () => void): StylesheetW
     },
     stop() {
       stopped = true;
+      doc.defaultView?.removeEventListener('hashchange', report);
       changes?.disconnect();
       for (const tree of watched) unwatch(tree);
     },

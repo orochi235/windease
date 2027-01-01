@@ -194,3 +194,17 @@ it('delivers a pending style input in a retained shadow tree', async () => {
   await deliver();
   expect(report).toHaveBeenCalledTimes(1);
 });
+
+it('invalidates computed styles and stylesheet readers after fragment navigation', () => {
+  const computed = vi.fn();
+  const stylesheet = vi.fn();
+  const { stop } = watchComputedStyle(document.body, computed);
+  watch = watchStylesheets(document, stylesheet);
+  try {
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(computed).toHaveBeenCalledOnce();
+    expect(stylesheet).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
+});
