@@ -2546,3 +2546,31 @@ it.each([false, true])(
     expect(adapter.spoken).toEqual(['Editor moved to position 2 of 2']);
   },
 );
+
+it('announces the final departure outcome when a focused pane leaves twice', () => {
+  const store = row('source', ['editor', 'notes']);
+  store.setMeta(id('editor'), { title: 'Editor' });
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter);
+  store.focusNode(id('editor'));
+  store.transact(() => {
+    store.hideNode(id('editor'));
+    store.showNode(id('editor'));
+    store.focusNode(id('editor'));
+    store.hideNode(id('notes'));
+    store.hideNode(id('editor'));
+  });
+  expect(adapter.spoken).toEqual(['Editor hidden. Nothing left to focus']);
+});
+
+it('keeps departures outside the announcer focus scope silent', () => {
+  const store = row('source', ['editor', 'notes']);
+  const adapter = spyAdapter();
+  bindAnnouncer(store, adapter, {
+    rectOf: () => null,
+    isInFocusScope: (id) => id !== 'editor',
+  });
+  store.focusNode(id('editor'));
+  store.hideNode(id('editor'));
+  expect(adapter.spoken).toEqual([]);
+});
