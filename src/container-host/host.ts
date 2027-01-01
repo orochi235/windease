@@ -183,6 +183,10 @@ export class ContainerHost {
     setScroll(this.#s, s, clip);
   }
 
+  [scrollOrigin](x: number, y: number): void {
+    setScrollOrigin(this.#s, this.#dom, x, y);
+  }
+
   /**
    * Track `el`'s scroll offset and client size and keep tracking it. Returns a teardown.
    *
@@ -190,10 +194,6 @@ export class ContainerHost {
    * the wrapper the consumer put `overflow: auto` on, not the container box
    * itself, which is sized to `viewport + overflow` precisely so it does not.
    */
-  [scrollOrigin](x: number, y: number): void {
-    setScrollOrigin(this.#s, this.#dom, x, y);
-  }
-
   observeScroll(el: Element): () => void {
     return observeScroll(this.#s, this.#dom, el);
   }
@@ -241,16 +241,16 @@ export class ContainerHost {
     setPointer(this.#s, p);
   }
 
+  [previewScroll](el: Element, read: (scroller: Node) => void): () => void {
+    return observePreviewScroll(this.#s, this.#dom, el, read);
+  }
+
   /**
    * Feed {@link setPointer} from `el`'s pointer and scroll events. Coordinates
    * are in the layout element's content, including its own scroll offset.
    * The pointer is absent outside `el`'s box, unless `options.over` is
    * `'panes'` and it is on a pane drawn past it. Returns the unsubscribe.
    */
-  [previewScroll](el: Element, read: (scroller: Node) => void): () => void {
-    return observePreviewScroll(this.#s, this.#dom, el, read);
-  }
-
   observePointer(el: Element, options?: PointerOptions): () => void {
     return observePointer(this.#s, this.#dom, el, options);
   }
