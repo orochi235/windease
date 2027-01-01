@@ -90,6 +90,7 @@ function createRecords(registry: GeometryRegistry) {
     root?: HTMLElement,
     owner?: GeometryOwner,
     origin?: Element,
+    modal?: Element,
   ): Record | undefined {
     let best: Record | undefined;
     let score = 0;
@@ -99,6 +100,7 @@ function createRecords(registry: GeometryRegistry) {
       const publication = record.publication;
       if (!record.element.isConnected || publication.owner?.available() === false) continue;
       if (root && !inFocusScope(root, record.element)) continue;
+      if (modal && !composedContains(modal, record.element)) continue;
       if (owner && publication.owner !== owner) continue;
       const level =
         (record.rect ? 4 : record.drawn ? 3 : record.shown ? 2 : 1) +
@@ -168,8 +170,8 @@ function createRecords(registry: GeometryRegistry) {
         scopedChanged = true;
       }
     },
-    lookup(id: NodeId, root?: HTMLElement) {
-      return external(id) ?? select(id, root);
+    lookup(id: NodeId, root?: HTMLElement, modal?: Element) {
+      return (modal ? undefined : external(id)) ?? select(id, root, undefined, undefined, modal);
     },
     origin(id: NodeId, owner: GeometryOwner | undefined, element: Element | null) {
       const rect = external(id);

@@ -280,11 +280,15 @@ export function useGeometrySource(): GeometrySource {
 }
 
 /** The same registry read from the point of view of a bound focus scope. */
-export function useScopedGeometrySource(root: RefObject<HTMLElement | null>): GeometrySource {
+export interface ScopedGeometrySource extends GeometrySource {
+  withinModal(modal: Element): GeometrySource;
+}
+
+export function useScopedGeometrySource(root: RefObject<HTMLElement | null>): ScopedGeometrySource {
   return useGeometryReader(root);
 }
 
-function useGeometryReader(root?: RefObject<HTMLElement | null>): GeometrySource {
+function useGeometryReader(root?: RefObject<HTMLElement | null>): ScopedGeometrySource {
   const registry = useGeometryRegistry();
   const store = useContext(StoreContext);
   return useMemo(() => {
@@ -297,55 +301,59 @@ function useGeometryReader(root?: RefObject<HTMLElement | null>): GeometrySource
       return exclusions ?? registry?.rects.get(id);
     }
 
-    function read(id: NodeId) {
-      return registry && geometryRecords(registry).lookup(id, root?.current ?? undefined);
-    }
+    function source(modal?: Element): GeometrySource {
+      function read(id: NodeId) {
+        return registry && geometryRecords(registry).lookup(id, root?.current ?? undefined, modal);
+      }
 
-    function bounds(id: NodeId) {
-      if (!root?.current) return registry?.rects.get(id);
-      const current = read(id);
-      return current && ('publication' in current ? current.rect : current);
-    }
-
-    return {
-      rectOf(id: NodeId): PagePane | null {
-        return bounds(id) ?? null;
-      },
-      isPlaced(id: NodeId): boolean | undefined {
-        const parent = publishedParent(id);
+      function bounds(id: NodeId) {
+        if (!root?.current) return registry?.rects.get(id);
         const current = read(id);
-        if (current) {
-          if ('publication' in current) {
-            if (current.excluded) return current.publication.parent === parent ? false : undefined;
-            if (!current.rect || (current.frame && current.frame.parentId !== parent))
-              return undefined;
-            return true;
+        return current && ('publication' in current ? current.rect : current);
+      }
+
+      return {
+        rectOf(id: NodeId): PagePane | null {
+          return bounds(id) ?? null;
+        },
+        isPlaced(id: NodeId): boolean | undefined {
+          const parent = publishedParent(id);
+          const current = read(id);
+          if (current) {
+            if ('publication' in current) {
+              if (current.excluded)
+                return current.publication.parent === parent ? false : undefined;
+              if (!current.rect || (current.frame && current.frame.parentId !== parent))
+                return undefined;
+              return true;
+            }
+            const frame = rectFrames.get(current);
+            return !frame || !store || frame.parentId === parent ? true : undefined;
           }
-          const frame = rectFrames.get(current);
-          return !frame || !store || frame.parentId === parent ? true : undefined;
-        }
-        if (root?.current) return undefined;
-        const placed = record(id, parent);
-        return placed && 'w' in placed ? true : placed ? false : undefined;
-      },
-      isCollapsed(id: NodeId): boolean | undefined {
-        const rect = bounds(id);
-        return rect && !measuredFlowRects.has(rect) ? rect.collapsed === true : undefined;
-      },
-      isCurrent(id: NodeId, view: StoreView): boolean | undefined {
-        const current = read(id);
-        if (current && 'publication' in current) {
-          return current.frame && describesChild(current.frame, view, id, current.excluded);
-        }
-        const placed = current ?? (root?.current ? undefined : record(id, publishedParent(id)));
-        if (!placed) return undefined;
-        if ('w' in placed) {
-          const frame = rectFrames.get(placed);
-          return frame && describesChild(frame, view, id);
-        }
-        for (const source of placed) if (describesChild(source, view, id, true)) return true;
-        return placed.length ? false : undefined;
-      },
-    };
+          if (root?.current) return undefined;
+          const placed = record(id, parent);
+          return placed && 'w' in placed ? true : placed ? false : undefined;
+        },
+        isCollapsed(id: NodeId): boolean | undefined {
+          const rect = bounds(id);
+          return rect && !measuredFlowRects.has(rect) ? rect.collapsed === true : undefined;
+        },
+        isCurrent(id: NodeId, view: StoreView): boolean | undefined {
+          const current = read(id);
+          if (current && 'publication' in current) {
+            return current.frame && describesChild(current.frame, view, id, current.excluded);
+          }
+          const placed = current ?? (root?.current ? undefined : record(id, publishedParent(id)));
+          if (!placed) return undefined;
+          if ('w' in placed) {
+            const frame = rectFrames.get(placed);
+            return frame && describesChild(frame, view, id);
+          }
+          for (const source of placed) if (describesChild(source, view, id, true)) return true;
+          return placed.length ? false : undefined;
+        },
+      };
+    }
+    return { ...source(), withinModal: source };
   }, [registry, store, root]);
 }
