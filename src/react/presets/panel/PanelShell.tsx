@@ -219,6 +219,9 @@ export function PanelShell(props: PanelShellProps) {
           {props.children}
           {imperativeRenders}
         </GeometryOwnership.Provider>
+        {shade && shade.id === undefined ? (
+          <div className="windease-split-preview" style={shade.style} aria-hidden="true" />
+        ) : null}
         <AffordanceLayer
           render={hostsLayout ? (props.affordances ?? false) : false}
           affordances={presetAffordances(
