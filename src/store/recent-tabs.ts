@@ -56,8 +56,9 @@ export function captureRecentTab(
   if (!stack && parent.container.recentIds === undefined) return;
   const drawing = stack?.host ?? host;
   const tab = stack && frontRecentTab(view, parent, drawing, stack);
-  c.recentTabChanges ??= new Map();
-  c.recentTabChanges.set(parent.id, {
+  const changes = (c.recentTabChanges ??= new Map());
+  c.journal.note(changes, parent.id, () => changes.delete(parent.id));
+  changes.set(parent.id, {
     lifecycle: parent.lifecycle,
     tab,
     host: drawing,
