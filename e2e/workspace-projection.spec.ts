@@ -93,6 +93,19 @@ test('a skewed workspace root settles even if its cross extent exceeds the reque
   await expect
     .poll(() => page.locator('.ws-side').evaluate((el) => getComputedStyle(el).width))
     .toBe('0px');
+  await page.addStyleTag({
+    content: `
+      .ws-side::before {
+        display: block;
+        font: 12px/14px monospace;
+        overflow-wrap: anywhere;
+        content: '${'Wrapping can keep the requested footprint out of reach. '.repeat(30)}';
+      }
+    `,
+  });
+  await expect
+    .poll(() => page.locator('.ws-side').evaluate((el) => el.getBoundingClientRect().height))
+    .toBeGreaterThan(500);
   await expect(readout).toHaveText('w 208');
   expect(errors).toEqual([]);
 });
