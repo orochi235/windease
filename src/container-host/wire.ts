@@ -115,7 +115,7 @@ export function wire(s: HostState, identity: object): boolean {
     const outcome = s.shownOutcome ?? s.preview.outcome;
     return outcome
       ? outcome.touched.has(nodeId) || nestedLayoutDependency(outcome.reader, s.parentId, nodeId)
-      : nestedLayoutDependency(store.truth, s.preview.insertId, nodeId);
+      : nestedLayoutDependency(store.truth, s.preview.insertId as NodeId, nodeId);
   };
   unsubs.push(
     registerFloatHost(store, s.parentId, {

@@ -160,6 +160,7 @@ export function PresetShell({
   const hidden = waitingForParent || removed || lifecycle === 'hidden' || lifecycle === 'destroyed';
   const reorderSource = useReorderSources(parentId, id)(id);
   const sourceRef = grip ? grip.ref : reorderSource.ref;
+  const claimsTouch = grip?.ref !== undefined && !grip['data-windease-touch-scroll'];
   const bindWrapper = useCallback(
     (element: HTMLDivElement | null) => {
       wrapperRef.current = element;

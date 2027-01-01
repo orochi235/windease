@@ -403,7 +403,7 @@ export function dispatchAffordance(
           aff.kind !== approved.kind ||
           aff.childId !== approved.childId ||
           aff.affects?.length !== approved.affects?.length ||
-          aff.affects?.some((id, index) => id !== approved.affects?.[index]))
+          aff.affects?.some((id, index) => id !== approved?.affects?.[index]))
       )
         return false;
       break;
