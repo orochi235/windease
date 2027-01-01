@@ -760,9 +760,13 @@ export function trackPress(
   };
 
   const onUp = (e: PointerRelease) => {
-    if (!begun && !hold && crossedThreshold(e)) begin(e);
-    const dragging = ours();
-    stop('pointer released');
+    let dragging: boolean;
+    try {
+      if (!begun && !hold && crossedThreshold(e)) begin(e);
+      dragging = ours();
+    } finally {
+      stop('pointer released');
+    }
     if (!dragging && startSession) swallowNextClick(targetWindow, start, e, touchId);
     if (!begun) {
       if (!hold) trace('dnd', `press on ${nodeId} released under the threshold — left as a click`);

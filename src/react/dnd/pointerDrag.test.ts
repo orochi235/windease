@@ -1285,3 +1285,25 @@ it('leaves mouse selection inside a grip alone while a pen press is pending', ()
     grip.remove();
   }
 });
+
+it('removes press guards when drag admission throws on release', () => {
+  const drag = controller();
+  const error = new Error('source measurement failed');
+  vi.spyOn(drag, 'tryBegin').mockImplementationOnce(() => {
+    throw error;
+  });
+  const errors: unknown[] = [];
+  const report = (event: ErrorEvent) => {
+    errors.push(event.error);
+    event.preventDefault();
+  };
+  window.addEventListener('error', report);
+  try {
+    trackPress(drag, A, start, 4);
+    fireEvent.pointerUp(window, { ...start, clientX: 8 });
+    expect(errors).toEqual([error]);
+    expect(blocked('selectstart')).toBe(false);
+  } finally {
+    window.removeEventListener('error', report);
+  }
+});
