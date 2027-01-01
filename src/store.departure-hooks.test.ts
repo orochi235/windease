@@ -1225,3 +1225,13 @@ it('clears hidden focus before returning to a departure hook', () => {
   store.unregisterNode(id('b'));
   expect(during).toBeNull();
 });
+
+it('selects the next tab after a hook finishes unregistering the active tab', () => {
+  const store = new Store();
+  box(store, 'root', undefined, { strategyId: 'stack', config: { fallback: 'next' } });
+  for (const name of ['a', 'b', 'c']) pane(store, name, 'root');
+  store.setActiveChild(id('root'), id('b'));
+  onDepart(store, 'root', 'b', () => store.unregisterNode(id('b')), stackStrategy);
+  store.unregisterNode(id('b'));
+  expect(activeOf(store, 'root')).toBe('c');
+});

@@ -664,7 +664,13 @@ function detachAndRemove(
     if (departure) departureRecords.delete(node.lifecycle);
   }
   // A departure hook may unregister this record and register another with its ID.
-  if (!isSameRecord(c, id, node.lifecycle)) return undefined;
+  if (!isSameRecord(c, id, node.lifecycle)) {
+    const tabs = departure?.tabs;
+    if (tabs && !c.nodes.has(id) && !isBeingRemoved(c, tabs.parent.id)) {
+      fallback(c, tabs.parent, tabs.standings, tabs.siblings, 'unregistered');
+    }
+    return undefined;
+  }
   // The live focus observer announces the blur before machine subscribers receive it.
   if (node.focus?.state === 'focused') node.focus.send('blur');
   forgetHeadlessMeasurements(c.store, node);
