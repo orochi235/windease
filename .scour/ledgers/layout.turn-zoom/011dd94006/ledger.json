@@ -145,6 +145,23 @@
    "at": "2026-12-30T19:38:40.551Z",
    "matcher": "claude-opus-5-6",
    "findings": 1
+  },
+  {
+   "n": 13,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2"
+   },
+   "kind": "review",
+   "file": "reviews/13-codex.md",
+   "costUsd": 0.250033,
+   "minutes": 2.9787333333333335,
+   "at": "2027-01-01T20:55:35.965Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -3401,6 +3418,26 @@
      12
     ]
    }
+  },
+  {
+   "id": "D111",
+   "claim": "Slot replacement transfers a dormant inner zoom when its target was filtered out",
+   "where": "src/layout/zoom.ts:26 (renamedZoom)",
+   "severity": "medium",
+   "scenario": "In floatingStrategy(stripStrategy), configure the inner strip with zoom: 'a', then float pane a. The strip ignores that zoom while a is floating. Split a so its floating slot passes to the new group. The floating wrapper filters a out of the inner rename's items and hidden entries, so the missing item's optional collapse lookup passes the check and rewrites zoom to the group. Clear the group's floating placement to tile it and it fills the strip, withholding the other tiled panes. The dormant zoom should still name a, as it does when a hidden or collapsed slot is replaced.",
+   "size": "line",
+   "cause": "missing item is treated as an open zoom target",
+   "confidence": "sure",
+   "recurs": "D110",
+   "firstOccasion": 13,
+   "sightings": [
+    13
+   ],
+   "sources": {
+    "codex": [
+     13
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3823,7 +3860,7 @@
   "after": 37,
   "lines": 2167
  },
- "reviewAt": "9caf75ce548661dc49014283a27456d26b5d3285",
+ "reviewAt": "6b53f1008cd89ecd2db565c469bceb7923cd728a",
  "drifts": [
   {
    "after": 0,
@@ -3842,6 +3879,12 @@
    "from": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
    "to": "9caf75ce548661dc49014283a27456d26b5d3285",
    "kept": 1
+  },
+  {
+   "after": 12,
+   "from": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
+   "to": "6b53f1008cd89ecd2db565c469bceb7923cd728a",
+   "kept": 1
   }
  ],
  "lines": 103,
@@ -3851,6 +3894,13 @@
    "after": 8,
    "from": "f048af86d33c2e2e6ca3308fd29dae9bdcea9b92",
    "to": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "changed": true
+  },
+  {
+   "run": 646,
+   "after": 12,
+   "from": "9caf75ce548661dc49014283a27456d26b5d3285",
+   "to": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
    "changed": true
   }
  ],

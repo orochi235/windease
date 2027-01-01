@@ -1,0 +1,51 @@
+{
+ "run": 737,
+ "areas": [
+  {
+   "area": "layout.turn-zoom",
+   "ledgerCommit": "011dd940061bfdb44ae214d65ca072224eb1b981",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "6b53f1008cd89ecd2db565c469bceb7923cd728a",
+     "defects": [
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/layout/zoom.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Floating slot replacement activates dormant inner zoom (scour) | fixed acc1f32b5",
+       "sha": "acc1f32b5"
+      }
+     ],
+     "commits": 1,
+     "branch": "scour737-layout.turn-zoom-b1",
+     "verify": {
+      "ok": true,
+      "files": 2,
+      "testFiles": {
+       "failed": 0,
+       "passed": 284,
+       "total": 284
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.059003400000000004,
+     "minutes": 3.9003
+    }
+   ]
+  }
+ ],
+ "commit": "6b53f1008cd89ecd2db565c469bceb7923cd728a",
+ "on": "main",
+ "started": "2027-01-01T21:15:01.984Z"
+}
