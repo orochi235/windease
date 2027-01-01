@@ -18,6 +18,7 @@ import {
   focusOrderAfterRemoval,
   hasCurrentFocusLayout,
   layoutDrag,
+  nestedLayoutRevision,
   projectedFocusPromotion,
   retiredLayout,
   type VisibilityProjection,
@@ -652,6 +653,7 @@ function layoutAnswerInputs(
     // Suspended locks are off the items a strategy reads.
     locksSuspended !== 0,
     naturalSizeRevision(store),
+    nestedLayoutRevision(parent),
     navigation !== undefined,
     ...layouts.flatMap((layout) => [
       layout.host,

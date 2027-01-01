@@ -10,6 +10,7 @@ import { pageStrategy } from './layout/page.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { LayoutStrategy } from './layout-types.js';
+import { runStrategyForContainer } from './run-strategy.js';
 import {
   childrenShowing,
   chosenChild,
@@ -684,3 +685,57 @@ it.each(['x', 'y'] as const)(
     }
   },
 );
+
+it('refreshes a headless parent when a nested redraw changes its limits', () => {
+  const store = container('outer', {}, []);
+  const dock = id('dock');
+  const child = id('wide');
+  store.registerNode(
+    createNode({ id: dock, parentId: ROOT, container: { strategyId: 'strip', config: {} } }),
+  );
+  store.registerNode(createNode({ id: child, parentId: dock, hints: { minSize: { w: 200 } } }));
+  store.showNode(dock);
+  store.showNode(child);
+  const outer: LayoutStrategy = {
+    name: 'outer',
+    layout: ({ items }) => ({
+      placements: new Map(
+        items.filter((item) => (item.hints?.minSize?.w ?? 0) <= 100).map(({ id }) => [id, BOX]),
+      ),
+      affordances: [],
+    }),
+  };
+  const registry = new Map([...strategies, ['outer', outer]]);
+  const viewport = { w: 100, h: 100 };
+  const draw = (includeChild: () => boolean) =>
+    runStrategyForContainer(
+      store,
+      dock,
+      viewport,
+      stripStrategy,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      includeChild,
+      registry,
+    );
+  draw(() => true);
+  runStrategyForContainer(
+    store,
+    ROOT,
+    viewport,
+    outer,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    registry,
+  );
+  expect(answers(store)).toEqual({ dock: 'unplaced' });
+  draw(() => false);
+  expect(answers(store)).toEqual({ dock: 'open' });
+});

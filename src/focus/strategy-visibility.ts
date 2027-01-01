@@ -8,7 +8,7 @@ import { gridStrategy } from '../layout/grid/index.js';
 import { stackStrategy } from '../layout/stack.js';
 import { stripStrategy } from '../layout/strip/index.js';
 import type { AnyLayoutStrategy, Size, StrategyRegistry, VisibleRect } from '../layout-types.js';
-import type { Node, NodeId } from '../node.js';
+import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { preservePinsAfterRemoval } from '../pinning.js';
 import { sameConfig, snapshotConfig, strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
@@ -167,6 +167,13 @@ export function watchHost(
   };
 }
 
+const nestedRevisions = new WeakMap<LifecycleCap, number>();
+
+/** The last change to inputs read through this container's descendants. */
+export function nestedLayoutRevision(parent: Node): number {
+  return nestedRevisions.get(parent.lifecycle) ?? 0;
+}
+
 /** Tell every host above `parentId` that a host of it came or went, or that its inputs changed. */
 export function nestedHostChanged(
   store: Store,
@@ -176,7 +183,8 @@ export function nestedHostChanged(
   const containers = attached.get(store);
   let branch = parentId;
   let above = store.truth.getParent(branch);
-  for (; above; branch = above.id, above = store.truth.getParent(branch))
+  for (; above; branch = above.id, above = store.truth.getParent(branch)) {
+    nestedRevisions.set(above.lifecycle, nestedLayoutRevision(above) + 1);
     for (const host of containers?.get(above.id)?.hosts ?? []) {
       try {
         if (change === 'undone') host.undone?.();
@@ -185,6 +193,7 @@ export function nestedHostChanged(
         trace('layout', `nested layout observer for ${above.id} threw: ${error}`);
       }
     }
+  }
   // These watchers only schedule a microtask and cannot change the set here.
   const watchers = storeWatchers.get(store);
   if (watchers) for (const watcher of watchers) watcher();
