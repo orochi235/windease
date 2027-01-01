@@ -465,7 +465,8 @@ export function unregisterNode(c: StoreCore, id: NodeId, opts?: BindingRehomeOpt
       !grandparent.lock?.arrange &&
       !c.coalescing.has(parent.lifecycle)
     ) {
-      return { departing: focusDepartureScope(c.store.truth, parent.id), removeSlot: true };
+      const departing = focusDepartureScope(c.store.truth, parent.id);
+      return { departing, lifecycle: requireNode(c, departing).lifecycle, removeSlot: true };
     }
   };
   c.store.transact(() => withRemovalFocus(c, removeBranch), 'unregisterNode');

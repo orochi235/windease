@@ -9,7 +9,13 @@ import {
 } from '../../focus/successor.js';
 import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
-import { isDescendantOf, replaceContainer, type StoreCore, withinDeparture } from '../core.js';
+import {
+  isDescendantOf,
+  isSameRecord,
+  replaceContainer,
+  type StoreCore,
+  withinDeparture,
+} from '../core.js';
 import { emitSuccessor } from '../events.js';
 import { askPolicy } from '../transaction.js';
 import { writeIdentity } from '../write.js';
@@ -76,32 +82,41 @@ export function captureRemovalFocus(
   return true;
 }
 
+interface DeferredFocusDeparture extends FocusDeparture {
+  lifecycle: Node['lifecycle'];
+}
+
 /** Share one handoff across the removal, its hooks, and the coalescence they trigger. */
-export function withRemovalFocus(c: StoreCore, remove: () => FocusDeparture | undefined): void {
+export function withRemovalFocus(
+  c: StoreCore,
+  remove: () => DeferredFocusDeparture | undefined,
+): void {
   if (removalFocus.has(c)) {
     remove();
     return;
   }
   const frame = {};
   removalFocus.set(c, frame);
-  let projection: FocusDeparture | undefined;
+  let deferred: DeferredFocusDeparture | undefined;
   try {
-    projection = remove();
+    deferred = remove();
   } finally {
     removalFocus.delete(c);
   }
   const owed = owedFocus.get(frame);
   if (!owed) return;
   const { store } = c;
+  const liveDeparture = () =>
+    deferred && isSameRecord(c, deferred.departing, deferred.lifecycle) ? deferred : undefined;
   const usable = (id: NodeId) =>
-    !isDeparting(c, id) && isShownSuccessor(store.truth, id, projection);
+    !isDeparting(c, id) && isShownSuccessor(store.truth, id, liveDeparture());
   if (c.focusedId !== null && !usable(c.focusedId)) store.blurAll();
   if (c.focusedId === null && owed.choice !== null) {
     const successor =
       owed.choice !== undefined && usable(owed.choice)
         ? owed.choice
-        : chooseSettledSuccessor(store.truth, owed.place, usable, projection);
-    if (successor !== null) focusNode(c, successor, projection);
+        : chooseSettledSuccessor(store.truth, owed.place, usable, liveDeparture());
+    if (successor !== null) focusNode(c, successor, liveDeparture());
   }
   const to = c.focusedId;
   emitSuccessor(
