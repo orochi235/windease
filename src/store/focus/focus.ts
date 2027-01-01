@@ -37,20 +37,18 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
   if (!takesFocus(c, target)) return;
-  if (pendingRaises(c, id, departure).length === 0) {
-    handFocusTo(c, id, target.focus);
-    return;
-  }
-  const { focus } = target;
+  handFocusTo(c, id, target.focus);
+  if (c.focusedId !== id) return;
+  const [first] = pendingRaises(c, id, departure);
+  if (!first) return;
   c.store.transact(() => {
-    handFocusTo(c, id, focus);
     const raised = new Set<NodeId>();
-    while (c.focusedId === id) {
-      const next = pendingRaises(c, id, departure).find(([parentId]) => !raised.has(parentId));
-      if (!next) break;
+    let next: [NodeId, NodeId] | undefined = first;
+    while (next && c.focusedId === id) {
       const [parentId, childId] = next;
       raised.add(parentId);
       raiseIn(c, parentId, childId, departure ?? {});
+      next = pendingRaises(c, id, departure).find(([parentId]) => !raised.has(parentId));
     }
   }, 'raise');
 }

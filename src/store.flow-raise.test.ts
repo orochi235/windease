@@ -706,3 +706,16 @@ it.each([
   expect(depth('a')).toBeGreaterThan(depth('b'));
   host.destroy();
 });
+
+it('raises a pane that enters the desktop when it receives focus', () => {
+  const store = seeded({ raise: 'focus' }, 'placed');
+  const host = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy()]]), {
+    includeChild: (child) => child.id !== 'a' || child.focus?.state === 'focused',
+  });
+  host.setViewport({ w: 320, h: 240 });
+
+  store.focusNode(id('a'));
+
+  expect(rankOf(store, 'a')).toBe(1);
+  host.destroy();
+});
