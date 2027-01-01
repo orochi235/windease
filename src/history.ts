@@ -177,7 +177,9 @@ function resizeViewState(
     if (typeof structuredClone !== 'function') return [view];
     try {
       const cloned = structuredClone(view);
-      const cloneBuffer = (dataView ? dataViewBuffer : typedViewSlots[2]!).call(cloned) as ArrayBuffer;
+      const cloneBuffer = (dataView ? dataViewBuffer : typedViewSlots[2]!).call(
+        cloned,
+      ) as ArrayBuffer;
       // Shrinking below a nonempty window's end makes only a fixed view go out of bounds.
       const probe = size > 0 ? offset + size - 1 : offset + step;
       resizeBuffer.call(cloneBuffer, probe);
@@ -244,10 +246,7 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
       return {
         ...(mode[0] === value ? { viewIdentity: value } : {}),
         kind: 'typed array',
-        values: [
-          ...typedViewSlots.map((read) => read.call(value)),
-          ...mode,
-        ],
+        values: [...typedViewSlots.map((read) => read.call(value)), ...mode],
         ignored: isTypedArrayIndex,
       };
     }
