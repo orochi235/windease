@@ -1214,17 +1214,24 @@ it.each([true, false])(
   async (mount) => {
     const store = setupStore();
     const zone = asNodeId('rollback-zone');
+    const nested = asNodeId('rollback-nested');
     const pane = asNodeId('rollback-pane');
+    const archive = asNodeId('rollback-archive');
+    const imperative = asNodeId('rollback-imperative');
+    store.registerNode(createNode({ id: archive, container: { strategyId: 'strip', config: {} } }));
     const tree = (shown: boolean) => (
       <Provider store={store}>
         {shown && (
           <Zone id={zone} parentId={asNodeId('root')} strategyId="strip">
-            <Panel id={pane} pinned={0} />
+            <Zone id={nested} strategyId="strip" rehome={archive}>
+              <Panel id={pane} pinned={0} />
+            </Zone>
           </Zone>
         )}
       </Provider>
     );
     const { rerender } = render(tree(!mount));
+    if (!mount) store.registerNode(createNode({ id: imperative, parentId: nested }));
     await act(async () => {
       expect(() =>
         store.transact(() => {
@@ -1235,6 +1242,8 @@ it.each([true, false])(
       ).toThrow('rollback');
     });
     expect(store.truth.getNode(zone) !== undefined).toBe(mount);
-    expect(store.truth.getNode(pane)?.membership?.parentId).toBe(mount ? zone : undefined);
+    expect(store.truth.getNode(pane)?.membership?.parentId).toBe(mount ? nested : undefined);
+    if (mount) expect(store.getPinnedIndex(pane)).toBe(0);
+    else expect(store.truth.getNode(imperative)?.membership?.parentId).toBe(archive);
   },
 );
