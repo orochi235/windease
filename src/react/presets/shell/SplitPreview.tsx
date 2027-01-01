@@ -44,7 +44,7 @@ export function presetSplitShade(
   if (!paint) return { style: { ...style, zIndex: Math.round(depth) } };
   const zIndex = paint.paneDepth(depth);
   // Panes at the shade's own layer are ordered by the DOM, so it follows the top one.
-  let over = id;
+  let over = pane ? id : undefined;
   let top = -Infinity;
   for (const [paneId, depth] of paint.depths) {
     if (depth <= zIndex && depth > top) {
