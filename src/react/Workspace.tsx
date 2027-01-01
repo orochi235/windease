@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { watchHosts } from '../focus/strategy-visibility.js';
 import { machineIdentity } from '../fsm.js';
 import {
@@ -28,6 +29,7 @@ import {
 } from '../index.js';
 import { projectExtent } from '../layout/limits.js';
 import { limitHints } from '../layout-node-adapter.js';
+import { trace } from '../trace.js';
 import { borderBoxSize, composedParent, isMarginProbe } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
@@ -451,9 +453,15 @@ export function Workspace({
       remeasure();
     };
     const ro = view?.ResizeObserver && new view.ResizeObserver(refresh);
+    // Written before the browser delivers the resizes the edit caused. Left queued, it commits with
+    // the first nested container to report one, resizing a root the delivery has already passed.
+    const refreshNow = () => {
+      trace('workspace', 'style edit: remeasure roots before resize delivery');
+      flushSync(refresh);
+    };
     const styles = watchStyleInputs(
       doc,
-      refresh,
+      refreshNow,
       ({ target, type, attributeName, oldValue, addedNodes, removedNodes }) => {
         if (type === 'childList')
           return [...addedNodes, ...removedNodes].some((node) => !isMarginProbe(node));
