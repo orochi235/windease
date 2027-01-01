@@ -23,9 +23,10 @@ here; run it as `node ~/src/skulkr/bin/skulkr.mjs` (below, `$S`), always with
 
 - **Result:** Sonnet cost $0.91 per new defect and `gpt-6.2-sol` $0.35, over the eight areas where both have passes. Sonnet's were mostly
   low severity (4 medium of 34; Sol 30 of 45). Twelve of the 34 were read against the code, every medium among them, and all held up.
+  dnd_1 and dnd_2 don't compare cleanly: Sol's passes there came before the drag engine moved out of them. Without them it is $0.88 against $0.34.
   Sonnet went second, which counts against it by an amount the trial can't show. The table: `node $S experiment show models --config .scour/config.mjs`.
 - **Its 34 new defects await triage.** Ledgers from before the trial: `~/.local/state/skulkr/windease/sonnet-trial-before/`.
-- **Quota.** PW is held at 90% of its week (Mike's own setting) and stood at 88% after the trial. If it reaches 90%, ask him before
+- **Quota.** PW is held at 95% of its week (Mike raised it from 90% that evening, at 90% used). If it reaches 95%, ask him before
   `skulkr quota resume PW`. Never `--metered`.
 - **skulkr's CLI work is on its local `main`** (8a1ac533), unpushed: `--sources claude:sonnet`, `--at-once`, `--now --dry`, `experiment show models`.
   Mike okayed the landing, not a push. Windease's delve drain predates it: restart that drain, once its running delve ends, before queueing a
