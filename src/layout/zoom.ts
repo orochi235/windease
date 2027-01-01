@@ -13,7 +13,7 @@ export function zoomedOf(items: LayoutItem[], zoom: unknown): LayoutItem | undef
   return hit;
 }
 
-/** The config patch that keeps `zoom` on a slot whose child changes id. */
+/** Transfer zoom only when the outgoing slot belongs to a visible, open child. */
 export function renamedZoom(
   items: LayoutItem[],
   options: Record<string, unknown>,
@@ -21,11 +21,9 @@ export function renamedZoom(
   to: string,
   hidden: HiddenItem[] | undefined,
 ): { zoom?: string } {
-  return options.zoom === from &&
-    !hidden?.some(({ id }) => id === from) &&
-    items.find(({ id }) => id === from)?.collapse === undefined
-    ? { zoom: to }
-    : {};
+  if (options.zoom !== from || hidden?.some(({ id }) => id === from)) return {};
+  const outgoing = items.find(({ id }) => id === from);
+  return outgoing && outgoing.collapse === undefined ? { zoom: to } : {};
 }
 
 /** Center an empty padded axis when there is no room for both insets. */
