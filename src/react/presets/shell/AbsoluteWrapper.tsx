@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
 import type { NodeId, PlacedRect } from '../../../index.js';
-import { drawnSize, stuckRect } from '../../../index.js';
+import { stuckRect } from '../../../index.js';
 import type { clickRaiseHandler } from '../../affordance-hit.js';
 import { buryArmed } from '../../affordance-hit.js';
 import { useReorderSources } from '../../dnd/useReorderSources.js';
@@ -8,6 +8,7 @@ import { paneTabIndex, useFocusBinding, usePaneFocusScope } from '../../focus/Fo
 import { useLayoutContext } from '../../LayoutContext.js';
 import {
   type PlacedMeasureWidth,
+  placedMeasureWidth,
   unplacedMeasureStyle,
   unplacedMeasureWidth,
 } from '../../measure.js';
@@ -58,20 +59,34 @@ export function AbsoluteWrapper({
   armed?: boolean | undefined;
   children: ReactNode;
 }) {
-  const { settleMs, sticky, visible, viewport, placedDepth, splitShade, unplacedMeasureWidths } =
-    useLayoutContext();
+  const {
+    settleMs,
+    sticky,
+    visible,
+    viewport,
+    channels,
+    placedDepth,
+    splitShade,
+    unplacedMeasureWidths,
+  } = useLayoutContext();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const focusBinding = useFocusBinding();
   usePaneFocusScope(wrapperRef, focusBinding);
   const lastWidth = useRef<({ parent: NodeId | undefined } & PlacedMeasureWidth) | undefined>(
     undefined,
   );
-  const placedWidth = placed && drawnSize(placed).w;
+  const turned = channels?.get(selfId)?.rotation === 90;
+  const placedWidth = placed && placedMeasureWidth(placed, turned);
   useLayoutEffect(() => {
     if (placedWidth !== undefined) {
-      lastWidth.current = { parent: parentId, width: placedWidth, viewportWidth: viewport?.w };
+      lastWidth.current = {
+        parent: parentId,
+        width: placedWidth,
+        turned,
+        viewportWidth: viewport?.w,
+      };
     }
-  }, [parentId, placedWidth, viewport?.w]);
+  }, [parentId, placedWidth, turned, viewport?.w]);
   // Only an imperative child's box is its chrome; a preset's shell is its own source.
   const reorderSource = useReorderSources(nodeId !== undefined ? parentId : undefined)(selfId);
   const reorderRef = reorderSource.ref;

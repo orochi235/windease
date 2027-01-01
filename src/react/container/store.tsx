@@ -12,7 +12,7 @@ import {
 import { readDropConfig } from '../../container-config.js';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { raiseModeFor } from '../../focus/arrangement.js';
-import { accessibleName, drawnSize, type NodeId, type PlacedRect, stuckRect } from '../../index.js';
+import { accessibleName, type NodeId, type PlacedRect, stuckRect } from '../../index.js';
 import { DESKTOP_MINIMIZE_PREFIX } from '../../layout/desktop-controls.js';
 import { placedPaint } from '../../paint-rank.js';
 import { declaresNoStrategy } from '../../store/options.js';
@@ -35,6 +35,7 @@ import { type LayoutInfo, LayoutScope, useLayoutContext } from '../LayoutContext
 import {
   MeasuredContent,
   type PlacedMeasureWidth,
+  placedMeasureWidth,
   unplacedMeasureStyle,
   unplacedMeasureWidth,
 } from '../measure.js';
@@ -207,14 +208,15 @@ export function StoreContainer({
       const sizing = child.hints?.sizing;
       if (sizing?.h !== 'content' || sizing.w === 'content') continue;
       const rect = layout.placements.get(child.id);
-      const w = rect && drawnSize(rect).w;
+      const turned = layout.channels?.get(child.id)?.rotation === 90;
+      const w = rect && placedMeasureWidth(rect, turned);
       const key = registrationKey(child);
       const previous = prior?.parent === parentId ? prior.widths.get(key) : undefined;
-      if (w !== undefined) widths.set(key, { width: w, viewportWidth: layout.viewport?.w });
+      if (w !== undefined) widths.set(key, { width: w, turned, viewportWidth: layout.viewport?.w });
       else if (previous) widths.set(key, previous);
     }
     contentWidths.current = { parent: parentId, widths };
-  }, [chromeChildren, layout.placements, layout.viewport?.w, parentId]);
+  }, [chromeChildren, layout.placements, layout.channels, layout.viewport?.w, parentId]);
   // Focus must not land on a child the chrome leaves out. With no chrome the overlay
   // draws the children, and says nothing about which.
   const undrawn = useMemo(() => {
