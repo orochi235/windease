@@ -947,8 +947,9 @@ export interface LayoutStrategyHooks<TState = void, TId extends string = string,
  * @group Layout
  */
 export interface FloatHook<TState = unknown> {
-  /** The placement keys `place` writes. A child docked out of this container
-   *  has them cleared, since they mean nothing to a stack. */
+  /** The placement keys `place` writes. Docking clears float-owned keys.
+   *  For `size`, docking gives back the prior placement size if the float
+   *  still owns the temporary size. A size owned by the pane is preserved. */
   keys: readonly string[];
   /** Whether this child is in the floating layer. Omitted when all children float. */
   floats?: (item: LayoutItem, options: Record<string, unknown>) => boolean;
