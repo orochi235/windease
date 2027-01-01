@@ -5,6 +5,7 @@ import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
   arrived,
+  arrivalVisit,
   assertParentStays,
   assertUnlocked,
   clampIndex,
@@ -96,10 +97,14 @@ function moveOne(
       const parent = c.nodes.get(newParentId);
       const child = c.nodes.get(id);
       const stack = parent && effectiveStack(c.store.truth, parent);
-      if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id]);
-      if (keepsSelection() && isLiveResident(c, node, newParent)) {
-        showArrival(c, newParentId, id, 'moved', true);
-      }
+      const visit = arrivalVisit(node.lifecycle);
+      const select = (deferred: boolean) => {
+        if (keepsSelection() && isLiveResident(c, node, newParent) &&
+            arrivalVisit(node.lifecycle) === visit)
+          showArrival(c, newParentId, id, 'moved', true, deferred);
+      };
+      if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id], undefined, select);
+      else select(false);
     }
     return;
   }
@@ -152,10 +157,11 @@ function moveOne(
   if (!arrived(c, node, newParent, visit)) return;
   opts?.[PLACE_ARRIVAL]?.(id);
   if (!arrived(c, node, newParent, visit)) return;
-  landOn(c, newParentId, [id]);
-  if (opts?.[STACK_ARRIVAL] !== false && keepsSelection() && arrived(c, node, newParent, visit)) {
-    showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL]);
-  }
+  landOn(c, newParentId, [id], undefined, (deferred) => {
+    if (opts?.[STACK_ARRIVAL] !== false && keepsSelection() && arrived(c, node, newParent, visit)) {
+      showArrival(c, newParentId, id, 'moved', opts?.[STACK_ARRIVAL], deferred);
+    }
+  });
 }
 
 /** Match the destination requirements of child registration and rehome. */

@@ -136,6 +136,7 @@ export function mayDepart(store: Store, parentId: NodeId, strategy: AnyStrategy)
 interface OwedLanding {
   readonly arrivals: readonly { record: RecordRef; visit: object | undefined }[];
   readonly promotedId: NodeId | undefined;
+  readonly afterLanding: ((deferred: boolean) => void) | undefined;
   readonly previous: OwedLanding | undefined;
 }
 
@@ -176,7 +177,7 @@ function ask(
         const pending: OwedLanding[] = [];
         for (let item = owedLandings.get(frame); item; item = item.previous) pending.push(item);
         writeIdentity(c, owedLandings, frame, undefined);
-        for (const { arrivals, promotedId } of pending.reverse()) {
+        for (const { arrivals, promotedId, afterLanding } of pending.reverse()) {
           if (++responses > RESPONSE_LIMIT) {
             const ids = arrivals.map(({ record }) => record.id);
             const message = `landing hooks in ${parentId} kept responding past ${RESPONSE_LIMIT} changes`;
@@ -184,6 +185,7 @@ function ask(
             throw new InvariantViolationError('event-loop', message, { parentId, ids });
           }
           deliverLanding(c, parent, arrivals, promotedId);
+          afterLanding?.(true);
         }
       }
     }
@@ -288,6 +290,7 @@ export function landOn(
   parentId: NodeId,
   ids: readonly NodeId[],
   promotedId?: NodeId,
+  afterLanding?: (deferred: boolean) => void,
 ): void {
   const parent = c.nodes.get(parentId);
   if (!parent) return;
@@ -304,11 +307,13 @@ export function landOn(
     writeIdentity(c, owedLandings, frame, {
       arrivals,
       promotedId,
+      afterLanding,
       previous: owedLandings.get(frame),
     });
     return;
   }
   deliverLanding(c, parent, arrivals, promotedId);
+  afterLanding?.(false);
 }
 
 function deliverLanding(

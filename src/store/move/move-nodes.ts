@@ -225,8 +225,9 @@ export function moveNodes(
       keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
     });
     const currentVisit = (id: NodeId) => arrived(c, departed.get(id)!, target, visits.get(id)!);
-    landOn(c, toParentId, crossing.filter(currentVisit), promote ? first : undefined);
-    if (!promote && keepsSelection())
-      crossing.some((id) => currentVisit(id) && showArrival(c, toParentId, id));
+    landOn(c, toParentId, crossing.filter(currentVisit), promote ? first : undefined, (deferred) => {
+      if (!promote && keepsSelection())
+        crossing.some((id) => currentVisit(id) && showArrival(c, toParentId, id, 'moved', false, deferred));
+    });
   }, 'moveNodes');
 }

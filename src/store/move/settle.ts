@@ -403,6 +403,7 @@ export function showArrival(
   id: NodeId,
   how: 'moved' | 'registered' = 'moved',
   stacked = false,
+  deferred = false,
 ): boolean {
-  return selectArrival(c, parentId, id, how, stacked);
+  return selectArrival(c, parentId, id, how, stacked, deferred);
 }

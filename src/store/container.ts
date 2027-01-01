@@ -189,6 +189,7 @@ export function selectArrival(
   id: NodeId,
   how: ArrivalKind,
   stacked = false,
+  deferred = false,
 ): boolean {
   const child = c.nodes.get(id);
   if (
@@ -225,6 +226,7 @@ export function selectArrival(
     { force: true },
     {
       host: drawing.host ?? undefined,
+      automatic: deferred,
     },
   );
   trace('store', `show: ${id} in ${parentId} (dropped)`);
