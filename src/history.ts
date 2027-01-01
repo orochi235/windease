@@ -74,7 +74,7 @@ function sameSnapshotData(first: unknown, second: unknown, pairs: SnapshotPairs)
   if (prototype !== Object.getPrototypeOf(second)) return false;
   const a = snapshotSlots(first, prototype);
   const b = snapshotSlots(second, prototype);
-  if (a?.kind !== b?.kind) return false;
+  if (a?.kind !== b?.kind || a?.viewIdentity !== b?.viewIdentity) return false;
   if (!a || !b) return first === second;
   if (!sameSnapshotSlots(first, second, a, b, pairs)) return false;
   return sameSnapshotProperties(first, second, pairs, a.ignored);
@@ -119,10 +119,102 @@ interface SnapshotSlots {
   kind: string;
   values?: unknown[];
   ignored?: (key: PropertyKey) => boolean;
+  viewIdentity?: object;
 }
 
 const bufferDetached = slot(ArrayBuffer.prototype, 'detached');
 const dataViewBuffer = dataViewSlots[2]!;
+const typedArrayName = slot(typedArray, Symbol.toStringTag)!;
+const typedArrayValues = Uint8Array.prototype.values;
+const resizeBuffer = ArrayBuffer.prototype.resize;
+
+function elementBytes(view: ArrayBufferView, dataView: boolean): number {
+  if (dataView) return 1;
+  const name = typedArrayName.call(view) as string;
+  if (name.includes('64')) return 8;
+  if (name.includes('32')) return 4;
+  return name.includes('16') ? 2 : 1;
+}
+
+/** Try the window accessors while the buffer has the given byte length. */
+function viewWindow(view: ArrayBufferView, dataView: boolean): [number, number] | undefined {
+  const reads = dataView ? dataViewSlots : typedViewSlots;
+  try {
+    if (!dataView) typedArrayValues.call(view as Uint8Array);
+    return [reads[0]!.call(view) as number, reads[1]!.call(view) as number];
+  } catch {
+    return undefined;
+  }
+}
+
+function resizeViewState(
+  view: ArrayBufferView,
+  buffer: ArrayBufferLike,
+  dataView: boolean,
+): unknown[] {
+  let resizable: boolean;
+  try {
+    resizable = arrayBufferSlots[1]?.call(buffer) === true;
+  } catch {
+    if (sharedBufferSlots[1]?.call(buffer) !== true) return [];
+    const current = sharedBufferSlots[0]!.call(buffer) as number;
+    const max = sharedBufferSlots[2]!.call(buffer) as number;
+    const [offset, size] = viewWindow(view, dataView)!;
+    const end = offset + size;
+    const step = elementBytes(view, dataView);
+    return end + step > current && end + step <= max ? [view] : [];
+  }
+  if (!resizable || bufferDetached?.call(buffer)) return [];
+
+  const original = arrayBufferSlots[0]!.call(buffer) as number;
+  const max = arrayBufferSlots[2]!.call(buffer) as number;
+  const current = viewWindow(view, dataView);
+  const step = elementBytes(view, dataView);
+  if (current) {
+    const [offset, size] = current;
+    if (size === 0 && offset + step > max) return [];
+    if (offset + size + step <= original) return [false];
+    if (typeof structuredClone !== 'function') return [view];
+    try {
+      const cloned = structuredClone(view);
+      const cloneBuffer = (dataView ? dataViewBuffer : typedViewSlots[2]!).call(cloned) as ArrayBuffer;
+      // Shrinking below a nonempty window's end makes only a fixed view go out of bounds.
+      const probe = size > 0 ? offset + size - 1 : offset + step;
+      resizeBuffer.call(cloneBuffer, probe);
+      const changed = viewWindow(cloned, dataView);
+      return [size > 0 ? changed !== undefined : changed?.[1] === step];
+    } catch {
+      return [view];
+    }
+  }
+
+  // An out-of-bounds view cannot be cloned. Grow until its window becomes readable.
+  // Only bytes added by the probe may be discarded while restoring its buffer.
+  const mutable = buffer as ArrayBuffer;
+  let length = original;
+  try {
+    while (length < max) {
+      length = Math.min(max, Math.max(length + 1, length * 2));
+      resizeBuffer.call(mutable, length);
+      const window = viewWindow(view, dataView);
+      if (!window) continue;
+      const [offset, size] = window;
+      if (size > 0 && offset + size + step > length) {
+        resizeBuffer.call(mutable, offset + size - 1);
+        return [offset, undefined, viewWindow(view, dataView) ? true : size];
+      }
+      if (offset + size + step <= length) return [offset, undefined, size];
+      if (offset + step > max) return [offset, undefined, 0];
+      resizeBuffer.call(mutable, offset + step);
+      return [offset, undefined, viewWindow(view, dataView)?.[1] ? true : 0];
+    }
+    return [];
+  } catch {
+    return [view];
+  } finally {
+    if (length !== original) resizeBuffer.call(mutable, original);
+  }
+}
 const isNativeError = (Error as ErrorConstructor & { isError?: (value: unknown) => boolean })
   .isError;
 
@@ -147,19 +239,28 @@ function snapshotSlots(value: object, prototype: object | null): SnapshotSlots |
     try {
       buffer = dataViewBuffer.call(value);
     } catch {
+      const typedBuffer = typedViewSlots[2]!.call(value) as ArrayBufferLike;
+      const mode = resizeViewState(value, typedBuffer, false);
       return {
+        ...(mode[0] === value ? { viewIdentity: value } : {}),
         kind: 'typed array',
-        values: typedViewSlots.map((read) => read.call(value)),
+        values: [
+          ...typedViewSlots.map((read) => read.call(value)),
+          ...mode,
+        ],
         ignored: isTypedArrayIndex,
       };
     }
+    const mode = resizeViewState(value, buffer as ArrayBufferLike, true);
+    const identity = mode[0] === value ? { viewIdentity: value } : {};
     try {
       return {
+        ...identity,
         kind: 'data view',
-        values: [buffer, dataViewSlots[0]!.call(value), dataViewSlots[1]!.call(value)],
+        values: [buffer, dataViewSlots[0]!.call(value), dataViewSlots[1]!.call(value), ...mode],
       };
     } catch {
-      return { kind: 'data view', values: [buffer] };
+      return { ...identity, kind: 'data view', values: [buffer, ...mode] };
     }
   }
   if (isNativeError?.(value)) return { kind: 'error', ignored: isErrorValueKey };
