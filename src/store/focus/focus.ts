@@ -2,9 +2,11 @@ import { readRaiseConfig } from '../../container-config.js';
 import { CapabilityMissingError } from '../../errors.js';
 import { desktopStacking } from '../../focus/arrangement.js';
 import {
+  type AttachedHost,
   type FocusDeparture,
   focusHost,
   focusHosts,
+  focusLayoutInputs,
   layoutAdmissions,
   type VisibilityProjection,
 } from '../../focus/strategy-visibility.js';
@@ -15,6 +17,7 @@ import { layoutItem } from '../../layout-node-adapter.js';
 import type { Node, NodeId } from '../../node.js';
 import { paintRankOf } from '../../paint-rank.js';
 import { arrangeOrder } from '../../pinning.js';
+import { strategyOptions } from '../../same-config.js';
 import { shownChildren } from '../../showing.js';
 import { trace } from '../../trace.js';
 import { assertUnlocked, coreOf, requireNode, type StoreCore } from '../core.js';
@@ -39,16 +42,15 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
   if (!takesFocus(c, target)) return;
   handFocusTo(c, id, target.focus);
   if (c.focusedId !== id) return;
-  const [first] = pendingRaises(c, id, departure);
+  const first = nextRaise(c, id, departure);
   if (!first) return;
   c.store.transact(() => {
     const raised = new Set<NodeId>();
-    let next: [NodeId, NodeId] | undefined = first;
+    let next: RaisePlan | undefined = first;
     while (next && c.focusedId === id) {
-      const [parentId, childId] = next;
-      raised.add(parentId);
-      raiseIn(c, parentId, childId, departure ?? {});
-      next = pendingRaises(c, id, departure).find(([parentId]) => !raised.has(parentId));
+      raised.add(next.parent.id);
+      applyRaise(c, next);
+      next = nextRaise(c, id, departure, raised);
     }
   }, 'raise');
 }
@@ -71,80 +73,115 @@ function handFocusTo(c: StoreCore, id: NodeId, focus: NonNullable<Node['focus']>
   else focus.send('focus');
 }
 
-/** Every `(container, child)` pair on `id`'s ancestor path whose container
- *  sets `raise` and would actually reorder, innermost first. */
-function pendingRaises(c: StoreCore, id: NodeId, departure?: FocusDeparture): [NodeId, NodeId][] {
-  const out: [NodeId, NodeId][] = [];
+/** Find the first ancestor where focus would actually raise the branch. */
+function nextRaise(
+  c: StoreCore,
+  id: NodeId,
+  departure?: FocusDeparture,
+  raised?: ReadonlySet<NodeId>,
+): RaisePlan | undefined {
   let child = c.nodes.get(id);
   while (child?.membership) {
-    const parentId = child.membership.parentId;
-    const parent = c.nodes.get(parentId);
-    const container = parent?.container;
-    if (!container) break;
-    const ranking = rankingFor(c, parent, child.id, departure?.departing);
-    const raise = raiseMode(parent, ranking);
-    if (
-      (raise === 'click' || raise === 'focus') &&
-      !c.store.truth.isLocked(parentId, 'arrange') &&
-      wouldRaise(c, container.childOrder, child.id, ranking, departure)
-    ) {
-      out.push([parentId, child.id]);
+    const parent = c.nodes.get(child.membership.parentId);
+    if (!parent?.container) break;
+    if (!raised?.has(parent.id) && !c.store.truth.isLocked(parent.id, 'arrange')) {
+      const plan = planRaise(c, parent, child, 'focus', departure ?? {});
+      if (plan) return plan;
     }
-    child = c.nodes.get(parentId);
+    child = parent;
   }
-  return out;
-}
-
-/** Whether raising `id` in `parentId` would change anything. */
-function wouldRaise(
-  c: StoreCore,
-  order: readonly NodeId[],
-  id: NodeId,
-  ranking: ReturnType<typeof rankingFor>,
-  departure?: FocusDeparture,
-): boolean {
-  return ranking
-    ? raisedRank(c, order, id, ranking, departure) !== null
-    : raisedOrder(c, order, id, departure?.removeSlot ? departure.departing : undefined) !== null;
 }
 
 type DesktopRanking = NonNullable<ReturnType<typeof desktopStacking>>;
-type Ranking =
-  | { flow: Array<(child: Node) => boolean> }
-  | { desktops: DesktopRanking[]; mode: DesktopRanking['mode'] };
+type Ranking = { flow: Array<(child: Node) => boolean> } | { desktops: DesktopRanking[] };
 
-/** The views that stack the pane by rank. */
-function rankingFor(
-  c: StoreCore,
-  parent: Node,
-  id: NodeId,
-  departing?: NodeId,
-): Ranking | undefined {
-  const store = c.store;
-  if (parent.hints?.render === 'flow') return { flow: layoutAdmissions(store, parent) };
-  const child = c.nodes.get(id);
-  if (!child) return undefined;
-  const hosts = focusHosts(store, parent.id);
-  const preferred = focusHost(store, parent.id);
-  const desktops: DesktopRanking[] = [];
-  let mode: DesktopRanking['mode'];
-  let hasDesktop = false;
-  for (const host of hosts.length ? hosts : [undefined]) {
-    const desktop = desktopStacking(store.truth, parent, child, undefined, departing, host);
-    if (!desktop) continue;
-    hasDesktop = true;
-    if (desktop.inputs.includeChild?.(child) === false) continue;
-    desktops.push(desktop);
-    if (host === preferred) mode = desktop.mode;
-  }
-  return hasDesktop ? { desktops, mode: mode ?? desktops.at(-1)?.mode } : undefined;
+interface RaisePlan {
+  parent: Node;
+  child: Node;
+  order: readonly NodeId[];
+  next: readonly NodeId[] | null;
+  rank: number | null;
 }
 
-function raiseMode(parent: Node, ranking: ReturnType<typeof rankingFor>) {
-  return (
-    (ranking && 'mode' in ranking ? ranking.mode : undefined) ??
-    readRaiseConfig(parent.container?.config)
-  );
+/** Resolve admission, stacking, and order visibility before committing either write. */
+function planRaise(
+  c: StoreCore,
+  parent: Node,
+  child: Node,
+  trigger: 'focus' | 'click' | 'explicit',
+  projection?: VisibilityProjection,
+): RaisePlan | undefined {
+  const { store } = c;
+  const order = parent.container?.childOrder;
+  if (!order?.includes(child.id)) return undefined;
+  const config = parent.container?.config;
+  let mode = readRaiseConfig(config);
+  const desktops: DesktopRanking[] = [];
+  const orderViews: { host: AttachedHost | undefined; floats: boolean }[] = [];
+  let ranking: Ranking;
+  if (parent.hints?.render === 'flow') {
+    ranking = { flow: layoutAdmissions(store, parent) };
+  } else {
+    ranking = { desktops };
+    const preferred = focusHost(store, parent.id);
+    let desktopMode: DesktopRanking['mode'];
+    const hosts = focusHosts(store, parent.id);
+    for (const host of hosts.length ? hosts : [undefined]) {
+      const desktop = desktopStacking(
+        store.truth,
+        parent,
+        child,
+        undefined,
+        projection?.departing,
+        host,
+      );
+      const inputs = desktop?.inputs ?? focusLayoutInputs(store, parent, undefined, host);
+      if (inputs.includeChild?.(child) === false) continue;
+      if (desktop) {
+        desktops.push(desktop);
+        if (host === preferred) desktopMode = desktop.mode;
+      } else {
+        const float = inputs.strategy?.float;
+        orderViews.push({
+          host,
+          floats:
+            float !== undefined &&
+            float.floats?.(layoutItem(store.truth, child, inputs), strategyOptions(config)) !==
+              false,
+        });
+      }
+    }
+    mode = desktopMode ?? desktops.at(-1)?.mode ?? mode;
+  }
+  if (trigger !== 'explicit' && mode !== 'click' && (trigger !== 'focus' || mode !== 'focus'))
+    return undefined;
+
+  const rank = raisedRank(c, order, child.id, ranking, projection);
+  let next: readonly NodeId[] | null = null;
+  const orderedViews = desktops.length ? orderViews.filter(({ floats }) => floats) : orderViews;
+  if (orderedViews.length) {
+    const proposed = raisedOrder(
+      c,
+      order,
+      child.id,
+      projection?.removeSlot ? projection.departing : undefined,
+    );
+    if (
+      proposed &&
+      orderedViews.some(({ host }) => {
+        const shown = shownChildren(store.truth, parent, { ...projection, host, order: proposed });
+        return (
+          !shown ||
+          shown.has(child.id) ||
+          (projection === undefined &&
+            (child.lifecycle.state !== 'visible' ||
+              !shownChildren(store.truth, parent, { host })?.has(child.id)))
+        );
+      })
+    )
+      next = proposed;
+  }
+  return rank === null && next === null ? undefined : { parent, child, order, next, rank };
 }
 
 /** The rank that puts the pane above its peers across all its views. */
@@ -261,64 +298,44 @@ function raisedOrder(
   return raisedFrom(order);
 }
 
-const CLICK_RANKING = Symbol('clickRanking');
-type RaiseOptions = MutateOptions & { [CLICK_RANKING]?: ReturnType<typeof rankingFor> };
+const CLICK_PLAN = Symbol('clickPlan');
+type RaiseOptions = MutateOptions & { [CLICK_PLAN]?: RaisePlan };
 
 export function raise(c: StoreCore, id: NodeId, opts?: RaiseOptions): void {
-  const parentId = requireNode(c, id).membership?.parentId;
+  const child = requireNode(c, id);
+  const parentId = child.membership?.parentId;
   if (parentId === undefined) return;
   assertUnlocked(c, parentId, 'arrange', 'raise', opts);
-  raiseIn(c, parentId, id, undefined, opts?.force === true, opts?.[CLICK_RANKING]);
+  const parent = c.nodes.get(parentId);
+  const plan = parent && (opts?.[CLICK_PLAN] ?? planRaise(c, parent, child, 'explicit'));
+  if (plan) applyRaise(c, plan, opts?.force === true);
 }
 
-/** Raise a click-enabled child using the same resolved layer for mode and rank. */
+/** Raise a click-enabled child using the same resolved views for mode and placement. */
 export function raiseOnClick(store: Store, parentId: NodeId, id: NodeId): void {
   if (store.truth.isLocked(parentId, 'arrange')) return;
   const parent = store.truth.getNode(parentId);
-  if (!parent) return;
-  const ranking = rankingFor(coreOf(store), parent, id);
-  if (raiseMode(parent, ranking) !== 'click') return;
-  const options: RaiseOptions | undefined = ranking && { [CLICK_RANKING]: ranking };
-  store.raise(id, options);
+  const child = store.truth.getNode(id);
+  if (!parent || child?.membership?.parentId !== parentId) return;
+  const plan = planRaise(coreOf(store), parent, child, 'click');
+  if (plan) {
+    const options: RaiseOptions = { [CLICK_PLAN]: plan };
+    store.raise(id, options);
+  }
 }
 
-function raiseIn(
+function applyRaise(
   c: StoreCore,
-  parentId: NodeId,
-  id: NodeId,
-  focusProjection?: VisibilityProjection,
+  { parent, child, order, next, rank }: RaisePlan,
   force = false,
-  resolved?: ReturnType<typeof rankingFor>,
 ): void {
-  const parent = c.nodes.get(parentId);
-  const order = parent?.container?.childOrder;
-  if (!parent || !order?.includes(id)) return;
-  const ranking = resolved ?? rankingFor(c, parent, id, focusProjection?.departing);
-  if (ranking) {
-    const rank = raisedRank(c, order, id, ranking, focusProjection);
-    if (rank === null) return;
+  const { id } = child;
+  const parentId = parent.id;
+  if (rank !== null) {
     applyPlacementPatch(c, id, { rank });
-    trace('store', `raise: ${id} in ${parentId} rank → ${rank} (keeps childOrder)`);
-    return;
+    trace('store', `raise: ${id} in ${parentId} rank → ${rank}`);
   }
-  const next = raisedOrder(
-    c,
-    order,
-    id,
-    focusProjection?.removeSlot ? focusProjection.departing : undefined,
-  );
-  if (next === null) return;
-  {
-    const shown = shownChildren(c.store.truth, parent, { ...focusProjection, order: next });
-    if (
-      shown &&
-      !shown.has(id) &&
-      (focusProjection !== undefined ||
-        (c.nodes.get(id)?.lifecycle.state === 'visible' &&
-          shownChildren(c.store.truth, parent)?.has(id)))
-    )
-      return;
-  }
+  if (!next) return;
   const fromIndex = order.indexOf(id);
   const toIndex = next.indexOf(id);
   arrange(c, parentId, toEnd(order, id));

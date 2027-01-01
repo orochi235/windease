@@ -177,6 +177,11 @@ order. This keeps recurring hover samples from redoing identical trials.
 
 Only views admitting the pane participate in its raise. The default admitting view supplies the raise mode when configured. A pane already on top in every admitting view keeps its rank. Otherwise the shared rank clears the peers in all participating layers, including held ranks of hidden siblings.
 
+When a pane shares rank-based and order-based floating views, raising it writes
+its rank and moves it in child order in one operation. A tiling view alongside
+a desktop does not by itself cause a reorder.
+
+
 ## Focus cycling with stale branches
 
 A stale leaf uses the smallest ancestor with a current rectangle as its cycle

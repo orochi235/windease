@@ -731,3 +731,54 @@ it('raises the successor above the held rank of the pane being hidden', () => {
   expect(store.truth.focusedId).toBe('b');
   expect(rankOf(store, 'b')).toBe(11);
 });
+
+it('does not open a raise transaction when the layout would lose the focused pane', () => {
+  const store = seeded({ maxItems: 1, raise: 'focus' }, 'placed', new Store(), 'grid');
+  const host = new ContainerHost(store, Z, new Map([['grid', gridStrategy]]));
+  host.setViewport({ w: 500, h: 400 });
+  const events = recordEvents(store, 'transaction.begin');
+  store.focusNode(id('a'));
+  expect(store.truth.focusedId).toBe('a');
+  expect(order(store)).toEqual(['a', 'b', 'c']);
+  expect(events.log).toEqual([]);
+  host.destroy();
+});
+
+it.each([false, true])(
+  'raises in an order-based floating view and a desktop filtered=%s',
+  (filtered) => {
+    const store = seeded({}, 'placed');
+    for (const pane of ['a', 'b', 'c']) store.patchPlacement(id(pane), { floating: true });
+    const desktop = new ContainerHost(store, Z, new Map([['desktop', desktopStrategy()]]), {
+      includeChild: (child) => !filtered || child.id !== id('a'),
+    });
+    const floating = new ContainerHost(
+      store,
+      Z,
+      new Map([['desktop', floatingStrategy(desktopStrategy())]]),
+    );
+    desktop.setViewport({ w: 500, h: 400 });
+    floating.setViewport({ w: 500, h: 400 });
+
+    store.raise(id('a'));
+
+    expect(order(store)).toEqual(['b', 'c', 'a']);
+    expect(rankOf(store, 'a')).toBe(filtered ? undefined : 1);
+    floating.destroy();
+    desktop.destroy();
+  },
+);
+
+it('does not reorder around a pin for a pane filtered out of every view', () => {
+  const store = seeded({}, 'placed', new Store(), 'strip');
+  store.setPinned(id('b'), 1);
+  const host = new ContainerHost(store, Z, new Map([['strip', stripStrategy]]), {
+    includeChild: (child) => child.id !== id('a'),
+  });
+  host.setViewport({ w: 500, h: 400 });
+
+  store.raise(id('a'));
+
+  expect(order(store)).toEqual(['a', 'b', 'c']);
+  host.destroy();
+});
