@@ -79,13 +79,17 @@ function countsChild(
     parent.id,
     draggingId,
     (id) => !before.tree().getNode(id),
-    () => before.tree().getChildren(parent.id),
   );
-  return (child: Node) => {
-    if (child.id === draggingId) return true;
-    const record = filterRecord(child) ?? child;
-    return record.id === draggingId || includeChild(record) !== false;
-  };
+  const arrival = store.truth
+    .getAncestors(draggingId)
+    .find(
+      (ancestor) =>
+        ancestor.membership?.parentId === parent.id && !before.tree().getNode(ancestor.id),
+    );
+  return (child: Node) =>
+    child.id === draggingId ||
+    child.id === arrival?.id ||
+    includeChild(filterRecord(child)) !== false;
 }
 
 function countRow(

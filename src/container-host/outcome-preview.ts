@@ -248,14 +248,8 @@ export function createPreviewProjection(
     parentId,
     sourceId,
     created,
-    () => store.truth.getChildren(parentId),
   );
-  const filter =
-    includeChild &&
-    ((child: Node) => {
-      const record = filterRecord(child);
-      return record !== undefined && includeChild(record);
-    });
+  const filter = includeChild && ((child: Node) => includeChild(filterRecord(child)));
   return { created, drawnAs, includeChild: filter };
 }
 

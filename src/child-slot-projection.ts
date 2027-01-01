@@ -8,7 +8,6 @@ export function childSlotProjection(
   parentId: NodeId,
   sourceId: NodeId,
   created: (id: NodeId) => boolean,
-  beforeChildren: () => readonly Node[],
 ) {
   const drawnAs = (id: NodeId): NodeId | undefined => {
     if (created(id)) return undefined;
@@ -27,14 +26,15 @@ export function childSlotProjection(
     const drawn = drawnAs(child.id);
     return (drawn !== undefined && drawn !== child.id && mounted.getNode(drawn)) || child;
   };
-  const filterRecord = (child: Node): Node | undefined => {
-    if (!created(child.id)) return slotRecord(child);
-    const incumbent = beforeChildren().find(
-      ({ id }) => id !== sourceId && tree.getAncestors(id).some(({ id }) => id === child.id),
-    );
-    if (incumbent) return slotRecord(incumbent);
-    const source = tree.getNode(sourceId);
-    return source?.membership?.parentId === child.id ? source : undefined;
+  const incumbentOf = (child: Node): Node | undefined => {
+    for (const member of tree.getChildren(child.id)) {
+      if (member.id === sourceId) continue;
+      const slot = created(member.id) ? incumbentOf(member) : slotRecord(member);
+      if (slot && mounted.getParent(slot.id)?.id === parentId) return slot;
+    }
+    return undefined;
   };
+  const filterRecord = (child: Node): Node =>
+    created(child.id) ? (incumbentOf(child) ?? child) : slotRecord(child);
   return { drawnAs, filterRecord };
 }
