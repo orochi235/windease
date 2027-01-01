@@ -4,8 +4,8 @@ import type { Node, NodeId } from '../../node.js';
 import { trace } from '../../trace.js';
 import { captureArrivalSelection } from '../container.js';
 import {
-  arrived,
   arrivalVisit,
+  arrived,
   assertParentStays,
   assertUnlocked,
   clampIndex,
@@ -99,8 +99,11 @@ function moveOne(
       const stack = parent && effectiveStack(c.store.truth, parent);
       const visit = arrivalVisit(node.lifecycle);
       const select = (deferred: boolean) => {
-        if (keepsSelection() && isLiveResident(c, node, newParent) &&
-            arrivalVisit(node.lifecycle) === visit)
+        if (
+          keepsSelection() &&
+          isLiveResident(c, node, newParent) &&
+          arrivalVisit(node.lifecycle) === visit
+        )
           showArrival(c, newParentId, id, 'moved', true, deferred);
       };
       if (stack && child && !stack.includes(child)) landOn(c, newParentId, [id], undefined, select);
