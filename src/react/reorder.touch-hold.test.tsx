@@ -204,11 +204,11 @@ describe('an immediate touch drag', () => {
       custom: true,
     },
     {
-      name: 'a contents grip',
+      name: 'a contents grip that scrolls',
       display: 'contents',
       touchAction: 'none',
       overflowY: 'visible',
-      claims: true,
+      claims: false,
     },
     {
       name: 'a block grip, which CSS covers',

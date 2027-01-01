@@ -113,6 +113,7 @@ function arm(
   at: number,
   microtask: boolean,
   feedback: number,
+  immediate = false,
 ): void {
   microtask = microtask && feedback !== Infinity;
   const scheduled: ScheduledFlush = { kind, at, responses: microtask ? feedback : 0 };
@@ -126,7 +127,8 @@ function arm(
       else flush(s, false);
     });
   };
-  if (microtask) queueMicrotask(run);
+  if (immediate) run();
+  else if (microtask) queueMicrotask(run);
   else {
     const delay = Math.max(0, at - s.clock.now());
     if (kind !== 'notify') trace('throttle', `${kind}: next wave in ${delay}ms`);
@@ -498,7 +500,7 @@ function pendingAncestor(
 }
 
 /** Layout-dependent links can change independently of their dirty episodes. */
-export function layoutInputsChanged(s: PublisherState, parentId: NodeId): void {
+export function layoutInputsChanged(s: PublisherState, parentId: NodeId, settling = false): void {
   const { dirty, publishedNodes } = s;
   if (!s.shown || !dirty?.size) return;
   if (
@@ -507,14 +509,18 @@ export function layoutInputsChanged(s: PublisherState, parentId: NodeId): void {
   )
     return;
   s.revision++;
-  if (s.flushing === 0) scheduleNextWave(s, undefined);
+  if (s.flushing === 0) scheduleNextWave(s, undefined, settling);
 }
 
 /**
  * Arm the next wave. After a full one, `overflow` holds what was ready when it
  * began. That and every group ready by now wait out the stagger interval.
  */
-function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> | undefined): void {
+function scheduleNextWave(
+  s: PublisherState,
+  overflow: ReadonlySet<DirtyEntry> | undefined,
+  settling = false,
+): void {
   const dirty = s.dirty;
   if (!dirty) return;
   const now = s.clock.now();
@@ -545,7 +551,7 @@ function scheduleNextWave(s: PublisherState, overflow: ReadonlySet<DirtyEntry> |
   if (staggered) earliest = Math.max(earliest, staggerBoundary);
   const feedback = Math.max(s.waveFeedback, s.publicationFeedback());
   const kind = staggered ? 'stagger' : earliest > (s.notifyAt ?? now) ? 'dwell' : 'notify';
-  reconcileWake(s, kind, earliest, now, feedback);
+  reconcileWake(s, kind, earliest, now, feedback, settling);
 }
 
 function reconcileWake(
@@ -554,6 +560,7 @@ function reconcileWake(
   at: number,
   now: number,
   feedback: number,
+  settling = false,
 ): void {
   const scheduled = s.scheduled;
   if (scheduled?.kind === kind && scheduled.at === at) {
@@ -562,5 +569,12 @@ function reconcileWake(
   }
   cancelScheduled(s);
   if (Number.isFinite(at))
-    arm(s, kind, at, at <= now && s.policy?.notifyMs === undefined, feedback);
+    arm(
+      s,
+      kind,
+      at,
+      at <= now && s.policy?.notifyMs === undefined,
+      feedback,
+      settling && at <= now,
+    );
 }

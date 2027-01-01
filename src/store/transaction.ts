@@ -18,7 +18,7 @@ import {
   responseDeliveryExceeded,
   setResponseSource,
 } from '../response-limit.js';
-import type { MachineName } from '../throttle/index.js';
+import type { MachineName, PendingPublish } from '../throttle/index.js';
 import type { PendingChange, StructuralLink } from '../throttle/publisher/mark.js';
 import type { DirtyEntry } from '../throttle/publisher/state.js';
 import { trace } from '../trace.js';
@@ -71,6 +71,8 @@ export interface Transaction {
   flush: boolean;
   reset: boolean | ReadonlyMap<DirtyEntry, number>;
   duePublication: (() => void) | undefined;
+  readonly pending: ReadonlyMap<NodeId, PendingPublish> | undefined;
+  layoutChanges: Set<NodeId> | undefined;
   /** Who to tell whether the change stood, once the outermost call settles. */
   settling: Settlement[] | null;
 }
@@ -159,6 +161,8 @@ export function mutate<T>(
     flush: false,
     reset: false,
     duePublication: undefined,
+    pending: c.publisher.passthrough ? undefined : c.publisher.snapshotPending(),
+    layoutChanges: undefined,
     settling: null,
   };
   c.transaction = tx;
@@ -175,6 +179,7 @@ export function mutate<T>(
     c.transaction = null;
     if (tx.queue.length > 0 && !c.trial) c.changes.undone();
     try {
+      c.publisher.settleLayoutInputs(tx.layoutChanges);
       if (tx.duePublication && c.trial) queueMicrotask(tx.duePublication);
       else tx.duePublication?.();
     } catch (publicationError) {
@@ -192,6 +197,7 @@ export function mutate<T>(
     try {
       commit(c, tx);
     } finally {
+      c.publisher.settleLayoutInputs(tx.layoutChanges);
       tx.duePublication?.();
     }
   } catch (error) {

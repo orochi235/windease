@@ -18,12 +18,14 @@ import { useStore } from '../Provider.js';
 import { DragThresholdContext, DragTouchHoldContext } from './DragContext.js';
 import { isEditable } from './nativeDrag.js';
 import {
+  bindGripPresses,
   blockedByPendingPress,
   claimPointerDown,
   currentGripPath,
   gripEventPath,
   gripShows,
   replaceTrackedPress,
+  retainGripPresses,
   type TrackedPress,
 } from './pointerDrag.js';
 import { bindHoldGrip } from './useReorderSources.js';
@@ -35,7 +37,8 @@ import { watchDragLocks } from './watchDragLocks.js';
  * followed on window. The remaining pointer handlers are kept for existing grips.
  */
 export interface DragHandleHandlers {
-  /** Binds touch listeners to the grip. Compose this with any ref you supply. */
+  /** Tracks presses in the window the grip mounts in, and its touches where a swipe drags.
+   *  Compose this with any ref you supply. */
   ref?: typeof bindHoldGrip;
   onPointerDown: (e: ReactPointerEvent<Element>) => void;
   onPointerMove: (e: ReactPointerEvent<Element>) => void;
@@ -60,6 +63,8 @@ export interface DragHandleOptions {
 }
 
 const noop = () => {};
+
+const bindClaimingGrip = bindGripPresses(listenForGripTouch);
 
 const NOOP_HANDLERS: DragHandleHandlers = {
   onPointerDown: noop,
@@ -204,7 +209,12 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
 
   if (!available) {
     return enabled
-      ? { ...NOOP_HANDLERS, onPointerDown, 'data-windease-drag-handle': nodeId }
+      ? {
+          ...NOOP_HANDLERS,
+          onPointerDown,
+          ref: retainGripPresses,
+          'data-windease-drag-handle': nodeId,
+        }
       : NOOP_HANDLERS;
   }
   return {
@@ -212,10 +222,7 @@ export function useDragHandle(nodeId: NodeId, options?: DragHandleOptions): Drag
     onPointerDown,
     draggable: false,
     'data-windease-drag-handle': nodeId,
-    ...(holds
-      ? { ref: bindHoldGrip, 'data-windease-touch-scroll': 'hold' }
-      : leavesTouch
-        ? {}
-        : { ref: listenForGripTouch }),
+    ref: holds ? bindHoldGrip : leavesTouch ? retainGripPresses : bindClaimingGrip,
+    ...(holds ? { 'data-windease-touch-scroll': 'hold' } : {}),
   };
 }

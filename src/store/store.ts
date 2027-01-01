@@ -5,7 +5,7 @@ import { REGISTER_SNAPSHOT_NODE } from '../internal-snapshot-registration.js';
 import type { StrategyRegistry } from '../layout-types.js';
 import type { LockAxis, LockSet } from '../lock.js';
 import type { MembershipCap, Node, NodeHintsPatch, NodeId, NodeKind } from '../node.js';
-import { chosenChild, drawsChild, publicationLayoutInputs } from '../showing.js';
+import { publicationDrawnChildren, publicationLayoutInputs } from '../showing.js';
 import { splitNode, unsplitNode } from '../split.js';
 import type { SplitInput } from '../split-types.js';
 import { ORDER_GRAFT_ROOT } from '../store-structure.js';
@@ -45,7 +45,13 @@ import {
   withPublicationResponses,
 } from './transaction.js';
 import * as turn from './turn.js';
-import { LastPublished, LiveTruth, type PublishedView, type TruthView } from './view.js';
+import {
+  LastPublished,
+  LiveTruth,
+  ProjectedView,
+  type PublishedView,
+  type TruthView,
+} from './view.js';
 import { type SplitWrapOptions, splitInto, stackNodes } from './wrap.js';
 import { flushRemovedRoots, Journal, NodeRanks, noteMachine, TruthNodeMap } from './write.js';
 
@@ -172,14 +178,24 @@ export class Store {
               view === 'truth' ? this.truth : this.published,
               (view === 'published' ? this.published : this.truth).getNode(parentId),
             ),
-          draws: (view, parentId, childId) => {
+          drawn: (view, parentId, children) => {
+            const base = view === 'truth' ? this.truth : this.published;
             const parent = (view === 'published' ? this.published : this.truth).getNode(parentId);
-            return parent && drawsChild(this.published, parent, childId);
+            if (!parent?.container) return undefined;
+            const records = children
+              ? new ProjectedView(base, (id) =>
+                  children.has(id) ? this.truth.getNode(id) : base.getNode(id),
+                )
+              : base;
+            return publicationDrawnChildren(records, parent);
           },
-          chosen: (view, parentId) => {
-            const parent = this.truth.getNode(parentId);
-            return parent && chosenChild(view === 'truth' ? this.truth : this.published, parent);
-          },
+        },
+        deferLayoutInputs: (parent) => {
+          const tx = c.transaction;
+          if (!tx) return false;
+          tx.layoutChanges ??= new Set();
+          tx.layoutChanges.add(parent);
+          return true;
         },
         notify: () => {
           const report = (err: unknown) => console.error('[windease] store subscriber threw', err);
@@ -257,11 +273,15 @@ export class Store {
    *
    * `eligibleAt` on the result is when the node's gate opens, not when it
    * will publish: `notifyMs` and stagger waves can defer the flush past
-   * it. Pair with the `throttle.pending` / `throttle.published` events to
+   * it. Inside a transaction this reports the last committed episode.
+   * Pair with the `throttle.pending` / `throttle.published` events to
    * observe the transitions rather than poll.
    */
   getPending(id: NodeId): PendingPublish | null {
-    return this.#c.publisher.getPending(id);
+    const { transaction, publisher } = this.#c;
+    if (!transaction) return publisher.getPending(id);
+    const pending = transaction.pending?.get(id);
+    return pending ? { ...pending } : null;
   }
 
   getChildren(parentId: NodeId): readonly Node[] {
