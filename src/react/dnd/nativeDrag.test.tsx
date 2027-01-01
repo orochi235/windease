@@ -555,3 +555,28 @@ it('keeps shadow child selectors and restores authored styles without constructa
   expect(grip.style.userSelect).toBe('text');
   expect(grip.style.getPropertyPriority('user-select')).toBe('important');
 });
+
+it('follows a mounted hold grip between the document and shadow roots', async () => {
+  const first = document.body.appendChild(document.createElement('div'));
+  const second = document.body.appendChild(document.createElement('div'));
+  const a = first.attachShadow({ mode: 'open' });
+  const b = second.attachShadow({ mode: 'open' });
+  const grip = document.body.appendChild(document.createElement('button'));
+  const release = bindHoldGrip(grip)!;
+  try {
+    a.append(grip);
+    await Promise.resolve();
+    expect(grip.style.userSelect).toBe('none');
+    b.append(grip);
+    await Promise.resolve();
+    expect(grip.style.userSelect).toBe('none');
+    document.body.append(grip);
+    await Promise.resolve();
+    expect(grip.style.userSelect).toBe('');
+  } finally {
+    release();
+    grip.remove();
+    first.remove();
+    second.remove();
+  }
+});
