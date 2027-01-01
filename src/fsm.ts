@@ -238,7 +238,7 @@ export class Machine<S extends string, E extends string = string> {
    */
   private advance(owner: MachineOwner, next: S, event: E): void {
     const transition = this.accept(next, event);
-    const owed = this.def.onEnter !== undefined || transition.subscribers.length > 0;
+    const owed = transition.subscribers.length > 0 || this.entryFor(next) !== undefined;
     const reservation = owed ? this.reserve(owner, transition) : undefined;
     let announced = false;
     const announce = () => {
@@ -404,15 +404,21 @@ export class Machine<S extends string, E extends string = string> {
     }
   }
 
+  private entryFor(state: S) {
+    const hooks = this.def.onEnter;
+    return hooks && Object.hasOwn(hooks, state) ? hooks[state] : undefined;
+  }
+
   private enter(transition: Transition<S, E>): void {
     const { next, prev } = transition;
-    if (!this.def.onEnter || !Object.hasOwn(this.def.onEnter, next)) return;
+    const entry = this.entryFor(next);
+    if (!entry) return;
     if (this.latest !== transition.identity) {
       trace('store', `machine skipped stale entry callback after ${prev} → ${next}`);
       return;
     }
     try {
-      catchRejection(this.def.onEnter[next]?.(this), (error) =>
+      catchRejection(entry(this), (error) =>
         trace('store', `machine entry callback rejected after ${prev} → ${next}`, error),
       );
     } catch (error) {
