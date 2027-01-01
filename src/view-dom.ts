@@ -42,8 +42,9 @@ export function collectShadowRoots(
 ): void {
   if (!origin || !('getRootNode' in origin)) return;
   for (let node: Node | null = origin as Node; node; ) {
-    const root = node.getRootNode?.();
-    const shadow = root && 'host' in root ? (root as ShadowRoot) : undefined;
+    const root: Node | undefined = node.getRootNode?.();
+    const shadow: ShadowRoot | undefined =
+      root && 'host' in root ? (root as ShadowRoot) : undefined;
     if (shadow && (!connectedOnly || shadow.host.isConnected !== false)) roots.add(shadow);
     node = isElement(node)
       ? composedParent(node)

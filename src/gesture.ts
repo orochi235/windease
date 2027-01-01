@@ -182,13 +182,17 @@ export class Gesture<T> {
     try {
       return this.checkOffer(target);
     } finally {
-      this.offerDepth--;
-      if (this.offerDepth === 0 && this.offerError) {
-        const error = this.offerError;
-        this.offerError = undefined;
-        trace('dnd', error.message);
-        throw error;
-      }
+      this.finishOffer();
+    }
+  }
+
+  private finishOffer(): void {
+    this.offerDepth--;
+    if (this.offerDepth === 0 && this.offerError) {
+      const error = this.offerError;
+      this.offerError = undefined;
+      trace('dnd', error.message);
+      throw error;
     }
   }
 

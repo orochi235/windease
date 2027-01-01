@@ -140,7 +140,8 @@ export interface PointerSessionOptions {
   /** Whether losing the capture {@link PointerSession.capture} took cancels
    *  the session. Default `'cancel'`. */
   onLostCapture?: 'cancel' | 'continue';
-  /** Who prevents native drag and text selection in the window and the press and capture shadow roots. Default 'session'. */
+  /** Who prevents native drag and selection in the window and the press and capture roots.
+   *  A slot in a closed root can only be discovered from the native press path. Default 'session'. */
   nativeDrag?: 'session' | 'caller';
   move?(e: PointerEvent): void;
   release(e: PointerRelease): void;
