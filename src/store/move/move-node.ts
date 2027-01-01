@@ -149,7 +149,7 @@ function moveOne(
     moved: [id],
     keepSource: opts?.[KEEP_REPLACED_SLOT_PARENT],
   });
-  if (!isLiveResident(c, node, newParent)) return;
+  if (!arrived(c, node, newParent, visit)) return;
   opts?.[PLACE_ARRIVAL]?.(id);
   if (!arrived(c, node, newParent, visit)) return;
   landOn(c, newParentId, [id]);
