@@ -235,7 +235,7 @@ export function captureCascadeStandings(
   child: Node,
 ): Departure | undefined {
   const stack = effectiveStack(view, parent);
-  if (!stack && configKey(parent.container?.config, 'activeId') === undefined) return undefined;
+  if (!stack) return undefined;
   return readStandings(view, parent, [child], stack);
 }
 
@@ -338,15 +338,16 @@ export function departureSelection(
   const container = parent.container;
   if (!container) return undefined;
   const stack = effectiveStack(view, parent);
-  const config = stack?.options ?? container.config;
+  if (!stack) return undefined;
+  const config = stack.options;
   const named = configKey(config, 'activeId') as NodeId | undefined;
   // A pager clamps to the pages left, so the tabs to choose from are those without the departing.
   const children = container.childOrder.flatMap((child) => {
     const node = departing.has(child) || standings.has(child) ? undefined : view.getNode(child);
     return node && view.stateOf(node.lifecycle) === 'visible' ? [node] : [];
   });
-  const members = stack?.members(children);
-  const visible = new Set(children.flatMap(({ id }) => (!members || members.has(id) ? [id] : [])));
+  const members = stack.members(children);
+  const visible = new Set(children.flatMap(({ id }) => (members.has(id) ? [id] : [])));
   // An arrival can be selected before it is shown, so a tab never drawn can still be the one named.
   const wasTab = (id: NodeId) => {
     const standing = standings.get(id);
@@ -354,19 +355,16 @@ export function departureSelection(
       ? standing === 'shown' || (id === named && standing === 'unshown')
       : (tabs ?? visible).has(id);
   };
-  const from = stack
-    ? effectiveStackActive(config, siblings, wasTab, zoomIsOpenIn(view, parent.id))
-    : named;
+  const from = effectiveStackActive(config, siblings, wasTab, zoomIsOpenIn(view, parent.id));
   if (from === undefined || !standings.has(from)) return undefined;
-  const active = stack && from;
   const recent =
     configKey(config, 'fallback') === 'recent' && priorTab !== undefined && visible.has(priorTab)
       ? recentAfter(container.recentIds, priorTab, from)
       : container.recentIds;
-  const selection = stackFallback(config, from, siblings, visible, active, recent);
+  const selection = stackFallback(config, from, siblings, visible, from, recent);
   if (!selection) return undefined;
   const patch = { activeId: selection.activeId };
-  return { ...selection, from, patch: stack?.patch(patch) ?? patch };
+  return { ...selection, from, patch: stack.patch(patch) };
 }
 
 /** Container config `show: 'dropped'`: a child arriving by move, or by
