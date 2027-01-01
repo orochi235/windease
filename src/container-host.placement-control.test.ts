@@ -1896,3 +1896,40 @@ it('projects controlled writes in a trial without calling the owner', () => {
     h.destroy();
   }
 });
+
+it.each([false, true])(
+  'reports an unlocked size hold separately (controlled: %s)',
+  (controlled) => {
+    const store = build();
+    const h = host(store);
+    const rendered = h.layout().placements.get(P2)!.h;
+    const strategy: LayoutStrategy = {
+      name: 'size hold',
+      layout: () => ({
+        placements: new Map([[P2, { x: 0, y: 0, z: 0, w: 200, h: rendered }]]),
+        affordances: [{ id: 'hold', kind: 'click', rect: { x: 0, y: 0, z: 0, w: 2, h: 2 } }],
+      }),
+      dispatchAffordance: () => [
+        { id: P1, patch: { size: { h: rendered + 20 } } },
+        { id: P2, patch: { size: { h: rendered } } },
+      ],
+    };
+    h.destroy();
+    const custom = new ContainerHost(store, Z, new Map([['stack', strategy as never]]));
+    custom.setViewport({ w: 200, h: 400 });
+    if (controlled) custom.registerPlacementControl(P2, (patch) => store.patchPlacement(P2, patch));
+    const written = new Set<NodeId>();
+    const held = new Set<NodeId>();
+    try {
+      custom.dispatchAffordance(
+        { affordanceId: 'hold', kind: 'click', payload: {} },
+        written,
+        held,
+      );
+      expect(written).toEqual(new Set([P1]));
+      expect(held).toEqual(new Set([P2]));
+    } finally {
+      custom.destroy();
+    }
+  },
+);

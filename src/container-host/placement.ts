@@ -200,17 +200,6 @@ export function applyPlacements(
     patches.set(id, { ...patches.get(id), ...patch });
     if ((proposal as HoldingProposal)[HOLDS_RENDERED]) holding.add(id);
   }
-  /** Record the extent effect of an admitted write. */
-  const recordExtent = (
-    id: NodeId,
-    before: Readonly<Record<string, unknown>>,
-    patch: Record<string, unknown>,
-  ) => {
-    if (!isResizePatch(patch)) return false;
-    const hold = holding.has(id) || holdsRenderedSize(before, patch, rendered(id));
-    if (!hold) log?.[dragResized].add(id);
-    return hold;
-  };
   type PlannedPlacement = PlacementProposal & { lifecycle: Node['lifecycle'] };
   const planned: PlannedPlacement[] = [];
   const notices: (PlannedPlacement & { hold: boolean; control: { commit: PlacementCommit } })[] =
@@ -267,11 +256,14 @@ export function applyPlacements(
         if (after && answersPlacementOffer(patch, membership.placement, after)) acknowledge(after);
       }
       if (hold) held?.add(id);
-      else if (resizing) written?.add(id);
+      else if (resizing) {
+        written?.add(id);
+        log?.[dragResized].add(id);
+      }
       if (log && handoff)
         logPlacement(log, id, lifecycle, membership.placement, patch, {
           handoff,
-          hold: recordExtent(id, membership.placement, patch),
+          hold,
         });
     }
   };
@@ -283,13 +275,18 @@ export function applyPlacements(
       const { id, patch, lifecycle } = entry;
       const membership = currentMembership(id, lifecycle);
       if (!membership) return;
-      const hold = resizeLocked(id, patch);
-      if (hold && !holdsRenderedSize(membership.placement, patch, rendered(id))) return;
+      const locked = resizeLocked(id, patch);
+      const sameExtent =
+        (locked || log || written || held) &&
+        isResizePatch(patch) &&
+        holdsRenderedSize(membership.placement, patch, rendered(id));
+      if (locked && !sameExtent) return;
+      const hold = !!sameExtent || holding.has(id);
       if (placementEqual(membership.placement, patchedPlacement(membership.placement, patch)))
         continue;
       const control = controlFor(s, id);
       if (control) {
-        if (atomic || hold) return;
+        if (atomic || locked) return;
         notices.push({ ...entry, hold, control });
       } else writes.push({ ...entry, hold });
     }
@@ -300,13 +297,13 @@ export function applyPlacements(
         const before = currentMembership(id, lifecycle)?.placement;
         if (!before) continue;
         s.store.patchPlacement(id, patch, { force: true });
-        if (log)
-          logPlacement(log, id, lifecycle, before, patch, {
-            hold: recordExtent(id, before, patch),
-          });
+        if (log) logPlacement(log, id, lifecycle, before, patch, { hold });
         if (writtenRecords) writtenRecords.set(id, lifecycle);
-        if (!hold && isResizePatch(patch)) written?.add(id);
         if (hold) held?.add(id);
+        else if (isResizePatch(patch)) {
+          written?.add(id);
+          log?.[dragResized].add(id);
+        }
       }
       commitState?.();
     };
