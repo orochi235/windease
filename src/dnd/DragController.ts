@@ -37,6 +37,7 @@ import type { NodeId } from '../node.js';
 import type { PreviewOutcome } from '../preview-outcome.js';
 import { sameConfig } from '../same-config.js';
 import {
+  onScreen,
   onScreenDelta,
   type ScreenPoint,
   type ScreenPointInput,
@@ -219,11 +220,11 @@ function eachClip(
     if (border) {
       const { edge } = clippingBoxes(parent, style, border.size());
       const projected = transformedBounds(border.frame, edge);
-      viewport = screenRectOf({
+      viewport = onScreen({
+        ...projected,
         x: border.frame.x + projected.x,
         y: border.frame.y + projected.y,
-        width: projected.w,
-        height: projected.h,
+        z: 0,
       });
     }
     const horizontal = axes.x ? viewport : undefined;
