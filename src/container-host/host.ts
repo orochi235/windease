@@ -38,7 +38,13 @@ import {
   writeNatural,
 } from './inputs.js';
 import { registerPlacementControl, writePlacement } from './placement.js';
-import { createHostState, type HostState, invalidate, NO_SCROLL } from './state.js';
+import {
+  createHostState,
+  type HostState,
+  invalidate,
+  NO_SCROLL,
+  notifyListeners,
+} from './state.js';
 import {
   cellAt,
   command,
@@ -108,7 +114,7 @@ export class ContainerHost {
     if (!wire(this.#s, this)) return;
     const wasDirty = this.#s.dirty;
     invalidate(this.#s);
-    if (wasDirty) for (const listener of this.#s.listeners) listener();
+    if (wasDirty) notifyListeners(this.#s, this.#s.listeners);
   }
 
   /** Measure `el` and keep measuring it. Returns a teardown.

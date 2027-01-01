@@ -1437,3 +1437,50 @@ it.each(['config write', 'arrange lock'] as const)(
     h.destroy();
   },
 );
+
+it('notifies a renewing layout subscription once per invalidation', () => {
+  const h = host(build());
+  let calls = 0;
+  const renew = () => {
+    calls++;
+    h.layout();
+    if (calls === 1) {
+      off();
+      off = h.subscribe(renew);
+    }
+  };
+  let off = h.subscribe(renew);
+  try {
+    h.layout();
+    h.setViewport({ w: 300, h: 400 });
+    expect(calls).toBe(1);
+    h.setViewport({ w: 350, h: 400 });
+    expect(calls).toBe(2);
+  } finally {
+    off();
+    h.destroy();
+  }
+});
+
+it('tells a layout subscriber to redraw an intermediate layout after rollback', () => {
+  const store = build();
+  const h = host(store);
+  const id = asNodeId('p1');
+  const height = () => h.layout().placements.get(id)?.h;
+  const original = height();
+  const seen: (number | undefined)[] = [];
+  h.subscribe(() => seen.push(height()));
+  try {
+    expect(() =>
+      store.transact(() => {
+        store.patchPlacement(id, { size: { h: 125 } });
+        expect(height()).toBe(125);
+        expect(seen).toEqual([]);
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    expect(seen).toEqual([original]);
+  } finally {
+    h.destroy();
+  }
+});

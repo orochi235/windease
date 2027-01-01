@@ -57,6 +57,7 @@ export function wire(s: HostState, identity: object): boolean {
   };
   unsubs.push(() => {
     s.noticeOwed = false;
+    s.inputNoticeOwed = false;
   });
   s.containerRef = store.published.getNode(s.parentId)?.container;
   s.inputs = {};
@@ -335,7 +336,11 @@ export function wire(s: HostState, identity: object): boolean {
         if (change.name === 'throttle.published') holdNotices(s, finishPublishedMoves);
         payNotice(s);
       },
-      undone: () => holdNotices(s, () => invalidate(s)),
+      undone: () =>
+        markStale(() => {
+          if (s.inputNoticeOwed) s.inputs = {};
+          invalidate(s);
+        }),
     }),
   );
   unsubs.push(

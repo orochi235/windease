@@ -110,6 +110,7 @@ export interface HostState {
   holdingNotices: boolean;
   /** The layout went stale while notices were held. */
   noticeOwed: boolean;
+  inputNoticeOwed: boolean;
   containerRef: ContainerCap | undefined;
   destroyed: boolean;
   placementControlsClosed: boolean;
@@ -159,10 +160,22 @@ export function createHostState(
     dirty: false,
     holdingNotices: false,
     noticeOwed: false,
+    inputNoticeOwed: false,
     containerRef: undefined,
     destroyed,
     placementControlsClosed: false,
   };
+}
+
+export function notifyListeners(s: HostState, listeners: ReadonlySet<() => void>): void {
+  if (s.destroyed || listeners.size === 0) return;
+  if (listeners.size === 1) {
+    listeners.values().next().value?.();
+    return;
+  }
+  for (const listener of [...listeners]) {
+    if (listeners.has(listener)) listener();
+  }
 }
 
 // Coalesces: a mutation fires a synchronous `node.*` event and then, later,
@@ -177,7 +190,7 @@ export function invalidate(s: HostState): void {
   }
   s.dirty = true;
   if (s.holdingNotices) s.noticeOwed = true;
-  else if (!s.destroyed) for (const fn of s.listeners) fn();
+  else notifyListeners(s, s.listeners);
 }
 
 /** The viewport, a natural size, or the pointer changed. Unlike `invalidate`, this
@@ -187,7 +200,8 @@ export function inputsChanged(s: HostState): void {
   const core = coreOf(s.store);
   if (!core.trial) core.publisher.layoutInputsChanged(s.parentId);
   invalidate(s);
-  for (const fn of s.inputListeners) fn();
+  if (s.holdingNotices) s.inputNoticeOwed = true;
+  else notifyListeners(s, s.inputListeners);
 }
 
 /** Run `mark`, leaving the notice it may owe to `payNotice`. */
@@ -202,9 +216,12 @@ export function holdNotices(s: HostState, mark: () => void): void {
 }
 
 export function payNotice(s: HostState): void {
-  if (!s.noticeOwed || s.holdingNotices) return;
+  if (s.holdingNotices) return;
+  const { noticeOwed, inputNoticeOwed } = s;
   s.noticeOwed = false;
-  if (!s.destroyed) for (const fn of s.listeners) fn();
+  s.inputNoticeOwed = false;
+  if (noticeOwed) notifyListeners(s, s.listeners);
+  if (inputNoticeOwed) notifyListeners(s, s.inputListeners);
 }
 
 /** Hand listeners the cached layout with the current scroll and view, without
@@ -214,7 +231,7 @@ export function republish(s: HostState): void {
     const { scroll, view, viewport, clip } = s;
     s.cache = { ...s.cache, visible: visibleRect(scroll, view, viewport, clip), view };
     if (s.holdingNotices) s.noticeOwed = true;
-    else if (!s.destroyed) for (const fn of s.listeners) fn();
+    else notifyListeners(s, s.listeners);
     return;
   }
   invalidate(s);
