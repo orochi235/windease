@@ -352,6 +352,8 @@ function bump(c: StoreCore): void {
 }
 
 export function writeNode(c: StoreCore, id: NodeId, node: Node): void {
+  if (c.recentTabChanges !== undefined)
+    c.captureParentRecentTab(c.nodes.get(id)?.membership?.parentId);
   bump(c);
   if (c.journal.keeping) noteNode(c, id);
   c.ranks.add(id);
