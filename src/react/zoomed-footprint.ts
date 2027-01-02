@@ -374,7 +374,10 @@ class Footprint {
     ) {
       this.holdTransitions();
       const inline = !item && own.display.startsWith('inline');
-      const ownBaseline = inline && bottomBaseline(el, own, (element) => this.css(element));
+      const ownBaseline =
+        inline &&
+        (!own.verticalAlign || own.verticalAlign === 'baseline') &&
+        bottomBaseline(el, own, (element) => this.css(element));
       const float = item ? 'none' : own.cssFloat || 'none';
       const writing = outer.writingMode ?? '';
       const vertical = /^(vertical|sideways)-/.test(writing);
