@@ -109,11 +109,7 @@ function preserveProbeScroll(el: Element): (() => void) | undefined {
 }
 
 /** Probe an intrinsic axis, then restore the drawn box before paint. */
-function intrinsicExtent(
-  el: Element,
-  axis: 'width' | 'height',
-  value: 'max-content' | 'auto',
-): number | undefined {
+function intrinsicExtent(el: Element, axis: 'width' | 'height'): number | undefined {
   const box = el as HTMLElement;
   const view = el.ownerDocument?.defaultView;
   if (!box.style || !view) return undefined;
@@ -125,6 +121,7 @@ function intrinsicExtent(
     (hasTransitionTime(original.transitionDuration) || hasTransitionTime(original.transitionDelay));
   const vertical = /^(vertical|sideways)-/.test(writing);
   const logical = vertical === (axis === 'width') ? 'block-size' : 'inline-size';
+  const drawnWidth = axis === 'height' ? original.width : undefined;
   const prior = box.getAttribute('style');
   const restoreScroll = preserveProbeScroll(box);
   for (const [observer, queue] of maxContentObservers) {
@@ -134,11 +131,17 @@ function intrinsicExtent(
     if (transitions) box.style.setProperty('transition-property', 'none', 'important');
     if (isOrdinaryInline(el, original))
       box.style.setProperty('display', 'inline-block', 'important');
-    for (const property of [axis, logical]) {
+    const size = (property: string, value: string) => {
       box.style.setProperty(property, value, 'important');
       box.style.setProperty(`max-${property}`, 'none', 'important');
       box.style.setProperty(`min-${property}`, '0', 'important');
+    };
+    if (drawnWidth !== undefined) {
+      size('width', drawnWidth);
+      size(vertical ? 'block-size' : 'inline-size', drawnWidth);
     }
+    size(axis, 'max-content');
+    size(logical, 'max-content');
     box.style.setProperty('flex-shrink', '0', 'important');
     box.style.setProperty('flex-grow', '0', 'important');
     box.style.setProperty('flex-basis', 'auto', 'important');
@@ -360,9 +363,8 @@ export function observeNatural(
       }
     };
   }
-  if (options?.width === 'max-content')
-    owner.measureWidth = () => intrinsicExtent(el, 'width', 'max-content');
-  if (options?.height === 'auto') owner.measureHeight = () => intrinsicExtent(el, 'height', 'auto');
+  if (options?.width === 'max-content') owner.measureWidth = () => intrinsicExtent(el, 'width');
+  if (options?.height === 'auto') owner.measureHeight = () => intrinsicExtent(el, 'height');
   const probes = Boolean(owner.measureWidth || owner.measureHeight);
   const reobserve = () => {
     if (!observed || !owns()) return;

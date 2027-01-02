@@ -1,5 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { boxOf, openStory, settledBox } from './fixtures.js';
+
+const measurementSource = `/@fs/${fileURLToPath(new URL('../src/index.ts', import.meta.url))
+  .replaceAll('\u005c', '/')
+  .replace(/^\//, '')}`;
 
 const STORY = 'content-sizing--content-sized-dock';
 
@@ -507,4 +512,62 @@ test('reports the unwrapped intrinsic width of inline text', async ({ page }) =>
   await expect.poll(width).toBe(unwrapped);
   await page.getByRole('button', { name: 'Toggle text length' }).click();
   await expect.poll(width).toBeGreaterThan(unwrapped);
+});
+
+test('probes auto height at the drawn width without flex or grid stretch', async ({ page }) => {
+  await page.goto('/');
+  const samples = await page.evaluate(async (source) => {
+    const { asNodeId, ContainerHost, Store }: typeof import('../src/index.js') = await import(
+      source
+    );
+    const cases = [
+      ['display:flex;width:200px;align-items:start', 'flex:1 1 0;min-width:0', 100, 40],
+      ['display:flex;width:200px;height:200px', 'flex:1 1 0;min-width:0', 100, 40],
+      [
+        'display:flex;flex-direction:column;width:100px;height:25px',
+        'flex:1 1 0;min-height:0',
+        100,
+        40,
+      ],
+      ['display:grid;width:100px;height:200px', '', 100, 40],
+      [
+        'display:flex;width:200px;height:200px',
+        'flex:1 1 0;box-sizing:border-box;padding:10px;min-width:0',
+        100,
+        40,
+      ],
+      ['display:flex;width:200px;height:200px', 'flex:1 1 0;writing-mode:vertical-rl', 100, 60],
+    ] as const;
+    return Promise.all(
+      cases.map(async ([parentStyle, style, width, naturalHeight]) => {
+        const parent = document.createElement('div');
+        parent.style.cssText = parentStyle;
+        const measure = document.createElement('div');
+        measure.style.cssText = `font: 20px/20px monospace;${style}`;
+        if (style.includes('vertical')) {
+          const child = document.createElement('div');
+          child.style.height = '60px';
+          measure.append(child);
+        } else measure.textContent = '123456 123456';
+        const sibling = document.createElement('div');
+        sibling.style.cssText = 'flex:none;width:100px';
+        parent.append(measure);
+        if (parentStyle.includes('width:200px')) parent.append(sibling);
+        document.body.append(parent);
+        const drawnWidth = measure.offsetWidth;
+        const host = new ContainerHost(new Store(), asNodeId('owner'), new Map());
+        const id = asNodeId('measured');
+        host.observeNatural(id, measure, undefined, { height: 'auto' });
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        const height = host.naturalSize(id)?.h;
+        host.destroy();
+        parent.remove();
+        return { drawnWidth, width, height, naturalHeight };
+      }),
+    );
+  }, measurementSource);
+  for (const { drawnWidth, width, height, naturalHeight } of samples) {
+    expect(drawnWidth).toBe(width);
+    expect(height).toBeCloseTo(naturalHeight);
+  }
 });
