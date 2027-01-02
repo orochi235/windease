@@ -7,7 +7,7 @@ import {
   shapeClipBounds,
   visibleClips,
 } from '../clip-box.js';
-import { elementFrame, elementFrameWithBorder } from '../element-frame.js';
+import { elementFrame, elementFrameWithBorder, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect, Size, Store, WorkspaceLayout } from '../index.js';
 import { restoreInlineStyle } from '../inline-style.js';
 import type { ExtentAxis, LimitScale } from '../layout/limits.js';
@@ -80,7 +80,13 @@ export function measureZoomFrame(
       }
     }
   }
-  const containing = root.offsetParent;
+  if (root.getClientRects().length === 0) return undefined;
+  let containing: Element | undefined;
+  for (const ancestor of holdingAncestors(root)) {
+    if (!ancestor.holds) continue;
+    containing = ancestor.element;
+    break;
+  }
   if (!containing) return undefined;
   const { w, h } = clientArea(wrapper);
   const from = elementFrame(wrapper);

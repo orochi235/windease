@@ -502,8 +502,6 @@ export function Workspace({
       };
       add(wrapper);
       for (const el of els.values()) add(el);
-      const containing = zoomId === undefined ? undefined : els.get(zoomId)?.offsetParent;
-      if (containing) add(containing);
       if (same(frames, next) && same(shadows, scopes)) return;
       for (const frame of frames) {
         if (next.has(frame)) continue;
