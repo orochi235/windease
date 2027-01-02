@@ -1572,6 +1572,29 @@ describe('<Workspace>', () => {
     expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe('hidden');
   });
 
+  it.each([
+    [-50, 'hidden'],
+    [0, 'hidden'],
+    [1, 'hidden'],
+    [50, 'visible'],
+  ])('checks pointer travel %s before opening a workspace reveal', (clientX, state) => {
+    const store = build();
+    store.hideNode(SIDE);
+    stubRects();
+    const { getByRole } = render(
+      <Provider store={store}>
+        <Workspace seams={SEAMS}>
+          <WorkspaceRoot id={SIDE} />
+          <WorkspaceRoot id={MAIN} />
+        </Workspace>
+      </Provider>,
+    );
+    const handle = getByRole('button', { name: 'show Sidebar' });
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 0 });
+    fireEvent.pointerUp(document.body, { pointerId: 1, clientX });
+    expect(store.truth.getNode(SIDE)?.lifecycle.state).toBe(state);
+  });
+
   it('refuses a held reveal once the visible root beside it is replaced', () => {
     const store = build();
     store.hideNode(SIDE);

@@ -1,6 +1,11 @@
 import { type DragLog, logHint, noteDragWrite } from './drag-log.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from './layout/placement-proposal.js';
-import { DEFAULT_BURY_THRESHOLD, SEAM_SIBLINGS, SEAM_SIZE } from './layout/seam-bury.js';
+import {
+  DEFAULT_BURY_THRESHOLD,
+  permitsRevealTravel,
+  SEAM_SIBLINGS,
+  SEAM_SIZE,
+} from './layout/seam-bury.js';
 import { limitHints } from './layout-node-adapter.js';
 import type { Affordance, AffordanceBury, LayoutEvent, Rect } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
@@ -211,6 +216,7 @@ export function canCommitWorkspaceReveal(
   input: WorkspaceInput,
   held: WorkspaceSeam,
   revealId: NodeId,
+  travel?: number,
 ): boolean {
   const read: Read = input.store.truth;
   const declared = declaredSeams(input);
@@ -222,11 +228,9 @@ export function canCommitWorkspaceReveal(
       current.after === held.after &&
       current.overshoot === 'hide',
   );
-  return (
-    seam !== undefined &&
-    zoomedOf(input, read) === undefined &&
-    revealHandles(input, read, declared).get(seam)?.reveal?.id === revealId
-  );
+  if (!seam || zoomedOf(input, read) !== undefined) return false;
+  const reveal = revealHandles(input, read, declared).get(seam)?.reveal;
+  return reveal?.id === revealId && permitsRevealTravel(reveal, travel);
 }
 
 /** One seam resolved against the measured boxes of the roots beside it. */

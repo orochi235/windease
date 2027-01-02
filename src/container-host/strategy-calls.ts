@@ -12,7 +12,7 @@ import { reachesLayout } from '../focus/strategy-visibility.js';
 import { withPlacement } from '../layout/placement-of.js';
 import { type EndpointResize, RESIZE_ENDPOINT } from '../layout/placement-proposal.js';
 import { CELL_DROP_ORDER, type CellDropOrder } from '../layout/preview-items.js';
-import { isBuryEndpoint } from '../layout/seam-bury.js';
+import { isBuryEndpoint, permitsRevealTravel } from '../layout/seam-bury.js';
 import { unwarpedPlacement } from '../layout/warp.js';
 import { layoutInput, layoutItem, layoutRow } from '../layout-node-adapter.js';
 import type {
@@ -281,7 +281,7 @@ export function hasLiveReveal(s: HostState, held: Affordance, travel?: number): 
   return (
     live?.reveal?.id === reveal.id &&
     live.reveal.direction === reveal.direction &&
-    (travel === undefined || travel * live.reveal.direction > live.reveal.threshold)
+    permitsRevealTravel(live.reveal, travel)
   );
 }
 

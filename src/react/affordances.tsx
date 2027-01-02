@@ -26,6 +26,7 @@ import {
 import { DESKTOP_DRAG_PREFIX, DESKTOP_RESIZE_PREFIX } from '../layout/desktop/config.js';
 import { DESKTOP_DEPTH_PREFIX } from '../layout/desktop-controls.js';
 import { unscopedAffordanceId } from '../layout/forward.js';
+import { permitsRevealTravel } from '../layout/seam-bury.js';
 import { clipUnderBands } from '../layout/sticky.js';
 import type { Store } from '../store/index.js';
 import { AffordanceHandle, type WritePlacement } from './AffordanceHandle.js';
@@ -543,8 +544,7 @@ export function AffordanceLayer({
           reveal !== undefined &&
           (parentId === undefined ||
             store.truth.getNode(reveal.id as NodeId)?.membership?.parentId === parentId) &&
-          (permitsReveal?.(aff, travel) ??
-            (travel === undefined || travel * reveal.direction > reveal.threshold));
+          (permitsReveal?.(aff, travel) ?? permitsRevealTravel(reveal, travel));
         // A frozen handle shifts on screen; its strategy still sees the unscrolled track.
         const offsetX = rect.x - placed.rect.x;
         const offsetY = rect.y - placed.rect.y;
