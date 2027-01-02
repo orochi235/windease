@@ -12,6 +12,9 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Breaking changes
 
+- The baseline stylesheet drops `.windease-window`. See
+  [the migration note](README.md#320--removal-of-the-windease-window-class).
+
 - `useDragHandle` returns a `ref` for every enabled grip, so a grip with its own ref must call both. See
   [the migration note](README.md#320--usedraghandle-returns-a-ref-for-every-grip).
 - A `<DragHandle>`, a `draggable` preset or a `reorder: true` pane styled `display: contents` scrolls under a swipe

@@ -98,8 +98,7 @@ Import the baseline stylesheet once at the top of your app:
 import 'windease/styles.css';
 ```
 
-It supplies the structural rules `.windease-zone`, `.windease-window`, and
-the insertion-line affordance default. All visual styling is yours.
+It supplies the structural rule `.windease-zone` and the insertion-line affordance default. All visual styling is yours.
 
 ### Imperative API (advanced / dynamic trees)
 
@@ -3208,6 +3207,12 @@ placement travels with it. Focus does not move — call `focusNode` yourself if
 the arriving subtree should take it.
 
 ## Breaking changes
+
+### 3.2.0 — removal of the windease-window class
+
+If your own elements use `.windease-window`, declare their positioning and
+dimensions in your stylesheet. For named size queries, also declare
+`container-type: size` and `container-name: windease-window`.
 
 ### 3.2.0 — a boxless drag source scrolls under a swipe
 

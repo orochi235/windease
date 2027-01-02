@@ -920,8 +920,6 @@ it to `ContainerHost.setDrag`.
 `windease/styles.css` ships the structural rules consumers depend on:
 
 - `.windease-zone` — relative + clipping + fills parent.
-- `.windease-window` — placement from `--w-x/y/w/h` custom props +
-  `container-type: size` for `@container windease-window (…)` queries.
 - `.windease-insertion-line` — `background: currentColor` default.
 
 `Container` uses inline absolute positioning; consumer chrome supplies
