@@ -263,15 +263,16 @@ you to remove `placement.cell` so the pane follows the new order.
 the destination strategy's `land` hook assigned.
 Two things to know:
 
-- **Controlled means the store is not written at all.** If either side of a
-  cross-parent drop is controlled, `moveNode` does not run and each controlled
-  parent gets its own call. Moving the record — including into an uncontrolled
+- **A host order callback takes the place of the store write.** The controlled
+  source and settled destination of a cross-parent drop each get their own call. Moving the record — including into an uncontrolled
   zone — is yours. For a cross-parent drop, the callback's `toOrder` contains
   the settled destination order. To replay the move through the Store, use
   `store.moveNode(movedId, toParentId, insertIndex)` with the callback's
   pre-departure index. If a destination's `land` hook redirects the pane,
   the callback names the settled parent and the pane's index in its settled
-  order. The requested parent's owner still receives its own order. A redirect
+  order. The requested parent's owner receives its own order if that order
+  changed. If the source and settled destination are uncontrolled and the
+  requested parent's order is unchanged, the Store applies the move. A redirect
   back to the source is a reorder. Controlled or not, the settled parent is asked
   about the drop too: its visibility, `lock.accept`, `accepts`, `acceptPolicy` and
   strategy each can refuse it.
