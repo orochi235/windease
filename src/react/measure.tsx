@@ -66,7 +66,7 @@ export function MeasuredContent({
   const ref = useRef<HTMLDivElement | null>(null);
   const layout = useLayoutContext();
   const placed = observe && layout.placements.get(id);
-  const turned = placed && layout.channels?.get(id)?.rotation === 90;
+  const turned = placed && rotationSwapsAxes(layout.channels?.get(id)?.rotation);
   // Wrap at the upright width even when the observer probes max-content width.
   // A withheld pane has no placed extent to take.
   const upright = (across: number, chrome: string) =>
@@ -109,6 +109,11 @@ export function MeasuredContent({
       {children}
     </div>
   );
+}
+
+/** A flattened wrapper can compose two or more quarter turns. */
+export function rotationSwapsAxes(rotation: number | undefined): boolean {
+  return rotation !== undefined && Math.abs(rotation % 180) === 90;
 }
 
 /** Wrapping follows the pane's upright inline extent. */

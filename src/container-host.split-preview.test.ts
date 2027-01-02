@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import type { CollapseInput } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
+import { columnStrategy } from './layout/column.js';
 import { floatingStrategy } from './layout/floating.js';
+import { shelfStrategy } from './layout/shelf.js';
+import { skylineStrategy } from './layout/skyline.js';
 import { stripStrategy } from './layout/strip/index.js';
 import type { HostPreview, LayoutStrategy, StrategyRegistry } from './layout-types.js';
 import { asNodeId } from './node.js';
 import { runStrategyForContainer } from './run-strategy.js';
 import { strategyOptions } from './same-config.js';
 import { Store } from './store/index.js';
-import { withDropOutcome } from './test-utils/drop-outcome.js';
+import { commitDrop, withDropOutcome } from './test-utils/drop-outcome.js';
 
 const Z = asNodeId('z');
 const A = asNodeId('a');
@@ -52,6 +55,157 @@ const splitOntoB: HostPreview = {
 };
 
 describe('ContainerHost split preview', () => {
+  it.each([shelfStrategy, columnStrategy, skylineStrategy])(
+    'matches a committed split inside a turned $name slot',
+    (packer) => {
+      const store = build('packer');
+      store.updateContainerConfig(Z, { rotate: true });
+      store.setHints(A, { preferredSize: { w: 40, h: 80 } });
+      store.setHints(B, { preferredSize: { w: 160, h: 80 } });
+      const wrapper = asNodeId('turned-wrapper');
+      const preview: HostPreview = {
+        insertId: A,
+        cursor: { x: 60, y: 120 },
+        split: { ontoId: B, edge: 'start', axis: 'x', wrapperId: wrapper },
+      };
+      const registry: StrategyRegistry = new Map([...STRIP, ['packer', packer as never]]);
+      const h = host(store, registry);
+      h.setViewport({ w: 100, h: 300 });
+      h.setPreview(preview);
+      const drawn = h.layout();
+      expect(drawn.isPreview).toBe(true);
+      commitDrop(store, Z, preview, registry);
+      h.setPreview(null);
+      const committed = h.layout();
+      const slot = committed.placements.get(wrapper)!;
+      expect(committed.channels?.get(wrapper)?.rotation).toBe(90);
+      const inner = new ContainerHost(store, wrapper, registry);
+      inner.setViewport({ w: slot.h, h: slot.w });
+      for (const id of [A, B]) {
+        const rect = inner.layout().placements.get(id)!;
+        expect(drawn.placements.get(id)).toEqual({
+          x: slot.x + slot.w - rect.y - rect.h,
+          y: slot.y + rect.x,
+          w: rect.h,
+          h: rect.w,
+          z: slot.z,
+        });
+        expect(drawn.channels?.get(id)?.rotation).toBe(90);
+      }
+      inner.destroy();
+      h.destroy();
+    },
+  );
+
+  it('composes nested turns, sticky shifts and cursor-dependent channels', () => {
+    const store = build('packer');
+    store.updateContainerConfig(Z, {
+      rotate: true,
+      drop: { wrap: { strategyId: 'nested', config: {} } },
+    });
+    store.setHints(A, { preferredSize: { w: 40, h: 80 } });
+    store.setHints(B, { preferredSize: { w: 160, h: 80 } });
+    const wrapper = asNodeId('turned-wrapper');
+    const preview: HostPreview = {
+      insertId: A,
+      cursor: { x: 60, y: 25 },
+      split: { ontoId: B, edge: 'start', axis: 'x', wrapperId: wrapper },
+    };
+    const outer: LayoutStrategy = {
+      ...shelfStrategy,
+      layout(input) {
+        const result = shelfStrategy.layout(input);
+        return {
+          ...result,
+          sticky: new Map([...result.placements.keys()].map((id) => [id, { x: 0 }])),
+        };
+      },
+    };
+    const middle: typeof stripStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input);
+        const nestedId = input.items.find((item) => item.id !== B)?.id;
+        return nestedId ? { ...result, channels: new Map([[nestedId, { rotation: 90 }]]) } : result;
+      },
+    };
+    const nested: LayoutStrategy = {
+      name: 'pointer marker',
+      layout({ items, container, preview, pointer }) {
+        const id = items[0]?.id;
+        if (!id) return { placements: new Map(), affordances: [] };
+        const rect = { x: 3, y: 4, w: container.w - 8, h: container.h - 9, z: 0 };
+        return {
+          placements: new Map([[id, rect]]),
+          affordances: [],
+          channels: new Map([
+            [
+              id,
+              {
+                x: rect.x + 1,
+                y: rect.y + 2,
+                w: 5,
+                h: 6,
+                cursorX: preview?.cursor.x ?? -1,
+                cursorY: preview?.cursor.y ?? -1,
+                pointerX: pointer?.x ?? -1,
+                pointerY: pointer?.y ?? -1,
+              },
+            ],
+          ]),
+          channelRects: [{ x: 'x', y: 'y', w: 'w', h: 'h' }],
+        };
+      },
+    };
+    const registry: StrategyRegistry = new Map([
+      ['packer', outer as never],
+      ['strip', middle as never],
+      ['nested', nested as never],
+    ]);
+    const h = host(store, registry);
+    h.setViewport({ w: 100, h: 300 });
+    h.setScroll({ x: 20, y: 0 });
+    h.setPointer(preview.cursor);
+    h.setPreview(preview);
+    const drawn = h.layout();
+    expect(drawn.isPreview).toBe(true);
+    commitDrop(store, Z, preview, registry);
+    h.setPreview(null);
+    const slot = h.layout().placements.get(wrapper)!;
+    const inner = new ContainerHost(store, wrapper, registry);
+    inner.setViewport({ w: slot.h, h: slot.w });
+    const nestedId = store.truth.getParent(A)!.id;
+    const nestedSlot = inner.layout().placements.get(nestedId)!;
+    const body = new ContainerHost(store, nestedId, registry);
+    body.setViewport({ w: nestedSlot.h, h: nestedSlot.w });
+    const rect = body.layout().placements.get(A)!;
+    const right = slot.x + slot.w - nestedSlot.y;
+    const bottom = slot.y + nestedSlot.x + nestedSlot.w;
+    const flattened = {
+      x: right - rect.x - rect.w,
+      y: bottom - rect.y - rect.h,
+      w: rect.w,
+      h: rect.h,
+      z: slot.z,
+    };
+    expect(drawn.placements.get(A)).toEqual(flattened);
+    expect(drawn.sticky?.get(A)?.x).toBe(flattened.x - slot.x);
+    expect(drawn.channels?.get(A)).toMatchObject({
+      rotation: 180,
+      x: right - rect.x - 1 - 5,
+      y: bottom - rect.y - 2 - 6,
+      w: 5,
+      h: 6,
+      cursorX: right + 20 - preview.cursor.x,
+      cursorY: bottom - preview.cursor.y,
+      pointerX: right + 20 - preview.cursor.x,
+      pointerY: bottom - preview.cursor.y,
+    });
+    body.destroy();
+    inner.destroy();
+    h.destroy();
+  });
+
   it('draws no handle of, or inside, a wrapper the drop creates', () => {
     const store = build();
     const c = asNodeId('c');

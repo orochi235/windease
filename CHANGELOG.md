@@ -42,6 +42,9 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Changed
 
+- Flattened drop previews compose the `rotation` channels of turned wrappers and their children. See
+  [Turning items a quarter](README.md#turning-items-a-quarter) for preview rendering.
+
 - Arrow keys on a seam or a move or resize handle follow the screen when the layout is turned or mirrored. They used to
   follow the layout's own axes.
 - A `resizeMode: 'neighbor'` seam trades across a pane that its content sizes and `lock.resize` holds, such as one

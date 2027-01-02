@@ -36,6 +36,7 @@ import {
   MeasuredContent,
   type PlacedMeasureWidth,
   placedMeasureWidth,
+  rotationSwapsAxes,
   unplacedMeasureStyle,
   unplacedMeasureWidth,
 } from '../measure.js';
@@ -208,7 +209,7 @@ export function StoreContainer({
       const sizing = child.hints?.sizing;
       if (sizing?.h !== 'content' || sizing.w === 'content') continue;
       const rect = layout.placements.get(child.id);
-      const turned = layout.channels?.get(child.id)?.rotation === 90;
+      const turned = rotationSwapsAxes(layout.channels?.get(child.id)?.rotation);
       const w = rect && placedMeasureWidth(rect, turned);
       const key = registrationKey(child);
       const previous = prior?.parent === parentId ? prior.widths.get(key) : undefined;

@@ -865,7 +865,10 @@ width and height swapped, and every placement carries a `rotation` channel —
 `90` for turned a quarter clockwise, `0` for upright — so the host knows to
 draw its content turned. Read it with `useChannelsForSelf(id)?.rotation`, or
 from `result.channels` when calling a strategy directly. Without `rotate`
-there is no channel. Squares are never turned.
+there is no channel. Squares are never turned. A flattened drop preview adds
+a wrapper’s rotation to each child’s own rotation. When reading preview
+channels, swap the upright dimensions for 90° or 270° and apply the full
+rotation angle when drawing.
 
 What "fits better" means differs by packer, and ties always stay upright:
 

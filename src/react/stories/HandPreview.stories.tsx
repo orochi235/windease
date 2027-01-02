@@ -3,7 +3,7 @@ export default { title: 'Hand-set preview' };
 import type { Story } from '@ladle/react';
 import { useMemo, useRef, useState } from 'react';
 import { createNode } from '../../constructors.js';
-import { asNodeId, type HostPreview, Store, stripStrategy } from '../../index.js';
+import { asNodeId, type HostPreview, Store, shelfStrategy, stripStrategy } from '../../index.js';
 import { Provider, StrategyRegistryProvider, useContainerLayout } from '../index.js';
 import { rectVars } from './rect-vars.js';
 import './hand-preview.css';
@@ -44,15 +44,21 @@ function createScene(): Store {
 }
 
 /** Draws the zone's layout, previewing `preview` when one is set. */
-function Surface({ preview }: { preview: HostPreview | undefined }) {
+function Surface({
+  preview,
+  viewport = VIEWPORT,
+}: {
+  preview: HostPreview | undefined;
+  viewport?: typeof VIEWPORT;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const layout = useContainerLayout(ZONE, ref, VIEWPORT, preview);
+  const layout = useContainerLayout(ZONE, ref, viewport, preview);
   return (
     <>
       <div
         ref={ref}
         className="hand-preview__surface"
-        style={rectVars({ x: 0, y: 0, z: 0, ...VIEWPORT })}
+        style={rectVars({ x: 0, y: 0, z: 0, ...viewport })}
         data-preview={layout.isPreview}
       >
         {[...layout.placements].map(([id, r]) => (
@@ -63,7 +69,7 @@ function Surface({ preview }: { preview: HostPreview | undefined }) {
             data-source={id === SOURCE ? '' : undefined}
             style={rectVars(r)}
           >
-            {id}
+            <span style={{ rotate: `${layout.channels?.get(id)?.rotation ?? 0}deg` }}>{id}</span>
           </div>
         ))}
       </div>
@@ -109,6 +115,61 @@ export const HandSetPreview: Story = () => {
       <Provider store={store}>
         <StrategyRegistryProvider strategies={STRATEGIES}>
           <Surface preview={DROPS[drop]} />
+        </StrategyRegistryProvider>
+      </Provider>
+    </div>
+  );
+};
+
+const PACKED_VIEWPORT = { w: 100, h: 180 };
+const PACKED_STRATEGIES = { ...STRATEGIES, shelf: shelfStrategy as never };
+const TURNED_DROP: HostPreview = {
+  insertId: SOURCE,
+  cursor: { x: 60, y: 25 },
+  split: { ontoId: 'b', edge: 'start', axis: 'x', config: { fill: true } },
+};
+
+function createTurnedScene(): Store {
+  const store = new Store();
+  store.registerNode(
+    createNode({ id: ZONE, container: { strategyId: 'shelf', config: { rotate: true } } }),
+  );
+  store.registerNode(createNode({ id: TRAY, container: { strategyId: 'strip', config: {} } }));
+  store.registerNode(
+    createNode({
+      id: asNodeId('b'),
+      parentId: ZONE,
+      hints: { preferredSize: { w: 160, h: 80 } },
+    }),
+  );
+  store.registerNode(
+    createNode({
+      id: SOURCE,
+      parentId: TRAY,
+      hints: { preferredSize: { w: 40, h: 80 } },
+    }),
+  );
+  store.showNode(asNodeId('b'));
+  store.showNode(SOURCE);
+  return store;
+}
+
+export const TurnedSplit: Story = () => {
+  const store = useMemo(createTurnedScene, []);
+  const [preview, setPreview] = useState(false);
+  return (
+    <div className="hand-preview">
+      <label>
+        <input
+          type="checkbox"
+          checked={preview}
+          onChange={(event) => setPreview(event.target.checked)}
+        />{' '}
+        Preview a split in the turned pane
+      </label>
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={PACKED_STRATEGIES}>
+          <Surface viewport={PACKED_VIEWPORT} preview={preview ? TURNED_DROP : undefined} />
         </StrategyRegistryProvider>
       </Provider>
     </div>
