@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type ReactNode,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -14,12 +15,14 @@ import type { ElementInput } from '../../view-dom.js';
 import { type LayoutInfo, useLayoutContext, useLayoutForSelf } from '../LayoutContext.js';
 import { Provider } from '../Provider.js';
 import { Panel, Zone } from '../presets/index.js';
+import { ResizeGestureContext } from '../resize-gesture.js';
 import { StrategyRegistryProvider } from '../strategies.js';
 import {
   drawnSize,
   type HeldSize,
   type HeldSizes,
   leftToFill,
+  reconcileHeld,
   regrown,
   type SizedPane,
 } from './held-sizes.js';
@@ -156,9 +159,10 @@ function Pane({ id, pane, order, side, size, onProposal }: PaneProps) {
 }
 
 /** Observe the placement snapshot after it has been published to the panes. */
-function StripRoom({ onChange }: { onChange: (layout: LayoutInfo) => void }) {
+function StripRoom({ onChange }: { onChange: (layout: LayoutInfo, resizing: boolean) => void }) {
   const layout = useLayoutContext();
-  useLayoutEffect(() => onChange(layout));
+  const resizing = useContext(ResizeGestureContext);
+  useLayoutEffect(() => onChange(layout, resizing));
   return null;
 }
 
@@ -212,8 +216,15 @@ export function PaneStrip({
       : toPixels(choice, unit, viewportLength);
 
   // Every proposal of one seam movement comes before the next render, so each builds on what this holds.
+  const gesture = useRef<{ held: HeldSizes; left: number } | null>(null);
+  const pending = useRef<{
+    held: HeldSizes;
+    left: number;
+    choices: Map<string, number | undefined>;
+  } | null>(null);
   const now = useRef({
     held,
+    resizing: false,
     length,
     unit,
     left: Number.POSITIVE_INFINITY,
@@ -238,6 +249,10 @@ export function PaneStrip({
 
   const propose = (pane: StripPane, size: number | undefined) => {
     if (pane.fill || pane.folded) return;
+    if (!gesture.current) {
+      gesture.current = { held: now.current.held, left: now.current.left };
+      pending.current = null;
+    }
     hold(new Map(now.current.held).set(pane.id, { size, over: chosenOf(pane) }));
     now.current.left = leftToFill(now.current.length, sized(), now.current.held);
     if (size !== undefined) onSizing?.(pane.id, fromPixels(size, unit, now.current.length));
@@ -245,6 +260,8 @@ export function PaneStrip({
 
   const settle = (resized: readonly NodeId[]) => {
     const moved = panes.filter((pane) => !pane.fill && resized.includes(nodeId(pane.id)));
+    const before = gesture.current;
+    gesture.current = null;
     if (moved.length === 0) return;
     const next = { ...chosen };
     const rest = new Map(now.current.held);
@@ -261,8 +278,18 @@ export function PaneStrip({
       rest.delete(pane.id);
     }
     trace('layout', `pane strip: ${moved.map((pane) => `${pane.id} ${next[pane.id]}`).join(', ')}`);
-    hold(rest);
-    if (sizes === undefined) setOwn({ unit, sizes: next });
+    if (sizes === undefined) {
+      hold(rest);
+      setOwn({ unit, sizes: next });
+    } else if (before) {
+      pending.current = {
+        held: rest,
+        left: now.current.left,
+        choices: new Map(moved.map((pane) => [pane.id, chosenOf(pane)])),
+      };
+      now.current.left = before.left;
+      hold(before.held);
+    }
     onSizesChange?.(next);
   };
   const onResized = useRef(settle);
@@ -277,7 +304,7 @@ export function PaneStrip({
     [store, zone],
   );
 
-  const roomChanged = (layout: LayoutInfo) => {
+  const roomChanged = (layout: LayoutInfo, resizing: boolean) => {
     const length = layout.viewport?.[side];
     if (length === undefined) return;
     const previous = now.current;
@@ -292,6 +319,13 @@ export function PaneStrip({
           const id = nodeId(pane.id);
           return previous.placements?.get(id)?.[side] !== layout.placements.get(id)?.[side];
         }));
+    if (!resizing && previous.resizing && gesture.current) {
+      hold(gesture.current.held);
+      previous.left = gesture.current.left;
+      gesture.current = null;
+    }
+    previous.resizing = resizing;
+    const inputsChanged = previous.panes !== panes || previous.chosen !== chosen;
     const shrunk = length < previous.length;
     if (viewport === undefined && previous.length !== length) setMeasuredLength(length);
     previous.length = length;
@@ -301,6 +335,7 @@ export function PaneStrip({
     if (previous.unit !== unit && length > 0) {
       const lastUnit = previous.unit;
       previous.unit = unit;
+      pending.current = null;
       if (previous.held.size)
         hold(
           new Map(
@@ -317,7 +352,34 @@ export function PaneStrip({
           ),
         );
     }
-    if (!changed || previous.held.size === 0) return;
+    if (!changed) return;
+    if (!previous.held.size && !pending.current && !gesture.current) return;
+    const at = sized();
+    if (inputsChanged) {
+      const release = pending.current;
+      if (release) {
+        for (const { id, chosen } of at) {
+          if (release.choices.has(id) && release.choices.get(id) !== chosen) {
+            hold(release.held);
+            previous.left = release.left;
+            pending.current = null;
+            break;
+          }
+        }
+        if (pending.current) {
+          const present = new Set(at.map(({ id }) => id));
+          for (const id of release.choices.keys()) {
+            if (!present.has(id)) release.choices.delete(id);
+          }
+          if (!release.choices.size) pending.current = null;
+          else release.held = reconcileHeld(release.held, at);
+        }
+      }
+      if (gesture.current) gesture.current.held = reconcileHeld(gesture.current.held, at);
+      const live = reconcileHeld(previous.held, at);
+      if (live !== previous.held) hold(live);
+    }
+    if (!previous.held.size) return;
     if (unit === 'share' && shrunk) {
       let clamped: Map<string, HeldSize> | undefined;
       for (const [id, held] of previous.held) {
@@ -329,7 +391,6 @@ export function PaneStrip({
       }
       if (clamped) hold(clamped);
     }
-    const at = sized();
     const next = regrown(
       now.current.held,
       at,

@@ -329,6 +329,46 @@ describe('PaneStrip', () => {
     expect(height('end')).toBe(225);
   });
 
+  describe('controlled holds in a squeezed strip', () => {
+    const panes: StripPane[] = [
+      { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },
+      { id: 'mid', title: 'Mid', content: 'mid', size: 200, min: 50 },
+      { id: 'low', title: 'Low', content: 'low', size: 200, min: 50 },
+      { id: 'end', title: 'End', content: 'end', size: 200, min: 50 },
+    ];
+    const viewport = { w: 100, h: 350 };
+
+    it('restores the whole row on refusal and adopts a later clamped choice', async () => {
+      const sizes = {};
+      const view = await show({ axis: 'y', panes, viewport, sizes });
+      const extents = () => panes.map(({ id }) => view.height(id));
+      await key(view.seam('Top and'), 'ArrowDown', 2);
+      expect(extents()).toEqual([50, 100, 100, 100]);
+      await view.update({ sizes: { mid: 90 } });
+      expect(extents()).toEqual([60, 90, 100, 100]);
+    });
+
+    it.each(['replaced', 'changed'] as const)(
+      'ends a hold when its pane is %s',
+      async (operation) => {
+        const view = await show({ axis: 'y', panes, viewport, sizes: {} });
+        await key(view.seam('Top and'), 'ArrowDown', 2);
+        await view.update({ sizes: { mid: 84 } });
+        expect(view.height('low')).toBe(100);
+        if (operation === 'changed') {
+          await view.update({ sizes: { mid: 84, low: 100 } });
+        } else {
+          await view.update({
+            sizes: { mid: 84 },
+            panes: panes.map((pane) => (pane.id === 'low' ? { ...pane, id: 'other' } : pane)),
+          });
+        }
+        await view.update({ sizes: { mid: 84 }, panes });
+        expect(view.height('low')).toBeGreaterThan(100);
+      },
+    );
+  });
+
   it('keeps what its panes hold mounted while they are dragged and folded', async () => {
     let mounts = 0;
     function Counter() {

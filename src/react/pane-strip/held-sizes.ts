@@ -37,6 +37,17 @@ export function drawnSize(
   return hold && hold.over === chosen ? hold.size : pixels;
 }
 
+/** Retire overrides whose pane or choice is no longer present. */
+export function reconcileHeld(held: HeldSizes, panes: readonly SizedPane[]): HeldSizes {
+  if (held.size === 0) return held;
+  const live = new Map<string, HeldSize>();
+  for (const { id, chosen } of panes) {
+    const override = held.get(id);
+    if (override && override.over === chosen) live.set(id, override);
+  }
+  return live.size === held.size ? held : live;
+}
+
 /** What a strip `extent` pixels long leaves its fill pane. */
 export function leftToFill(extent: number, panes: readonly SizedPane[], held: HeldSizes): number {
   let left = extent;
