@@ -166,7 +166,7 @@ describe('grid gutters in the React layer', () => {
             ? {
                 ...gridStrategy,
                 get pressSignature() {
-                  return pressSignature;
+                  return pressSignature ?? 'first';
                 },
               }
             : { ...gridStrategy, ...(pressSignature === undefined ? {} : { pressSignature }) },
