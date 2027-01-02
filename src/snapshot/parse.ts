@@ -11,6 +11,8 @@ function omittedBranches(nodes: SerializedNode[], rootIds: readonly string[]): S
   const saved = new Set(nodes.map(({ id }) => id));
   const pending = rootIds.filter((id) => !saved.has(id));
   for (const node of nodes) {
+    const parent = node.membership?.parentId;
+    if (parent !== undefined && !saved.has(parent)) pending.push(parent);
     for (const id of node.container?.childOrder ?? []) {
       if (!saved.has(id)) pending.push(id);
     }
