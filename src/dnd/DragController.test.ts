@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ContainerHost } from '../container-host/index.js';
 import {
   asNodeId,
@@ -2431,3 +2431,38 @@ it.each(['static', 'absolute', 'fixed'])(
     expect(target?.clips?.()?.map((clip) => clip.within)).toEqual([expected, expected]);
   },
 );
+
+it.each(['drop', 'cancel'])('keeps live target elements only during a sample before %s', (end) => {
+  const frames: (() => void)[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  onTestFinished(() => vi.unstubAllGlobals());
+  const controller = new DragController(buildStore());
+  const id = asNodeId('z2');
+  const first = makeFakeElement(0, 0, 100, 100);
+  const next = makeFakeElement(100, 0, 100, 100);
+  let element = first;
+  const read = vi.fn(() => element);
+  const samples: number[] = [];
+  controller.registerDropTarget(id, read, {
+    acceptPolicy: () => {
+      // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+      samples.push(controller['dropSampleElements']?.size ?? 0);
+      return true;
+    },
+  });
+  controller.tryBegin(asNodeId('p'));
+  controller.updateHoverByPoint(50, 50);
+  runFrame(frames);
+  expect(samples).toContain(1);
+  // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+  expect(controller['dropSampleElements']).toBeUndefined();
+  element = next;
+  read.mockClear();
+  controller.updateHoverByPoint(150, 50);
+  runFrame(frames);
+  expect(read).toHaveReturnedWith(next);
+  controller[end]();
+  // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+  expect(controller['dropSampleElements']).toBeUndefined();
+});

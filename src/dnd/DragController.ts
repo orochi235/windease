@@ -407,8 +407,7 @@ export class DragController {
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private dropModal: Element | undefined;
-  private dropSample = 0;
-  private activeDropSample = 0;
+  private dropSampleElements: Map<DropElementRegistration, Element | null> | undefined;
   private reflection = 0;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
@@ -452,12 +451,12 @@ export class DragController {
       [withDropScope]: (point, sample) => {
         const document = this.dragDocument;
         this.dropModal = document && nativeModalAt(document, point.x, point.y, this.shadowAtHost);
-        const previous = this.activeDropSample;
-        this.activeDropSample = ++this.dropSample;
+        const previous = this.dropSampleElements;
+        this.dropSampleElements = new Map();
         try {
           return sample();
         } finally {
-          this.activeDropSample = previous;
+          this.dropSampleElements = previous;
         }
       },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
@@ -658,11 +657,10 @@ export class DragController {
   ): DropTargetRegistration<DropTargetOptions | undefined> {
     const layers = this.elements.get(id) ?? [];
     const readRawElement = typeof element === 'function' ? element : () => element;
-    let resolvedAt = 0;
-    let resolved: Element | null = null;
     const readElement = () => {
-      const sample = this.activeDropSample;
-      if (sample && resolvedAt === sample) return resolved;
+      const sample = this.dropSampleElements;
+      const resolved = sample?.get(registration);
+      if (resolved !== undefined) return resolved;
       const root = this.dragDocument;
       const scoped = this.dropModal;
       const raw = readRawElement();
@@ -670,10 +668,7 @@ export class DragController {
         root && raw?.ownerDocument !== root
           ? null
           : availableDropElement(raw, scoped && isNativeModal(scoped) ? scoped : undefined);
-      if (sample) {
-        resolvedAt = sample;
-        resolved = element;
-      }
+      sample?.set(registration, element);
       return element;
     };
     let lastScroll: { layer: DropElementRegistration; box: Element } | undefined;
