@@ -99,7 +99,7 @@ describe('ContainerHost content sizing', () => {
     }
   });
 
-  it('measures past width constraints, restores CSS priority, and observes content attributes', () => {
+  it('measures past width constraints, restores CSS priority, and observes content attributes', async () => {
     let resized: ResizeObserverCallback | undefined;
     vi.stubGlobal(
       'ResizeObserver',
@@ -186,6 +186,7 @@ describe('ContainerHost content sizing', () => {
       });
       unwrapped = 240;
       changed?.();
+      await Promise.resolve();
       expect(h.naturalSize(P1)).toEqual({ w: 240, h: 40 });
     } finally {
       h.destroy();

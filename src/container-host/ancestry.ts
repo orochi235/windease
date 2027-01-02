@@ -191,7 +191,7 @@ export function watchStyleDependencies(listener: StyleListener) {
   return {
     follow(ancestors: readonly Node[], document: Document | undefined) {
       let next = document && styleWatches.get(document);
-      if (document?.defaultView && !next) {
+      if (document?.nodeType === 9 && document.defaultView && !next) {
         next = documentStyleWatch(document);
         styleWatches.set(document, next);
       }

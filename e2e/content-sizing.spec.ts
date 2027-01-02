@@ -610,9 +610,7 @@ test('follows preview, pointer and scroll clip bindings into an adopted document
     async ({ entry, hostModule }) => {
       const { asNodeId, ContainerHost, Store, createNode }: typeof import('../src/index.js') =
         await import(entry);
-      const { previewScroll }: typeof import('../src/container-host/host.js') = await import(
-        hostModule
-      );
+      const hostApi: typeof import('../src/container-host/host.js') = await import(hostModule);
       const store = new Store();
       const id = asNodeId('surface');
       store.registerNode(createNode({ id, container: { strategyId: 'probe', config: {} } }));
@@ -637,7 +635,9 @@ test('follows preview, pointer and scroll clip bindings into an adopted document
       host.observeScroll(surface);
       host.observePointer(surface);
       const readings: Node[] = [];
-      const stopPreview = host[previewScroll](surface, (scroller) => readings.push(scroller));
+      const stopPreview = host[hostApi.previewScroll](surface, (scroller) =>
+        readings.push(scroller),
+      );
       surface.dispatchEvent(
         new PointerEvent('pointermove', { clientX: 25, clientY: 25, pointerId: 1 }),
       );
