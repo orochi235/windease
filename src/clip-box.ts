@@ -260,6 +260,27 @@ export function clippingBoxes(
   };
 }
 
+/** Whether this physical axis scrolls from zero toward a negative offset. */
+export function scrollAxisReversed(
+  style: CSSStyleDeclaration | undefined,
+  axis: 'x' | 'y',
+): boolean {
+  const writing = style?.writingMode ?? '';
+  const vertical = /^(vertical|sideways)-/.test(writing);
+  const inline = axis === (vertical ? 'y' : 'x');
+  const writingReversed = inline
+    ? (style?.direction === 'rtl') !== (writing === 'sideways-lr')
+    : axis === 'x' && writing.endsWith('-rl');
+  const flex = style?.display === 'flex' || style?.display === 'inline-flex' ? style : undefined;
+  if (!flex) return writingReversed;
+  const mainAxis =
+    inline === (flex.flexDirection !== 'column' && flex.flexDirection !== 'column-reverse');
+  const flexReversed = mainAxis
+    ? flex.flexDirection === 'row-reverse' || flex.flexDirection === 'column-reverse'
+    : flex.flexWrap === 'wrap-reverse';
+  return writingReversed !== flexReversed;
+}
+
 /** Axes constrained by overflow or paint containment on an eligible ancestor. */
 export function overflowClipAxes(style: CSSStyleDeclaration | undefined) {
   const paint = containsPaint(style);

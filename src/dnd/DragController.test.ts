@@ -1197,9 +1197,10 @@ describe('DragController', () => {
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
-  it.each([false, true])(
-    'accumulates a subpixel step only within the drag (reverse=%s)',
-    (reverse) => {
+  it.each(['column', 'column-reverse', 'wrap-reverse'])(
+    'accumulates a subpixel step only within the drag (%s)',
+    (mode) => {
+      const reverse = mode !== 'column';
       const frames: (() => void)[] = [];
       vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
       vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -1219,7 +1220,8 @@ describe('DragController', () => {
               width: 'auto',
               height: 'auto',
               display: 'flex',
-              flexDirection: reverse ? 'column-reverse' : 'column',
+              flexDirection: mode === 'wrap-reverse' ? 'row' : mode,
+              flexWrap: mode === 'wrap-reverse' ? mode : 'nowrap',
             }),
           },
         },

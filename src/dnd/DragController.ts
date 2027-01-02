@@ -5,6 +5,7 @@ import {
   documentViewport,
   overflowClipAxes,
   overflowOf,
+  scrollAxisReversed,
   scrollsOverflow,
   shapeClipBounds,
 } from '../clip-box.js';
@@ -290,15 +291,7 @@ function scrollAxis(
     axis === 'x'
       ? element.scrollWidth - element.clientWidth
       : element.scrollHeight - element.clientHeight;
-  const flex = style?.display === 'flex' || style?.display === 'inline-flex';
-  const writing = style?.writingMode ?? '';
-  const vertical = /^(vertical|sideways)-/.test(writing);
-  const inline = axis === (vertical ? 'y' : 'x');
-  const reversedWriting = inline
-    ? (style?.direction === 'rtl') !== (writing === 'sideways-lr')
-    : axis === 'x' && writing.endsWith('-rl');
-  const reversedFlex = flex && style?.flexDirection === (inline ? 'row-reverse' : 'column-reverse');
-  const reversed = reversedWriting !== reversedFlex;
+  const reversed = scrollAxisReversed(style, axis);
   const end = amount < 0 ? (reversed ? -length : 0) : reversed ? 0 : length;
   if (amount < 0 ? next > end : next < end) return { pending: amount, continues: true };
   // Client and scroll extents round to integers. Let the browser clamp a
