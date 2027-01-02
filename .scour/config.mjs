@@ -26,7 +26,7 @@ export default {
   },
 
   // Give Scour smaller review areas while keeping the nightly audit partition.
-  saturate: { subareas: { arms: [1600] } },
+  saturate: { subareas: { arms: [1600] }, fleetNodes: ['teitou'] },
 
   // How a batch of fixes is tested before main moves: lint, typecheck, vitest and Playwright, on the fleet (.onto/tests).
   gate: { name: 'test', command: ['onto', 'test'] },
@@ -55,8 +55,8 @@ export default {
     install: { lockfile: 'package-lock.json', command: 'npm ci --no-audit --no-fund' },
   },
 
-  // Model jobs run on this machine; only the gate goes to the fleet.
-  runner: 'local',
+  // Delves and fix runs send their jobs to saturate.fleetNodes, and wait while someone is using that Mac; triage stays here.
+  runner: 'onto',
 
   claude: {
     configDir: '~/.claude-msb',
