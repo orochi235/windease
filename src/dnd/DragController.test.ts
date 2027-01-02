@@ -582,6 +582,8 @@ describe('DragController', () => {
       const store = buildStore();
       const controller = new DragController(store);
       const parent = Object.assign(makeFakeElement(0, 0, 0, 0), {
+        namespaceURI: 'http://www.w3.org/1999/xhtml',
+        matches: () => false,
         clientWidth: 0,
         clientHeight: 0,
         clientTop: 0,
@@ -2375,6 +2377,7 @@ it('keeps drop geometry with the published parent until the DOM catches up', () 
   controller.registerDropTarget(inner, innerView);
   store.moveNode(inner, asNodeId('z1'));
   expect(store.published.getParent(inner)?.id).toBe(outer);
+  // biome-ignore lint/complexity/useLiteralKeys: Bracket access exercises the registered target directly.
   const target = controller['elements'].get(inner)?.[0]?.target;
   expect(target?.geometryCarrier?.()).toBe(inner);
   store.flushNow();
@@ -2400,6 +2403,7 @@ it('prefers an exact element for inherited drop geometry', () => {
   });
   controller.registerDropTarget(id, inner, { acceptPolicy: () => true });
 
+  // biome-ignore lint/complexity/useLiteralKeys: Bracket access exercises the registered target directly.
   const target = controller['elements'].get(id)?.at(-1)?.target;
   expect(target?.drawnPlacements?.()).toBe(innerSizes);
   expect(target?.childPoints?.()).toBe(innerPoints);
@@ -2432,40 +2436,45 @@ it.each(['static', 'absolute', 'fixed'])(
   },
 );
 
-it.each(['drop', 'cancel'])('keeps live target elements only during a sample before %s', (end) => {
-  const frames: (() => void)[] = [];
-  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
-  vi.stubGlobal('cancelAnimationFrame', () => {});
-  onTestFinished(() => vi.unstubAllGlobals());
-  const controller = new DragController(buildStore());
-  const id = asNodeId('z2');
-  const first = makeFakeElement(0, 0, 100, 100);
-  const next = makeFakeElement(100, 0, 100, 100);
-  let element = first;
-  const read = vi.fn(() => element);
-  const samples: number[] = [];
-  controller.registerDropTarget(id, read, {
-    acceptPolicy: () => {
-      // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
-      samples.push(controller['dropSampleElements']?.size ?? 0);
-      return true;
-    },
-  });
-  controller.tryBegin(asNodeId('p'));
-  controller.updateHoverByPoint(50, 50);
-  runFrame(frames);
-  expect(samples).toContain(1);
-  // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
-  expect(controller['dropSampleElements']).toBeUndefined();
-  element = next;
-  read.mockClear();
-  controller.updateHoverByPoint(150, 50);
-  runFrame(frames);
-  expect(read).toHaveReturnedWith(next);
-  controller[end]();
-  // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
-  expect(controller['dropSampleElements']).toBeUndefined();
-});
+it.each(['drop', 'cancel'] as const)(
+  'keeps live target elements only during a sample before %s',
+  (end) => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const controller = new DragController(buildStore());
+    const id = asNodeId('z2');
+    const first = makeFakeElement(0, 0, 100, 100);
+    const next = makeFakeElement(100, 0, 100, 100);
+    let element = first;
+    const read = vi.fn(() => element);
+    const samples: number[] = [];
+    controller.registerDropTarget(id, read, {
+      acceptPolicy: () => {
+        // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+        samples.push(controller['dropSampleElements']?.size ?? 0);
+        return true;
+      },
+    });
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(50, 50);
+    runFrame(frames);
+    expect(samples).toContain(1);
+    // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+    expect(controller['dropSampleElements']).toBeUndefined();
+    element = next;
+    read.mockClear();
+    controller.updateHoverByPoint(150, 50);
+    runFrame(frames);
+    expect(read).toHaveReturnedWith(next);
+    controller[end]();
+    // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+    expect(controller['dropSampleElements']).toBeUndefined();
+  },
+);
 
 it.each(['frame', 'release'])(
   'honors a modal in a new closed shadow root on the first %s',
@@ -2473,7 +2482,9 @@ it.each(['frame', 'release'])(
     const frames: (() => void)[] = [];
     vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
     vi.stubGlobal('cancelAnimationFrame', () => {});
-    onTestFinished(() => vi.unstubAllGlobals());
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     const store = buildStore();
     const controller = new DragController(store);
     const source = asNodeId('p');

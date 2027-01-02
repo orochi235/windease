@@ -423,7 +423,7 @@ describe('a preview set by hand', () => {
       }
       const strategy: typeof stripStrategy = {
         ...stripStrategy,
-        land: ({ store: writer, state }) => {
+        land: ({ store: writer }) => {
           if (existing) writer.setLock(parking, { accept: false });
           else {
             writer.registerNode(createNode(parkingSpec));
@@ -431,7 +431,6 @@ describe('a preview set by hand', () => {
           }
           writer.reorderInParent(B, 0);
           writer.moveNode(P, parking);
-          return state;
         },
       };
       const host = new ContainerHost(store, Z, new Map([['strip', strategy as never]]));
