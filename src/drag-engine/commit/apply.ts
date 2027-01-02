@@ -202,10 +202,18 @@ function commitOrder(
   );
   if (!calls) return false;
 
+  // The intermediate landing receives an order only if its store-backed owner ran.
+  const bareOwner = owners[0];
+  parties[0] = bareOwner && isStoreOrderCommit(bareOwner) ? settled : undefined;
   const writeOwners = () => {
     const start = core.journal.size;
     calls(true);
     const parent = parentIn(store.truth);
+    const owner =
+      parent === undefined || parent === parties[0] || parent === source || parent === targetId
+        ? undefined
+        : orderControlFor(parent);
+    parties[3] = owner && !isStoreOrderCommit(owner) ? parent : undefined;
     if (parent === undefined || !keepsOwnedOrders(world, start, parties)) throw REFUSED;
     return parent;
   };
