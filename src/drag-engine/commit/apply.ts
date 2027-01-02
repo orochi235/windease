@@ -210,7 +210,11 @@ function commitOrder(
     calls(true);
     const parent = parentIn(store.truth);
     const owner =
-      parent === undefined || parent === parties[0] || parent === source || parent === targetId
+      !hostOwned ||
+      parent === undefined ||
+      parent === parties[0] ||
+      parent === source ||
+      parent === targetId
         ? undefined
         : orderControlFor(parent);
     parties[3] = owner && !isStoreOrderCommit(owner) ? parent : undefined;
