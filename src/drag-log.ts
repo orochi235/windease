@@ -583,33 +583,43 @@ function chain(seen: Written | undefined, key: string, next: Written): Written {
     }
   }
   if (next.handoffs) {
-    handoffs = handoffs ? [...handoffs] : [];
+    const prior = handoffs;
+    handoffs = [];
+    const history = handoffs;
     const offset = (latest?.last ?? -1) + 1;
-    for (const { handoff, first, last } of next.handoffs) {
-      const duplicate = answerFor(handoff, key)
-        ? -1
-        : handoffs.findIndex(
-            (offer) =>
-              !answerFor(offer.handoff, key) &&
-              samePlacementValue(offer.handoff.patch[key], handoff.patch[key]),
-          );
-      const offered = {
-        handoff,
-        first: duplicate < 0 ? first + offset : handoffs[duplicate]!.first,
-        last: last + offset,
-      };
-      if (duplicate < 0) handoffs.push(offered);
+    latest = undefined;
+    const add = (handoff: Handoff, first: number, last: number) => {
+      const answer = answerFor(handoff, key);
+      const duplicate = history.findIndex(({ handoff: earlier }) => {
+        if (!samePlacementValue(earlier.patch[key], handoff.patch[key])) return false;
+        const previous = answerFor(earlier, key);
+        return answer && previous
+          ? samePlacementValue(answer.value, previous.value)
+          : answer === previous;
+      });
+      let offer = { handoff, first, last };
+      if (duplicate < 0) history.push(offer);
       else {
-        const previous = handoffs[duplicate]!.handoff;
+        const earlier = history[duplicate]!;
+        const previous = earlier.handoff;
         previous.repeated ??= new Map();
-        const slot = previous.repeated.get(key) ?? {};
+        const slot = previous.repeated.get(key) ?? { answer };
         previous.repeated.set(key, slot);
         handoff.repeated ??= new Map();
         handoff.repeated.set(key, slot);
-        handoffs[duplicate] = offered;
+        offer = {
+          handoff: last >= earlier.last ? handoff : previous,
+          first: Math.min(earlier.first, first),
+          last: Math.max(earlier.last, last),
+        };
+        history[duplicate] = offer;
       }
-      if (!latest || latest.last < offered.last) latest = offered;
-    }
+      if (!latest || latest.last <= offer.last) latest = offer;
+    };
+    // Answers can arrive after the offers were combined in an earlier step.
+    if (prior) for (const { handoff, first, last } of prior) add(handoff, first, last);
+    for (const { handoff, first, last } of next.handoffs)
+      add(handoff, first + offset, last + offset);
   }
   return { from, to: next.to, handoffs, latest };
 }

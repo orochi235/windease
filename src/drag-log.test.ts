@@ -18,6 +18,25 @@ import { Store } from './store/index.js';
 
 describe('controlled drag history', () => {
   it.each([false, true])(
+    'coalesces repeated clamped offers with delayed answers: %s',
+    (delayed) => {
+      const { store, parent, a, log, placement } = resizeHistory();
+      const node = store.truth.getNode(a)!;
+      const before = placement(a);
+      const patch = { size: { w: 108, h: 80 } };
+      for (let step = 0; step < 100; step++) {
+        const offer = handOff(store, node, patch, log);
+        if (!delayed) offer.acknowledge?.(before);
+        logPlacement(log, a, node.lifecycle, before, patch, { handoff: offer, hold: false });
+        if (delayed) offer.acknowledge?.(before);
+      }
+      expect(log[dragPanes].get(a)?.placement.get('size')?.handoffs?.length).toBeLessThanOrEqual(2);
+      expect(undoDrag(store, parent, log)).toBe(true);
+      expect(placement(a)).toEqual(before);
+    },
+  );
+
+  it.each([false, true])(
     'bounds declined handoffs and restores a late answer (alternating: %s)',
     (alternating) => {
       const store = new Store();
