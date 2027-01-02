@@ -13,7 +13,7 @@ import {
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
-import { stickyGutterAt, stickySlot } from '../../dnd/paneLayer.js';
+import { paneLayerFromFront } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { insertDropWrap } from '../../dnd/structuralDrop.js';
 import type { AcceptPolicy } from '../../drag-engine/index.js';
@@ -545,21 +545,22 @@ export function useDropIntentTarget(
           sourceId,
           localPoint,
         );
-        const front = hit?.id === sourceId ? undefined : hit;
-        const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
-        const gutter =
-          !front &&
+        const frozenLayer =
           heldPanes &&
-          (hit
-            ? stickySlot(heldPanes, hit.id)
-            : stickyGutterAt(
-                children,
-                heldPanes,
-                point,
-                quarter,
-                (quarter ? gapY : gapX) * Math.abs(sign('x')),
-                (quarter ? gapX : gapY) * Math.abs(sign('y')),
-              ));
+          paneLayerFromFront(
+            children,
+            heldPanes,
+            localPoint ?? point,
+            localPoint ? gapX : (quarter ? gapY : gapX) * Math.abs(sign('x')),
+            hit,
+            sourceId,
+            !localPoint && quarter,
+            localPoint ? gapY : (quarter ? gapX : gapY) * Math.abs(sign('y')),
+            localPoint ? layoutPaneRect : undefined,
+          );
+        const gutter = frozenLayer && 'held' in frozenLayer ? frozenLayer : undefined;
+        const front = gutter || hit?.id === sourceId ? undefined : hit;
+        const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
         const atSeam = ({ id, rect, layoutRect, flowInline }: DropChild) =>
           (!isFlow || flowInline !== undefined) &&
