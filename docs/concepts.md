@@ -320,7 +320,8 @@ methods:
   excluded from layout.
 - `focusNode` / `blurAll` — single-focus invariant enforced. `focusNode` does
   nothing for a pane that is hidden or inside a hidden container.
-- `raise(id)` — move a child last in its parent's `childOrder`, around pins.
+- `raise(id)` — raise a child above its peers, around pins. A mounted or hidden
+  child keeps its raise when shown. Destroyed children cannot be raised.
   Under flow and in desktop window layers, raising writes placement `rank`
   and keeps child order. A desktop's icons keep the depths its icon layer assigns, and
   a pane floating over a desktop goes last in child order. Gated by the parent's `arrange`, and a no-op on the child already on

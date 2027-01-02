@@ -228,7 +228,8 @@ export function desktopStacking(
         placementPage(peer.id, peer.membership?.placement) !== sourcePage
       )
         return false;
-      return !pagePeers || view.stateOf(peer.lifecycle) !== 'visible' || pagePeers.has(peer.id);
+      return !pagePeers || view.stateOf(child.lifecycle) !== 'visible' ||
+        view.stateOf(peer.lifecycle) !== 'visible' || pagePeers.has(peer.id);
     },
     mode: readRaiseConfig(stack?.options ?? fallback?.options) ?? readRaiseConfig(outer.options),
   };

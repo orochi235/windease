@@ -112,6 +112,8 @@ function planRaise(
   trigger: 'focus' | 'click' | 'explicit',
   projection?: VisibilityProjection,
 ): RaisePlan | undefined {
+  if (child.lifecycle.state === 'destroyed' || parent.lifecycle.state === 'destroyed')
+    return undefined;
   const { store } = c;
   const order = parent.container?.childOrder;
   if (!order?.includes(child.id)) return undefined;
@@ -138,7 +140,7 @@ function planRaise(
         host,
       );
       const inputs = desktop?.inputs ?? focusLayoutInputs(store, parent, undefined, host);
-      if (!admitsTo(inputs.includeChild, child)) continue;
+      if (!admitsHeldRank(child, inputs.includeChild)) continue;
       const viewMode = desktop?.mode ?? mode;
       fallbackMode = viewMode ?? fallbackMode;
       if (host === preferred) preferredMode = viewMode;
@@ -203,7 +205,7 @@ function raisedRank(
   departure?: Partial<FocusDeparture>,
 ): number | null {
   const source = c.nodes.get(id);
-  if (source?.lifecycle.state !== 'visible') return null;
+  if (!source) return null;
   let highest = -Infinity;
   let needsRaise = false;
   const consider = (layer: ReturnType<typeof rankLayer>) => {
@@ -213,7 +215,7 @@ function raisedRank(
   };
   if ('flow' in ranking) {
     for (const admits of ranking.flow) {
-      if (admitsTo(admits, source))
+      if (admitsHeldRank(source, admits))
         consider(rankLayer(c, order, source, departure, undefined, admits));
     }
   } else {
@@ -272,7 +274,7 @@ function rankLayer(
       continue;
     const rank = paintRankOf(node);
     highest = Math.max(highest, rank);
-    if (!departing && node.lifecycle.state === 'visible' && rank >= topRank) {
+    if (!departing && (node === source || node.lifecycle.state === 'visible') && rank >= topRank) {
       top = child;
       topRank = rank;
     }
@@ -284,7 +286,7 @@ function rankLayer(
 function admitsHeldRank(node: Node, include: ((node: Node) => boolean) | undefined): boolean {
   if (admitsTo(include, node)) return true;
   return (
-    node.lifecycle.state === 'hidden' &&
+    (node.lifecycle.state === 'hidden' || node.lifecycle.state === 'mounted') &&
     admitsTo(include, { ...node, lifecycle: viewOf(node.lifecycle, 'visible') })
   );
 }
