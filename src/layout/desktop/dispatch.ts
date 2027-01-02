@@ -359,9 +359,11 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     ...(!wanted || movesX ? { x: next.x } : {}),
     ...(!wanted || movesY ? { y: next.y } : {}),
   };
-  const patch = unzoom
-    ? { ...unzoom.patch, ...moved }
-    : { ...moved, ...moveDesktopRecords(item, moved) };
+  const patch = {
+    ...unzoom?.patch,
+    ...moved,
+    ...moveDesktopRecords(item, moved, !unzoom),
+  };
   return Object.assign(withCascadeSlot(shown, patch), {
     [REQUIRES_UNLOCKED_MOVE]: id,
   });

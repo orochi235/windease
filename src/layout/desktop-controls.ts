@@ -503,14 +503,13 @@ export function unzoomForDrag(
           Math.min(handleSize, shadeHeight ?? size.h)
       : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
-  const shade = restoreShadePosition(placement);
+  const shade = placement.minimized === true ? {} : restoreShadePosition(placement);
   return {
     at: { x, y },
     size,
     patch: {
       ...clear,
       ...shade,
-      ...(placement[SHADE_POSITION_KEY] !== undefined ? { [SHADE_POSITION_KEY]: undefined } : {}),
       size: prior ?? undefined,
     },
   };
@@ -520,6 +519,7 @@ export function unzoomForDrag(
 export function moveDesktopRecords(
   item: LayoutItem,
   to: { x?: number; y?: number },
+  keepZoom = true,
 ): Record<string, unknown> {
   const placement = placementOf(item);
   const zoomed = zoomOf(placement);
@@ -527,7 +527,7 @@ export function moveDesktopRecords(
   const x = to.x !== placement.x ? to.x : undefined;
   const y = to.y !== placement.y ? to.y : undefined;
   const patch: Record<string, unknown> = {};
-  if (zoomed) {
+  if (keepZoom && zoomed) {
     patch[ZOOM_RECORD_KEY] = {
       ...zoomed,
       wrote: { x: x ?? zoomed.wrote.x, y: y ?? zoomed.wrote.y, size: zoomed.wrote.size },
