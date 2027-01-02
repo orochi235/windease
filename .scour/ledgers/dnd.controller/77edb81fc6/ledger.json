@@ -1209,6 +1209,59 @@
    "at": "2027-01-01T00:33:47.039Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 107,
+   "source": "gemini",
+   "model": "gemini-4-neon",
+   "by": {
+    "harness": "gemini",
+    "model": "neon",
+    "version": "4",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/107-gemini.md",
+   "costUsd": 0.32782365,
+   "minutes": 1.6923333333333332,
+   "at": "2027-01-02T02:22:50.206Z",
+   "findings": 0
+  },
+  {
+   "n": 108,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/108-codex.md",
+   "costUsd": 0.8388586,
+   "minutes": 1.7723166666666668,
+   "at": "2027-01-02T02:44:22.332Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 109,
+   "source": "gemini",
+   "model": "gemini-4-neon",
+   "by": {
+    "harness": "gemini",
+    "model": "neon",
+    "version": "4",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/109-gemini.md",
+   "costUsd": 1.59101905,
+   "minutes": 5.741233333333334,
+   "at": "2027-01-02T03:16:03.080Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
   }
  ],
  "defects": [
@@ -11225,7 +11278,8 @@
     87,
     88,
     89,
-    91
+    91,
+    108
    ],
    "sources": {
     "codex": [
@@ -11233,9 +11287,11 @@
      87,
      88,
      89,
-     91
+     91,
+     108
     ]
-   }
+   },
+   "reach": "rare"
   },
   {
    "id": "D384",
@@ -12858,6 +12914,150 @@
      106
     ]
    }
+  },
+  {
+   "id": "D450",
+   "claim": "A live target getter keeps its last sampled DOM subtree referenced after the drag is torn down, so detached elements are retained",
+   "where": "src/dnd/DragController.ts:660 (registerDropTarget, readElement)",
+   "severity": "medium",
+   "scenario": "Register a persistent target with () => ref.current, finish a drag over it, then unmount the surface and clear the ref while leaving the registration ready for its replacement. The registration still strongly holds the old element in resolved, potentially retaining its entire detached tree. Even reading the getter outside a sample never clears it. The cache should expire when the sample ends. Retention is bounded to one element per registration until another sample or disposal.",
+   "size": "design",
+   "cause": "sample number expires the lookup but not the reference",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 108,
+   "sightings": [
+    108
+   ],
+   "sources": {
+    "codex": [
+     108
+    ]
+   }
+  },
+  {
+   "id": "D451",
+   "claim": "Edge scrolling loses fractional travel on the cross axis of a wrap-reverse flex scroller",
+   "where": "src/dnd/DragController.ts:305 (scrollAxis)",
+   "severity": "medium",
+   "scenario": "Use a horizontal LTR row flex scroller with flex-wrap wrap-reverse and enough rows to overflow upward. At scrollTop 0 hold the pointer 47px from the top. The default ramp requests about -0.33px per sample. On a browser rounding that to zero the controller computes the negative limit as 0, probes -1 and moves a whole pixel. At -1 it still computes the limit as 0, so the probe no longer advances and every subsequent small step is discarded. It should accumulate travel toward the negative scroll limit. This happens without scroll snapping.",
+   "size": "line",
+   "cause": "flex reversal accounts only for the main axis",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 108,
+   "sightings": [
+    108,
+    109
+   ],
+   "sources": {
+    "codex": [
+     108
+    ],
+    "gemini": [
+     109
+    ]
+   }
+  },
+  {
+   "id": "D452",
+   "claim": "A replacement target in a closed shadow root can let a drop through a modal",
+   "where": "src/dnd/DragController.ts:603 (requestFrame), src/dnd/DragController.ts:451 (withDropScope)",
+   "severity": "medium",
+   "scenario": "During a drag a registered getter switches from null to a surface in a newly mounted closed shadow root containing a modal dialog. Release over its backdrop before the next shadow sync, over an eligible background target. The document hit identifies the host and shadowAtHost still lacks the root, so nativeModalAt cannot see the dialog. The background passes availableDropElement and can receive the drop despite the modal. Release samples directly without syncing, and even the resting frame samples before syncing. Once synced the same point excludes the background.",
+   "size": "function",
+   "cause": "modal lookup precedes refresh of closed roots",
+   "confidence": "likely",
+   "reach": "rare",
+   "firstOccasion": 108,
+   "sightings": [
+    108
+   ],
+   "sources": {
+    "codex": [
+     108
+    ]
+   }
+  },
+  {
+   "id": "D453",
+   "claim": "geometryCarrier and viewOf read store.truth instead of store.published, so during transactions and trials the ancestry they use does not match the drawn DOM",
+   "where": "src/dnd/DragController.ts:913 (geometryCarrier), src/dnd/DragController.ts:722 (registerDropTarget)",
+   "severity": "medium",
+   "scenario": "A drop target `T` (or a clipping/scrolling pane `P`) is rendered in the DOM inside `parentA`, which displaces its children via `childPoints` during a drag preview. Inside an open store transaction or a trial (for example, a collapse policy's `drag.accepts()` probe or a hover/drop sample during a transaction) where `T` has been moved to `parentB` in `store.truth` while `store.published` and the DOM still render `T` inside `parentA`: `drawnPoints` (`src/drag-engine/targets.ts:211`) resolves the drawn parent from `published ?? truth` (`parentA`), but `geometryCarrier` and `viewOf` read `this.store.truth.getNode(...)` (`parentB`). `geometryCarrier` then fails to match `parentA`'s registered view or `data-node-container=\"parentA\"` in `holdingAncestors(el)` and walks past `parentA` to return an outer pane or `null`, causing `drawnPoints` to skip `parentA`'s `childPoints` displacement. Likewise, when `parentA` has multiple mounted views, `viewOf` queries `containingView('parentB', box)` and returns `undefined` instead of the view of `parentA` holding `box`.",
+   "size": "line",
+   "cause": "reads truth instead of published parent for drawn DOM ancestry",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 109,
+   "sightings": [
+    109
+   ],
+   "sources": {
+    "gemini": [
+     109
+    ]
+   }
+  },
+  {
+   "id": "D454",
+   "claim": "paneHolding ignores positioning and top-layer escapes, so it can pick the wrong pane as the one carrying a clipper or scroller",
+   "where": "src/dnd/DragController.ts:149 (paneHolding)",
+   "severity": "medium",
+   "scenario": "A drop target's `scrollEl` or clipping ancestor `box` is `position: fixed` (or `position: absolute` escaping an ancestor pane `P`, or in the top layer such as a `<dialog>` or popover) while mounted inside pane `P` in the DOM. During a drag preview that displaces `P` via `childPoints`, `geometryCarrier` walks `holdingAncestors` and skips `P` because `holds` is `false`, correctly recognizing that moving `P` does not move `box`. However, `paneHolding(box)` walks `composedParent` unconditionally and returns `P`. As a result, `scroll.within()` returns `P` (so `scrollPoint` evaluates auto-scroll at `pointIn(P)` instead of the unshifted screen point), and `targetClips` attributes `box`'s clip to `within: P` (so `displacedFrame` tests `box`'s clip at `pointIn(P)` instead of `point`).",
+   "size": "function",
+   "cause": "walks composedParent without checking holdingAncestors holds",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 109,
+   "sightings": [
+    109
+   ],
+   "sources": {
+    "gemini": [
+     109
+    ]
+   }
+  },
+  {
+   "id": "D455",
+   "claim": "The childPoints fallback picks a newer enclosing or enclosed layer over a layer registered on the same element, so child points come from the wrong layer",
+   "where": "src/dnd/DragController.ts:841 (registerDropTarget)",
+   "severity": "medium",
+   "scenario": "Container `id` has two nested views registered: Layer 0 on `innerEl` (with `childPoints: cpInner` and `drawnPlacements: dpInner`), Layer 1 registered later on `outerEl` enclosing `innerEl` (with `childPoints: cpOuter` and `drawnPlacements: dpOuter`), and Layer 2 on `innerEl` without its own `childPoints` or `drawnPlacements` (such as an `acceptPolicy` overlay). When Layer 2 is queried, `drawnPlacements()` prefers `owner === el` and returns `dpInner`, whereas `childPoints()` returns the first `relatedViews(owner, el)` from the end (`cpOuter`), mapping child hit points through the wrong view's preview displacement.",
+   "size": "line",
+   "cause": "exact-element preference added to drawnPlacements but omitted from childPoints",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 109,
+   "sightings": [
+    109
+   ],
+   "sources": {
+    "gemini": [
+     109
+    ]
+   }
+  },
+  {
+   "id": "D456",
+   "claim": "eachClip skips overflow clips on display: inline replaced HTML boxes that pointInVisibleBox does clip, so the two disagree on the visible area",
+   "where": "src/dnd/DragController.ts:201 (eachClip)",
+   "severity": "low",
+   "scenario": "A drop target sits inside an HTML inline-box element such as `<fieldset>` or `<button>` styled with `display: inline; overflow: hidden`. `visibleClips` (`src/clip-box.ts:300`) uses `!isOrdinaryInline(element, style)` and clips hits outside its box, whereas `eachClip` skips every non-SVG element with `style.display === 'inline'`, leaving clipped-off area eligible for drops.",
+   "size": "line",
+   "cause": "checks display === 'inline' instead of isOrdinaryInline",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 109,
+   "sightings": [
+    109
+   ],
+   "sources": {
+    "gemini": [
+     109
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -12903,7 +13103,7 @@
   "lines": 1914
  },
  "lines": 1171,
- "reviewAt": "d764dc2b424995db861f367680f6c5c240071cb2",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 38,
@@ -13113,6 +13313,13 @@
    "after": 103,
    "from": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
    "to": "5b858bb1cac3582ff905e080a4eb9db186605fe8",
+   "changed": true
+  },
+  {
+   "run": 731,
+   "after": 106,
+   "from": "d764dc2b424995db861f367680f6c5c240071cb2",
+   "to": "3e3ae82a38093ec38de0ac763b4cea53d4daecb2",
    "changed": true
   }
  ],
@@ -13447,6 +13654,12 @@
    "to": "d764dc2b424995db861f367680f6c5c240071cb2",
    "kept": 0.985,
    "lost": 14
+  },
+  {
+   "after": 106,
+   "from": "3e3ae82a38093ec38de0ac763b4cea53d4daecb2",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 1
   }
  ],
  "firstArea": "dnd_1"

@@ -1,0 +1,553 @@
+{
+ "run": 750,
+ "areas": [
+  {
+   "area": "dnd.intent-touch",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a2c9c8fef4e84031a32cb0bdbf5c110f931730e0",
+     "defects": [
+      {
+       "id": "D234",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D231",
+       "recurrent": false,
+       "files": [
+        "src/drag-engine/commit/apply.ts",
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D237",
+       "recurrent": false,
+       "files": [
+        "src/dnd/controlledOrder.ts"
+       ]
+      },
+      {
+       "id": "D236",
+       "recurrent": false,
+       "files": [
+        "src/move.ts"
+       ]
+      },
+      {
+       "id": "D229",
+       "recurrent": false,
+       "files": [
+        "src/drag-engine/DragEngine.structural-safety.test.ts"
+       ]
+      },
+      {
+       "id": "D233",
+       "recurrent": false,
+       "files": [
+        "src/dnd/dropIntent.ts",
+        "src/guide/05-02-drop-intent.stories.mdx"
+       ]
+      },
+      {
+       "id": "D230",
+       "recurrent": false,
+       "files": [
+        "src/dnd/hand-preview.ts"
+       ]
+      },
+      {
+       "id": "D232",
+       "recurrent": false,
+       "files": [
+        "src/dnd/insertionIndex.ts"
+       ]
+      },
+      {
+       "id": "D235",
+       "recurrent": false,
+       "files": [
+        "src/index.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D234",
+       "verdict": "fixed",
+       "line": "[D234] Controlled grid cell-drop documentation (scour) | fixed a9a55e935",
+       "sha": "a9a55e935"
+      },
+      {
+       "id": "D231",
+       "verdict": "fixed",
+       "line": "[D231] Intermediate controlled order changed by a second redirect (scour) | fixed 738fb79d3",
+       "sha": "738fb79d3"
+      },
+      {
+       "id": "D237",
+       "verdict": "fixed",
+       "line": "[D237] Unrelated placement edits discard a valid order callback (scour) | fixed 1ecd51c13",
+       "sha": "1ecd51c13"
+      },
+      {
+       "id": "D236",
+       "verdict": "fixed",
+       "line": "[D236] Fresh resolver closures lose keyboard order callbacks (scour) | fixed 1ecd51c13",
+       "sha": "1ecd51c13"
+      },
+      {
+       "id": "D229",
+       "verdict": "fixed",
+       "line": "[D229] Redirect callback documentation omits the unchanged-order case (scour) | fixed 785762a09",
+       "sha": "785762a09"
+      },
+      {
+       "id": "D233",
+       "verdict": "fixed",
+       "line": "[D233] Midpoint documentation omits descending order (scour) | fixed 68ffb8f23",
+       "sha": "68ffb8f23"
+      },
+      {
+       "id": "D230",
+       "verdict": "fixed",
+       "line": "[D230] Hand previews admit redirects that unlock their own destination (scour) | fixed eb4f0e1cc. Resource-cost: A redirected hand preview builds one pre-drop tree per trial, scaling with journal entries written by the drop.",
+       "sha": "eb4f0e1cc"
+      },
+      {
+       "id": "D232",
+       "verdict": "fixed",
+       "line": "[D232] Hidden boxes distort drop-axis inference (scour) | fixed 62d415741",
+       "sha": "62d415741"
+      },
+      {
+       "id": "D235",
+       "verdict": "fixed",
+       "line": "[D235] Public touch-hold helpers use the wrong iframe window (scour) | fixed 55cd56e08",
+       "sha": "55cd56e08"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour750-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 288,
+       "total": 288
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.9242227125000001,
+     "minutes": 7.494703125000001
+    }
+   ]
+  },
+  {
+   "area": "dnd.controller",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a2c9c8fef4e84031a32cb0bdbf5c110f931730e0",
+     "defects": [
+      {
+       "id": "D454",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D456",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D451",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D452",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D450",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D455",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      },
+      {
+       "id": "D453",
+       "recurrent": false,
+       "files": [
+        "src/dnd/DragController.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D454",
+       "verdict": "fixed",
+       "line": "[D454] Escaped clips and scrollers inherit the wrong pane coordinates (scour) | fixed d556e14b2. Resource-cost: Unmarked scroll and clip boxes inspect computed style along their ancestor path when sampled.",
+       "sha": "d556e14b2"
+      },
+      {
+       "id": "D456",
+       "verdict": "fixed",
+       "line": "[D456] Drag hit testing skips overflow clips on inline boxes (scour) | fixed b88ffb4bd",
+       "sha": "b88ffb4bd"
+      },
+      {
+       "id": "D451",
+       "verdict": "fixed",
+       "line": "[D451] Wrap-reverse scrollers lose fractional edge travel (scour) | fixed 3bb27f603",
+       "sha": "3bb27f603"
+      },
+      {
+       "id": "D452",
+       "verdict": "fixed",
+       "line": "[D452] A newly mounted closed-shadow modal can be missed on release (scour) | fixed 235b06d45. Resource-cost: Modal lookup may collect roots across registered target and scroll elements once per drop sample.",
+       "sha": "235b06d45"
+      },
+      {
+       "id": "D450",
+       "verdict": "fixed",
+       "line": "[D450] Live target getters retain elements beyond the sample (scour) | fixed 8cb03d2a3. Resource-cost: Each sample holds a temporary map proportional to the number of target layers read.",
+       "sha": "8cb03d2a3"
+      },
+      {
+       "id": "D455",
+       "verdict": "fixed",
+       "line": "[D455] Inherited child points come from the wrong target layer (scour) | fixed cf475cc4c",
+       "sha": "cf475cc4c"
+      },
+      {
+       "id": "D453",
+       "verdict": "fixed",
+       "line": "[D453] Drag geometry follows the truth parent before publication (scour) | fixed d721de62a",
+       "sha": "d721de62a"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour750-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 288,
+       "total": 288
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.7188398875,
+     "minutes": 5.829213541666667
+    }
+   ]
+  },
+  {
+   "area": "container-host.measure",
+   "ledgerCommit": "fe7d14571bd7d837f982532d7d7acdddb8c4f169",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a2c9c8fef4e84031a32cb0bdbf5c110f931730e0",
+     "defects": [
+      {
+       "id": "D222",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D221",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D220",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D233",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D231",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D223",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D230",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D224",
+       "recurrent": false,
+       "files": [
+        "src/container-host/dom.ts"
+       ]
+      },
+      {
+       "id": "D227",
+       "recurrent": false,
+       "files": [
+        "src/container-host/inputs.ts"
+       ]
+      },
+      {
+       "id": "D225",
+       "recurrent": false,
+       "files": [
+        "src/container-host/inputs.ts"
+       ]
+      },
+      {
+       "id": "D232",
+       "recurrent": false,
+       "files": [
+        "src/container-host/ancestry.ts"
+       ]
+      },
+      {
+       "id": "D226",
+       "recurrent": false,
+       "files": [
+        "src/container-host/state.ts"
+       ]
+      },
+      {
+       "id": "D228",
+       "recurrent": false,
+       "files": [
+        "src/container-host/outcome-preview.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D222",
+       "verdict": "fixed",
+       "line": "[D222] Nested slots multiply scroll reads during a probe (scour) | fixed 26ea83d9f. Resource-cost: Each intrinsic probe temporarily keeps one set entry per visited element, including ancestors.",
+       "sha": "26ea83d9f"
+      },
+      {
+       "id": "D221",
+       "verdict": "fixed",
+       "line": "[D221] Intrinsic probes cancel unrelated transitions (scour) | fixed a5ce7228b",
+       "sha": "a5ce7228b"
+      },
+      {
+       "id": "D220",
+       "verdict": "fixed",
+       "line": "[D220] Auto-height probes change the drawn wrapping width (scour) | fixed 0c64b06e3",
+       "sha": "0c64b06e3"
+      },
+      {
+       "id": "D233",
+       "verdict": "fixed",
+       "line": "[D233] Auto-height probes report flex stretch as content height (scour) | fixed 0c64b06e3",
+       "sha": "0c64b06e3"
+      },
+      {
+       "id": "D231",
+       "verdict": "fixed",
+       "line": "[D231] Chrome-only resizing replaces measured inline width with CSS width (scour) | fixed 7b5a41849",
+       "sha": "7b5a41849"
+      },
+      {
+       "id": "D223",
+       "verdict": "fixed",
+       "line": "[D223] Adjacent text edits leave inline heights stale (scour) | fixed 90a1bb09f. Resource-cost: Shared mutation batches scan measurement subscriptions and can trigger one intrinsic probe per pane.",
+       "sha": "90a1bb09f"
+      },
+      {
+       "id": "D230",
+       "verdict": "fixed",
+       "line": "[D230] Sibling selector changes leave intrinsic widths stale (scour) | fixed 90a1bb09f. Resource-cost: In Chromium, a sibling attribute batch triggered 100 probes in 13 ms across 100 panes, versus 0 probes in 3 ms before. Unrelated inline style writes still triggered 0 probes.",
+       "sha": "90a1bb09f"
+      },
+      {
+       "id": "D224",
+       "verdict": "fixed",
+       "line": "[D224] Attribute-driven padding changes leave scroll clips stale (scour) | fixed 90a1bb09f. Resource-cost: Shared mutation batches scan measurement subscriptions and refresh affected scroll clips.",
+       "sha": "90a1bb09f"
+      },
+      {
+       "id": "D227",
+       "verdict": "fixed",
+       "line": "[D227] Detached hosts lose seeded measurements on rollback (scour) | fixed 31fdaa973",
+       "sha": "31fdaa973"
+      },
+      {
+       "id": "D225",
+       "verdict": "fixed",
+       "line": "[D225] Scrolling leaves a refused sticky split preview stale (scour) | fixed 1dc7bbddd",
+       "sha": "1dc7bbddd"
+      },
+      {
+       "id": "D232",
+       "verdict": "fixed",
+       "line": "[D232] Adopted surfaces keep listeners on the old document (scour) | fixed 7ea27a9c7",
+       "sha": "7ea27a9c7"
+      },
+      {
+       "id": "D226",
+       "verdict": "fixed",
+       "line": "[D226] Throttled layouts lose natural sizes across publications (scour) | fixed 3aedf38b4",
+       "sha": "3aedf38b4"
+      },
+      {
+       "id": "D228",
+       "verdict": "fixed",
+       "line": "[D228] Turned split previews use the wrong coordinate frame (scour) | fixed 48f4b3b4e. Resource-cost: Flattening turned previews adds constant-time coordinate transforms per wrapper, pane, and geometry channel.",
+       "sha": "48f4b3b4e"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour750-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 288,
+       "total": 288
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3349883625,
+     "minutes": 10.825682291666666
+    }
+   ]
+  },
+  {
+   "area": "react.gesture-binding",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a2c9c8fef4e84031a32cb0bdbf5c110f931730e0",
+     "defects": [
+      {
+       "id": "D386",
+       "recurrent": false,
+       "files": [
+        "src/react/affordance-hit.ts",
+        "src/react/container/store.tsx",
+        "src/react/presets/shell/PresetShell.tsx",
+        "src/react/presets/shell/imperative-children.tsx"
+       ]
+      },
+      {
+       "id": "D385",
+       "recurrent": false,
+       "files": [
+        "src/react/RevealHandle.tsx"
+       ]
+      },
+      {
+       "id": "D384",
+       "recurrent": false,
+       "files": [
+        "src/react/Workspace.tsx",
+        "src/workspace.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D386",
+       "verdict": "fixed",
+       "line": "[D386] Unmounted pane presses strand window listeners (scour) | fixed e795739fe",
+       "sha": "e795739fe"
+      },
+      {
+       "id": "D385",
+       "verdict": "fixed",
+       "line": "[D385] A failed release sample leaves the reveal handle busy (scour) | fixed 5f0164024",
+       "sha": "5f0164024"
+      },
+      {
+       "id": "D384",
+       "verdict": "fixed",
+       "line": "[D384] Workspace reveals open without pointer travel (scour) | fixed 01c72538d",
+       "sha": "01c72538d"
+      }
+     ],
+     "commits": 33,
+     "branch": "scour750-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 288,
+       "total": 288
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3080742375,
+     "minutes": 2.4982343750000005
+    }
+   ]
+  }
+ ],
+ "commit": "a2c9c8fef4e84031a32cb0bdbf5c110f931730e0",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-02T05:42:35.324Z",
+ "queuedAt": "2027-01-02T06:09:22.022Z",
+ "finished": "2027-01-02T06:09:23.283Z"
+}

@@ -1092,6 +1092,95 @@
    "at": "2027-01-01T00:35:23.915Z",
    "matcher": "claude-opus-5-6",
    "findings": 1
+  },
+  {
+   "n": 96,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/96-codex.md",
+   "costUsd": 0.44516639999999996,
+   "minutes": 1.9527999999999999,
+   "at": "2027-01-02T02:49:26.996Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 97,
+   "source": "codex",
+   "model": "gpt-6.1-terra",
+   "by": {
+    "harness": "codex",
+    "model": "terra",
+    "version": "6.1",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/97-codex.md",
+   "costUsd": 0.08225355000000001,
+   "minutes": 1.1768833333333333,
+   "at": "2027-01-02T02:51:03.975Z",
+   "findings": 0
+  },
+  {
+   "n": 98,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/98-codex.md",
+   "costUsd": 1.8477793999999998,
+   "minutes": 3.3286,
+   "at": "2027-01-02T03:28:53.834Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 99,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/99-codex.md",
+   "costUsd": 0.7186505000000001,
+   "minutes": 4.15045,
+   "at": "2027-01-02T03:33:40.004Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 100,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/100-codex.md",
+   "costUsd": 1.9239382,
+   "minutes": 2.7173833333333333,
+   "at": "2027-01-02T03:36:54.923Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -7093,6 +7182,216 @@
      95
     ]
    }
+  },
+  {
+   "id": "D229",
+   "claim": "A redirect bypasses the requested parent's host-owned order callback when its list stays the same",
+   "where": "src/dnd/controlledOrder.ts:190 (prepareControlled)",
+   "severity": "medium",
+   "scenario": "Drag a pane from uncontrolled source A onto B, whose order is owned by an onChildOrderChange callback. B's land hook sends the pane to uncontrolled C and leaves B's child order unchanged. The accepted trial includes the transfer from A to C, but requestedChanged suppresses B's callback. With no other callback to deliver, commitOrder falls back to writing the transfer to the store. The `requested` case in DragEngine.structural-safety.test.ts exercises this behavior. The README promises that the requested parent's owner still gets its own order on redirect and that a transfer with a controlled endpoint is handed to the host.",
+   "fix": [
+    "src/drag-engine/DragEngine.structural-safety.test.ts",
+    "README.md"
+   ],
+   "size": "function",
+   "cause": "host handoff is gated on the requested order changing",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 96,
+   "sightings": [
+    96,
+    99
+   ],
+   "sources": {
+    "codex": [
+     96,
+     99
+    ]
+   }
+  },
+  {
+   "id": "D230",
+   "claim": "A hand-set preview accepts a redirect that opens its own destination lock",
+   "where": "src/dnd/hand-preview.ts:151 (tryHandPreview)",
+   "severity": "medium",
+   "scenario": "An app's custom land hook on B unlocks an existing C with lock.accept and redirects the incoming pane into C. A HostPreview of the drop over B shows the pane leaving for C because targetOpen sees C after the hook unlocked it. Drag admission checks the same destination against the tree before the hook and refuses the drop. The hand-set preview is documented to omit accept policies but still honor locks.",
+   "size": "function",
+   "cause": "redirected lock check uses only the post-drop tree",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 96,
+   "sightings": [
+    96,
+    98,
+    100
+   ],
+   "sources": {
+    "codex": [
+     96,
+     98,
+     100
+    ]
+   }
+  },
+  {
+   "id": "D231",
+   "claim": "A second redirect can change a controlled intermediate container's order without notifying its owner",
+   "where": "src/dnd/controlledOrder.ts:180 (prepareControlled)",
+   "severity": "medium",
+   "scenario": "Drag P from A to B. B's land hook redirects to C, whose order is host-controlled and initially [X,Y]. B's storeOrderCommit moves P to the proposed C, reorders Y first in C, then sends P to overflow D. The bare trial made C a party, so keepsOwnedOrders in src/drag-engine/commit/apply.ts:209 exempts it. The host handoff considers D, A and B only. C is left with [Y,X] without a callback. Skipping C is valid only when its order stayed unchanged. The drop should offer C the changed order or roll back.",
+   "fix": [
+    "src/drag-engine/commit/apply.ts",
+    "src/dnd/controlledOrder.ts"
+   ],
+   "size": "function",
+   "cause": "different sets of exempted and notified parents",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 98,
+   "sightings": [
+    98,
+    100
+   ],
+   "sources": {
+    "codex": [
+     98,
+     100
+    ]
+   }
+  },
+  {
+   "id": "D232",
+   "claim": "A hidden child can flip the inferred drop axis for a lone visible pane",
+   "where": "src/dnd/insertionIndex.ts:132 (axisFromRects)",
+   "severity": "medium",
+   "scenario": "A host passes childRectsForContainer's result to axisFromRects with default options. A lone block at (300,20) measuring 200 by 80 yields the single-pane fallback y. Leave a display:none sibling in the DOM and its zero rectangle at (0,0) makes the answer x, so a drop near the visible block's top right goes after it instead of before. The loop skips the empty box but the fallback compares the first two raw origins again. Explicit zero-size boxes should stay excluded even when fewer than two measured panes remain.",
+   "size": "function",
+   "cause": "fallback reuses discarded rectangles",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 98,
+   "sightings": [
+    98
+   ],
+   "sources": {
+    "codex": [
+     98
+    ]
+   }
+  },
+  {
+   "id": "D233",
+   "claim": "The midpoint equivalence documented for drop intent omits descending order",
+   "where": "src/dnd/dropIntent.ts:61 (resolveDropIntent)",
+   "severity": "low",
+   "scenario": "With two 100px panes starting at x=100 and x=0 in that order, cursor x=175 and only descending enabled, resolveDropIntent returns seam 0. The documented equivalent insertionIndexByMidpoint returns 2. A host following that shortcut for a reversed row inserts at the opposite end. The equivalence needs to be qualified for ascending order.",
+   "fix": [
+    "src/dnd/dropIntent.ts",
+    "src/guide/05-02-drop-intent.stories.mdx"
+   ],
+   "size": "line",
+   "cause": "missing direction qualifier",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 98,
+   "sightings": [
+    98
+   ],
+   "sources": {
+    "codex": [
+     98
+    ]
+   }
+  },
+  {
+   "id": "D234",
+   "claim": "The grid drop documentation incorrectly rules out controlled arrivals at a cell",
+   "where": "src/dnd/controlledOrder.ts:147 (prepareControlled)",
+   "severity": "low",
+   "scenario": "Drag a pane from another parent onto an empty cell of a grid with onChildOrderChange. README's cell-drop section says the grid refuses the drop, but the controlled-order path proposes the settled order and change.cell to the host. The incoming-cell test in src/drag-engine/DragEngine.cell.test.ts expects that handoff.",
+   "fix": [
+    "README.md"
+   ],
+   "size": "line",
+   "cause": "documentation treats cross-parent cell drops like local cell drops",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 99,
+   "sightings": [
+    99
+   ],
+   "sources": {
+    "codex": [
+     99
+    ]
+   }
+  },
+  {
+   "id": "D235",
+   "claim": "Public touch-hold helpers register on the wrong window for a parent-mounted iframe",
+   "where": "src/dnd/touchHold-dom.ts:36 (retainTouchMoveGuard)",
+   "severity": "medium",
+   "scenario": "An app running in the parent window mounts its own DragController adapter and grip in a same-origin iframe, then uses the exported hold helpers with the touch identifier from that grip. Both retainTouchMoveGuard and claimTouchMoves use the module's window, so the armed drag registers a claim in the parent window while touchmove is dispatched inside the iframe. The frame's touch keeps its native scroll behavior instead of being claimed by the armed drag.",
+   "fix": [
+    "src/index.ts"
+   ],
+   "size": "design",
+   "cause": "public helpers cannot select the source document's window",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D49",
+   "firstOccasion": 99,
+   "sightings": [
+    99
+   ],
+   "sources": {
+    "codex": [
+     99
+    ]
+   }
+  },
+  {
+   "id": "D236",
+   "claim": "A keyboard move silently loses its controlled order callback when the resolver binds it on demand",
+   "where": "src/dnd/controlledOrder.ts:221 (prepareControlled, settled)",
+   "severity": "medium",
+   "scenario": "With two visible children in a strip, call applyMove for a valid reorder with orderControlFor returning `id === strip ? next => save(id, next) : undefined`. The resolver creates a fresh closure for the same owner on each call. The trial succeeds and the controlled path suppresses the store write, then settlement compares function identities and drops the call. Neither save nor the reorder happens. MoveAcceptance permits this resolver and has no stable-reference requirement.",
+   "fix": [
+    "src/move.ts"
+   ],
+   "size": "design",
+   "cause": "callback identity used as registration identity",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 100,
+   "sightings": [
+    100
+   ],
+   "sources": {
+    "codex": [
+     100
+    ]
+   }
+  },
+  {
+   "id": "D237",
+   "claim": "A placement update during move notification drops the source owner's order change",
+   "where": "src/dnd/controlledOrder.ts:218 (prepareControlled, settled)",
+   "severity": "medium",
+   "scenario": "A has a host-owned list and B has a storeOrderCommit that moves P from A to B. A node.moved listener patches an unrelated placement key such as color on P. Store events run before settlement, so this replaces P's membership record. The identity check suppresses A's callback even though both child orders, the parent, cell and registrations still match. The move has already committed and A's external list still includes P. The owner should receive the committed removal.",
+   "size": "function",
+   "cause": "whole membership identity guards an order notification",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 100,
+   "sightings": [
+    100
+   ],
+   "sources": {
+    "codex": [
+     100
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -7338,7 +7637,7 @@
    "changed": false
   }
  ],
- "reviewAt": "d764dc2b424995db861f367680f6c5c240071cb2",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 39,
@@ -7500,6 +7799,13 @@
    "from": "11f7cc85a9f09458a41743290bde66e8ad6d0cf7",
    "to": "1ebe631645a5f7f886fbb7b46e4fc3bff944fdee",
    "changed": true
+  },
+  {
+   "run": 731,
+   "after": 95,
+   "from": "d764dc2b424995db861f367680f6c5c240071cb2",
+   "to": "3e3ae82a38093ec38de0ac763b4cea53d4daecb2",
+   "changed": true
   }
  ],
  "drifts": [
@@ -7594,6 +7900,12 @@
    "to": "d764dc2b424995db861f367680f6c5c240071cb2",
    "kept": 0.971,
    "lost": 6
+  },
+  {
+   "after": 95,
+   "from": "3e3ae82a38093ec38de0ac763b4cea53d4daecb2",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.987
   }
  ],
  "firstArea": "dnd_2"

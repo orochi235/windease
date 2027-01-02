@@ -1035,6 +1035,42 @@
    "at": "2027-01-01T02:19:05.985Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 90,
+   "source": "codex",
+   "model": "gpt-6.1-terra",
+   "by": {
+    "harness": "codex",
+    "model": "terra",
+    "version": "6.1",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/90-codex.md",
+   "costUsd": 0.3445792,
+   "minutes": 1.1597666666666666,
+   "at": "2027-01-02T02:38:04.885Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 91,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/91-codex.md",
+   "costUsd": 0.9338469,
+   "minutes": 5.0167166666666665,
+   "at": "2027-01-02T02:56:50.681Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -9607,13 +9643,16 @@
    "confidence": "sure",
    "firstOccasion": 84,
    "sightings": [
-    84
+    84,
+    91
    ],
    "sources": {
     "codex": [
-     84
+     84,
+     91
     ]
-   }
+   },
+   "reach": "occasional"
   },
   {
    "id": "D372",
@@ -9891,12 +9930,84 @@
      89
     ]
    }
+  },
+  {
+   "id": "D384",
+   "claim": "A workspace reveal opens on an unmoved pointer release",
+   "where": "src/react/Workspace.tsx:593 (Workspace)",
+   "severity": "medium",
+   "scenario": "Hide a root beside a seam with `overshoot: 'hide'`, then press and release its reveal handle without dragging. The root opens even though pointer activation must travel past the reveal threshold in the opening direction.",
+   "fix": [
+    "src/react/Workspace.tsx",
+    "src/workspace.ts"
+   ],
+   "size": "function",
+   "cause": "workspace reveal permission ignores travel",
+   "confidence": "sure",
+   "reach": "ordinary",
+   "firstOccasion": 90,
+   "sightings": [
+    90,
+    91
+   ],
+   "sources": {
+    "codex": [
+     90,
+     91
+    ]
+   }
+  },
+  {
+   "id": "D385",
+   "claim": "A failed release sample leaves the reveal button permanently busy",
+   "where": "src/react/RevealHandle.tsx:193 (onPointerDown)",
+   "severity": "high",
+   "scenario": "A container uses a custom strategy that draws a reveal while a pane is hidden. Its layout throws when reveal validation tries laying out that pane as shown, for example because pane data required by the strategy is temporarily unavailable. Release the button without an earlier move that runs the check. The pointer session detaches before calling its release callback, then `latestStep` throws before `latestFinish` can clear `press.current` or report the drag ended. Even after the app supplies the data and keeps the same button mounted, that button refuses both pointer and keyboard activation. The failed sample should cancel and release the button.",
+   "size": "function",
+   "cause": "final pointer sample runs outside gesture cleanup",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 91,
+   "sightings": [
+    91
+   ],
+   "sources": {
+    "codex": [
+     91
+    ]
+   }
+  },
+  {
+   "id": "D386",
+   "claim": "An unmatched pane press can strand window listeners after the pane unmounts",
+   "where": "src/react/click-presses.ts:28 (clickPresses)",
+   "severity": "high",
+   "scenario": "A pointer press lands on a pane wrapper with `clickRaiseHandler`, and the host removes that wrapper during the press. If the release goes unseen, the wrapper has no teardown that clears its press tracker. For example, another gesture handler installed earlier on the same window can consume the release with `stopImmediatePropagation()`. The window retains the tracker and its captured pane binding until blur or a matching pointer event. Pressing other wrappers does not retire it. Repeating this with newly mounted wrappers and fresh touch pointer IDs accumulates trackers for detached panes in the same window.",
+   "fix": [
+    "src/react/affordance-hit.ts",
+    "src/react/container/store.tsx",
+    "src/react/presets/shell/PresetShell.tsx",
+    "src/react/presets/shell/imperative-children.tsx"
+   ],
+   "size": "design",
+   "cause": "wrapper-owned press tracker lacks teardown or expiration",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 91,
+   "sightings": [
+    91
+   ],
+   "sources": {
+    "codex": [
+     91
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1280,
- "reviewAt": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 2,
@@ -10078,6 +10189,13 @@
    "after": 89,
    "from": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
    "to": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+   "changed": true
+  },
+  {
+   "run": 710,
+   "after": 89,
+   "from": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+   "to": "18c82c81479f2564a3e8e5cdf6056670a0ddd30c",
    "changed": true
   }
  ],
@@ -10378,6 +10496,12 @@
    "to": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
    "kept": 0.98,
    "lost": 1
+  },
+  {
+   "after": 89,
+   "from": "18c82c81479f2564a3e8e5cdf6056670a0ddd30c",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.996
   }
  ]
 }

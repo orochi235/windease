@@ -8,7 +8,8 @@
   "src/container-host/host.ts",
   "src/container-host/index.ts",
   "src/container-host/inputs.ts",
-  "src/container-host/outcome-preview.ts"
+  "src/container-host/outcome-preview.ts",
+  "src/container-host/placement-bindings.ts"
  ],
  "occasions": [
   {
@@ -547,6 +548,78 @@
    "at": "2027-01-01T00:36:57.199Z",
    "matcher": "claude-opus-5-6",
    "findings": 3
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 1.8095274000000001,
+   "minutes": 4.007983333333334,
+   "at": "2027-01-02T02:43:13.428Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.6022042,
+   "minutes": 3.4901999999999997,
+   "at": "2027-01-02T02:56:18.323Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 50,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/50-codex.md",
+   "costUsd": 0.6098273,
+   "minutes": 3.4760833333333334,
+   "at": "2027-01-02T03:30:01.307Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 51,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/51-codex.md",
+   "costUsd": 1.8732342,
+   "minutes": 3.5760833333333335,
+   "at": "2027-01-02T03:37:45.092Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
   }
  ],
  "defects": [
@@ -5994,6 +6067,320 @@
      47
     ]
    }
+  },
+  {
+   "id": "D220",
+   "claim": "Auto-height probes change the wrapping width of flex items, so the measured height is wrong",
+   "where": "src/container-host/dom.ts:137 (intrinsicExtent)",
+   "severity": "medium",
+   "scenario": "In a 200px flex row a text box with flex: 1 1 0 and min-width: 0 shares space with a fixed 100px sibling. Its text wraps at 100px. observeNatural with height 'auto' disables growing and shrinking and resets the basis to auto even for the height probe. With width auto the item can now take its full unwrapped width, reporting one line instead of the height at the drawn width promised by NaturalOptions.",
+   "size": "function",
+   "cause": "unconditional flex overrides on both axes",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    51
+   ],
+   "sources": {
+    "codex": [
+     48,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D221",
+   "claim": "Intrinsic measurement cancels unrelated transitions on the measured element",
+   "where": "src/container-host/dom.ts:129 (intrinsicExtent)",
+   "severity": "medium",
+   "scenario": "A box observed with width 'max-content' is fading in via an opacity transition. A text mutation triggers a probe during the fade. Setting transition-property to none and forcing layout cancels the opacity transition and snaps the box to its final opacity. Restoring the declaration after settling the styles cannot resume the fade.",
+   "size": "function",
+   "cause": "disabling every transition during a size probe",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    51
+   ],
+   "sources": {
+    "codex": [
+     48,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D222",
+   "claim": "Nested slotted components multiply scroll capture work exponentially during a probe",
+   "where": "src/container-host/dom.ts:84 (preserveProbeScroll)",
+   "severity": "high",
+   "scenario": "Measure max-content on a subtree containing nested custom elements each exposing its light child through a default slot in an open shadow root. Each child is visited through assignedElements and again through firstElementChild. At 20 levels the innermost element alone gets over a million scroll reads per probe, potentially freezing rendering. Each element needs only one visit.",
+   "size": "function",
+   "cause": "traversal of both trees without a visited set",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    49,
+    50,
+    51
+   ],
+   "sources": {
+    "codex": [
+     48,
+     49,
+     50,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D223",
+   "claim": "Editing adjacent text can leave an inline child's measured height stale",
+   "where": "src/container-host/dom.ts:396 (observeNatural, sampleInline)",
+   "severity": "medium",
+   "scenario": "Observe a span after a text node in a fixed-width, fixed-height paragraph. Change the preceding Text.data so the span wraps onto two lines instead of one. The span's offsets change but ordinary inlines do not get resize reports, and the observed paragraph's size stays fixed. The content observer covers only the span and the ancestry observer misses characterData in siblings. The host keeps the one-line height.",
+   "size": "function",
+   "cause": "inline sampling misses changes to the surrounding line",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    51
+   ],
+   "sources": {
+    "codex": [
+     48,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D224",
+   "claim": "Attribute-driven padding changes can leave the observed scroll clip stale",
+   "where": "src/container-host/dom.ts:598 (watchScrollClip)",
+   "severity": "medium",
+   "scenario": "An overflow:auto scroller has 200px content width and 10px padding on each side. A data-compact selector trades that padding for a 10px border on each side. Its content and border boxes remain 200px and 220px, so neither resize observer fires. With no transition or scroll, toggling the data attribute leaves layout().visible.w at 220 instead of 200 at identity view. The same happens with the selector on an ancestor.",
+   "size": "function",
+   "cause": "attribute filters omit arbitrary CSS selector attributes",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D189",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    51
+   ],
+   "sources": {
+    "codex": [
+     48,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D225",
+   "claim": "Scrolling does not recheck a split preview refused at the old sticky position, so it stays refused",
+   "where": "src/container-host/inputs.ts:110 (viewGeometryChanged)",
+   "severity": "medium",
+   "scenario": "Hand-set a split preview with a fixed layout cursor at x=150. The outer strategy gives the new wrapper a sticky x=0 inset and a 100px width at x=0. An inner strip variant declines previews outside its width with isPreview=false. The first layout falls back to the live row. Scroll to x=100, which would give the wrapper a local cursor of 50. The cached fallback has isPreview=false so setScroll only republishes it. The preview stays absent until another input changes, even though a fresh layout honors it.",
+   "size": "function",
+   "cause": "testing the fallback layout for preview dependencies",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    50
+   ],
+   "sources": {
+    "codex": [
+     48,
+     50
+    ]
+   }
+  },
+  {
+   "id": "D226",
+   "claim": "Throttled layouts lose natural sizes even after a full flush",
+   "where": "src/container-host/inputs.ts:45 (writeNatural)",
+   "severity": "high",
+   "scenario": "Use a Store with notifyMs throttling, show a content-sized strip child, flushNow and report its height as 120. naturalSize(id) returns 120, but host.layout() sizes the pane from its fallback. The measurement is keyed by the truth lifecycle. publishedRecord creates a distinct MachineView and measuredPreviewSize passes that published child to NaturalMeasurements.get, whose identity comparison and WeakMap lookup both miss. Every flush creates another view. Both sides need the shared live machine identity.",
+   "fix": [
+    "src/container-host/state.ts"
+   ],
+   "size": "function",
+   "cause": "raw lifecycle identity across published views",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 48,
+   "sightings": [
+    48,
+    51
+   ],
+   "sources": {
+    "codex": [
+     48,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D227",
+   "claim": "A detached host skips rolling back natural measurements when a node replacement fails",
+   "where": "src/container-host/inputs.ts:55 (writeNatural)",
+   "severity": "medium",
+   "scenario": "Seed a host constructed with detached:true with an 80px measurement for an existing child. Inside transact unregister that child, register another with the same ID, call setNaturalSize(id, null) and throw. The journal skips restoring the displaced entry because detached hosts also have destroyed=true. After attach, naturalSize(id) returns undefined instead of 80px. The old owner's WeakMap entry can still feed layout, and a second explicit clear returns early for lack of a stored entry.",
+   "size": "function",
+   "cause": "treating a detached host as torn down during rollback",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D197",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D228",
+   "claim": "A split preview lays out a packed, rotated wrapper in the wrong coordinate space",
+   "where": "src/container-host/outcome-preview.ts:459 (previewLayout)",
+   "severity": "medium",
+   "scenario": "Use a 100px-wide shelf with rotation enabled and a 160×80 pane, then preview an x-axis split onto it. The replacement inherits the preferred footprint and shelf packs it turned into an 80×160 slot. The preview runs the new strip in that 80×160 box, flattens the two panes side by side, and copies the wrapper's rotation channel to each pane. On commit, rotating the wrapper as a whole turns its 160×80 local strip so its two panes are stacked in screen coordinates. The preview needs to lay out in the wrapper's local box and transform each child's geometry into the outer slot.",
+   "size": "design",
+   "cause": "flattened wrapper geometry only translates child coordinates",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 49,
+   "sightings": [
+    49,
+    50,
+    51
+   ],
+   "sources": {
+    "codex": [
+     49,
+     50,
+     51
+    ]
+   }
+  },
+  {
+   "id": "D229",
+   "claim": "Host previews accept drop fields that their selected path ignores",
+   "where": "src/container-host/host.ts:221 (setPreview)",
+   "severity": "low",
+   "scenario": "The React drag binding puts the hover's insertion index, grid cell or split request alongside its outcome. This typechecks even when those fields disagree with the outcome. The host uses the outcome's tree and only forwards the cursor to its layout, so changing the cell or split axis in that bag has no effect. A hand-set split likewise accepts and ignores an insertion index or cell. Distinct request variants can reject fields that the selected path cannot honor.",
+   "fix": [
+    "src/layout-types.ts",
+    "src/react/dnd/useDropPreview.ts",
+    "src/dnd/hand-preview.ts",
+    "src/container-host/inputs.ts"
+   ],
+   "size": "design",
+   "cause": "outcome, hand split, and hand insertion share independent optional fields",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D129",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D230",
+   "claim": "Intrinsic width stays stale after a sibling changes the measured pane's typography",
+   "where": "src/container-host/dom.ts:449 (watchIntrinsicWidth)",
+   "severity": "medium",
+   "scenario": "In the documented max-content observation mode, measure a fixed-width, fixed-height box next to a toggle element. Use an existing rule such as `.wide + .measure { letter-spacing: 8px }`, then toggle `wide` on the sibling. The unwrapped text gets wider while the observed box stays the same size. The sibling's class mutation is outside the observed content tree and is an attribute mutation on neither the box nor an ancestor, so the host retains the old width until an unrelated refresh. The measurement should follow the new intrinsic width.",
+   "size": "function",
+   "cause": "intrinsic invalidation misses sibling attribute mutations",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D231",
+   "claim": "A chrome-only resize can replace an inline pane's measured width with an unapplied CSS width",
+   "where": "src/container-host/dom.ts:326 (observeNatural, reportChrome)",
+   "severity": "medium",
+   "scenario": "Bind a normal inline span with short text and `width: 300px` to a child using content width, passing its separate content-box shell as chrome. The span ignores its declared width and the inline sampler correctly reads its fragment width. Increase the shell's horizontal padding while its content dimensions stay fixed. Its border observer reads the span's computed `300px` and reports that plus chrome, even though the actual span is still only as wide as its text. The wrapping box's content observer has no size change to correct it.",
+   "size": "line",
+   "cause": "chrome refresh bypasses inline fragment measurement",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D232",
+   "claim": "Surface scroll listeners stay on the old document after the element is adopted into another document",
+   "where": "src/container-host/ancestry.ts:63 (surfaceScrollListeners)",
+   "severity": "medium",
+   "scenario": "Move an already bound preview surface into a same-origin iframe with DOM adoption while retaining the element and its binding. The old parent's removal refreshes the ancestry and collects the iframe's document, but `follow` listens on the original document plus shadow roots. A page scroll in the iframe fires on its document and the screen-space preview cursor is left mapped to the pre-scroll position.",
+   "size": "function",
+   "cause": "document captured at binding time",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 50,
+   "sightings": [
+    50
+   ],
+   "sources": {
+    "codex": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "D233",
+   "claim": "Auto height measurement can report the flex row's height instead of the content height",
+   "where": "src/container-host/dom.ts:137 (intrinsicExtent)",
+   "severity": "medium",
+   "scenario": "In a 200px tall horizontal flex row with default stretch alignment, observe a child containing one 20px line with height set to auto in NaturalOptions. The probe sets height and block-size to auto and removes the limits, but flex cross-axis stretch still makes the used height 200px. The reported natural height stays 200px even as the text grows to two lines. Flex grow, shrink and basis only control the main axis.",
+   "size": "line",
+   "cause": "cross-axis stretch stays enabled during the probe",
+   "confidence": "likely",
+   "reach": "occasional",
+   "firstOccasion": 51,
+   "sightings": [
+    51
+   ],
+   "sources": {
+    "codex": [
+     51
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6249,7 +6636,7 @@
   "after": 22,
   "lines": 1300
  },
- "reviewAt": "d764dc2b424995db861f367680f6c5c240071cb2",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "drifts": [
   {
    "after": 0,
@@ -6306,6 +6693,12 @@
    "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
    "to": "d764dc2b424995db861f367680f6c5c240071cb2",
    "kept": 1
+  },
+  {
+   "after": 47,
+   "from": "3e3ae82a38093ec38de0ac763b4cea53d4daecb2",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.993
   }
  ],
  "lines": 997,
@@ -6371,6 +6764,13 @@
    "after": 44,
    "from": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
    "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "changed": true
+  },
+  {
+   "run": 731,
+   "after": 47,
+   "from": "d764dc2b424995db861f367680f6c5c240071cb2",
+   "to": "3e3ae82a38093ec38de0ac763b4cea53d4daecb2",
    "changed": true
   }
  ],
