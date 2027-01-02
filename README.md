@@ -1549,8 +1549,9 @@ type DropIntent =
 Within the hovered child, bands along the main axis resolve to `insert` at the
 neighbouring seam, bands along the cross axis to `split`, and the centre to
 `stack`; corners go to the main axis. Bands are carved only for the intents you
-enable, so a resolver with none enabled returns exactly what
-`insertionIndexByMidpoint` returns — which is what makes this additive.
+enable. With no bands enabled, ascending order uses
+`insertionIndexByMidpoint`. Descending order counts the midpoints passed from
+the high end.
 
 A split's `axis` is the axis of the strip it would *create* — the cross axis of
 the container that resolved it, one flip from that container's own.

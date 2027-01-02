@@ -58,8 +58,9 @@ export const DEFAULT_BAND = 0.25;
  * Within the hovered child, bands along the main axis resolve to `insert` at
  * the neighbouring seam, bands along the cross axis to `split`, and the centre
  * to `stack`. Corners go to the main axis. Bands are carved only for the
- * intents `options` enables, so with none enabled this returns exactly what
- * `insertionIndexByMidpoint` returns for the same cursor.
+ * intents `options` enables. With no bands enabled, ascending order uses
+ * `insertionIndexByMidpoint`. Descending order counts the midpoints passed
+ * from the high end.
  */
 export function resolveDropIntent(
   rects: readonly { id: ItemId; rect: ScreenRectInput }[],
