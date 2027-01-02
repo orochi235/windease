@@ -288,7 +288,7 @@ function observeLifecycle(
       parent &&
       (record
         ? record.tabs?.standings
-        : captureStandings(c.store.truth, parent, [live], () => from === 'visible'));
+        : captureStandings(c.store.truth, parent, [live], () => from));
     const depart = () => {
       announce();
       if (to === 'destroyed') departFrom(c, parentId, id, record?.layouts);
