@@ -383,13 +383,10 @@ export function useDropIntentTarget(
         const stack = arrangement();
         if (!el || latest.current.isFlow || stack?.arranges !== 'stack') return false;
         const source = controller?.state()?.draggingId;
-        const { visible, elements, previewed, children, frame, oblique, base } = samplePanes(
-          el,
-          source,
-        );
+        const { visible, elements, previewed, children, frame, oblique } = samplePanes(el, source);
         const members = stack.members(visible);
         const shown = children.filter(({ id }) => id !== source);
-        const localPoint = base && oblique ? frame.toLayout(point) : undefined;
+        const localPoint = oblique ? frame.toLayout(point) : undefined;
         const front = frontPane(
           shown,
           elements,
@@ -498,7 +495,7 @@ export function useDropIntentTarget(
         const sign = (screenAxis: 'x' | 'y') => frameAxis(frame, screenAxis, quarter);
         const reflected = sign(axis) < 0;
         const mapped = [...filtered];
-        const localPoint = base && oblique ? frame.toLayout(point) : undefined;
+        const localPoint = oblique ? frame.toLayout(point) : undefined;
         // Strip children keep their DOM order through a raise, while layout
         // places them in the new order. Midpoint scanning needs that order.
         if (
@@ -594,7 +591,6 @@ export function useDropIntentTarget(
           flow && oblique
             ? flowDirection(el, css, placedGap, layoutAxis, layoutAxis, () => 1, grid)
             : undefined;
-        const localFlowPoint = localFlow ? (localPoint ?? frame.toLayout(point)) : undefined;
         let gridLine: GridLine | undefined;
         if (placedFlow) {
           const track = layoutAxis === 'x' ? 'row' : 'col';
@@ -649,11 +645,11 @@ export function useDropIntentTarget(
               layer.length > 0
                 ? seamAmongMapped(
                     layer,
-                    localFlow && localFlowPoint
+                    localFlow && localPoint
                       ? seamInLines(
                           layer,
                           under,
-                          localFlowPoint,
+                          localPoint,
                           layoutAxis,
                           localFlow,
                           layoutPaneRect,
