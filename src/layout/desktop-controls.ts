@@ -498,7 +498,9 @@ export function unzoomForDrag(
     const sizing = item.hints?.sizing;
     const natural = item.natural;
     const currentWidth = sizing?.w === 'content' || !natural?.w;
-    const currentHeight = sizing?.w === 'content' || sizing?.h !== 'content';
+    const wrapsAtRestoredWidth =
+      sizing?.w !== 'content' && (sizing?.h === 'content' || prior?.w !== undefined);
+    const currentHeight = !wrapsAtRestoredWidth;
     restored.natural = {
       w: currentWidth ? (natural?.w || item.hints?.preferredSize?.w || display.w) : display.w,
       h: currentHeight ? (natural?.h || item.hints?.preferredSize?.h || display.h) : display.h,

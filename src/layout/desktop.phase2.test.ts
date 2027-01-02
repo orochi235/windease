@@ -255,6 +255,22 @@ describe('desktop minimize placement', () => {
     expect(after.get('c')).toEqual(before.get('c'));
   });
 
+  it('keeps later cascade slots while a clamped automatic window is shaded', () => {
+    const { layoutOf, click } = harness();
+    const s = desktop({ clamp: 'all', controls: ['minimize'] }, [
+      { id: 'a' },
+      { id: 'b', h: 290 },
+      { id: 'c' },
+    ]);
+    const before = layoutOf(s).placements.get('c');
+    expect(before).toMatchObject({ x: 48, y: 48 });
+    click(s, 'desktop:minimize:b');
+    expect(layoutOf(s).placements.get('c')).toEqual(before);
+    click(s, 'desktop:minimize:b');
+    expect(layoutOf(s).placements.get('c')).toEqual(before);
+    expect(placementOf(s, 'b')).not.toHaveProperty('desktopCascade');
+  });
+
   it('shades at the displayed title position of a clamped window', () => {
     const { layoutOf, click } = harness();
     const s = desktop({ clamp: 'all', controls: ['minimize'] }, [
@@ -2615,8 +2631,11 @@ it.each(['button', 'restore then button', 'drag', 'locked resize drag'])(
         affordanceId: 'desktop:drag:a',
         payload: { dx, dy },
       });
-    if (action === 'drag') drag(20, 0);
-    else {
+    if (action === 'drag') {
+      drag(20, 0);
+      expect(placementOf(s, 'a').shadePosition).toMatchObject({ wrote: { y: 80 } });
+      click('minimize');
+    } else {
       if (action === 'locked resize drag') {
         const id = asNodeId('a');
         s.setLock(id, { resize: true });
