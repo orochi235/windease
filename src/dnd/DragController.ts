@@ -407,14 +407,14 @@ export class DragController {
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private dropModal: Element | undefined;
-  private dropSampleElements: Map<DropElementRegistration, Element | null> | undefined;
+  private dropSampleElements:
+    | Map<DropElementRegistration, { raw: Element | null; resolved?: Element | null }>
+    | undefined;
   private reflection = 0;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
   /** The roots followed now, each with a token for the notification that added it. */
   private readonly dragShadows = new Map<ShadowRoot, object>();
-  private readonly dragShadowHosts = new Map<Element, ShadowRoot>();
-  private readonly shadowAtHost = (host: Element) => this.dragShadowHosts.get(host);
   private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
   private sourceElement: Element | undefined;
   /** The pointer that began the drag, when the host said which. The safety
@@ -449,11 +449,18 @@ export class DragController {
     const options: DragEngineOptions = {
       schedule: this.scheduler,
       [withDropScope]: (point, sample) => {
-        const document = this.dragDocument;
-        this.dropModal = document && nativeModalAt(document, point.x, point.y, this.shadowAtHost);
         const previous = this.dropSampleElements;
         this.dropSampleElements = new Map();
         try {
+          const document = this.dragDocument;
+          let roots: Set<ShadowRoot> | undefined;
+          this.dropModal =
+            document &&
+            nativeModalAt(document, point.x, point.y, (host) => {
+              roots ??= this.collectDragShadows(document) ?? new Set();
+              for (const root of roots) if (root.host === host) return root;
+              return undefined;
+            });
           return sample();
         } finally {
           this.dropSampleElements = previous;
@@ -504,7 +511,6 @@ export class DragController {
         pointerSession?.end();
         const removed = [...this.dragShadows.keys()];
         this.dragShadows.clear();
-        this.dragShadowHosts.clear();
         this.reflectHover(state);
         for (const root of removed) this.announceDragShadow(root, undefined);
       }
@@ -535,10 +541,8 @@ export class DragController {
     const token = present ? {} : undefined;
     if (token) {
       this.dragShadows.set(root, token);
-      this.dragShadowHosts.set(root.host, root);
     } else {
       this.dragShadows.delete(root);
-      this.dragShadowHosts.delete(root.host);
     }
     this.announceDragShadow(root, token);
   }
@@ -658,17 +662,17 @@ export class DragController {
     const layers = this.elements.get(id) ?? [];
     const readRawElement = typeof element === 'function' ? element : () => element;
     const readElement = () => {
-      const sample = this.dropSampleElements;
-      const resolved = sample?.get(registration);
+      const cached = this.sampleDropElement(registration);
+      const resolved = cached?.resolved;
       if (resolved !== undefined) return resolved;
       const root = this.dragDocument;
       const scoped = this.dropModal;
-      const raw = readRawElement();
+      const raw = cached ? cached.raw : readRawElement();
       const element =
         root && raw?.ownerDocument !== root
           ? null
           : availableDropElement(raw, scoped && isNativeModal(scoped) ? scoped : undefined);
-      sample?.set(registration, element);
+      if (cached) cached.resolved = element;
       return element;
     };
     let lastScroll: { layer: DropElementRegistration; box: Element } | undefined;
@@ -1167,24 +1171,29 @@ export class DragController {
     );
   }
 
-  /** Follow the shadow roots the source and the registered layers are drawn in. */
-  private syncDragShadows(): void {
+  private sampleDropElement(
+    layer: DropElementRegistration,
+  ): { raw: Element | null; resolved?: Element | null } | undefined {
+    const sample = this.dropSampleElements;
+    if (!sample) return undefined;
+    const prior = sample.get(layer);
+    if (prior) return prior;
+    const current = { raw: layer.readElement() };
+    sample.set(layer, current);
+    return current;
+  }
+
+  /** Collect the roots without calling observers during a drop sample. */
+  private collectDragShadows(document: Document | undefined): Set<ShadowRoot> | undefined {
     const drag = this.engine.collapseDrag();
-    if (!drag) return;
-    // An observer can end the drag, or end it and start another.
+    if (!drag) return undefined;
     const current = () => this.engine.collapseDrag() === drag;
-    const view =
-      this.targetWindow === undefined
-        ? typeof window === 'undefined'
-          ? undefined
-          : window
-        : this.targetWindow;
     const wanted = new Set<ShadowRoot>();
     const addRoots = (element: Element | null | undefined) => {
       if (
         !element ||
         element.isConnected === false ||
-        (view && element.ownerDocument !== view.document)
+        (document && element.ownerDocument !== document)
       )
         return;
       collectShadowRoots(wanted, element, true);
@@ -1200,12 +1209,32 @@ export class DragController {
     addRoots(this.sourceElement);
     for (const layers of this.elements.values()) {
       for (const layer of layers) {
-        addRootsOf(layer.readElement);
+        addRootsOf(() => {
+          const cached = this.sampleDropElement(layer);
+          return cached ? cached.raw : layer.readElement();
+        });
         if (!current()) return;
         addRootsOf(layer.scrollElement);
         if (!current()) return;
       }
     }
+    return wanted;
+  }
+
+  /** Follow the shadow roots the source and the registered layers are drawn in. */
+  private syncDragShadows(): void {
+    const drag = this.engine.collapseDrag();
+    if (!drag) return;
+    // An observer can end the drag, or end it and start another.
+    const current = () => this.engine.collapseDrag() === drag;
+    const view =
+      this.targetWindow === undefined
+        ? typeof window === 'undefined'
+          ? undefined
+          : window
+        : this.targetWindow;
+    const wanted = this.collectDragShadows(view?.document);
+    if (!wanted || !current()) return;
     for (const root of this.dragShadows.keys()) {
       if (!current()) return;
       if (!wanted.has(root)) this.publishDragShadow(root, false);

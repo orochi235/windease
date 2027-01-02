@@ -2466,3 +2466,58 @@ it.each(['drop', 'cancel'])('keeps live target elements only during a sample bef
   // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
   expect(controller['dropSampleElements']).toBeUndefined();
 });
+
+it.each(['frame', 'release'])(
+  'honors a modal in a new closed shadow root on the first %s',
+  (mode) => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    onTestFinished(() => vi.unstubAllGlobals());
+    const store = buildStore();
+    const controller = new DragController(store);
+    const source = asNodeId('p');
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+    const host = Object.assign(makeFakeElement(0, 0, 100, 100), { isConnected: true });
+    const dialog = Object.assign(makeFakeElement(200, 200, 100, 100), {
+      localName: 'dialog',
+      isConnected: true,
+      matches: (selector: string) => selector === 'dialog:modal',
+    });
+    const root = Object.assign(new EventTarget(), { host, elementFromPoint: () => dialog });
+    const view = Object.assign(new EventTarget(), {
+      getComputedStyle: () => ({ display: 'block', position: 'static' }),
+    });
+    const doc = Object.assign(new EventTarget(), {
+      elementFromPoint: () => host,
+      defaultView: view,
+    });
+    Object.assign(view, { document: doc });
+    const background = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      ownerDocument: doc,
+      hasAttribute: () => false,
+    });
+    const replacement = Object.assign(makeFakeElement(200, 200, 100, 100), {
+      ownerDocument: doc,
+      getRootNode: () => root,
+      parentElement: dialog,
+      hasAttribute: () => false,
+    });
+    let mounted = false;
+    controller.registerDropTarget(asNodeId('z2'), background);
+    controller.registerDropTarget(other, () => (mounted ? replacement : null));
+    expect(controller.tryBegin(source, { targetWindow: view as unknown as Window })).toBe(true);
+    const point = { x: 50, y: 50 };
+    mounted = true;
+    if (mode === 'frame') {
+      controller.updateHoverByPoint(point.x, point.y);
+      runFrame(frames);
+      expect(controller.state()?.hover).toBeNull();
+      controller.cancel();
+    } else {
+      controller.drop(point);
+      expect(store.truth.getParent(source)?.id).toBe('z1');
+    }
+  },
+);
