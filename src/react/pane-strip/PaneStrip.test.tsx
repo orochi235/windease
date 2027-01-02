@@ -245,6 +245,22 @@ describe('PaneStrip', () => {
     expect(heights()).toEqual([76, 84, 200, 200]);
   });
 
+  it('lets a held pane recover when another pane changes its chosen extent', async () => {
+    const panes: StripPane[] = [
+      { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },
+      { id: 'mid', title: 'Mid', content: 'mid', size: 200, min: 50 },
+      { id: 'low', title: 'Low', content: 'low', size: 200, min: 50 },
+      { id: 'end', title: 'End', content: 'end', size: 200, min: 50 },
+    ];
+    const { height, seam, update } = await show({ axis: 'y', panes, viewport: { w: 100, h: 350 } });
+    await key(seam('Top and'), 'ArrowDown', 2);
+    expect(height('low')).toBe(100);
+    await update({
+      panes: panes.map((pane) => (pane.id === 'end' ? { ...pane, size: 50 } : pane)),
+    });
+    expect(height('low')).toBe(150);
+  });
+
   it('keeps what its panes hold mounted while they are dragged and folded', async () => {
     let mounts = 0;
     function Counter() {

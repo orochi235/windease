@@ -11,7 +11,7 @@ import {
 import { asNodeId, type LayoutStrategy, type NodeId, Store, stripStrategy } from '../../index.js';
 import { trace } from '../../trace.js';
 import type { ElementInput } from '../../view-dom.js';
-import { useLayoutContext, useLayoutForSelf } from '../LayoutContext.js';
+import { type LayoutInfo, useLayoutContext, useLayoutForSelf } from '../LayoutContext.js';
 import { Provider } from '../Provider.js';
 import { Panel, Zone } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
@@ -96,7 +96,6 @@ interface PaneProps {
   unit: 'px' | 'share';
   size: number | undefined;
   onProposal: (next: Readonly<Record<string, unknown>>) => void;
-  onExtent: (extent: number | undefined) => void;
 }
 
 /**
@@ -114,7 +113,7 @@ function useContentOncePlaced(content: ReactNode, hidden: boolean, placed: boole
   return drawn;
 }
 
-function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneProps) {
+function Pane({ id, pane, order, side, unit, size, onProposal }: PaneProps) {
   const { title, min = 0, max, fill = false, folded = false, hidden = false } = pane;
   // Held steady between renders, since the panel reconciles each new object into the store.
   const meta = useMemo(() => ({ title }), [title]);
@@ -137,8 +136,6 @@ function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneP
   }, [folded, max, min, side]);
   const extent = useLayoutForSelf(id)?.[side];
   const content = useContentOncePlaced(pane.content, hidden, extent !== undefined);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `onExtent` is new each render and only records.
-  useLayoutEffect(() => onExtent(extent), [extent]);
   return (
     <Panel
       id={id}
@@ -159,21 +156,10 @@ function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneP
   );
 }
 
-/** Tells `onChange` the strip's length, and of anything else that changes the room its panes have. */
-function StripRoom({
-  side,
-  shown,
-  onChange,
-}: {
-  side: 'w' | 'h';
-  shown: string;
-  onChange: (length: number) => void;
-}) {
-  const length = useLayoutContext().viewport?.[side];
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `shown` is what else changes the room.
-  useLayoutEffect(() => {
-    if (length !== undefined) onChange(length);
-  }, [length, shown]);
+/** Observe the placement snapshot after it has been published to the panes. */
+function StripRoom({ onChange }: { onChange: (layout: LayoutInfo) => void }) {
+  const layout = useLayoutContext();
+  useLayoutEffect(() => onChange(layout));
   return null;
 }
 
@@ -204,12 +190,18 @@ export function PaneStrip({
   const [own, setOwn] = useState(NO_SIZES);
   const chosen = sizes ?? own;
   const [held, setHeld] = useState<HeldSizes>(() => new Map());
-  const extents = useRef(new Map<string, number>());
   const chosenOf = (pane: StripPane) =>
     Object.hasOwn(chosen, pane.id) ? chosen[pane.id] : pane.size;
 
   // Every proposal of one seam movement comes before the next render, so each builds on what this holds.
-  const now = useRef({ held, length: 0, left: Number.POSITIVE_INFINITY });
+  const now = useRef({
+    held,
+    length: 0,
+    left: Number.POSITIVE_INFINITY,
+    placements: undefined as LayoutInfo['placements'] | undefined,
+    panes,
+    chosen,
+  });
   const hold = (next: HeldSizes) => {
     now.current.held = next;
     setHeld(next);
@@ -219,7 +211,9 @@ export function PaneStrip({
       id: pane.id,
       sizeless: !!pane.fill || !!pane.hidden,
       chosen: chosenOf(pane),
-      ...(pane.folded ? { extent: extents.current.get(pane.id) ?? 0 } : null),
+      ...(pane.folded
+        ? { extent: now.current.placements?.get(nodeId(pane.id))?.[side] ?? 0 }
+        : null),
     }));
 
   const propose = (pane: StripPane, size: number | undefined) => {
@@ -256,9 +250,26 @@ export function PaneStrip({
     [store, zone],
   );
 
-  const roomChanged = (length: number) => {
-    now.current.length = length;
-    if (unit === 'share' || now.current.held.size === 0) return;
+  const roomChanged = (layout: LayoutInfo) => {
+    const length = layout.viewport?.[side];
+    if (length === undefined) return;
+    const previous = now.current;
+    const changed =
+      previous.length !== length ||
+      previous.panes !== panes ||
+      previous.chosen !== chosen ||
+      (previous.held.size > 0 &&
+        previous.placements !== layout.placements &&
+        panes.some((pane) => {
+          if (!pane.folded || pane.hidden) return false;
+          const id = nodeId(pane.id);
+          return previous.placements?.get(id)?.[side] !== layout.placements.get(id)?.[side];
+        }));
+    previous.length = length;
+    previous.placements = layout.placements;
+    previous.panes = panes;
+    previous.chosen = chosen;
+    if (!changed || unit === 'share' || previous.held.size === 0) return;
     const at = sized();
     const next = regrown(
       now.current.held,
@@ -294,17 +305,9 @@ export function PaneStrip({
               onProposal={(next) =>
                 propose(pane, proposedSize(next, side, unit, now.current.length))
               }
-              onExtent={(extent) => {
-                if (extent === undefined) extents.current.delete(pane.id);
-                else extents.current.set(pane.id, extent);
-              }}
             />
           ))}
-          <StripRoom
-            side={side}
-            shown={panes.map((p) => (p.hidden ? '-' : p.folded ? 'f' : 'o')).join('')}
-            onChange={roomChanged}
-          />
+          <StripRoom onChange={roomChanged} />
         </Zone>
       </StrategyRegistryProvider>
     </Provider>
