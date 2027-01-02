@@ -330,6 +330,7 @@ export function observeNatural(
     const reportChrome = () => {
       if (!owns()) return;
       if (chrome !== el) writeChrome(el, chrome);
+      if (owner.inline && owner.sampleInline?.()) return;
       // A wider border can leave the box less room before its own resize is reported.
       const view = el.ownerDocument?.defaultView;
       const w =
