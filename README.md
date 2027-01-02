@@ -2049,8 +2049,9 @@ set there are no boxes, and `minimizable: true` is the older spelling of
   It emits `node.closeRequested` with the window's `id` and `parentId`, and the
   host answers by hiding it, unregistering it, or asking first. The request
   requires the window to allow hiding and its entire subtree to allow
-  destruction. The window's own hide or destroy lock hides its Close control.
-  A descendant's destroy lock is checked when Close is pressed. `requestClose(store, id)` sends the same request from a menu
+  destruction. Close is hidden when the window is locked against hiding
+  or when any node in its subtree is locked against destruction.
+  `requestClose(store, id)` sends the same request from a menu
   or a shortcut.
 - **Zoom** fills the desktop, up to the window's `hints.maxSize`, and keeps the
   rect it replaced in `placement.zoomRecord`. Pressing it again puts the window

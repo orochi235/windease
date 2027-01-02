@@ -10,6 +10,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ## Unreleased
 
+- Desktop Close controls are hidden when a destroy lock anywhere in the window's subtree blocks the request.
+
 ### Breaking changes
 
 - The baseline stylesheet drops `.windease-window`. See

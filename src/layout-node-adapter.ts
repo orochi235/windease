@@ -6,7 +6,7 @@ import {
   resolveHeadlessCollapse,
 } from './collapse.js';
 import type { DepartureReplacement } from './drop-departure.js';
-import { arrangementOf } from './focus/arrangement.js';
+import { arrangementOf, desktopArrangement } from './focus/arrangement.js';
 import {
   type AttachedHost,
   containerStrategy,
@@ -14,6 +14,7 @@ import {
   focusLayoutRegistry,
   resizeLockHosts,
 } from './focus/strategy-visibility.js';
+import { offersClose } from './layout/desktop-controls.js';
 import type { SizeDependents } from './layout/inner-config.js';
 import { type LimitScale, withDerivedLimits } from './layout/limits.js';
 import { placementOf } from './layout/placement-of.js';
@@ -37,7 +38,8 @@ import type {
   Size,
   StrategyRegistry,
 } from './layout-types.js';
-import { drawnResizeLock } from './layout-types.js';
+import { descendantDestroyLock, drawnResizeLock } from './layout-types.js';
+import { destroyBlockedBy } from './lock.js';
 import type { Node, NodeId } from './node.js';
 import { strategyOptions } from './same-config.js';
 import type { LayoutPoint } from './space.js';
@@ -214,6 +216,8 @@ export function layoutRow(
   const inside = insideOf(tree, parentId, ctx);
   const lockTree = resizeLockTree(tree);
   const strip = stripOver(tree, lockTree, parentId, inside, ctx, children, undefined, departing);
+  const parent = tree.getNode(parentId);
+  const desktops = parent && desktopArrangement(tree, parent, inside.registry);
   const items: LayoutItem[] = [];
   const hidden: HiddenItem[] = [];
   const controls =
@@ -233,6 +237,12 @@ export function layoutRow(
         strip,
         lockTree,
       );
+      if (
+        child.container &&
+        desktops?.some(({ options }) => offersClose(item, options)) &&
+        destroyBlockedBy(tree.store.truth, child.id) !== null
+      )
+        item[descendantDestroyLock] = true;
       if (controls && lockTree.isLocked(child.id, 'resize') && controls.has(child.id))
         item[LOCKED_PLACEMENT_CONTROL] = true;
       items.push(item);

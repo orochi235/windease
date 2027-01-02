@@ -1,3 +1,4 @@
+import { descendantDestroyLock } from '../layout-types.js';
 import { requestClose } from '../close.js';
 import type { Affordance, LayoutItem, PlacementProposal, Rect, Size } from '../layout-types.js';
 import { asNodeId } from '../node.js';
@@ -144,6 +145,11 @@ function validList(value: unknown): DesktopControl[] | null {
   return out;
 }
 
+/** Whether a desktop can offer Close for this item before considering locks. */
+export function offersClose(item: LayoutItem, cfg: DesktopControlsConfig): boolean {
+  return (validList(placementOf(item).controls) ?? validList(cfg.controls))?.includes('close') === true;
+}
+
 /** The controls `item`'s title band carries, in order. */
 export function windowControls(item: LayoutItem, cfg: DesktopControlsConfig): DesktopControl[] {
   const list =
@@ -151,7 +157,7 @@ export function windowControls(item: LayoutItem, cfg: DesktopControlsConfig): De
     validList(cfg.controls) ??
     (cfg.minimizable ? ['minimize'] : []);
   const noZoom = item.lock?.move || item.lock?.resize;
-  const noClose = item.lock?.hide || item.lock?.destroy;
+  const noClose = item.lock?.hide || item.lock?.destroy || item[descendantDestroyLock];
   const noDepth = isPinned(item);
   if (!noZoom && !noClose && !noDepth) return list;
   return list.filter(

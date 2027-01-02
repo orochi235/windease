@@ -1,3 +1,4 @@
+import { desktopArrangement } from '../focus/arrangement.js';
 import { releasePlacementHandoff } from '../drag-log.js';
 import { type AttachedHost, registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { nestedLayoutDependency } from '../layout-node-adapter.js';
@@ -203,6 +204,11 @@ export function wire(s: HostState, identity: object): boolean {
   const self = (id: NodeId) => id === s.parentId;
   const nestedDependency = (id: NodeId | null) =>
     id !== null && nestedLayoutDependency(store.truth, s.parentId, id);
+  const closeDependency = (id: NodeId | null) => {
+    if (id === null || !store.truth.getAncestors(id).some(({ id }) => self(id))) return false;
+    const parent = store.truth.getNode(s.parentId);
+    return parent !== undefined && desktopArrangement(store.truth, parent, s.registry) !== undefined;
+  };
   const child = (id: NodeId) => store.truth.getChildren(s.parentId).some((c) => c.id === id);
   // An unregistered child has already left `childOrder` when its event fires.
   const formerChild = (id: NodeId) => s.cachedChildren.has(id);
@@ -258,7 +264,7 @@ export function wire(s: HostState, identity: object): boolean {
         removals.set(change.payload, binding);
         const parent = parentBeforeRemoval(change.payload) ?? null;
         occupancyChanged();
-        if (self(id) || formerChild(id) || nestedDependency(parent)) invalidate(s);
+        if (self(id) || formerChild(id) || nestedDependency(parent) || closeDependency(parent)) invalidate(s);
         return;
       }
       case 'node.registered': {
@@ -266,7 +272,7 @@ export function wire(s: HostState, identity: object): boolean {
         const sample = s.natural.stored(id);
         if (sample && !sample.owner) writeNatural(s, id, sample);
         occupancyChanged();
-        if (concerns(id) || nestedDependency(id)) invalidate(s);
+        if (concerns(id) || nestedDependency(id) || closeDependency(id)) invalidate(s);
         return;
       }
       case 'node.placementChanged':
@@ -275,6 +281,10 @@ export function wire(s: HostState, identity: object): boolean {
       case 'node.kindChanged':
       case 'node.hintsChanged':
       case 'node.lockChanged':
+        if (concerns(change.payload.id) || nestedDependency(change.payload.id) ||
+          (change.payload.from.destroy !== change.payload.to.destroy && closeDependency(change.payload.id)))
+          invalidate(s);
+        return;
       case 'turn.frame':
         if (concerns(change.payload.id) || nestedDependency(change.payload.id)) invalidate(s);
         return;
@@ -309,7 +319,9 @@ export function wire(s: HostState, identity: object): boolean {
           fromParentId === s.parentId ||
           toParentId === s.parentId ||
           nestedDependency(fromParentId) ||
-          nestedDependency(toParentId)
+          nestedDependency(toParentId) ||
+          closeDependency(fromParentId) ||
+          closeDependency(toParentId)
         )
           invalidate(s);
         return;
