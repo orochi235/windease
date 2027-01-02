@@ -601,3 +601,91 @@ test('keeps a running opacity transition during an intrinsic size probe', async 
   }, measurementSource);
   expect(preserved).toEqual({ measured: true, sameTransition: true, stillFading: true });
 });
+
+test('follows preview, pointer and scroll clip bindings into an adopted document', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const result = await page.evaluate(
+    async ({ entry, hostModule }) => {
+      const { asNodeId, ContainerHost, Store, createNode }: typeof import('../src/index.js') =
+        await import(entry);
+      const { previewScroll }: typeof import('../src/container-host/host.js') = await import(
+        hostModule
+      );
+      const store = new Store();
+      const id = asNodeId('surface');
+      store.registerNode(createNode({ id, container: { strategyId: 'probe', config: {} } }));
+      const strategy: import('../src/layout-types.js').LayoutStrategy = {
+        name: 'probe',
+        layout({ pointer: point }) {
+          pointer = point ?? null;
+          return { placements: new Map(), affordances: [] };
+        },
+      };
+      let pointer: import('../src/space.js').LayoutPoint | null = null;
+      const host = new ContainerHost(store, id, new Map([['probe', strategy]]));
+      host.setViewport({ w: 200, h: 200 });
+      const surface = document.createElement('div');
+      surface.className = 'adopted-surface';
+      surface.style.cssText = 'width:200px;height:100px;overflow:auto;position:fixed;top:0;left:0';
+      const css = '.adopted-surface {padding:0 10px;border:0}';
+      const oldStylesheet = document.createElement('style');
+      oldStylesheet.textContent = css;
+      document.head.append(oldStylesheet);
+      document.body.append(surface);
+      host.observeScroll(surface);
+      host.observePointer(surface);
+      const readings: Node[] = [];
+      const stopPreview = host[previewScroll](surface, (scroller) => readings.push(scroller));
+      surface.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: 25, clientY: 25, pointerId: 1 }),
+      );
+      host.layout();
+      const before = pointer !== null;
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      const adopted = frame.contentDocument!;
+      const sheet = adopted.createElement('style');
+      sheet.textContent = css;
+      adopted.head.append(sheet);
+      adopted.body.append(surface);
+      await new Promise(requestAnimationFrame);
+      const originalClip = host.layout().visible.w;
+      sheet.textContent = '.adopted-surface {padding:0;border:solid black;border-width:0 10px}';
+      await new Promise(requestAnimationFrame);
+      const newClip = host.layout().visible.w;
+      document.dispatchEvent(new Event('scroll'));
+      adopted.dispatchEvent(new Event('scroll'));
+      window.dispatchEvent(new Event('blur'));
+      host.layout();
+      const afterOldBlur = pointer !== null;
+      frame.contentWindow!.dispatchEvent(new Event('blur'));
+      host.layout();
+      const afterNewBlur = pointer !== null;
+      stopPreview();
+      host.destroy();
+      frame.remove();
+      oldStylesheet.remove();
+      return {
+        before,
+        previewInNewDocument: readings.length === 1 && readings[0] === adopted,
+        afterOldBlur,
+        afterNewBlur,
+        originalClip,
+        newClip,
+      };
+    },
+    {
+      entry: measurementSource,
+      hostModule: measurementSource.replace('index.ts', 'container-host/host.ts'),
+    },
+  );
+  expect(result).toEqual({
+    before: true,
+    previewInNewDocument: true,
+    afterOldBlur: true,
+    afterNewBlur: false,
+    originalClip: 220,
+    newClip: 200,
+  });
+});

@@ -27,22 +27,31 @@ export function createAncestryWatch(
   el: Element,
   observer: MutationObserver | null | undefined,
   slotsChanged: () => void,
-  follow: (ancestors: readonly Node[]) => void,
+  follow: (ancestors: readonly Node[], document: Document | undefined) => void,
   attributes: 'all' | 'position' = 'position',
 ): AncestryWatch {
   let nodes: Node[] | undefined;
+  let document: Document | undefined;
   let roots: ShadowRoot[] = [];
   const disconnect = () => {
     observer?.disconnect();
     for (const root of roots) root.removeEventListener('slotchange', slotsChanged);
     roots = [];
     nodes = undefined;
+    document = undefined;
   };
   const refresh = () => {
     const next = ancestryOf(el);
-    if (nodes?.length === next.length && nodes.every((node, i) => node === next[i])) return;
+    const owner = el.ownerDocument as Document | undefined;
+    if (
+      document === owner &&
+      nodes?.length === next.length &&
+      nodes.every((node, i) => node === next[i])
+    )
+      return;
     disconnect();
     nodes = next;
+    document = owner;
     for (const node of next) {
       observer?.observe(node, {
         childList: true,
@@ -55,7 +64,7 @@ export function createAncestryWatch(
       root.addEventListener('slotchange', slotsChanged);
       roots.push(root);
     }
-    follow(next);
+    follow(next, owner);
   };
   return { refresh, disconnect };
 }
@@ -63,24 +72,26 @@ export function createAncestryWatch(
 /** Listen for scrolls on a surface and in its composed ancestry, including shadow trees. */
 export function surfaceScrollListeners(el: Element, read: (scroller: Node) => void) {
   // An element stand-in outside any document still reports its own scrolls.
-  const doc = el.ownerDocument as Document | undefined;
+  let document: Document | undefined;
   const roots = new Set<Document | ShadowRoot>();
   const ancestors = new Set<Node>();
   const scroll = (event: Event) => {
     const target = (event.composedPath()[0] ?? event.target) as Node;
-    if (target === doc || ancestors.has(target)) read(target);
+    if (target === document || ancestors.has(target)) read(target);
   };
   const own = () => read(el);
   const clear = () => {
     for (const root of roots) root.removeEventListener('scroll', scroll, true);
     roots.clear();
     ancestors.clear();
+    document = undefined;
   };
   el.addEventListener('scroll', own, { passive: true });
   return {
-    follow(nodes: readonly Node[]) {
+    follow(nodes: readonly Node[], owner: Document | undefined) {
       clear();
-      if (doc) roots.add(doc);
+      document = owner;
+      if (owner) roots.add(owner);
       for (const node of nodes) {
         if (node.nodeType === 11) roots.add(node as ShadowRoot);
         else if (node !== el) ancestors.add(node);

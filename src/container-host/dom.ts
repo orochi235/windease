@@ -498,9 +498,9 @@ function watchIntrinsicWidth(
   reobserve: () => void,
   observeQueries: boolean,
 ) {
-  let watchedDocument = el.ownerDocument;
+  let watchedDocument: Document | undefined;
   let connected = el.isConnected;
-  const Observer = watchedDocument.defaultView?.MutationObserver;
+  const Observer = el.ownerDocument.defaultView?.MutationObserver;
   let active = true;
   let targets = new Set<Node>();
   const events = ['load', 'input', 'change', 'slotchange'] as const;
@@ -538,7 +538,12 @@ function watchIntrinsicWidth(
     el,
     ancestors,
     refresh,
-    (nodes) => {
+    (nodes, document) => {
+      if (document !== watchedDocument) {
+        if (watchedDocument) watchDocument(watchedDocument, false);
+        watchedDocument = document;
+        if (document) watchDocument(document, true);
+      }
       queryResize?.disconnect();
       for (const node of nodes) {
         if (node.nodeType === 1) queryResize?.observe(node as Element);
@@ -571,11 +576,6 @@ function watchIntrinsicWidth(
     const attached = el.isConnected;
     if (connected && !attached) reobserve();
     connected = attached;
-    if (el.ownerDocument !== watchedDocument) {
-      watchDocument(watchedDocument, false);
-      watchedDocument = el.ownerDocument;
-      watchDocument(watchedDocument, true);
-    }
     ancestry.refresh();
     const found = new Set<Node>();
     const enter = (target: Node) => {
@@ -613,7 +613,6 @@ function watchIntrinsicWidth(
   observeContent(el);
   refreshTargets();
   listen(el, true);
-  watchDocument(watchedDocument, true);
   return {
     refresh: refreshTargets,
     disconnect() {
@@ -623,7 +622,7 @@ function watchIntrinsicWidth(
       ancestry.disconnect();
       content?.disconnect();
       queryResize?.disconnect();
-      watchDocument(watchedDocument, false);
+      if (watchedDocument) watchDocument(watchedDocument, false);
       listen(el, false);
       for (const target of targets) listen(target, false);
       targets.clear();
@@ -632,17 +631,31 @@ function watchIntrinsicWidth(
 }
 
 /** The client box can change while both ResizeObserver boxes stay the same. */
-function watchScrollClip(el: Element, doc: Document, sample: () => void): () => void {
-  const sheets = watchStylesheets(doc, sample);
+function watchScrollClip(
+  el: Element,
+  sample: () => void,
+  followDocument: (document: Document | undefined) => void,
+): () => void {
+  let watchedDocument: Document | undefined;
+  let sheets: ReturnType<typeof watchStylesheets> | undefined;
   const refresh = () => {
     ancestry.refresh();
     sample();
   };
-  const Observer = doc.defaultView?.MutationObserver;
+  const Observer = el.ownerDocument?.defaultView?.MutationObserver;
   const observer = Observer && new Observer(refresh);
-  const ancestry = createAncestryWatch(el, observer, refresh, (ancestors) => {
+  const ancestry = createAncestryWatch(el, observer, refresh, (ancestors, document) => {
+    followDocument(document);
     observer?.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
-    sheets.follow(
+    if (document !== watchedDocument) {
+      sheets?.stop();
+      watchedDocument = document;
+      sheets =
+        document && document.scrollingElement !== el
+          ? watchStylesheets(document, sample)
+          : undefined;
+    }
+    sheets?.follow(
       ancestors.filter((node): node is ShadowRoot => node.nodeType === 11 && 'host' in node),
     );
   });
@@ -651,7 +664,7 @@ function watchScrollClip(el: Element, doc: Document, sample: () => void): () => 
   ancestry.refresh();
   return () => {
     ancestry.disconnect();
-    sheets.stop();
+    sheets?.stop();
     el.removeEventListener('transitionend', sample);
     el.removeEventListener('transitioncancel', sample);
   };
@@ -671,25 +684,31 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   };
   const sample = () => sampleScroll(s, dom);
   dom.readScroll = read;
-  const doc = el.ownerDocument;
-  const page = doc?.scrollingElement === el;
-  const scrollTarget = page ? doc : el;
-  scrollTarget.addEventListener('scroll', sample, { passive: true });
+  let scrollTarget: Element | Document | undefined;
+  let win: Window | null | undefined;
   const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(sample);
   resizes?.observe(el);
-  // Padding can change the clip while either sizing box stays fixed.
+  const followDocument = (document: Document | undefined) => {
+    const page = document?.scrollingElement === el;
+    const next = page ? document : el;
+    if (scrollTarget === next) return;
+    scrollTarget?.removeEventListener('scroll', sample);
+    win?.removeEventListener('resize', sample);
+    scrollTarget = next;
+    scrollTarget?.addEventListener('scroll', sample, { passive: true });
+    win = page ? document?.defaultView : null;
+    // The page scroller's visible box follows the window, not the element.
+    win?.addEventListener('resize', sample);
+  };
   const borderResizes =
-    !page && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sample) : undefined;
+    typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sample) : undefined;
   borderResizes?.observe(el, { box: 'border-box' });
-  const stopStyles = !page && doc?.defaultView ? watchScrollClip(el, doc, sample) : undefined;
-  // The page's scroller shows the window, whose height its own box doesn't follow.
-  const win = page ? doc.defaultView : null;
-  win?.addEventListener('resize', sample);
+  const stopStyles = watchScrollClip(el, sample, followDocument);
   const off = () => {
-    scrollTarget.removeEventListener('scroll', sample);
+    scrollTarget?.removeEventListener('scroll', sample);
     resizes?.disconnect();
     borderResizes?.disconnect();
-    stopStyles?.();
+    stopStyles();
     win?.removeEventListener('resize', sample);
     if (dom.scrollTeardown !== off) return;
     dom.scrollTeardown = null;
@@ -776,8 +795,7 @@ export function observePointer(
     return changed;
   };
   const reread = () => read();
-  const doc = el.ownerDocument;
-  const win = doc?.defaultView;
+  let win: Window | null | undefined;
   let frame: number | undefined;
   const trackPosition = () => {
     frame = undefined;
@@ -788,25 +806,23 @@ export function observePointer(
   };
   const scroll = surfaceScrollListeners(el, () => sampleScroll(s, dom));
   // React and other bindings may apply the transform after calling setView.
-  const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
+  const Observer = el.ownerDocument?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
   const moved = () => {
     ancestry.refresh();
     read();
   };
   const viewChange = Observer ? new Observer(moved) : null;
-  const ancestry = createAncestryWatch(el, viewChange, moved, (nodes) => {
+  const ancestry = createAncestryWatch(el, viewChange, moved, (nodes, document) => {
     viewChange?.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'slot'] });
-    scroll.follow(nodes);
+    scroll.follow(nodes, document);
+    bindWindow(document?.defaultView);
   });
   const move = (e: Event) => {
-    if (pointers.size === 0) {
-      frame = win?.requestAnimationFrame?.(trackPosition);
-      win?.addEventListener('resize', reread);
-      ancestry.refresh();
-    }
+    const first = pointers.size === 0;
     const ev = e as PointerEvent;
     pointers.delete(ev.pointerId);
     pointers.set(ev.pointerId, screenPoint(ev));
+    if (first) ancestry.refresh();
     read(true);
   };
   // A touch has no hover: its enter is the finger landing, and reading it would reshape the
@@ -816,11 +832,20 @@ export function observePointer(
     if ((e as PointerEvent).pointerType === 'touch') return;
     move(e);
   };
-  const stopWatching = () => {
-    pointers.clear();
+  const bindWindow = (next?: Window | null) => {
+    if (win === next) return;
     if (frame !== undefined) win?.cancelAnimationFrame(frame);
     frame = undefined;
     win?.removeEventListener('resize', reread);
+    win?.removeEventListener('blur', clear);
+    win = next;
+    frame = win?.requestAnimationFrame?.(trackPosition);
+    win?.addEventListener('resize', reread);
+    win?.addEventListener('blur', clear);
+  };
+  const stopWatching = () => {
+    pointers.clear();
+    bindWindow();
     scroll.clear();
     ancestry.disconnect();
   };
@@ -836,14 +861,12 @@ export function observePointer(
     }
     clear();
   };
-  win?.addEventListener('blur', clear);
   el.addEventListener('pointermove', move, true);
   el.addEventListener('pointerenter', enter);
   el.addEventListener('pointerleave', leave);
   el.addEventListener('pointercancel', leave, true);
   const off = () => {
     stopWatching();
-    win?.removeEventListener('blur', clear);
     scroll.stop();
     el.removeEventListener('pointermove', move, true);
     el.removeEventListener('pointerenter', enter);
