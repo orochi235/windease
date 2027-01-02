@@ -106,6 +106,9 @@ describe('keyboard reveal focus handoff', () => {
     const { root } = await revealRoot();
     expect(root.tabIndex).toBe(-1);
     expect(root.hasAttribute('tabindex')).toBe(true);
+    root.dispatchEvent(new FocusEvent('blur'));
+    expect(document.activeElement).toBe(root);
+    expect(root.hasAttribute('tabindex')).toBe(true);
     root.blur();
     expect(root.hasAttribute('tabindex')).toBe(false);
   });

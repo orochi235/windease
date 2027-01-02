@@ -1,6 +1,7 @@
 import { captureMachineState, type Machine } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import type { StoreCore } from './core.js';
+import { rememberDeparture } from './restore-lineage.js';
 import type { PendingTurn } from './turn.js';
 
 /** What the rest of the store may only read. */
@@ -361,7 +362,9 @@ export function writeNode(c: StoreCore, id: NodeId, node: Node): void {
 }
 
 export function removeNode(c: StoreCore, id: NodeId): void {
-  if (!c.nodes.has(id)) return;
+  const node = c.nodes.get(id);
+  if (!node) return;
+  rememberDeparture(c, node);
   bump(c);
   if (c.journal.keeping) noteNode(c, id);
   c.ranks.delete(id);

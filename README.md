@@ -98,8 +98,7 @@ Import the baseline stylesheet once at the top of your app:
 import 'windease/styles.css';
 ```
 
-It supplies the structural rules `.windease-zone`, `.windease-window`, and
-the insertion-line affordance default. All visual styling is yours.
+It supplies the structural rule `.windease-zone` and the insertion-line affordance default. All visual styling is yours.
 
 ### Imperative API (advanced / dynamic trees)
 
@@ -2050,8 +2049,9 @@ set there are no boxes, and `minimizable: true` is the older spelling of
   It emits `node.closeRequested` with the window's `id` and `parentId`, and the
   host answers by hiding it, unregistering it, or asking first. The request
   requires the window to allow hiding and its entire subtree to allow
-  destruction. The window's own hide or destroy lock hides its Close control.
-  A descendant's destroy lock is checked when Close is pressed. `requestClose(store, id)` sends the same request from a menu
+  destruction. Close is hidden when the window is locked against hiding
+  or when any node in its subtree is locked against destruction.
+  `requestClose(store, id)` sends the same request from a menu
   or a shortcut.
 - **Zoom** fills the desktop, up to the window's `hints.maxSize`, and keeps the
   rect it replaced in `placement.zoomRecord`. Pressing it again puts the window
@@ -3208,6 +3208,12 @@ placement travels with it. Focus does not move — call `focusNode` yourself if
 the arriving subtree should take it.
 
 ## Breaking changes
+
+### 3.2.0 — removal of the windease-window class
+
+If your own elements use `.windease-window`, declare their positioning and
+dimensions in your stylesheet. For named size queries, also declare
+`container-type: size` and `container-name: windease-window`.
 
 ### 3.2.0 — a boxless drag source scrolls under a swipe
 

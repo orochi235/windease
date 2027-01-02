@@ -12,6 +12,7 @@ import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
   type AttachedHost,
+  admitsTo,
   focusChildOrder,
   focusHosts,
   focusLayoutInputs,
@@ -107,17 +108,9 @@ function lifecycleAnswers(
   visible: 'unknown' | 'unplaced' = 'unknown',
 ): Map<NodeId, Showing> {
   const answers = new Map<NodeId, Showing>();
-  const refuses = (child: Node) => {
-    try {
-      return includeChild?.(child) === false;
-    } catch (error) {
-      trace('workspace', `includeChild threw for ${child.id}, taken as shown: ${error}`);
-      return false;
-    }
-  };
   for (const [id, child] of children) {
     const state = view.stateOf(child.lifecycle);
-    if (refuses(child)) answers.set(id, 'filtered');
+    if (!admitsTo(includeChild, child)) answers.set(id, 'filtered');
     else if (state === 'visible') answers.set(id, id === departing ? 'hidden' : visible);
     else answers.set(id, state === 'mounted' ? 'mounted' : 'hidden');
   }
@@ -439,7 +432,7 @@ function askHost(
     const asked = new Map(items.map((item) => [item.id as NodeId, item]));
     for (const [id, child] of projectedNodes) {
       const lifecycle = view.stateOf(child.lifecycle);
-      if (includeChild?.(child) === false) answers.set(id, 'filtered');
+      if (!admitsTo(includeChild, child)) answers.set(id, 'filtered');
       else if (!asked.has(id)) answers.set(id, lifecycle === 'mounted' ? 'mounted' : 'hidden');
     }
     const put = (id: NodeId, showing: Showing) =>

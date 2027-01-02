@@ -6,6 +6,7 @@ import {
   type ConfigConflict,
   type ConfigSpec,
   checkStrategyConfig,
+  ListSpec,
   listOf,
   oneOrList,
   requiredField,
@@ -847,6 +848,27 @@ it('checks misspelled inherited options without reading unrelated getters', () =
   ).toEqual([
     "desktop(column): unknown config key 'inner.columWidth' — did you mean 'inner.columnWidth'?",
   ]);
+});
+
+it.each(['inherited data', 'own getter'] as const)('reports a misspelled %s option', (source) => {
+  const inner =
+    source === 'inherited data'
+      ? Object.create({ columWidth: 80 })
+      : Object.defineProperty({}, 'columWidth', {
+          get: () => {
+            throw new Error('typo value read');
+          },
+        });
+  const strategy = desktopStrategy(columnStrategy);
+  expect(checkStrategyConfig(strategy.name, { inner }, strategy.configSpec!)).toEqual([
+    "desktop(column): unknown config key 'inner.columWidth' — did you mean 'inner.columnWidth'?",
+  ]);
+});
+
+it('includes a boolean in diagnostics for fields accepting toggles, values and lists', () => {
+  const spec = { resizable: new ListSpec(['n', 's'], true, true) };
+  expect(checkStrategyConfig('custom', { resizable: true }, spec)).toEqual([]);
+  expect(checkStrategyConfig('custom', { resizable: 'yes' }, spec)[0]).toContain('a boolean');
 });
 
 it('treats Object.prototype keys as absent unless the config supplies them', () => {

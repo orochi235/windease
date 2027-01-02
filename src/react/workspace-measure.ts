@@ -7,7 +7,7 @@ import {
   shapeClipBounds,
   visibleClips,
 } from '../clip-box.js';
-import { elementFrame, elementFrameWithBorder } from '../element-frame.js';
+import { elementFrame, elementFrameWithBorder, holdingAncestors } from '../element-frame.js';
 import type { NodeId, Rect, Size, Store, WorkspaceLayout } from '../index.js';
 import { restoreInlineStyle } from '../inline-style.js';
 import type { ExtentAxis, LimitScale } from '../layout/limits.js';
@@ -16,6 +16,7 @@ import type { ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import {
   borderBoxSize,
+  clientArea,
   fixedMargins,
   isOrdinaryInline,
   linearTransform,
@@ -57,6 +58,7 @@ export function measureZoomFrame(
   wrapper: HTMLElement,
   root: HTMLElement,
   id: NodeId,
+  area = clientArea(wrapper),
 ): ZoomFrame | undefined {
   if (isTraceEnabled('workspace')) {
     const view = root.ownerDocument.defaultView;
@@ -79,10 +81,15 @@ export function measureZoomFrame(
       }
     }
   }
-  const containing = root.offsetParent;
+  if (root.getClientRects().length === 0) return undefined;
+  let containing: Element | undefined;
+  for (const ancestor of holdingAncestors(root)) {
+    if (!ancestor.holds) continue;
+    containing = ancestor.element;
+    break;
+  }
   if (!containing) return undefined;
-  const w = wrapper.clientWidth;
-  const h = wrapper.clientHeight;
+  const { w, h } = area;
   const from = elementFrame(wrapper);
   const { x: left, y: top } = from.scroll;
   if (containing === wrapper) return { id, x: left, y: top, w, h };

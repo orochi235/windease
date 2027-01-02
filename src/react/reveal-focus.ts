@@ -294,8 +294,11 @@ function takeCaret(element: HTMLElement): (() => void) | undefined {
   const restore = () => {
     if (!borrowed) return;
     borrowed = false;
-    element.removeEventListener('blur', restore);
+    element.removeEventListener('blur', onBlur);
     if (element.getAttribute('tabindex') === '-1') element.removeAttribute('tabindex');
+  };
+  const onBlur = () => {
+    if (activeElementFor(element) !== element) restore();
   };
   element.tabIndex = -1;
   element.focus({ preventScroll: true });
@@ -303,6 +306,6 @@ function takeCaret(element: HTMLElement): (() => void) | undefined {
     restore();
     return;
   }
-  element.addEventListener('blur', restore);
+  element.addEventListener('blur', onBlur);
   return restore;
 }

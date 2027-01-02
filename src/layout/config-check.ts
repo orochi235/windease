@@ -212,19 +212,21 @@ function suppliedValue(config: Record<string, unknown>, name: string): unknown {
   return undefined;
 }
 
-/** Include inherited getter names that may be misspellings of declared options. */
+/** Collect supplied names from the same owners as suppliedValue. */
 function suppliedKeys(config: Record<string, unknown>, known: string[]): Set<string> {
   const keys = new Set(Object.keys(config));
-  const seen = new Set(Object.getOwnPropertyNames(config));
-  for (
-    let owner = Object.getPrototypeOf(config);
-    owner !== null && !isObjectPrototype(owner);
-    owner = Object.getPrototypeOf(owner)
-  ) {
+  const seen = new Set<string>();
+  for (let owner = config; owner !== null; owner = Object.getPrototypeOf(owner)) {
+    if (owner !== config && isObjectPrototype(owner)) break;
     for (const name of Object.getOwnPropertyNames(owner)) {
       if (name === 'constructor' || seen.has(name)) continue;
       seen.add(name);
-      if (Object.getOwnPropertyDescriptor(owner, name)?.get && nearestKey(name, known))
+      if (keys.has(name)) continue;
+      const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+      if (
+        (descriptor?.get || (owner !== config && descriptor?.enumerable)) &&
+        nearestKey(name, known)
+      )
         keys.add(name);
     }
   }
@@ -459,10 +461,11 @@ function checkKeys(
   for (const name of new Set([...suppliedKeys(config, known), ...Object.keys(spec)])) {
     const key = `${prefix}${name}`;
     const declared = Object.hasOwn(spec, name) ? spec[name] : undefined;
-    const inheritedTypo = declared === undefined && !Object.hasOwn(config, name);
-    const value = inheritedTypo ? undefined : suppliedValue(config, name);
+    const inferredTypo =
+      declared === undefined && !Object.prototype.propertyIsEnumerable.call(config, name);
+    const value = inferredTypo ? undefined : suppliedValue(config, name);
     const inForce = requiredInForce && (forwarding || !flatOnlyKeys.get(spec)?.has(name));
-    if (value === undefined && !inheritedTypo) {
+    if (value === undefined && !inferredTypo) {
       if (declared instanceof RequiredFieldSpec && inForce) {
         problems.push(`${strategyName}: missing required config '${key}'`);
       }
@@ -500,7 +503,7 @@ function checkKeys(
         const ok = Array.isArray(value) ? value.length > 0 && value.every(allowed) : allowed(value);
         if (!ok) {
           problems.push(
-            `${strategyName}: config '${key}' is ${describeValue(value)}, expected ${expected}, or a non-empty array of them`,
+            `${strategyName}: config '${key}' is ${describeValue(value)}, expected ${field.boolean ? 'a boolean, ' : ''}${expected}, or a non-empty array of them`,
           );
         }
         continue;

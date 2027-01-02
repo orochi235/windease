@@ -105,12 +105,12 @@ const SORT_KEYS: Record<Exclude<PackSort, 'none'>, (size: Size) => number> = {
 };
 
 /** The keys `sort` compares by, in turn; unknown names and `'none'` add none. */
-function sortKeys(sort: unknown): ((size: Size) => number)[] {
+function sortKeys(sort: unknown, applied?: string[]): ((size: Size) => number)[] {
   const names: unknown[] = Array.isArray(sort) ? sort : [sort];
   return names.flatMap((name) => {
     if (typeof name !== 'string' || !Object.hasOwn(SORT_KEYS, name)) return [];
-    const key = SORT_KEYS[name as Exclude<PackSort, 'none'>];
-    return key ? [key] : [];
+    applied?.push(name);
+    return [SORT_KEYS[name as Exclude<PackSort, 'none'>]];
   });
 }
 
@@ -123,6 +123,7 @@ function sortKeys(sort: unknown): ((size: Size) => number)[] {
 export function packQueue(
   items: LayoutItem[],
   options: Record<string, unknown>,
+  appliedSort?: string[],
 ): { queue: PackEntry[]; unsized: string[] } {
   const queue: PackEntry[] = [];
   const unsized: string[] = [];
@@ -131,7 +132,7 @@ export function packQueue(
     if (size) queue.push({ item, size });
     else unsized.push(item.id);
   }
-  const keys = sortKeys(options.sort);
+  const keys = sortKeys(options.sort, appliedSort);
   if (keys.length > 0) {
     queue.sort((a, b) => {
       for (const key of keys) {

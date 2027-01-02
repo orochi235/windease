@@ -1,5 +1,6 @@
 import { requestClose } from '../close.js';
 import type { Affordance, LayoutItem, PlacementProposal, Rect, Size } from '../layout-types.js';
+import { descendantDestroyLock } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
@@ -42,6 +43,8 @@ export const SHADE_POSITION_KEY = 'shadePosition';
 export interface ShadePosition {
   wrote: Partial<Pick<Rect, 'x' | 'y'>>;
   prior: Partial<Pick<Rect, 'x' | 'y'>>;
+  reservedCascade?: true;
+  neighbor?: true;
 }
 
 function savedAxis(
@@ -66,7 +69,11 @@ function restoreShadePosition(placement: Record<string, unknown>) {
       placement.y !== (record.wrote.y ?? record.prior.y))
   )
     return undefined;
-  return { x: savedAxis(placement, record, 'x'), y: savedAxis(placement, record, 'y') };
+  return {
+    x: savedAxis(placement, record, 'x'),
+    y: savedAxis(placement, record, 'y'),
+    ...(record.reservedCascade ? { [CASCADE_FOOTPRINT]: undefined } : {}),
+  };
 }
 
 /**
@@ -138,6 +145,13 @@ function validList(value: unknown): DesktopControl[] | null {
   return out;
 }
 
+/** Whether a desktop can offer Close for this item before considering locks. */
+export function offersClose(item: LayoutItem, cfg: DesktopControlsConfig): boolean {
+  const own = placementOf(item).controls;
+  const controls = Array.isArray(own) ? own : cfg.controls;
+  return Array.isArray(controls) && controls.includes('close');
+}
+
 /** The controls `item`'s title band carries, in order. */
 export function windowControls(item: LayoutItem, cfg: DesktopControlsConfig): DesktopControl[] {
   const list =
@@ -145,7 +159,7 @@ export function windowControls(item: LayoutItem, cfg: DesktopControlsConfig): De
     validList(cfg.controls) ??
     (cfg.minimizable ? ['minimize'] : []);
   const noZoom = item.lock?.move || item.lock?.resize;
-  const noClose = item.lock?.hide || item.lock?.destroy;
+  const noClose = item.lock?.hide || item.lock?.destroy || item[descendantDestroyLock];
   const noDepth = isPinned(item);
   if (!noZoom && !noClose && !noDepth) return list;
   return list.filter(
@@ -238,6 +252,7 @@ export function discardDesktopZoom(placement: Record<string, unknown>): Record<s
     return {};
   const zoom = zoomOf(placement);
   return {
+    ...restoreShadePosition(placement),
     ...(placement[SHADE_POSITION_KEY] !== undefined ? { [SHADE_POSITION_KEY]: undefined } : {}),
     ...(placement[ZOOM_RECORD_KEY] !== undefined ? { [ZOOM_RECORD_KEY]: undefined } : {}),
     ...(zoom ? { size: zoom.prior.size ?? undefined } : {}),
@@ -432,7 +447,10 @@ export function dispatchControl(
             y: rect.y,
             size: prior,
             cascaded: true,
-            ...(placement[CASCADE_FOOTPRINT] !== undefined ? { reserved: true } : {}),
+            ...(placement[CASCADE_FOOTPRINT] !== undefined &&
+            !(placement[SHADE_POSITION_KEY] as ShadePosition | undefined)?.reservedCascade
+              ? { reserved: true }
+              : {}),
             ...(storedX !== undefined ? { coordinates: { x: storedX } } : {}),
             ...(storedY !== undefined ? { coordinates: { y: storedY } } : {}),
           },
@@ -475,21 +493,22 @@ export function unzoomForDrag(
   }
   const prior = zoomed.prior.size;
   const restored = withPlacement(item, {});
-  const display = zoomed.displayedSize;
-  const intrinsicWidth = item.hints?.sizing?.w === 'content' && prior?.w === undefined;
-  if (display) {
-    const width = intrinsicWidth ? undefined : (prior?.w ?? display.w);
-    restored.placement = {
-      ...restored.placement,
-      size: { ...(width === undefined ? {} : { w: width }), h: prior?.h ?? display.h },
-    };
-  } else if (prior) restored.placement = { ...restored.placement, size: prior };
+  if (prior) restored.placement = { ...restored.placement, size: prior };
   else delete restored.placement?.size;
-  let size = itemSize(restored);
-  if (!size && display && intrinsicWidth && restored.placement?.size) {
-    restored.placement.size.w = display.w;
-    size = itemSize(restored);
+  const display = zoomed.displayedSize;
+  if (display) {
+    const sizing = item.hints?.sizing;
+    const natural = item.natural;
+    const currentWidth = sizing?.w === 'content' || !natural?.w;
+    const wrapsAtRestoredWidth =
+      sizing?.w !== 'content' && (sizing?.h === 'content' || prior?.w !== undefined);
+    const currentHeight = !wrapsAtRestoredWidth;
+    restored.natural = {
+      w: currentWidth ? natural?.w || item.hints?.preferredSize?.w || display.w : display.w,
+      h: currentHeight ? natural?.h || item.hints?.preferredSize?.h || display.h : display.h,
+    };
   }
+  const size = itemSize(restored);
   const grip = (start: number, origin: number, extent: number) =>
     Math.max(0, Math.min(1, (start - origin) / extent));
   const x =
@@ -503,14 +522,13 @@ export function unzoomForDrag(
           Math.min(handleSize, shadeHeight ?? size.h)
       : at.y;
   trace('layout', `desktop: ${item.id} unzoomed by a drag`);
-  const shade = restoreShadePosition(placement);
+  const shade = placement.minimized === true ? {} : restoreShadePosition(placement);
   return {
     at: { x, y },
     size,
     patch: {
       ...clear,
       ...shade,
-      ...(placement[SHADE_POSITION_KEY] !== undefined ? { [SHADE_POSITION_KEY]: undefined } : {}),
       size: prior ?? undefined,
     },
   };
@@ -520,6 +538,7 @@ export function unzoomForDrag(
 export function moveDesktopRecords(
   item: LayoutItem,
   to: { x?: number; y?: number },
+  keepZoom = true,
 ): Record<string, unknown> {
   const placement = placementOf(item);
   const zoomed = zoomOf(placement);
@@ -527,7 +546,7 @@ export function moveDesktopRecords(
   const x = to.x !== placement.x ? to.x : undefined;
   const y = to.y !== placement.y ? to.y : undefined;
   const patch: Record<string, unknown> = {};
-  if (zoomed) {
+  if (keepZoom && zoomed) {
     patch[ZOOM_RECORD_KEY] = {
       ...zoomed,
       wrote: { x: x ?? zoomed.wrote.x, y: y ?? zoomed.wrote.y, size: zoomed.wrote.size },

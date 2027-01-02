@@ -1,5 +1,5 @@
 import type { LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
-import { trace } from '../trace.js';
+import { isTraceEnabled, trace } from '../trace.js';
 import {
   fitsWithin,
   PACK_OVERFLOW_MODES,
@@ -92,9 +92,9 @@ function lowestSpot(
  * A way that fits the width beats one that does not. Each placement then
  * carries a `rotation` channel, 90 or 0.
  *
- * In a bin, turning never costs an item its place: when the pack that turns
- * items places fewer than the same pack with all of them upright, the upright
- * one is used.
+ * In a bin, turning never lowers the number of placed items. The upright
+ * pack wins if it places more. On a tie the turned pack wins and may place
+ * a different set of items.
  *
  * Items are placed in the order given, or by `sort`, descending by that
  * measure with ties kept in input order. Size is `natural`, else
@@ -122,7 +122,8 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
     const gap = packGap(options);
     const bounded = packBounded(options);
     const rotate = packRotate(options);
-    const { queue } = packQueue(items, options);
+    const appliedSort = isTraceEnabled('layout') ? ([] as string[]) : undefined;
+    const { queue } = packQueue(items, options, appliedSort);
     const placed = new Map<string, Rect>();
     const turned = new Set<string>();
 
@@ -150,7 +151,7 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
     );
     trace(
       'layout',
-      `skyline: ${placed.size} of ${items.length} at w=${container.w}, gap ${gap}, sort ${String(options.sort ?? 'none')}${rotate ? `, ${turned.size} turned` : ''}, outline of ${sky.length} segments`,
+      `skyline: ${placed.size} of ${items.length} at w=${container.w}, gap ${gap}, sort ${appliedSort?.join(', ') || 'none'}${rotate ? `, ${turned.size} turned` : ''}, outline of ${sky.length} segments`,
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;

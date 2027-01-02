@@ -1,3 +1,4 @@
+import { departureNodes } from '../drop-departure.js';
 import type { Node, NodeId } from '../node.js';
 import { ENTERABLE, firstRefused, shownChildren } from '../showing.js';
 import type { Store } from '../store/index.js';
@@ -206,7 +207,8 @@ export function captureSuccessorPlace(view: TruthView, node: Node, departing = n
     child = parent;
   }
   const scope = focusDepartureScope(view, departing);
-  const promoted = projectedFocusPromotion(view, { departing: scope, removeSlot: true });
+  const { replacement } = departureNodes(view, scope);
+  const promoted = replacement?.group.id === view.getParent(scope)?.id ? replacement : undefined;
   return { slots, promoted };
 }
 

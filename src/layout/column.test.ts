@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { describePackContract, runPack, sized } from '../test-utils/pack-contract.js';
 import { columnStrategy } from './column.js';
+import { shelfStrategy } from './shelf.js';
+import { skylineStrategy } from './skyline.js';
 
 describePackContract(columnStrategy);
+
+it.each([columnStrategy, shelfStrategy, skylineStrategy])(
+  '$name packs in input order for an unsupported null-prototype sort',
+  (strategy) => {
+    const items = [sized('a', 90, 30), sized('b', 100, 60)];
+    const bin = { w: 400, h: 300 };
+    const sort = Object.assign(Object.create(null), { height: 'desc' });
+    expect(runPack(strategy, items, bin, { sort })).toEqual(runPack(strategy, items, bin));
+  },
+);
 
 it('probes withheld content at the width the columns packed', () => {
   const card = {

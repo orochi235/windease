@@ -30,7 +30,7 @@ import {
 import { projectExtent } from '../layout/limits.js';
 import { limitHints } from '../layout-node-adapter.js';
 import { trace } from '../trace.js';
-import { borderBoxSize, composedParent, isMarginProbe } from '../view-dom.js';
+import { borderBoxSize, clientArea, composedParent, isMarginProbe } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
   canCommitWorkspaceReveal,
@@ -427,10 +427,11 @@ export function Workspace({
     }
     // Match the live padding box. A size-contained auto-height workspace can
     // resolve its intrinsic height after sizing an absolutely positioned root.
-    setZoomHeight(zoomed ? wrapper.clientHeight : undefined);
+    const area = zoomed ? clientArea(wrapper) : undefined;
+    setZoomHeight(area?.h);
     const root = zoomId === undefined ? undefined : els.get(zoomId);
     const frame =
-      root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId) : undefined;
+      root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId, area) : undefined;
     setZoomFrame((prev) => (sameZoomFrame(frame, prev) ? prev : frame));
     const { input, layout } = latest.current;
     const next = measure(wrapper, els, { store: input.store, roots: layout.roots });
@@ -502,8 +503,6 @@ export function Workspace({
       };
       add(wrapper);
       for (const el of els.values()) add(el);
-      const containing = zoomId === undefined ? undefined : els.get(zoomId)?.offsetParent;
-      if (containing) add(containing);
       if (same(frames, next) && same(shadows, scopes)) return;
       for (const frame of frames) {
         if (next.has(frame)) continue;
@@ -537,7 +536,7 @@ export function Workspace({
       view?.removeEventListener('resize', refresh);
       styles.stop();
     };
-  }, [els, remeasure, zoomId]);
+  }, [els, remeasure]);
 
   const endpointsHeld = useCallback(
     (seam: WorkspaceSeam) =>

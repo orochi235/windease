@@ -1,7 +1,7 @@
 import { WindeaseError } from '../errors.js';
 import { normalizeLegacyChildOrder, normalizeLegacyMembership } from './migrate/renames.js';
 import { foldLegacyPlacementLock, migrateToV4 } from './migrate/v4.js';
-import { migrateToV5 } from './migrate/v5.js';
+import { isLegacySplit, isLegacySplitTree, migrateToV5 } from './migrate/v5.js';
 import { migratePlacementToV6, migrateToV6 } from './migrate/v6.js';
 import type { SerializedNode, SerializedStore } from './types.js';
 import { validateSnapshotLinks } from './validate.js';
@@ -10,17 +10,24 @@ import { validateSnapshotLinks } from './validate.js';
 function omittedBranches(nodes: SerializedNode[], rootIds: readonly string[]): Set<string> {
   const saved = new Set(nodes.map(({ id }) => id));
   const pending = rootIds.filter((id) => !saved.has(id));
+  const listed = new Set<string>();
   for (const node of nodes) {
     for (const id of node.container?.childOrder ?? []) {
       if (!saved.has(id)) pending.push(id);
+      else listed.add(id);
     }
   }
   const omitted = new Set<string>();
-  if (pending.length === 0) return omitted;
   const children = new Map<string, string[]>();
   for (const node of nodes) {
     if (!node.membership) continue;
     const parentId = node.membership.parentId;
+    if (!saved.has(parentId)) {
+      // A surviving container that lists this child exposes a conflicting link.
+      // Leave the child for validation rather than hiding the conflict by pruning it.
+      if (listed.has(node.id)) continue;
+      pending.push(parentId);
+    }
     const siblings = children.get(parentId);
     if (siblings) siblings.push(node.id);
     else children.set(parentId, [node.id]);
@@ -60,7 +67,21 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
     throw new WindeaseError('unsupported-snapshot-version', `unknown snapshot version: ${version}`);
   }
   const src = snap as SerializedStore;
-  let nodes = src.nodes.map((sn) => structuredClone(sn));
+  let nodes = src.nodes.map((sn) => {
+    const container = sn.container;
+    if (version < 5 && container) {
+      const { strategyId, state } = container;
+      if (
+        strategyId === 'stack' ||
+        strategyId === 'binarySplit' ||
+        (isLegacySplit(strategyId) && state != null && !isLegacySplitTree(state))
+      ) {
+        // A non-null invalid tree selects migration's flat fallback.
+        return structuredClone({ ...sn, container: { ...container, state: false } });
+      }
+    }
+    return structuredClone(sn);
+  });
   let rootIds = [...src.rootIds];
   let focusedId = src.focusedId ?? null;
   normalizeLegacyChildOrder(nodes);

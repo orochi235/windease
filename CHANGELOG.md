@@ -10,7 +10,12 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ## Unreleased
 
+- Desktop Close controls are hidden when a destroy lock anywhere in the window's subtree blocks the request.
+
 ### Breaking changes
+
+- The baseline stylesheet drops `.windease-window`. See
+  [the migration note](README.md#320--removal-of-the-windease-window-class).
 
 - `useDragHandle` returns a `ref` for every enabled grip, so a grip with its own ref must call both. See
   [the migration note](README.md#320--usedraghandle-returns-a-ref-for-every-grip).

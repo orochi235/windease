@@ -985,6 +985,69 @@ it('chooses focus after a departure hook refills the active group', () => {
   expect(activeOf(store, 'stack')).toBe('group');
 });
 
+it.each([true, false])(
+  'renames a focused departing group only when it really unsplits (refilled=%s)',
+  (refilled) => {
+    const store = new Store();
+    box(store, 'root');
+    box(store, 'group', 'root', { autoUnsplit: true });
+    pane(store, 'a', 'group');
+    pane(store, 'b', 'group');
+    const renameChild = vi.fn(() => {
+      throw new Error('rename refused');
+    });
+    const host = new ContainerHost(
+      store,
+      id('root'),
+      new Map([['strip', { ...stripStrategy, renameChild } as never]]),
+    );
+    host.setViewport({ w: 400, h: 300 });
+    store.focusNode(id('a'));
+    if (refilled) onDepart(store, 'group', 'a', () => pane(store, 'replacement', 'group'));
+
+    if (refilled) {
+      store.unregisterNode(id('a'));
+      expect(childrenOf(store, 'group')).toEqual(['b', 'replacement']);
+      expect(renameChild).not.toHaveBeenCalled();
+    } else {
+      expect(() => store.unregisterNode(id('a'))).toThrow('rename refused');
+      expect(childrenOf(store, 'group')).toEqual(['a', 'b']);
+      expect(store.truth.focusedId).toBe(id('a'));
+    }
+    host.destroy();
+  },
+);
+
+it.each(['close', 'hide'] as const)(
+  'can %s a focused stack tab when its host filter throws',
+  (action) => {
+    const store = new Store();
+    box(store, 'stack', undefined, { strategyId: 'stack', config: { fallback: 'next' } });
+    pane(store, 'a', 'stack');
+    pane(store, 'b', 'stack');
+    let missing = false;
+    const host = new ContainerHost(
+      store,
+      id('stack'),
+      new Map([['stack', stackStrategy as never]]),
+      {
+        includeChild: (child) => {
+          if (missing && child.id === id('a')) throw new Error('model entry removed');
+          return true;
+        },
+      },
+    );
+    host.setViewport({ w: 400, h: 300 });
+    store.setActiveChild(id('stack'), id('a'));
+    store.focusNode(id('a'));
+    missing = true;
+    if (action === 'close') store.unregisterNode(id('a'));
+    else store.hideNode(id('a'));
+    expect(store.truth.focusedId).toBe(id('b'));
+    host.destroy();
+  },
+);
+
 it('honors the policy when a departure hook saves the auto-prune parent', () => {
   const store = new Store({ successorPolicy: () => id('group') });
   box(store, 'root');

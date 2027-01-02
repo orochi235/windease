@@ -256,6 +256,45 @@ describe('serialize / deserialize — v4 round-trip', () => {
     expect(restored.truth.focusedId).toBeNull();
   });
 
+  it.each([4, 5])('prunes consecutive omitted containers in a v%s snapshot', (version) => {
+    const input = {
+      version,
+      rootIds: ['z'],
+      focusedId: 'lost',
+      nodes: [
+        {
+          id: 'z',
+          lifecycle: 'visible',
+          container: {
+            strategyId: 'strip',
+            config: {},
+            childOrder: ['missingOuter', 'live'],
+          },
+        },
+        {
+          id: 'lost',
+          lifecycle: 'visible',
+          membership: { parentId: 'missingInner', placement: {} },
+        },
+        { id: 'live', lifecycle: 'visible', membership: { parentId: 'z', placement: {} } },
+      ],
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const restored = deserialize(input);
+      expect([...restored.truth.nodes.keys()]).toEqual(['z', 'live']);
+      expect(restored.truth.focusedId).toBeNull();
+      const target = new Store();
+      const host = asNodeId('host');
+      target.registerNode(createNode({ id: host, container: { strategyId: 'strip', config: {} } }));
+      const grafted = graft(target, input, host);
+      expect(target.truth.getNode(asNodeId('lost'))).toBeUndefined();
+      expect(target.truth.getNode(asNodeId('live'))?.membership?.parentId).toBe(grafted);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('selects a grafted tab after its saved children are registered', () => {
     const target = buildSampleStore();
     const root = asNodeId('z');
@@ -1706,6 +1745,14 @@ describe('v4 → v5 split migration', () => {
       expect(host.layout().placements.get(asNodeId('b'))?.h).toBe(
         scenario === 'visible' ? 400 : 80,
       );
+      if (scenario === 'hidden') {
+        store.showNode(asNodeId('a'));
+        expect(host.layout().placements.get(asNodeId('b'))?.h).toBe(400);
+      }
+      if (scenario === 'visible') {
+        store.hideNode(asNodeId('a'));
+        expect(host.layout().placements.get(asNodeId('b'))?.h).toBe(80);
+      }
       host.destroy();
     },
   );

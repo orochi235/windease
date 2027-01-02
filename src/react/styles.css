@@ -5,9 +5,6 @@
  *   - .windease-zone is positioned and fills its parent so absolute children
  *     render relative to it and clip on overflow. Add
  *     .windease-zone--unclipped to keep the positioning and drop the clipping.
- *   - .windease-window reads the --w-x/y/w/h custom properties the library
- *     writes per-instance, and exposes itself as a named CSS size container
- *     so widgets can adapt with @container queries.
  *   - .windease-insertion-line gets a subtle default appearance, as does
  *     .windease-split-preview, which the library positions over the half a
  *     prospective split would take.
@@ -51,17 +48,6 @@
  */
 .windease-zone.windease-zone--unclipped {
   overflow: visible;
-}
-
-.windease-window {
-  position: absolute;
-  left: var(--w-x);
-  top: var(--w-y);
-  width: var(--w-w);
-  height: var(--w-h);
-  box-sizing: border-box;
-  container-type: size;
-  container-name: windease-window;
 }
 
 .windease-insertion-line {

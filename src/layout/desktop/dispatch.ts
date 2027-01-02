@@ -96,7 +96,19 @@ export function holdMinimizedWindows(
     toggled.filter(({ patch }) => patch.minimized !== true).map(({ id }) => id),
   );
   const shown = geometry().placed.windows;
-  const arrange = (held: WindowHolds) => geometry(proposals, held).placed.windows;
+  const reserved = new Map<NodeId, { w: number; h: number }>();
+  const arrange = (held: WindowHolds) => {
+    const slots: PlacementProposal[] = [];
+    for (const { item, rect } of shown) {
+      const id = asNodeId(item.id);
+      if (held.has(id) && minimizing.has(id) && needsCascadeSlot(item)) {
+        const footprint = { w: rect.w, h: rect.h };
+        reserved.set(id, footprint);
+        slots.push({ id, patch: { [CASCADE_FOOTPRINT]: footprint } });
+      }
+    }
+    return geometry([...proposals, ...slots], held).placed.windows;
+  };
   // First pin the changed window. That alone can put a locked neighbor back
   // in its original cascade slot.
   const holds = holdWindowPositions(shown, arrange, (_item, id) => minimizing.has(id));
@@ -106,7 +118,7 @@ export function holdMinimizedWindows(
     (item, id) => !restoring.has(id) && !itemWant(item) && ctx.store.truth.isLocked(id, 'move'),
     holds,
   );
-  if (holds.size === 0) return proposals;
+
   const changes = proposals.map(({ id, patch }) => {
     const position = holds.get(id);
     holds.delete(id);
@@ -116,10 +128,55 @@ export function holdMinimizedWindows(
     const prior: ShadePosition['prior'] = {};
     if (typeof x === 'number' && Number.isFinite(x)) prior.x = x;
     if (typeof y === 'number' && Number.isFinite(y)) prior.y = y;
-    const record: ShadePosition = { wrote: position, prior };
-    return { id, patch: { ...patch, ...position, [SHADE_POSITION_KEY]: record } };
+    const footprint = reserved.get(id);
+    const record: ShadePosition = {
+      wrote: position,
+      prior,
+      ...(footprint ? { reservedCascade: true } : {}),
+    };
+    return {
+      id,
+      patch: {
+        ...patch,
+        ...position,
+        ...(footprint ? { [CASCADE_FOOTPRINT]: footprint } : {}),
+        [SHADE_POSITION_KEY]: record,
+      },
+    };
   });
-  for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
+  for (const [id, position] of holds) {
+    const prior = ctx.store.truth.getNode(id)?.membership?.placement;
+    const record: ShadePosition = {
+      wrote: position,
+      prior: {
+        ...(typeof prior?.x === 'number' ? { x: prior.x } : {}),
+        ...(typeof prior?.y === 'number' ? { y: prior.y } : {}),
+      },
+      neighbor: true,
+    };
+    changes.push({ id, patch: { ...position, [SHADE_POSITION_KEY]: record } });
+  }
+  if (restoring.size > 0) {
+    for (const { item, rect } of shown) {
+      const id = asNodeId(item.id);
+      const placement = placementOf(item);
+      const record = placement[SHADE_POSITION_KEY] as ShadePosition | undefined;
+      if (!record?.neighbor || restoring.has(id) || minimizing.has(id)) continue;
+      const unchanged = placement.x === record.wrote.x && placement.y === record.wrote.y;
+      const release = {
+        id,
+        patch: {
+          ...(unchanged ? { x: record.prior.x, y: record.prior.y } : {}),
+          [SHADE_POSITION_KEY]: undefined,
+        },
+      };
+      if (unchanged) {
+        const next = geometry([...changes, release]).placed.windows.find((p) => p.item.id === id);
+        if (next?.rect.x !== rect.x || next.rect.y !== rect.y) continue;
+      }
+      changes.push(release);
+    }
+  }
   return groupPlacementHolds(changes, proposals);
 }
 
@@ -133,9 +190,15 @@ function groupPlacementHolds(
       [APPLY_ATOMIC_PLACEMENT]: atomic ?? ((write: () => void) => write()),
     });
   }
+  if (existing?.[HAND_OFF_COMMITTED_PLACEMENT])
+    Object.assign(changes, { [HAND_OFF_COMMITTED_PLACEMENT]: true });
   const move = existing?.[REQUIRES_UNLOCKED_MOVE];
   if (move !== undefined) Object.assign(changes, { [REQUIRES_UNLOCKED_MOVE]: move });
   return changes;
+}
+
+function needsCascadeSlot(item: LayoutItem): boolean {
+  return !itemWant(item) && !cascadeFootprint(placementOf(item)[CASCADE_FOOTPRINT]);
 }
 
 /** A changed automatic window still consumes the same part of the cascade. */
@@ -144,8 +207,7 @@ function withCascadeSlot(
   patch: Record<string, unknown>,
 ): PlacementProposal[] {
   const id = asNodeId(item.id);
-  if (itemWant(item) || cascadeFootprint(placementOf(item)[CASCADE_FOOTPRINT]))
-    return [{ id, patch }];
+  if (!needsCascadeSlot(item)) return [{ id, patch }];
   // Hand off the first explicit placement and its reserved slot as one write.
   patch[CASCADE_FOOTPRINT] = { w: rect.w, h: rect.h };
   return Object.assign([{ id, patch }], {
@@ -197,7 +259,7 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
     point && edgeGrabOffset && anchor
       ? { dx: point.x - anchor.x - edgeGrabOffset.x, dy: point.y - anchor.y - edgeGrabOffset.y }
       : gripDelta(`desktop: ${id} resize`, ctx);
-  const plan = resizePlan(edge, rect, item, container, cfg, moveLocked);
+  const plan = resizePlan(edge, rect, item, container, cfg, shown.requested, moveLocked);
   const next = { ...rect };
   applyResizeAxis(next, plan.x, limitResize(plan.x, delta.dx));
   applyResizeAxis(next, plan.y, limitResize(plan.y, delta.dy));
@@ -293,7 +355,9 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     );
     const zoom = proposals?.[0];
     const window = windows?.find(({ item }) => item.id === control.id);
-    return windows && zoom && window ? withCascadeSlot(window, zoom.patch) : proposals;
+    if (!windows || !zoom || !window) return proposals;
+    const changes = withCascadeSlot(window, zoom.patch);
+    return holdMinimizedWindows(ctx, geometry, changes);
   }
   if (event.kind !== 'drag') return;
   const {
@@ -359,9 +423,11 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     ...(!wanted || movesX ? { x: next.x } : {}),
     ...(!wanted || movesY ? { y: next.y } : {}),
   };
-  const patch = unzoom
-    ? { ...unzoom.patch, ...moved }
-    : { ...moved, ...moveDesktopRecords(item, moved) };
+  const patch = {
+    ...unzoom?.patch,
+    ...moved,
+    ...moveDesktopRecords(item, moved, !unzoom),
+  };
   return Object.assign(withCascadeSlot(shown, patch), {
     [REQUIRES_UNLOCKED_MOVE]: id,
   });

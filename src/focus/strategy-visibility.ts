@@ -335,25 +335,37 @@ export function layoutAdmissions(
   return drawing.map(({ includeChild }) => layoutAdmission(store, includeChild, recording));
 }
 
+export function admitsTo(include: AttachedHost['includeChild'], child: Node): boolean {
+  try {
+    return include?.(child) !== false;
+  } catch (error) {
+    trace('workspace', 'includeChild threw, treating the child as admitted', {
+      id: child.id,
+      error,
+    });
+    return true;
+  }
+}
+
 export function layoutAdmission(
   store: Store,
   includeChild: AttachedHost['includeChild'],
   recording = capturingTrialInputs(store),
 ): (child: Node) => boolean {
   return (child) => {
-    const includes = includeChild?.(child) !== false;
-    if (recording) recordTrialInput(store, () => (includeChild?.(child) !== false) === includes);
+    const includes = admitsTo(includeChild, child);
+    if (recording) recordTrialInput(store, () => admitsTo(includeChild, child) === includes);
     return includes;
   };
 }
 
 function passesFilters(store: Store, parent: Node, child: Node): boolean {
   const hosts = attached.get(store)?.get(parent.id)?.hosts;
-  if (!hosts?.size) return notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
+  if (!hosts?.size) return admitsTo(notedLayout(store, parent)?.inputs?.includeChild, child);
   // A host without the strategy draws nothing, except where CSS lays the children out.
   const strategyId = parent.hints?.render === 'flow' ? undefined : parent.container?.strategyId;
   for (const { registry, includeChild } of hosts)
-    if ((strategyId === undefined || registry.has(strategyId)) && includeChild?.(child) !== false)
+    if ((strategyId === undefined || registry.has(strategyId)) && admitsTo(includeChild, child))
       return true;
   return false;
 }
@@ -617,7 +629,7 @@ function notedLayout(store: Store, node: Node) {
 /** Whether the headless layout that last drew `parentId`, if one did, lays `child` out. */
 export function headlessIncludes(store: Store, parentId: NodeId, child: Node): boolean {
   const parent = store.truth.getNode(parentId);
-  return !parent || notedLayout(store, parent)?.inputs?.includeChild?.(child) !== false;
+  return !parent || admitsTo(notedLayout(store, parent)?.inputs?.includeChild, child);
 }
 
 /** Track the source separately from the values a layout actually uses. */

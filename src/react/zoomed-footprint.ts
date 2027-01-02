@@ -8,6 +8,35 @@ import { canTransition } from './css-transitions.js';
 import { watchComputedStyle } from './stylesheet-watch.js';
 import { useElementBinding } from './useContainerLayout.js';
 
+/** A bottom-edge baseline when no rendered in-flow content can supply one. */
+function bottomBaseline(
+  element: Element,
+  style: CSSStyleDeclaration,
+  css: (element: Element) => CSSStyleDeclaration,
+): boolean {
+  if (style.display !== 'inline-block') return false;
+  if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return true;
+  const hasContent = (parent: Element): boolean => {
+    for (const node of renderedChildren(parent)) {
+      if (node.nodeType === 3 && node.textContent?.trim()) return true;
+      if (node.nodeType !== 1) continue;
+      const child = node as Element;
+      const own = css(child);
+      if (own.display === 'contents') {
+        if (hasContent(child)) return true;
+      } else if (
+        own.display !== 'none' &&
+        own.position !== 'absolute' &&
+        own.position !== 'fixed' &&
+        (!own.cssFloat || own.cssFloat === 'none')
+      )
+        return true;
+    }
+    return false;
+  };
+  return !hasContent(element);
+}
+
 /**
  * The end margin that makes a box take up only what `view` draws of it.
  * A transformed box still takes up its CSS size in its parent.
@@ -345,6 +374,10 @@ class Footprint {
     ) {
       this.holdTransitions();
       const inline = !item && own.display.startsWith('inline');
+      const ownBaseline =
+        inline &&
+        (!own.verticalAlign || own.verticalAlign === 'baseline') &&
+        bottomBaseline(el, own, (element) => this.css(element));
       const float = item ? 'none' : own.cssFloat || 'none';
       const writing = outer.writingMode ?? '';
       const vertical = /^(vertical|sideways)-/.test(writing);
@@ -413,6 +446,7 @@ class Footprint {
             overlay.put('z-index', 'auto');
           }
           if (inline) this.frameOverlay.put('vertical-align', own.verticalAlign || 'baseline');
+          if (ownBaseline) this.frameOverlay.put('contain', 'layout');
           this.frameOverlay.put('align-items', 'start');
           // On the frame these still collapse with the margins around it.
           for (const side of vertical

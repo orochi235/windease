@@ -1,5 +1,4 @@
 import { CONTAINER_CONFIG_KEYS } from '../../container-config.js';
-import { readCount, selectByCapacity } from '../../layout/capacity.js';
 import { withShare } from '../../layout/strip/extent.js';
 import { asNodeId } from '../../node.js';
 import { heldSlots, preservePinsAfterRemoval } from '../../pinning.js';
@@ -19,12 +18,16 @@ type LegacySplitTree =
       b: LegacySplitTree;
     };
 
+export function isLegacySplit(id: string): boolean {
+  return id === 'split' || id === 'binarySplit' || id === 'recursiveSplit';
+}
+
 const MAX_LEGACY_SPLIT_DEPTH = 500;
 
 /** `container.state` is consumer data of unknown provenance — a cyclic or
  *  absurdly deep structure must fail the check rather than blow the stack,
  *  so migration can fall back instead of crashing hydrate. */
-function isLegacySplitTree(
+export function isLegacySplitTree(
   v: unknown,
   seen: WeakSet<object> = new WeakSet(),
   depth = 0,
@@ -218,23 +221,17 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     const config = isRecord(container.config) ? container.config : {};
     // The tab stack arrived after v5. Older snapshots use a vertical row.
     if (container.strategyId === 'stack') {
-      let fill = config.fill !== false;
-      if (!fill) {
-        const visible = container.childOrder.flatMap((id) => {
+      const fill = config.fill !== false;
+      const fallback = config.defaultItemSize;
+      if (!fill && typeof fallback === 'number' && Number.isFinite(fallback) && fallback > 0) {
+        for (const id of container.childOrder) {
           const child = byId.get(id);
-          if (child?.lifecycle !== 'visible') return [];
-          const placement = child.membership?.placement;
-          return [{ id, placement: { pinned: placement?.pinned === true } }];
-        });
-        const cap = readCount(config.maxItems) ?? visible.length;
-        const { placed } = selectByCapacity(visible, cap);
-        fill = placed.some(({ id }) => {
-          const size = byId.get(id)?.membership?.placement.size;
-          return isRecord(size) && typeof size.h === 'number';
-        });
+          if (!child) continue;
+          const preferred = child.hints?.preferredSize;
+          if (preferred && preferred.h > 0) continue;
+          child.hints = { ...child.hints, preferredSize: { w: preferred?.w ?? 0, h: fallback } };
+        }
       }
-      // The legacy explicit-size path always filled the leftover height. Keep
-      // that policy even if the explicit size is later cleared.
       container.strategyId = 'strip';
       container.config = { ...config, axis: 'y', fill };
       delete container.state;
@@ -242,7 +239,7 @@ export function migrateToV5(nodes: SerializedNode[], reservedIds?: Iterable<stri
     }
     const binary = container.strategyId === 'binarySplit';
     const recursive = container.strategyId === 'recursiveSplit';
-    if (container.strategyId !== 'split' && !binary && !recursive) continue;
+    if (!isLegacySplit(container.strategyId)) continue;
     // The first split strategies did not read placement.size. Binary saved a
     // ratio without a tree, and recursive's initial tree was always horizontal.
     const ignoresAxisSize = binary || recursive;

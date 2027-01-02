@@ -3,6 +3,7 @@ import { CapabilityMissingError } from '../../errors.js';
 import { desktopStacking } from '../../focus/arrangement.js';
 import {
   type AttachedHost,
+  admitsTo,
   type FocusDeparture,
   focusHost,
   focusHosts,
@@ -10,6 +11,7 @@ import {
   layoutAdmissions,
   type VisibilityProjection,
 } from '../../focus/strategy-visibility.js';
+import { isWithin } from '../../focus/successor.js';
 import { observeTransitions, viewOf } from '../../fsm.js';
 import { itemSize } from '../../layout/item-place.js';
 import { layoutItem } from '../../layout-node-adapter.js';
@@ -38,8 +40,8 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
   if (!target.focus) {
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
-  if (!takesFocus(c, target)) return;
-  handFocusTo(c, id, target.focus);
+  if (refusesFocus(c, id)) return;
+  if (target.focus.state !== 'focused' || c.focusedId !== id) handFocusTo(c, id, target.focus);
   if (c.focusedId !== id) return;
   const first = nextRaise(c, id, departure);
   if (!first) return;
@@ -110,6 +112,8 @@ function planRaise(
   trigger: 'focus' | 'click' | 'explicit',
   projection?: VisibilityProjection,
 ): RaisePlan | undefined {
+  if (child.lifecycle.state === 'destroyed' || parent.lifecycle.state === 'destroyed')
+    return undefined;
   const { store } = c;
   const order = parent.container?.childOrder;
   if (!order?.includes(child.id)) return undefined;
@@ -136,7 +140,7 @@ function planRaise(
         host,
       );
       const inputs = desktop?.inputs ?? focusLayoutInputs(store, parent, undefined, host);
-      if (!admitsTo(inputs.includeChild, child)) continue;
+      if (!admitsHeldRank(child, inputs.includeChild)) continue;
       const viewMode = desktop?.mode ?? mode;
       fallbackMode = viewMode ?? fallbackMode;
       if (host === preferred) preferredMode = viewMode;
@@ -155,7 +159,15 @@ function planRaise(
     }
     mode = preferredMode ?? fallbackMode ?? mode;
   }
-  if (trigger !== 'explicit' && mode !== 'click' && (trigger !== 'focus' || mode !== 'focus'))
+  if (
+    trigger !== 'explicit' &&
+    mode !== 'click' &&
+    !(
+      mode === 'focus' &&
+      (trigger === 'focus' ||
+        (c.focusedId !== null && isWithin(store.truth, c.focusedId, child.id)))
+    )
+  )
     return undefined;
 
   const rank = raisedRank(c, order, child.id, ranking, projection);
@@ -170,16 +182,16 @@ function planRaise(
     );
     if (
       proposed &&
-      orderedViews.some(({ host }) => {
+      (orderedViews.some(({ host }) => {
         const shown = shownChildren(store.truth, parent, { ...projection, host, order: proposed });
-        return (
-          !shown ||
-          shown.has(child.id) ||
-          (projection === undefined &&
-            (child.lifecycle.state !== 'visible' ||
-              !shownChildren(store.truth, parent, { host })?.has(child.id)))
-        );
-      })
+        return !shown || shown.has(child.id);
+      }) ||
+        (projection === undefined &&
+          (child.lifecycle.state !== 'visible' ||
+            !orderedViews.some(({ host }) => {
+              const shown = shownChildren(store.truth, parent, { host });
+              return !shown || shown.has(child.id);
+            }))))
     )
       next = proposed;
   }
@@ -195,7 +207,7 @@ function raisedRank(
   departure?: Partial<FocusDeparture>,
 ): number | null {
   const source = c.nodes.get(id);
-  if (source?.lifecycle.state !== 'visible') return null;
+  if (!source) return null;
   let highest = -Infinity;
   let needsRaise = false;
   const consider = (layer: ReturnType<typeof rankLayer>) => {
@@ -205,7 +217,7 @@ function raisedRank(
   };
   if ('flow' in ranking) {
     for (const admits of ranking.flow) {
-      if (admitsTo(admits, source))
+      if (admitsHeldRank(source, admits))
         consider(rankLayer(c, order, source, departure, undefined, admits));
     }
   } else {
@@ -264,7 +276,7 @@ function rankLayer(
       continue;
     const rank = paintRankOf(node);
     highest = Math.max(highest, rank);
-    if (!departing && node.lifecycle.state === 'visible' && rank >= topRank) {
+    if (!departing && (node === source || node.lifecycle.state === 'visible') && rank >= topRank) {
       top = child;
       topRank = rank;
     }
@@ -276,20 +288,9 @@ function rankLayer(
 function admitsHeldRank(node: Node, include: ((node: Node) => boolean) | undefined): boolean {
   if (admitsTo(include, node)) return true;
   return (
-    node.lifecycle.state === 'hidden' &&
+    (node.lifecycle.state === 'hidden' || node.lifecycle.state === 'mounted') &&
     admitsTo(include, { ...node, lifecycle: viewOf(node.lifecycle, 'visible') })
   );
-}
-
-/** Whether a view's filter takes the pane. One that throws counts as taking it, as in
- *  `childrenShowing`, so an app's filter cannot stop a focus handoff or the close behind it. */
-function admitsTo(include: ((node: Node) => boolean) | undefined, node: Node): boolean {
-  try {
-    return include?.(node) !== false;
-  } catch (error) {
-    trace('store', `raise: includeChild threw for ${node.id}, taken as shown: ${error}`);
-    return true;
-  }
 }
 
 const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.length - 1 });

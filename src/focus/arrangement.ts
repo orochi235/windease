@@ -37,6 +37,7 @@ import { strategyStateFor } from '../strategy-state.js';
 import { trace } from '../trace.js';
 import {
   type AttachedHost,
+  admitsTo,
   containerStrategy,
   drawnContainerState,
   focusHosts,
@@ -227,7 +228,12 @@ export function desktopStacking(
         placementPage(peer.id, peer.membership?.placement) !== sourcePage
       )
         return false;
-      return !pagePeers || view.stateOf(peer.lifecycle) !== 'visible' || pagePeers.has(peer.id);
+      return (
+        !pagePeers ||
+        view.stateOf(child.lifecycle) !== 'visible' ||
+        view.stateOf(peer.lifecycle) !== 'visible' ||
+        pagePeers.has(peer.id)
+      );
     },
     mode: readRaiseConfig(stack?.options ?? fallback?.options) ?? readRaiseConfig(outer.options),
   };
@@ -552,7 +558,7 @@ function buildArrangement(
       // An unmeasured view has no pages of its own; read them from a measured one.
       if (flowed && layout && !layout.viewport) {
         for (const candidate of focusHosts(view.store, node.id)) {
-          if (candidate === layout.host || candidate.includeChild?.(child) === false) continue;
+          if (candidate === layout.host || !admitsTo(candidate.includeChild, child)) continue;
           const inputs = focusLayoutInputs(view.store, node, undefined, candidate);
           if (inputs.viewport && inputs.strategy === outerStrategy) {
             pageLayout = inputs;

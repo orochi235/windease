@@ -236,6 +236,28 @@ it('reports stylesheet media changes and releases the listeners', () => {
   }
 });
 
+it('subscribes to media in a stylesheet drained by a synchronous resize', () => {
+  const condition = new EventTarget();
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => condition),
+  );
+  const report = vi.fn();
+  watch = watchStyleInputs(document, report);
+  try {
+    const style = document.createElement('style');
+    style.textContent = '@media (prefers-color-scheme: dark) { .pane { visibility: hidden } }';
+    document.head.append(style);
+    window.dispatchEvent(new Event('resize'));
+    expect(report).toHaveBeenCalledOnce();
+    condition.dispatchEvent(new Event('change'));
+    expect(report).toHaveBeenCalledTimes(2);
+  } finally {
+    watch.stop();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('reports marker attribute edits as topology changes in both delivery paths', async () => {
   const marker = document.body.appendChild(document.createElement('div'));
   const report = vi.fn();

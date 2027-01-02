@@ -235,3 +235,8 @@ boxes or display watchers.
 The non-passive listener is on the grip, or on the pane's wrapper under `reorder: 'handle'`, never on the window, where
 it would make every scroll of the page wait on script. The cost is that a `<DragHandle>`, `draggable` preset or
 `reorder: true` pane styled `display: contents` scrolls under a swipe; a scour defect asking for that is a dismissal.
+
+### Desktop Close respects subtree destroy locks
+
+A desktop offers Close only when the window can be hidden and every node in
+its subtree can be destroyed. The request checks the same locks when pressed.
