@@ -475,21 +475,20 @@ export function unzoomForDrag(
   }
   const prior = zoomed.prior.size;
   const restored = withPlacement(item, {});
-  const display = zoomed.displayedSize;
-  const intrinsicWidth = item.hints?.sizing?.w === 'content' && prior?.w === undefined;
-  if (display) {
-    const width = intrinsicWidth ? undefined : (prior?.w ?? display.w);
-    restored.placement = {
-      ...restored.placement,
-      size: { ...(width === undefined ? {} : { w: width }), h: prior?.h ?? display.h },
-    };
-  } else if (prior) restored.placement = { ...restored.placement, size: prior };
+  if (prior) restored.placement = { ...restored.placement, size: prior };
   else delete restored.placement?.size;
-  let size = itemSize(restored);
-  if (!size && display && intrinsicWidth && restored.placement?.size) {
-    restored.placement.size.w = display.w;
-    size = itemSize(restored);
+  const display = zoomed.displayedSize;
+  if (display) {
+    const sizing = item.hints?.sizing;
+    const natural = item.natural;
+    const currentWidth = sizing?.w === 'content' || !natural?.w;
+    const currentHeight = sizing?.w === 'content' || sizing?.h !== 'content';
+    restored.natural = {
+      w: currentWidth ? (natural?.w || item.hints?.preferredSize?.w || display.w) : display.w,
+      h: currentHeight ? (natural?.h || item.hints?.preferredSize?.h || display.h) : display.h,
+    };
   }
+  const size = itemSize(restored);
   const grip = (start: number, origin: number, extent: number) =>
     Math.max(0, Math.min(1, (start - origin) / extent));
   const x =
