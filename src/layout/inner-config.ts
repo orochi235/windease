@@ -151,8 +151,8 @@ function applyConfigPatch(merged: Record<string, unknown>, patch: object): void 
 
 /** Apply a library-authored delta over the options a strategy can read. */
 export function mergeConfigDelta(config: unknown, patch: object): Record<string, unknown> {
+  if (isPlainRecord(config)) return mergeConfigRecord(config, patch);
   const options = strategyOptions(config);
-  if (isPlainRecord(options)) return mergeConfigRecord(options, patch);
   const merged = { ...options };
   for (
     let layer: object | null = options;

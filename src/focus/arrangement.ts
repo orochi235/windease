@@ -334,6 +334,18 @@ export function effectiveStack(
   return arrangement?.arranges === 'stack' ? arrangement : undefined;
 }
 
+export function someDrawingView(
+  stack: NonNullable<ReturnType<typeof effectiveStack>>,
+  matches: (
+    arrangement: NonNullable<ReturnType<typeof buildArrangement>>,
+    host: AttachedHost | undefined,
+  ) => boolean,
+): boolean {
+  return stack.drawingViews
+    ? stack.drawingViews().some(({ arrangement, host }) => matches(arrangement, host ?? undefined))
+    : matches(stack, stack.host);
+}
+
 /** Whether any drawing stack changed the selection it reads. */
 export function stackSelectionChanged(
   view: StoreView,
@@ -344,7 +356,8 @@ export function stackSelectionChanged(
   stack = effectiveStack(view, node, to, undefined, host),
 ): boolean {
   return stack
-    ? stack.anyDrawingView(
+    ? someDrawingView(
+        stack,
         (arrangement, drawingHost) =>
           arrangement.options.activeId !==
           effectiveStack(view, node, from, undefined, drawingHost ?? host)?.options.activeId,
@@ -563,7 +576,7 @@ function buildArrangement(
         { size: container, dy: 0 },
       ),
     /** Select the page containing the tab, preserving each wrapper's state. */
-    pageStateFor(child: Node, patch: Record<string, unknown>): unknown {
+    pageStateFor(child: Node, patch: Record<string, unknown>, children?: readonly Node[]): unknown {
       if (!paged) return stored;
       const selectedOptions = mergeConfigDelta(outer, patch);
       let pageLayout = layout;
@@ -579,7 +592,10 @@ function buildArrangement(
         }
       }
       const items =
-        flowed && pageLayout?.viewport ? layoutRow(view, node.id, pageLayout).items : [];
+        flowed && pageLayout?.viewport
+          ? layoutRow(view, node.id, pageLayout, children === undefined ? undefined : { children })
+              .items
+          : [];
       const select = (
         strategy: object | undefined,
         options: Record<string, unknown>,
@@ -730,12 +746,6 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
   };
   const usesOtherViews =
     host === undefined && !preview && hasMultipleFocusHosts(view.store, node.id);
-  const anyDrawingView = (
-    matches: (arrangement: typeof base, host: typeof preferred.host) => boolean,
-  ) =>
-    usesOtherViews
-      ? drawingViews().some(({ arrangement, host }) => matches(arrangement, host))
-      : matches(base, preferred.host);
   const selectTab = (child: Node) => {
     for (const candidate of drawingViews()) {
       if (candidate.arrangement.includesTab(child)) return candidate;
@@ -743,7 +753,7 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
     return undefined;
   };
   const selectIncluded = (child: Node) => {
-    if (host !== undefined || preview || !hasMultipleFocusHosts(view.store, node.id)) {
+    if (!usesOtherViews) {
       return base.includes(child) ? preferred : undefined;
     }
     return drawingViews().find(({ arrangement }) => arrangement.includes(child));
@@ -754,23 +764,23 @@ export function arrangementOf(...args: Parameters<typeof buildArrangement>) {
     const select = (child: Node) => (base.takesTab(child) ? selectTab(child) : undefined);
     return {
       ...base,
-      anyDrawingView,
+      drawingViews: undefined,
       selectIncluded,
       selectTab: select,
       includesTab: (child: Node) => select(child) !== undefined,
     };
   }
-  if (host === null || preview || !hasMultipleFocusHosts(view.store, node.id)) {
+  if (!usesOtherViews) {
     return {
       ...base,
-      anyDrawingView,
+      drawingViews: undefined,
       selectIncluded,
       selectTab: (child: Node) => (base.includesTab(child) ? preferred : undefined),
     };
   }
   return {
     ...base,
-    anyDrawingView,
+    drawingViews,
     selectIncluded,
     selectTab,
     includesTab: (child: Node) => selectTab(child) !== undefined,

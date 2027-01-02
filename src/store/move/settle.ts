@@ -9,9 +9,10 @@ import { strategyOptions } from '../../same-config.js';
 import { trace } from '../../trace.js';
 import {
   type captureArrivalSelection,
+  prepareTabSelection,
   selectArrival,
   selectionWrite,
-  selectStackFallback,
+  writeTabSelection,
 } from '../container.js';
 import {
   configKey,
@@ -406,7 +407,7 @@ export function fallback(
     priorTab,
   );
   if (!selection) return;
-  selectStackFallback(c, parentId, selection.patch, selection.from);
+  writeTabSelection(c, parent, selection, { automatic: true });
   trace(
     'store',
     `fallback: ${selection.from} → ${selection.activeId ?? '(first)'} in ${parentId} (${selection.mode}, ${reason})`,
@@ -446,8 +447,23 @@ export function departureSelection(
       : container.recentIds;
   const selection = stackFallback(config, from, siblings, visible, from, recent);
   if (!selection) return undefined;
-  const patch = { activeId: selection.activeId };
-  return { ...selection, from, patch: stack.patch(patch) };
+  const activeId = selection.activeId ?? visible.values().next().value;
+  const child = activeId === undefined ? undefined : view.getNode(activeId);
+  const drawing =
+    (child && stack.drawn?.selectIncluded(child)) ??
+    (stack.drawn && { arrangement: stack.drawn, host: stack.drawn.host });
+  return {
+    ...selection,
+    from,
+    ...prepareTabSelection(
+      parent,
+      child,
+      { activeId: selection.activeId },
+      drawing,
+      true,
+      children,
+    ),
+  };
 }
 
 /** Container config `show: 'dropped'`: a child arriving by move, or by

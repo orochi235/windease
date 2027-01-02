@@ -371,6 +371,7 @@ export function projectContainerDeparture(
     departing,
   );
   const config = selected ? mergeConfigDelta(container.config, selected.patch) : container.config;
+  if (selected) state = selected.state;
   if (recentIds?.some(leaves)) recentIds = recentIds.filter((id) => !leaves(id));
   const { recentIds: _priorHistory, ...withoutHistory } = container;
   const next = {

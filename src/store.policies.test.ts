@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { projectContainerDeparture } from './collapse.js';
 import { createNode } from './constructors.js';
 import { ContainerHost } from './container-host/index.js';
 import {
@@ -1224,4 +1225,88 @@ it.each([false, true])('preserves opaque stack options during selection (nested:
   store.hideNode(id('x'));
   expect(read()).toMatchObject({ activeId: 'c', headerSize: 36 });
   host.destroy();
+});
+
+describe.each([false, true])('flowed stack selection (wrapped: %s)', (wrapped) => {
+  function setup(options: Record<string, unknown>, keys: string[]) {
+    const pager = pageStrategy(stackStrategy);
+    const config = { mode: 'flowed', inner: options };
+    const store = seeded(wrapped ? { inner: config } : config, keys, 'paged-stack');
+    const parent = id('z');
+    store.showNode(parent);
+    store.registerNode(
+      createNode({ id: id('outside'), container: { strategyId: 'strip', config: {} } }),
+    );
+    store.showNode(id('outside'));
+    const host = new ContainerHost(
+      store,
+      parent,
+      new Map([['paged-stack', (wrapped ? floatingStrategy(pager) : pager) as never]]),
+    );
+    host.setViewport({ w: 500, h: 400 });
+    return { store, host, parent, displayed: () => [...host.layout().placements.keys()] };
+  }
+
+  it.each(['move', 'stack', 'register'] as const)('shows the tab arriving by %s', async (how) => {
+    const { store, host, parent, displayed } = setup({ fallback: 'recent', show: 'dropped' }, [
+      'a',
+    ]);
+    expect(displayed()).toEqual([id('a')]);
+    await Promise.resolve();
+    const pane = id('n');
+    if (how === 'register') {
+      store.registerNode(createNode({ id: pane, parentId: parent }));
+      store.showNode(pane);
+    } else {
+      store.registerNode(createNode({ id: pane, parentId: id('outside') }));
+      store.showNode(pane);
+      if (how === 'move') store.moveNode(pane, parent);
+      else store.stackNodes(pane, id('a'), { id: id('unused') });
+    }
+    expect(displayed()).toEqual([pane]);
+    expect(store.truth.getNode(parent)?.container?.recentIds).toEqual([id('a')]);
+    host.destroy();
+  });
+
+  it.each([
+    ['first', 'hide', 'a'],
+    ['next', 'move', 'c'],
+    ['recent', 'unregister', 'a'],
+  ] as const)('shows the %s fallback after %s', (fallback, how, expected) => {
+    const { store, host, parent, displayed } = setup({ fallback }, ['a', 'b', 'c']);
+    store.setActiveChild(parent, id('a'));
+    store.setActiveChild(parent, id('b'));
+    expect(displayed()).toEqual([id('b')]);
+    const leave = () => {
+      if (how === 'hide') store.hideNode(id('b'));
+      else if (how === 'move') store.moveNode(id('b'), id('outside'));
+      else store.unregisterNode(id('b'));
+    };
+    const before = store.truth.getNode(parent)?.container;
+    expect(() =>
+      store.transact(() => {
+        leave();
+        throw new Error('rollback');
+      }),
+    ).toThrow('rollback');
+    expect(store.truth.getNode(parent)?.container).toEqual(before);
+    expect(displayed()).toEqual([id('b')]);
+    const node = store.truth.getNode(parent)!;
+    const leaves = (pane: NodeId) => pane === id('b');
+    const projection = projectContainerDeparture(
+      store.truth,
+      (pane) => store.truth.getNode(pane),
+      node,
+      node.container!.childOrder.filter((pane) => !leaves(pane)),
+      new Set([id('b')]),
+      leaves,
+    );
+    leave();
+    expect(displayed()).toEqual([id(expected)]);
+    const live = store.truth.getNode(parent)?.container;
+    expect(live?.config).toEqual(projection.config);
+    expect(live?.state).toEqual(projection.state);
+    expect(live?.recentIds).toEqual(projection.recentIds);
+    host.destroy();
+  });
 });
