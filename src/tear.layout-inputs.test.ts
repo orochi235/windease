@@ -93,6 +93,51 @@ const itemIn = (items: readonly LayoutItem[] | undefined, pane: NodeId) =>
   items?.find((item) => item.id === pane);
 
 describe('imperative docking and the layout layers', () => {
+  it.each(['dock', 'float'] as const)(
+    'publishes an in-place %s and its order together',
+    (operation) => {
+      const clock = new FakeClock();
+      const strategy =
+        operation === 'float' ? desktop : (floatingStrategy(stackStrategy) as AnyStrategy);
+      const s = makeStore(
+        'custom',
+        {},
+        new Store({
+          clock,
+          strategies: new Map([['custom', strategy]]),
+          throttle: { notifyMs: 10, dwell: { focus: 200 }, stagger: { batch: 1, ms: 20 } },
+        }),
+      );
+      s.registerNode(createNode({ id: WRAPPER, parentId: ROOT, focus: true }));
+      s.showNode(WRAPPER);
+      if (operation === 'float') s.reorderInParent(WRAPPER, 0);
+      else s.patchPlacement(WRAPPER, { floating: true, x: 20, y: 20 });
+      s.flushNow();
+      s.focusNode(WRAPPER);
+      const order = () => s.published.getContainerView(ROOT)?.childOrder;
+      const placement = () => s.published.getNode(WRAPPER)?.membership?.placement;
+      const beforeOrder = order();
+      const beforePlacement = placement();
+      const snapshots: Array<readonly [readonly NodeId[] | undefined, unknown]> = [];
+      s.events.on('throttle.published', () => snapshots.push([order(), placement()]));
+      if (operation === 'float') floatNode(s, desktop, WRAPPER, ROOT, { at: { x: 80, y: 60 } });
+      else dockNode(s, WRAPPER, ROOT, { at: 0, from: strategy });
+      const nextOrder = s.truth.getContainerView(ROOT)?.childOrder;
+      const nextPlacement = s.truth.getNode(WRAPPER)?.membership?.placement;
+      expect(nextOrder).not.toEqual(beforeOrder);
+      expect(nextPlacement).not.toEqual(beforePlacement);
+      clock.advance(250);
+      expect(snapshots.length).toBeGreaterThan(0);
+      for (const [publishedOrder, publishedPlacement] of snapshots) {
+        expect(publishedPlacement).toEqual(
+          publishedOrder?.[0] === nextOrder?.[0] ? nextPlacement : beforePlacement,
+        );
+      }
+      expect(order()).toEqual(nextOrder);
+      expect(placement()).toEqual(nextPlacement);
+    },
+  );
+
   it.each(['tiled tab', 'desktop window'] as const)('only reorders a %s', (mode) => {
     const strategy = (
       mode === 'tiled tab' ? floatingStrategy(stackStrategy) : desktopStrategy(stackStrategy)

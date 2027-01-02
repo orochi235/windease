@@ -91,8 +91,11 @@ function moveOne(
     const index = at ?? fromContainer.childOrder.length - 1;
     const keepsSelection = captureArrivalSelection(c, newParentId);
     reorderInParent(c, id, index, { ...opts, force: true });
+    const beforePlacement = c.nodes.get(id);
     opts?.[APPLY_DOCK_METADATA]?.(id);
     if (isLiveResident(c, node, newParent)) opts?.[PLACE_ARRIVAL]?.(id);
+    if (beforePlacement !== c.nodes.get(id) && isLiveResident(c, node, newParent))
+      linkChanges(c, [id, newParentId]);
     if (opts?.[STACK_ARRIVAL] === true && isLiveResident(c, node, newParent)) {
       const parent = c.nodes.get(newParentId);
       const child = c.nodes.get(id);
