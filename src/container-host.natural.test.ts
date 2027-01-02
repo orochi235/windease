@@ -792,3 +792,15 @@ it('releases an old observer without clearing the replacement’s headless repor
     vi.unstubAllGlobals();
   }
 });
+
+it('uses the same natural sample across throttled publications', () => {
+  const store = build(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+  store.flushNow();
+  const h = host(store);
+  h.setNaturalSize(P1, { w: 200, h: 120 });
+  expect(h.layout().placements.get(P1)?.h).toBe(120);
+  store.patchPlacement(P1, { color: 'blue' });
+  store.flushNow();
+  expect(h.layout().placements.get(P1)?.h).toBe(120);
+  h.destroy();
+});

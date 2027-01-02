@@ -1,5 +1,6 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import type { DropTrial, DropTrials } from '../drag-engine/accept/outcomes.js';
+import { machineIdentity } from '../fsm.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   guardChildFilter,
@@ -57,7 +58,7 @@ export class NaturalMeasurement {
 
 /** Keep a sample available to older published or trial views of the same pane. */
 class NaturalMeasurements extends Map<string, NaturalMeasurement> {
-  #byOwner = new WeakMap<LifecycleCap, NaturalMeasurement>();
+  #byOwner = new WeakMap<object, NaturalMeasurement>();
 
   constructor(private readonly store: Store) {
     super();
@@ -68,7 +69,7 @@ class NaturalMeasurements extends Map<string, NaturalMeasurement> {
     if (!pane && !latest?.owner) return latest;
     const owner = (pane ?? this.store.truth.getNode(asNodeId(key)))?.lifecycle;
     if (latest && (!latest.owner || latest.owner === owner)) return latest;
-    return owner && this.#byOwner.get(owner);
+    return owner && this.#byOwner.get(machineIdentity(owner));
   }
 
   stored(key: string): NaturalMeasurement | undefined {
