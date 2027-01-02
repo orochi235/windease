@@ -73,6 +73,15 @@ describe('PaneStrip', () => {
     expect([width('files'), width('main')]).toEqual([174, 406]);
   });
 
+  it('keeps a resized pane whose id matches an inherited object property', async () => {
+    const panes = PANES.map((pane) => pane.id === 'files' ? { ...pane, id: '__proto__' } : pane);
+    const onSizesChange = vi.fn();
+    const { width, seam } = await show({ panes, onSizesChange });
+    await key(seam('Files'), 'ArrowRight');
+    expect(onSizesChange).toHaveBeenLastCalledWith({ ['__proto__']: 158 });
+    expect(width('files')).toBe(158);
+  });
+
   it('puts the sizes back on Escape and reports nothing', async () => {
     const onSizesChange = vi.fn();
     const { width, seam } = await show({ onSizesChange });

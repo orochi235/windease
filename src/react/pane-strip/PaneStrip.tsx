@@ -233,7 +233,7 @@ export function PaneStrip({
   const settle = (resized: readonly NodeId[]) => {
     const moved = panes.filter((pane) => !pane.fill && resized.includes(nodeId(pane.id)));
     if (moved.length === 0) return;
-    const next = { ...chosen };
+    const next = Object.assign(Object.create(null) as Record<string, number>, chosen);
     const rest = new Map(now.current.held);
     for (const pane of moved) {
       const size = drawnSize(rest, pane.id, chosenOf(pane));
