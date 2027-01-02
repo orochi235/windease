@@ -51,8 +51,9 @@ export function writeNatural(
   const replaced = reporting !== undefined && registrationPending(s.store, reporting);
   if (replaced) {
     let restored = false;
+    const generation = s.natural.generation;
     coreOf(s.store).journal.note(s.natural, key, () => {
-      if (s.destroyed) return;
+      if (s.natural.generation !== generation) return;
       if (prev) s.natural.set(key, prev);
       else s.natural.delete(key, owner);
       s.inputs = {};

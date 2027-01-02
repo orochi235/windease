@@ -804,3 +804,22 @@ it('uses the same natural sample across throttled publications', () => {
   expect(h.layout().placements.get(P1)?.h).toBe(120);
   h.destroy();
 });
+
+it('restores a seeded natural sample after a detached host rolls back a replacement', () => {
+  const store = build();
+  const h = new ContainerHost(store, Z, REGISTRY, { detached: true });
+  h.setNaturalSize(P1, { w: 80, h: 80 });
+  expect(() =>
+    store.transact(() => {
+      store.unregisterNode(P1);
+      store.registerNode(createNode({ id: P1, parentId: Z }));
+      h.setNaturalSize(P1, null);
+      throw new Error('undo replacement');
+    }),
+  ).toThrow('undo replacement');
+  h.attach();
+  expect(h.naturalSize(P1)).toEqual({ w: 80, h: 80 });
+  h.setNaturalSize(P1, null);
+  expect(h.naturalSize(P1)).toBeUndefined();
+  h.destroy();
+});

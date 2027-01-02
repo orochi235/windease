@@ -59,6 +59,11 @@ export class NaturalMeasurement {
 /** Keep a sample available to older published or trial views of the same pane. */
 class NaturalMeasurements extends Map<string, NaturalMeasurement> {
   #byOwner = new WeakMap<object, NaturalMeasurement>();
+  #generation = 0;
+
+  get generation(): number {
+    return this.#generation;
+  }
 
   constructor(private readonly store: Store) {
     super();
@@ -87,6 +92,7 @@ class NaturalMeasurements extends Map<string, NaturalMeasurement> {
   }
 
   override clear(): void {
+    this.#generation++;
     this.#byOwner = new WeakMap();
     super.clear();
   }
