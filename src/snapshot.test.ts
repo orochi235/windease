@@ -1706,6 +1706,14 @@ describe('v4 → v5 split migration', () => {
       expect(host.layout().placements.get(asNodeId('b'))?.h).toBe(
         scenario === 'visible' ? 400 : 80,
       );
+      if (scenario === 'hidden') {
+        store.showNode(asNodeId('a'));
+        expect(host.layout().placements.get(asNodeId('b'))?.h).toBe(400);
+      }
+      if (scenario === 'visible') {
+        store.hideNode(asNodeId('a'));
+        expect(host.layout().placements.get(asNodeId('b'))?.h).toBe(80);
+      }
       host.destroy();
     },
   );
