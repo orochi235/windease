@@ -108,9 +108,16 @@ export function watchStyleInputs(
   };
   const hearPending = (topologyChanged: boolean) => {
     const pending = changes?.takeRecords();
-    if (pending?.some(changesSheet)) media.refresh();
-    const mayChangeTopology = pending?.some((record) => accepts(record) && changesTopology(record));
-    read(topologyChanged || mayChangeTopology === true);
+    let stylesheetChanged = false;
+    if (pending) {
+      for (const record of pending) {
+        stylesheetChanged ||= !!changesSheet(record);
+        topologyChanged ||= accepts(record) && changesTopology(record);
+        if (stylesheetChanged && topologyChanged) break;
+      }
+    }
+    if (stylesheetChanged) media.refresh();
+    read(topologyChanged);
   };
   // Default actions and the browser's interaction state settle after dispatch.
   let frame: number | undefined;
