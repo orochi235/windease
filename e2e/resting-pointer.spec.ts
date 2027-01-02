@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { centerOf, expectStill, openStory, settledBox } from './fixtures.js';
+import { centerOf, expectStill, openStory, pageQuiet, settledBox } from './fixtures.js';
 
 const STORY = 'resting-pointer--moving-targets';
 
@@ -25,8 +25,9 @@ async function restInGap(page: Page) {
   await expect(over(page)).toHaveText('nothing');
 }
 
-/** Watch the whole page, and expect no change to it. */
+/** Let the last gesture finish drawing, then watch the whole page and expect no change to it. */
 async function expectNothingChanges(page: Page) {
+  await pageQuiet(page);
   await page.evaluate(() => {
     const changes = { count: 0 };
     Object.assign(window, { rpChanges: changes });

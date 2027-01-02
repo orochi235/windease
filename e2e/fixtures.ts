@@ -141,6 +141,39 @@ export function framesRendered(page: Page, n = 2): Promise<void> {
 }
 
 /**
+ * Resolve once `n` frames in a row have rendered with no change to the page and
+ * no animation running. A container that was resized turns its transitions back
+ * on two rendered frames later, so on a runner that stops drawing, that write
+ * can land after any fixed wait. A page that never goes quiet throws.
+ */
+export function pageQuiet(page: Page, n = 5, timeoutMs = 5000): Promise<void> {
+  return page.evaluate(
+    ([frames, timeout]) =>
+      new Promise<void>((resolve, reject) => {
+        const end = performance.now() + timeout;
+        let quiet = 0;
+        const watch = new MutationObserver(() => {
+          quiet = 0;
+        });
+        watch.observe(document.body, { subtree: true, attributes: true, childList: true });
+        const tick = () => {
+          const moving = document.getAnimations().some((a) => a.playState === 'running');
+          quiet = moving ? 0 : quiet + 1;
+          if (quiet <= frames && performance.now() < end) {
+            requestAnimationFrame(tick);
+            return;
+          }
+          watch.disconnect();
+          if (quiet > frames) resolve();
+          else reject(new Error(`the page was still changing after ${timeout}ms`));
+        };
+        requestAnimationFrame(tick);
+      }),
+    [n, timeoutMs] as const,
+  );
+}
+
+/**
  * Assert that `read` keeps answering `want`: after a gesture, for a thing it
  * must not have moved. Waits for rendered frames first, so a wrong change has
  * started before the first read, then holds for `holdMs` past the settle

@@ -94,8 +94,6 @@ records its fix. Counts are of defects found before the fixes of 2026-12-17/18, 
   it is load or Ladle's dev server.
   Closes when it recurs and is diagnosed, or on 2027-02-22 if the nightly engines run hasn't seen it again.
 
-- **(P3) [agent] `resting-pointer.spec.ts:108` was flaky in WebKit** in run 52435353663 (2026-12-29). Cause unread.
-  Closes when the trace is read and the cause fixed or filed.
 - **(P3) [agent] No test covers a pager inside a desktop's icon layer.** Fix run 470 judges a shaded window by the
   desktop's own page rather than its icons' page (2026-12-29).
   Closes when a test shades a window over icons on another page.
