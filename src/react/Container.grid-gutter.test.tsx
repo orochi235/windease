@@ -136,7 +136,7 @@ describe('grid gutters in the React layer', () => {
   });
 
   describe('when the provider changes the strategy under a held track seam', () => {
-    function hold(pressSignature?: string) {
+    function hold(pressSignature?: string, accessor = false) {
       const store = makeStore();
       store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] } });
       const ui = (grid: typeof gridStrategy) => (
@@ -147,7 +147,16 @@ describe('grid gutters in the React layer', () => {
         </Provider>
       );
       const { container, rerender } = render(
-        ui({ ...gridStrategy, ...(pressSignature === undefined ? {} : { pressSignature }) }),
+        ui(
+          accessor
+            ? {
+                ...gridStrategy,
+                get pressSignature() {
+                  return pressSignature;
+                },
+              }
+            : { ...gridStrategy, ...(pressSignature === undefined ? {} : { pressSignature }) },
+        ),
       );
       const seam = () => container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
       const place = (x: number) => {
@@ -234,6 +243,18 @@ describe('grid gutters in the React layer', () => {
       swap({ ...gridStrategy, ...(signature === undefined ? {} : { pressSignature: signature }) });
       move(150);
       expect(cols()[0]).toBe(expected);
+    });
+
+    it('compares getter-backed press signatures', () => {
+      const { cols, move, swap } = hold('first', true);
+      swap({
+        ...gridStrategy,
+        get pressSignature() {
+          return 'second';
+        },
+      });
+      move(150);
+      expect(cols()[0]).toBe(120);
     });
 
     it('ends the press when the store switches the strategy away and back', () => {
