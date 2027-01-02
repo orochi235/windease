@@ -51,6 +51,31 @@ test.describe('a custom strategy reading its own placement key', () => {
     await expect(overlay).toHaveCount(0);
   });
 
+  test('a drag popover inherits the page color and ignores popover chrome', async ({ page }) => {
+    await openStory(page, STORY);
+    await page.addStyleTag({
+      content: `
+      body { color: rgb(245, 245, 245); }
+      [popover] { color: black; filter: blur(5px); opacity: 0.5; }
+      [popover]::backdrop { background: black; }
+    `,
+    });
+    const from = centerOf(await settledBox(page.getByTestId('card-invoice')));
+    const to = centerOf(await settledBox(page.getByTestId('board')));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    const ghost = page.getByTestId('windease-drag-overlay');
+    const host = ghost.locator('..');
+    await expect(host).toHaveCSS('color', 'rgb(245, 245, 245)');
+    await expect(host).toHaveCSS('filter', 'none');
+    await expect(host).toHaveCSS('opacity', '1');
+    expect(await host.evaluate((el) => getComputedStyle(el, '::backdrop').display)).toBe('none');
+    await expect.poll(async () => centerOf(await settledBox(ghost)).x).toBeCloseTo(to.x, 0);
+    await page.mouse.up();
+    await expect(ghost).toHaveCount(0);
+  });
+
   test('the fallback ghost follows the pointer in a modal beneath a rotated wrapper', async ({
     page,
   }) => {
