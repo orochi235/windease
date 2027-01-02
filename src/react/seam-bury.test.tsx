@@ -1096,6 +1096,33 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
     },
   );
 
+  it.each(['resize', 'arrange'] as const)(
+    'reports a late controlled resize after cancel under a %s lock',
+    async (lock) => {
+      const answers: (() => void)[] = [];
+      const { store, seam } = mountControlled(undefined, undefined, (answer) =>
+        answers.push(answer),
+      );
+      const report = vi.fn();
+      store.events.on('seam.resized', report);
+      const id = asNodeId(lock === 'resize' ? 'a' : 'root');
+      window.addEventListener('pointercancel', () => store.setLock(id, { [lock]: true }), {
+        capture: true,
+        once: true,
+      });
+      down(seam);
+      const x = move(seam, 30);
+      expect(answers.length).toBeGreaterThan(0);
+      fireEvent.pointerCancel(seam, { pointerId: 1, clientX: x, clientY: 0 });
+      expect(report).not.toHaveBeenCalled();
+      await act(async () => {
+        store.setLock(id, { [lock]: false });
+        for (const answer of answers) answer();
+      });
+      expect(report.mock.calls.flatMap(([event]) => event.resized).sort()).toEqual(['a', 'b']);
+    },
+  );
+
   it('reports a restoration when a keyboard hide’s controlled sizes arrive later', async () => {
     const answers: (() => void)[] = [];
     let delay = false;

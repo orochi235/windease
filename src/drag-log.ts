@@ -847,7 +847,7 @@ function restorePane(node: Node, pane: PaneLog, placement = node.membership?.pla
  * no longer what the drag left belongs to whoever changed it, and stays. Returns
  * false, having written nothing, when a lock taken since the press forbids it.
  */
-function restoreDrag(
+export function restoreDrag(
   store: Store,
   parentId: NodeId | undefined,
   log: DragLog,
@@ -917,9 +917,7 @@ export function undoDrag(
   log: DragLog,
   write?: WritePlacement,
 ): boolean {
-  try {
-    return restoreDrag(store, parentId, log, write);
-  } finally {
-    releaseDragHandoffs(store, log);
-  }
+  const restored = restoreDrag(store, parentId, log, write);
+  if (restored) releaseDragHandoffs(store, log);
+  return restored;
 }

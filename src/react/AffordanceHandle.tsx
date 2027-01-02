@@ -1009,7 +1009,7 @@ export function AffordanceHandle({
         if (!isLive()) return;
         stepKeys.current.add(keyOf(e));
         finishKeyMove();
-        const log = movedId === undefined ? undefined : createDragLog();
+        const log = resizes || movedId === undefined ? undefined : createDragLog();
         if (
           stepKeyboard(
             { affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } },
@@ -1088,6 +1088,7 @@ export function AffordanceHandle({
       bounds,
       travel,
       finishKeyMove,
+      resizes,
       affordance,
       store,
       atX,
