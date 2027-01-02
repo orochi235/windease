@@ -96,7 +96,19 @@ export function holdMinimizedWindows(
     toggled.filter(({ patch }) => patch.minimized !== true).map(({ id }) => id),
   );
   const shown = geometry().placed.windows;
-  const arrange = (held: WindowHolds) => geometry(proposals, held).placed.windows;
+  const reserved = new Map<NodeId, { w: number; h: number }>();
+  const arrange = (held: WindowHolds) => {
+    const slots: PlacementProposal[] = [];
+    for (const { item, rect } of shown) {
+      const id = asNodeId(item.id);
+      if (held.has(id) && minimizing.has(id) && needsCascadeSlot(item)) {
+        const footprint = { w: rect.w, h: rect.h };
+        reserved.set(id, footprint);
+        slots.push({ id, patch: { [CASCADE_FOOTPRINT]: footprint } });
+      }
+    }
+    return geometry([...proposals, ...slots], held).placed.windows;
+  };
   // First pin the changed window. That alone can put a locked neighbor back
   // in its original cascade slot.
   const holds = holdWindowPositions(shown, arrange, (_item, id) => minimizing.has(id));
@@ -106,7 +118,7 @@ export function holdMinimizedWindows(
     (item, id) => !restoring.has(id) && !itemWant(item) && ctx.store.truth.isLocked(id, 'move'),
     holds,
   );
-  if (holds.size === 0) return proposals;
+
   const changes = proposals.map(({ id, patch }) => {
     const position = holds.get(id);
     holds.delete(id);
@@ -116,10 +128,55 @@ export function holdMinimizedWindows(
     const prior: ShadePosition['prior'] = {};
     if (typeof x === 'number' && Number.isFinite(x)) prior.x = x;
     if (typeof y === 'number' && Number.isFinite(y)) prior.y = y;
-    const record: ShadePosition = { wrote: position, prior };
-    return { id, patch: { ...patch, ...position, [SHADE_POSITION_KEY]: record } };
+    const footprint = reserved.get(id);
+    const record: ShadePosition = {
+      wrote: position,
+      prior,
+      ...(footprint ? { reservedCascade: true } : {}),
+    };
+    return {
+      id,
+      patch: {
+        ...patch,
+        ...position,
+        ...(footprint ? { [CASCADE_FOOTPRINT]: footprint } : {}),
+        [SHADE_POSITION_KEY]: record,
+      },
+    };
   });
-  for (const [id, position] of holds) changes.push({ id, patch: { ...position } });
+  for (const [id, position] of holds) {
+    const prior = ctx.store.truth.getNode(id)?.membership?.placement;
+    const record: ShadePosition = {
+      wrote: position,
+      prior: {
+        ...(typeof prior?.x === 'number' ? { x: prior.x } : {}),
+        ...(typeof prior?.y === 'number' ? { y: prior.y } : {}),
+      },
+      neighbor: true,
+    };
+    changes.push({ id, patch: { ...position, [SHADE_POSITION_KEY]: record } });
+  }
+  if (restoring.size > 0) {
+    for (const { item, rect } of shown) {
+      const id = asNodeId(item.id);
+      const placement = placementOf(item);
+      const record = placement[SHADE_POSITION_KEY] as ShadePosition | undefined;
+      if (!record?.neighbor || restoring.has(id) || minimizing.has(id)) continue;
+      const unchanged = placement.x === record.wrote.x && placement.y === record.wrote.y;
+      const release = {
+        id,
+        patch: {
+          ...(unchanged ? { x: record.prior.x, y: record.prior.y } : {}),
+          [SHADE_POSITION_KEY]: undefined,
+        },
+      };
+      if (unchanged) {
+        const next = geometry([...changes, release]).placed.windows.find((p) => p.item.id === id);
+        if (next?.rect.x !== rect.x || next.rect.y !== rect.y) continue;
+      }
+      changes.push(release);
+    }
+  }
   return groupPlacementHolds(changes, proposals);
 }
 
@@ -138,13 +195,17 @@ function groupPlacementHolds(
   return changes;
 }
 
+function needsCascadeSlot(item: LayoutItem): boolean {
+  return !itemWant(item) && !cascadeFootprint(placementOf(item)[CASCADE_FOOTPRINT]);
+}
+
 /** A changed automatic window still consumes the same part of the cascade. */
 function withCascadeSlot(
   { item, rect }: PlacedWindows[number],
   patch: Record<string, unknown>,
 ): PlacementProposal[] {
   const id = asNodeId(item.id);
-  if (itemWant(item) || cascadeFootprint(placementOf(item)[CASCADE_FOOTPRINT]))
+  if (!needsCascadeSlot(item))
     return [{ id, patch }];
   // Hand off the first explicit placement and its reserved slot as one write.
   patch[CASCADE_FOOTPRINT] = { w: rect.w, h: rect.h };

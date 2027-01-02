@@ -42,6 +42,8 @@ export const SHADE_POSITION_KEY = 'shadePosition';
 export interface ShadePosition {
   wrote: Partial<Pick<Rect, 'x' | 'y'>>;
   prior: Partial<Pick<Rect, 'x' | 'y'>>;
+  reservedCascade?: true;
+  neighbor?: true;
 }
 
 function savedAxis(
@@ -66,7 +68,11 @@ function restoreShadePosition(placement: Record<string, unknown>) {
       placement.y !== (record.wrote.y ?? record.prior.y))
   )
     return undefined;
-  return { x: savedAxis(placement, record, 'x'), y: savedAxis(placement, record, 'y') };
+  return {
+    x: savedAxis(placement, record, 'x'),
+    y: savedAxis(placement, record, 'y'),
+    ...(record.reservedCascade ? { [CASCADE_FOOTPRINT]: undefined } : {}),
+  };
 }
 
 /**
@@ -238,6 +244,7 @@ export function discardDesktopZoom(placement: Record<string, unknown>): Record<s
     return {};
   const zoom = zoomOf(placement);
   return {
+    ...restoreShadePosition(placement),
     ...(placement[SHADE_POSITION_KEY] !== undefined ? { [SHADE_POSITION_KEY]: undefined } : {}),
     ...(placement[ZOOM_RECORD_KEY] !== undefined ? { [ZOOM_RECORD_KEY]: undefined } : {}),
     ...(zoom ? { size: zoom.prior.size ?? undefined } : {}),
@@ -432,7 +439,10 @@ export function dispatchControl(
             y: rect.y,
             size: prior,
             cascaded: true,
-            ...(placement[CASCADE_FOOTPRINT] !== undefined ? { reserved: true } : {}),
+            ...(placement[CASCADE_FOOTPRINT] !== undefined &&
+            !(placement[SHADE_POSITION_KEY] as ShadePosition | undefined)?.reservedCascade
+              ? { reserved: true }
+              : {}),
             ...(storedX !== undefined ? { coordinates: { x: storedX } } : {}),
             ...(storedY !== undefined ? { coordinates: { y: storedY } } : {}),
           },
