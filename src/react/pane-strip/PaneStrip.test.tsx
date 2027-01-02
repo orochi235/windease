@@ -74,7 +74,7 @@ describe('PaneStrip', () => {
   });
 
   it('keeps a resized pane whose id matches an inherited object property', async () => {
-    const panes = PANES.map((pane) => pane.id === 'files' ? { ...pane, id: '__proto__' } : pane);
+    const panes = PANES.map((pane) => (pane.id === 'files' ? { ...pane, id: '__proto__' } : pane));
     const onSizesChange = vi.fn();
     const { width, seam } = await show({ panes, onSizesChange });
     await key(seam('Files'), 'ArrowRight');
@@ -133,7 +133,7 @@ describe('PaneStrip', () => {
     ).toEqual(['separator', 'separator']);
   });
 
-  it('lets what a pane shows as it comes back take focus as it mounts', async () => {
+  it.each([false, true])('focuses newly shown content with siblings hidden: %s', async (alone) => {
     function Focused() {
       const ref = useRef<HTMLButtonElement>(null);
       useEffect(() => ref.current?.focus(), []);
@@ -145,7 +145,9 @@ describe('PaneStrip', () => {
     }
     const at = (open: boolean) =>
       PANES.map((p) =>
-        p.id === 'files' ? { ...p, hidden: !open, content: open ? <Focused /> : null } : p,
+        p.id === 'files'
+          ? { ...p, hidden: !open, content: open ? <Focused /> : null }
+          : { ...p, hidden: alone },
       );
     const { update, getByText } = await show({ panes: at(false) });
     await update({ panes: at(true) });

@@ -136,8 +136,7 @@ function Pane({ id, pane, order, side, unit, size, onProposal, onExtent }: PaneP
     };
   }, [folded, max, min, side]);
   const extent = useLayoutForSelf(id)?.[side];
-  const unmeasured = useLayoutContext().placements.size === 0;
-  const content = useContentOncePlaced(pane.content, hidden, extent !== undefined || unmeasured);
+  const content = useContentOncePlaced(pane.content, hidden, extent !== undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `onExtent` is new each render and only records.
   useLayoutEffect(() => onExtent(extent), [extent]);
   return (
