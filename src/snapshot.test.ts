@@ -262,10 +262,20 @@ describe('serialize / deserialize — v4 round-trip', () => {
       rootIds: ['z'],
       focusedId: 'lost',
       nodes: [
-        { id: 'z', lifecycle: 'visible', container: {
-          strategyId: 'strip', config: {}, childOrder: ['missingOuter', 'live'],
-        } },
-        { id: 'lost', lifecycle: 'visible', membership: { parentId: 'missingInner', placement: {} } },
+        {
+          id: 'z',
+          lifecycle: 'visible',
+          container: {
+            strategyId: 'strip',
+            config: {},
+            childOrder: ['missingOuter', 'live'],
+          },
+        },
+        {
+          id: 'lost',
+          lifecycle: 'visible',
+          membership: { parentId: 'missingInner', placement: {} },
+        },
         { id: 'live', lifecycle: 'visible', membership: { parentId: 'z', placement: {} } },
       ],
     };
@@ -274,10 +284,12 @@ describe('serialize / deserialize — v4 round-trip', () => {
       const restored = deserialize(input);
       expect([...restored.truth.nodes.keys()]).toEqual(['z', 'live']);
       expect(restored.truth.focusedId).toBeNull();
-      const target = buildSampleStore();
-      const grafted = graft(target, input, asNodeId('z'));
+      const target = new Store();
+      const host = asNodeId('host');
+      target.registerNode(createNode({ id: host, container: { strategyId: 'strip', config: {} } }));
+      const grafted = graft(target, input, host);
       expect(target.truth.getNode(asNodeId('lost'))).toBeUndefined();
-      expect(grafted).toBeDefined();
+      expect(target.truth.getNode(asNodeId('live'))?.membership?.parentId).toBe(grafted);
     } finally {
       warn.mockRestore();
     }

@@ -203,10 +203,12 @@ describe('useNodeBinding', () => {
         }
       };
       act(() => {
-        expect(() => store.transact(() => {
-          remove();
-          throw new Error('rollback');
-        })).toThrow('rollback');
+        expect(() =>
+          store.transact(() => {
+            remove();
+            throw new Error('rollback');
+          }),
+        ).toThrow('rollback');
         remove();
         deserialize(store, full);
       });

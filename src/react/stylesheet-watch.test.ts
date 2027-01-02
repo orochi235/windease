@@ -238,7 +238,10 @@ it('reports stylesheet media changes and releases the listeners', () => {
 
 it('subscribes to media in a stylesheet drained by a synchronous resize', () => {
   const condition = new EventTarget();
-  vi.stubGlobal('matchMedia', vi.fn(() => condition));
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => condition),
+  );
   const report = vi.fn();
   watch = watchStyleInputs(document, report);
   try {

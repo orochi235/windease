@@ -99,6 +99,37 @@ describe('raise in a flow container', () => {
     expect(depths(s)).toEqual({ b: 0, c: 1, a: 2 });
   });
 
+  it.each(['focus', 'click'] as const)('raises a covered focused pane on %s', (trigger) => {
+    const s = seeded({ raise: 'focus' });
+    s.focusNode(id('a'));
+    s.raise(id('b'));
+    if (trigger === 'focus') s.focusNode(id('a'));
+    else raiseOnClick(s, Z, id('a'));
+    expect(depths(s).a).toBeGreaterThan(depths(s).b!);
+    const before = rankOf(s, 'a');
+    s.focusNode(id('a'));
+    expect(rankOf(s, 'a')).toBe(before);
+  });
+
+  it.each(['flow', 'placed'] as const)(
+    'keeps a raise on a pane before it is shown in %s',
+    (render) => {
+      const s = seeded({ raise: 'focus' }, render);
+      s.raise(id('b'));
+      s.registerNode(
+        createNode({
+          id: id('new'),
+          parentId: Z,
+          focus: true,
+          hints: { preferredSize: { w: 80, h: 60 } },
+        }),
+      );
+      s.focusNode(id('new'));
+      s.showNode(id('new'));
+      expect(depths(s).new).toBeGreaterThan(depths(s).b!);
+    },
+  );
+
   it('stacks each raise above the last', () => {
     const s = seeded({ raise: 'focus' });
     s.focusNode(id('a'));
@@ -448,6 +479,27 @@ describe('raise in a placed container', () => {
       store.raise(id('a'));
       expect(rankOf(store, 'a')).toBeUndefined();
       host.destroy();
+    },
+  );
+
+  it.each(['click', 'explicit'] as const)(
+    'keeps a stack tab in its only showing view on %s',
+    (trigger) => {
+      const s = seeded({ raise: 'click' }, 'placed', new Store(), 'stack');
+      s.showNode(Z);
+      const registry = new Map([['stack', stackStrategy as never]]);
+      const filtered = new ContainerHost(s, Z, registry, {
+        includeChild: (child) => child.id !== id('a'),
+      });
+      const all = new ContainerHost(s, Z, registry);
+      for (const host of [filtered, all]) host.setViewport({ w: 450, h: 350 });
+      expect([...filtered.layout().placements.keys()]).toEqual([id('b')]);
+      if (trigger === 'click') raiseOnClick(s, Z, id('b'));
+      else s.raise(id('b'));
+      expect(order(s)).toEqual(['a', 'b', 'c']);
+      expect([...filtered.layout().placements.keys()]).toEqual([id('b')]);
+      filtered.destroy();
+      all.destroy();
     },
   );
 

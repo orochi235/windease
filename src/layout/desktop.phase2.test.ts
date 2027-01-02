@@ -237,7 +237,44 @@ describe('desktop icon-layer routing', () => {
   });
 });
 
+it('rechecks desktop Close when a grandchild destroy lock changes', () => {
+  const { strategy } = harness();
+  const s = desktop({ controls: ['close'] }, [{ id: 'a' }]);
+  const window = asNodeId('a');
+  s.ensureContainer(window, 'strip', {});
+  const group = asNodeId('group');
+  const leaf = asNodeId('leaf');
+  s.registerNode(
+    createNode({ id: group, parentId: window, container: { strategyId: 'strip', config: {} } }),
+  );
+  s.registerNode(createNode({ id: leaf, parentId: group }));
+  const host = new ContainerHost(s, Z, new Map([['desktop', strategy as Inner]]));
+  host.setViewport(CONTAINER);
+  const close = () => host.layout().affordances.some(({ id }) => id === 'desktop:close:a');
+  expect(close()).toBe(true);
+  s.setLock(leaf, { destroy: true });
+  expect(close()).toBe(false);
+  s.setLock(leaf, { destroy: false });
+  expect(close()).toBe(true);
+  host.destroy();
+});
+
 describe('desktop minimize placement', () => {
+  it('releases a locked neighbor hold once an icon returns to the cascade', () => {
+    const { layoutOf, click } = harness(desktopStrategy() as Inner);
+    const s = desktop(
+      { minimize: 'icon', controls: ['minimize'], inner: { controls: ['minimize'] } },
+      [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+    );
+    s.setLock(asNodeId('b'), { move: true });
+    const before = layoutOf(s).placements;
+    click(s, 'desktop:minimize:a');
+    expect(layoutOf(s).placements.get('b')).toMatchObject({ x: 24, y: 24 });
+    click(s, 'desktop:minimize:a');
+    expect(layoutOf(s).placements.get('b')).toEqual(before.get('b'));
+    expect(layoutOf(s).placements.get('c')).toEqual(before.get('c'));
+    expect(placementOf(s, 'b')).not.toHaveProperty('shadePosition');
+  });
   it('shades in place and preserves a move-locked neighbor in a wrapped cascade', () => {
     const { layoutOf, click } = harness();
     const s = desktop({ wrap: true, controls: ['minimize'] }, [
@@ -1060,6 +1097,19 @@ describe('desktop resize', () => {
     drag(s, 'desktop:resize:ne:a', 30, -10);
     expect(layoutOf(s).placements.get('a')).toEqual({ x: 10, y: 20, z: 1, w: 130, h: 80 });
   });
+
+  it.each(['all', 'bar'] as const)(
+    'keeps move-locked cascade columns anchored with clamp %s',
+    (clamp) => {
+      const s = desktop({ resizable: true, clamp }, [{ id: 'a' }, { id: 'b', w: 390, h: 290 }]);
+      s.setLock(asNodeId('b'), { move: true });
+      const rect = layoutOf(s).placements.get('b');
+      expect(rect).toMatchObject({ x: 10, w: 390 });
+      expect(affordance(s, 'desktop:resize:e:b').bounds?.valueMin).toBe(400);
+      drag(s, 'desktop:resize:e:b', -100, 0);
+      expect(layoutOf(s).placements.get('b')).toEqual(rect);
+    },
+  );
 
   it('preserves the opposite displayed edge when shrinking a clamped window', () => {
     const s = desktop({ resizable: true, clamp: 'all' }, [
