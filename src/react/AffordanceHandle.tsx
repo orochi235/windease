@@ -1136,6 +1136,22 @@ export function AffordanceHandle({
     endGesture(false, 'blur');
   }, [endGesture, finishKeyMove, reportResize]);
 
+  const travelX = travel?.x;
+  const travelY = travel?.y;
+  const refreshTravelKeys = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element || Boolean(travelX) === Boolean(travelY)) return;
+      const frame = elementFrame(element);
+      const enabled = travelX ? 'x' : 'y';
+      const horizontal = layoutArrow('ArrowRight', () => frame)?.axis === enabled;
+      const vertical = layoutArrow('ArrowDown', () => frame)?.axis === enabled;
+      const keys = travelKeys({ x: horizontal, y: vertical });
+      if (keys) element.setAttribute('aria-keyshortcuts', keys);
+      else element.removeAttribute('aria-keyshortcuts');
+    },
+    [travelX, travelY],
+  );
+
   const rangeless =
     bounds !== undefined && bounds.valueMax <= bounds.valueMin && !bury?.pushAtFixedExtent;
 
@@ -1156,6 +1172,8 @@ export function AffordanceHandle({
         onKeyDown={bounds || travel ? onKeyDown : undefined}
         onKeyUp={bounds || travel ? onKeyUp : undefined}
         onBlur={onBlur}
+        ref={refreshTravelKeys}
+        onFocus={travel ? (event) => refreshTravelKeys(event.currentTarget) : undefined}
         role={bounds ? 'separator' : travel ? 'application' : undefined}
         tabIndex={bounds || travel ? (tabStop ? 0 : -1) : undefined}
         aria-roledescription={travel ? travelRole : undefined}

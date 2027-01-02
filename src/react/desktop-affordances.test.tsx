@@ -964,6 +964,17 @@ describe('desktop affordances in <Container>', () => {
     expect(placementOf(store, 'b')).toMatchObject({ x: 28 });
   });
 
+  it('advertises the screen arrows accepted by a rotated one-axis handle', () => {
+    const { store, hit } = renderDesktop({ drag: 'x' });
+    const band = hit('desktop:drag:b');
+    band.parentElement!.style.rotate = '90deg';
+    fireEvent.focus(band);
+    expect(band.getAttribute('aria-keyshortcuts')).toBe('ArrowUp ArrowDown');
+    expect(fireEvent.keyDown(band, { key: 'ArrowRight' })).toBe(true);
+    expect(fireEvent.keyDown(band, { key: 'ArrowDown' })).toBe(false);
+    expect(placementOf(store, 'b')).toMatchObject({ x: 28, y: 0 });
+  });
+
   it('says where a window landed after a key moved it', () => {
     const { hit } = renderDesktop({ drag: true });
     fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowRight' });
