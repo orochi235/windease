@@ -16,6 +16,7 @@ import {
 import { floatingStrategy } from './layout/floating.js';
 import { stackStrategy } from './layout/stack.js';
 import { stripStrategy } from './layout/strip/index.js';
+import { reconcileContainerConfig } from './reconcile.js';
 import { shownChildren } from './showing.js';
 import { pendingArrivals } from './store/container.js';
 import { captureTrace } from './test-utils/capture-trace.js';
@@ -1159,3 +1160,35 @@ it.each([false, true])(
     host.destroy();
   },
 );
+
+describe.each([true, false])('shared stack policies (plain first: %s)', (plainFirst) => {
+  it.each(['arrival', 'update', 'reconcile'] as const)(
+    'honors the drawing view on %s',
+    async (how) => {
+      const previous = {
+        show: 'dropped',
+        activeId: 'a',
+        inner: how === 'arrival' ? {} : { show: 'dropped' },
+      };
+      const store = stackSeeded(previous);
+      const stack = id('st');
+      const strategies = [stackStrategy, floatingStrategy(stackStrategy)];
+      if (!plainFirst) strategies.reverse();
+      const hosts = strategies.map(
+        (strategy) =>
+          new ContainerHost(store, stack, new Map([['stack', strategy as never]]), {
+            includeChild: (child) => child.lifecycle.state === 'visible',
+          }),
+      );
+      await Promise.resolve();
+      const pane = id('n');
+      store.registerNode(createNode({ id: pane, parentId: stack, placement: { floating: true } }));
+      if (how === 'update') store.updateContainerConfig(stack, { activeId: 'b' });
+      if (how === 'reconcile')
+        reconcileContainerConfig(store, stack, { ...previous, activeId: 'b' }, previous);
+      store.showNode(pane);
+      expect(activeOf(store, stack)).toBe(how === 'arrival' ? pane : 'b');
+      for (const host of hosts) host.destroy();
+    },
+  );
+});

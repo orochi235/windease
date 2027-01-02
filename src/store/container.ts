@@ -1,25 +1,19 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
-import { effectiveStack } from '../focus/arrangement.js';
+import { effectiveStack, stackSelectionChanged } from '../focus/arrangement.js';
 import type { AttachedHost } from '../focus/strategy-visibility.js';
 import { mergeConfigRecord } from '../layout/inner-config.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { isPlainRecord, isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
-import {
-  assertUnlocked,
-  configKey,
-  replaceContainer,
-  requireNode,
-  type StoreCore,
-} from './core.js';
+import { assertUnlocked, replaceContainer, requireNode, type StoreCore } from './core.js';
 import { emitStrategyChanged } from './events.js';
 import {
   containerInstallations,
   strategyInstallations,
   withInstalledStrategy,
 } from './installation.js';
-import { arrivalConfig } from './move/arrival-config.js';
+import { arrivalConfig, opensOnArrival } from './move/arrival-config.js';
 import {
   type ConfigWriteOptions,
   DECLARES_SELECTION,
@@ -111,14 +105,12 @@ function writeContainerConfig(
   } else {
     next = patch;
   }
-  const activeFrom = effectiveStack(c.store.truth, node, from, undefined, host)?.options ?? from;
   const nextStack = effectiveStack(c.store.truth, node, next, undefined, host);
-  const activeNext = nextStack?.options ?? next;
   const writesActiveId =
     opts?.[DECLARES_SELECTION] ??
-    nextStack?.writesActiveId(patch) ??
+    nextStack?.anyDrawingView((arrangement) => arrangement.writesActiveId(patch)) ??
     (isRecord(patch) && Object.hasOwn(patch, 'activeId'));
-  const activeChanged = configKey(activeFrom, 'activeId') !== configKey(activeNext, 'activeId');
+  const activeChanged = stackSelectionChanged(c.store.truth, node, from, next, host, nextStack);
   if (activeChanged || writesActiveId) {
     writePopulating(c, id, false);
     if (!automatic) {
@@ -230,17 +222,21 @@ export function selectArrival(
   const stack = effectiveStack(c.store.truth, parent);
   if (!stack) return false;
   const drawing = stack.selectIncluded(child);
-  const arrangement = drawing?.arrangement ?? stack;
-  const config = arrivalConfig(arrangement.options, id, stacked);
-  if (!config) return false;
   if (!drawing) {
     const building = how === 'registered' && c.populating.has(parentId);
-    if (child.lifecycle.state === 'mounted' && !building) {
+    if (
+      child.lifecycle.state === 'mounted' &&
+      !building &&
+      stack.anyDrawingView(({ options }) => opensOnArrival(options, stacked))
+    ) {
       const pending = { parentId, how, stacked, selection };
       writeIdentity(c, pendingArrivals, child.lifecycle, pending);
     }
     return false;
   }
+  const { arrangement } = drawing;
+  const config = arrivalConfig(arrangement.options, id, stacked);
+  if (!config) return false;
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return false;

@@ -1,6 +1,6 @@
 import { type ChildSort, defaultChildSort } from './child-sort.js';
 import { CONTAINER_CONFIG_KEYS } from './container-config.js';
-import { effectiveStack } from './focus/arrangement.js';
+import { stackSelectionChanged } from './focus/arrangement.js';
 import { containerStrategy } from './focus/strategy-visibility.js';
 import { machineIdentity } from './fsm.js';
 import { forwardedFlatOptions, mergeConfigRecord, wrappedStrategy } from './layout/inner-config.js';
@@ -212,10 +212,7 @@ export function reconcileContainerConfig(
 /** Whether the declaration changed the tab its stack shows, in the bag that stack reads. */
 function declaresSelection(store: Store, id: NodeId, next: unknown, prev: unknown): boolean {
   const node = store.truth.getNode(id);
-  const selected = (declared: unknown) =>
-    node &&
-    strategyOptions(effectiveStack(store.truth, node, declared)?.options ?? declared).activeId;
-  return selected(next) !== selected(prev);
+  return node !== undefined && stackSelectionChanged(store.truth, node, prev, next);
 }
 
 const isOptionGroup = (key: string) => key === 'tracks' || key === 'inner';
