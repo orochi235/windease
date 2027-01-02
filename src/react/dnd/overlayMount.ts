@@ -12,6 +12,11 @@ import {
   SVG_NS,
 } from '../../view-dom.js';
 
+import { scopedSheet } from '../scoped-sheet.js';
+
+const retainBackdropRule = scopedSheet(
+  '[data-windease-drag-host]::backdrop { display: none !important }',
+);
 const dragOverlays = new WeakSet<HTMLElement>();
 
 /** The fullscreen element itself. Every root around a nested one reports its own
@@ -103,6 +108,8 @@ export function useOverlayMount(
     const host = target.createElement('div');
     dragOverlays.add(host);
     Object.assign(host.style, {
+      all: 'unset',
+      display: 'block',
       position: 'fixed',
       inset: '0 auto auto 0',
       margin: '0',
@@ -418,7 +425,10 @@ export function useOverlayMount(
       alignFallback(host);
       frame = view.requestAnimationFrame(follow);
     };
+    let backdrop: ReturnType<typeof retainBackdropRule> | undefined;
     const startFallback = () => {
+      backdrop?.release();
+      backdrop = undefined;
       popover = false;
       host.removeAttribute('popover');
       host.style.zoom = '';
@@ -427,7 +437,9 @@ export function useOverlayMount(
     };
     if (popover) {
       host.setAttribute('popover', 'manual');
+      host.setAttribute('data-windease-drag-host', '');
       body.append(host);
+      backdrop = retainBackdropRule(host);
       if (!openPopover()) startFallback();
     } else {
       startFallback();
@@ -451,6 +463,7 @@ export function useOverlayMount(
         shadow.removeEventListener('toggle', onToggle, true);
         shadow.removeEventListener('beforetoggle', onBeforeToggle, true);
       }
+      backdrop?.release();
       host.remove();
     };
   }, [controller, session, target]);

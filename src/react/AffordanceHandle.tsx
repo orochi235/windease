@@ -19,7 +19,6 @@ import {
   releaseDragHandoffs,
   resizePartsChanged,
   settleKeyMove,
-  startOver,
   TRACK_PLACEMENT_OFFER,
   undoDrag,
   watchDragAnswers,
@@ -441,8 +440,6 @@ export function AffordanceHandle({
         handedOff: new Set(),
         settled: null,
       };
-      // Keys pressed before an Escape are not reported yet, and hiding restores none of them.
-      if (unreported.current) startOver(unreported.current.log);
     }
   }, [store, affordance]);
   const resizes = affordance.bounds !== undefined || affordance.kind.startsWith('resize-');
@@ -1012,7 +1009,7 @@ export function AffordanceHandle({
         if (!isLive()) return;
         stepKeys.current.add(keyOf(e));
         finishKeyMove();
-        const log = movedId === undefined ? undefined : createDragLog();
+        const log = resizes || movedId === undefined ? undefined : createDragLog();
         if (
           stepKeyboard(
             { affordanceId: affordance.id, kind: 'drag', payload: { dx, dy } },
@@ -1060,6 +1057,7 @@ export function AffordanceHandle({
         // host's, but the next step still starts from the sizes it finds.
         if (gesture.state().armed !== null || (overshoot.current ?? 0) !== 0) e.preventDefault();
         endGesture(false, 'escape');
+        reportResize();
         return;
       }
       const horizontal = bounds.orientation === 'horizontal';
@@ -1090,6 +1088,7 @@ export function AffordanceHandle({
       bounds,
       travel,
       finishKeyMove,
+      resizes,
       affordance,
       store,
       atX,
@@ -1137,6 +1136,22 @@ export function AffordanceHandle({
     endGesture(false, 'blur');
   }, [endGesture, finishKeyMove, reportResize]);
 
+  const travelX = travel?.x;
+  const travelY = travel?.y;
+  const refreshTravelKeys = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element || Boolean(travelX) === Boolean(travelY)) return;
+      const frame = elementFrame(element);
+      const enabled = travelX ? 'x' : 'y';
+      const horizontal = layoutArrow('ArrowRight', () => frame)?.axis === enabled;
+      const vertical = layoutArrow('ArrowDown', () => frame)?.axis === enabled;
+      const keys = travelKeys({ x: horizontal, y: vertical });
+      if (keys) element.setAttribute('aria-keyshortcuts', keys);
+      else element.removeAttribute('aria-keyshortcuts');
+    },
+    [travelX, travelY],
+  );
+
   const rangeless =
     bounds !== undefined && bounds.valueMax <= bounds.valueMin && !bury?.pushAtFixedExtent;
 
@@ -1157,6 +1172,8 @@ export function AffordanceHandle({
         onKeyDown={bounds || travel ? onKeyDown : undefined}
         onKeyUp={bounds || travel ? onKeyUp : undefined}
         onBlur={onBlur}
+        ref={refreshTravelKeys}
+        onFocus={travel ? (event) => refreshTravelKeys(event.currentTarget) : undefined}
         role={bounds ? 'separator' : travel ? 'application' : undefined}
         tabIndex={bounds || travel ? (tabStop ? 0 : -1) : undefined}
         aria-roledescription={travel ? travelRole : undefined}

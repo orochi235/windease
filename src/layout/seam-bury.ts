@@ -1,4 +1,10 @@
-import { type DragLog, dragPanes, undoDrag, withNewerValues } from '../drag-log.js';
+import {
+  type DragLog,
+  dragPanes,
+  releaseDragHandoffs,
+  restoreDrag,
+  withNewerValues,
+} from '../drag-log.js';
 import type { Affordance, AffordanceBury, AffordanceReveal } from '../layout-types.js';
 import { destroyBlockedBy } from '../lock.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
@@ -298,7 +304,11 @@ export function restoreSeam(
   const nodes = capturedNodes.get(before);
   if (log) {
     const parent = nodes?.values().next().value?.membership?.parentId;
-    return undoDrag(store, parent, log, write);
+    try {
+      return restoreDrag(store, parent, log, write);
+    } finally {
+      releaseDragHandoffs(store, log);
+    }
   }
 
   const live = (id: NodeId) => {

@@ -3,6 +3,7 @@ import { LockedError } from '../../errors.js';
 import { effectiveStack } from '../../focus/arrangement.js';
 import { containerStrategy } from '../../focus/strategy-visibility.js';
 import { viewOf } from '../../fsm.js';
+import type { LifecycleState } from '../../machines/lifecycle.js';
 import type { LifecycleCap, Node, NodeId } from '../../node.js';
 import { strategyOptions } from '../../same-config.js';
 import { trace } from '../../trace.js';
@@ -213,9 +214,8 @@ function duringCoalescence(
   }
 }
 
-/** How a child stood in its container before it left. A stack would draw an `unshown` one once
- *  shown, and its config may name it already; an `excluded` one is not a tab. */
-type Standing = 'shown' | 'unshown' | 'excluded';
+/** How a child stood in its container before it left. A mounted arrival may already hold selection. */
+type Standing = 'shown' | 'mounted' | 'excluded';
 
 /** Children about to leave a container, with what it showed until then. */
 export interface Departure {
@@ -252,15 +252,22 @@ function tabSelection(view: StoreView, parent: Node) {
   return stack ? { ...stack, drawn: stack } : unnamedSelection(view, parent);
 }
 
+function asSelectable(child: Node, state: LifecycleState): Node | undefined {
+  if (state !== 'visible' && state !== 'mounted') return undefined;
+  return child.lifecycle.state === 'visible'
+    ? child
+    : { ...child, lifecycle: viewOf(child.lifecycle, 'visible') };
+}
+
 /** What `leaving` stood for in `parent`, read before a pane loses its placement. A host can filter
  *  its children by whether they are visible, so it is asked about each as shown. */
 export function captureStandings(
   view: StoreView,
   parent: Node,
   leaving: readonly Node[],
-  wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
+  stateBefore = (child: Node) => view.stateOf(child.lifecycle),
 ): Departure {
-  return readStandings(view, parent, leaving, tabSelection(view, parent), wasVisible);
+  return readStandings(view, parent, leaving, tabSelection(view, parent), stateBefore);
 }
 
 /** Before a cascade detaches a child, retain tab history only for rows with a selection. */
@@ -279,22 +286,23 @@ function readStandings(
   parent: Node,
   leaving: readonly Node[],
   stack: ReturnType<typeof tabSelection>,
-  wasVisible = (child: Node) => view.stateOf(child.lifecycle) === 'visible',
+  stateBefore = (child: Node) => view.stateOf(child.lifecycle),
 ): Departure {
   const selection = selectionWrite(parent.lifecycle);
   const standings = new Map<NodeId, { lifecycle: LifecycleCap; standing: Standing }>();
   const shown = new Map<NodeId, Node>();
   for (const child of leaving) {
-    const visible = wasVisible(child);
-    const asShown =
-      view.stateOf(child.lifecycle) === 'visible'
-        ? child
-        : { ...child, lifecycle: viewOf(child.lifecycle, 'visible') };
-    if (visible) shown.set(child.id, asShown);
-    const standing = visible ? 'shown' : 'unshown';
+    const state = stateBefore(child);
+    const asShown = asSelectable(child, state);
+    if (asShown && state === 'visible') shown.set(child.id, asShown);
     standings.set(child.id, {
       lifecycle: child.lifecycle,
-      standing: stack && !stack.includes(asShown) ? 'excluded' : standing,
+      standing:
+        !asShown || (stack && !stack.includes(asShown))
+          ? 'excluded'
+          : state === 'visible'
+            ? 'shown'
+            : 'mounted',
     });
   }
   if (!stack || configKey(stack.options, 'fallback') === undefined)
@@ -306,12 +314,16 @@ function readStandings(
   });
   const tabs = stack.members(children);
   const named = configKey(stack.options, 'activeId') as NodeId | undefined;
-  if (!stack.drawn) return { selection, standings, from: named };
+  if (!stack.drawn) {
+    const from =
+      named !== undefined && standings.get(named)?.standing !== 'excluded' ? named : undefined;
+    return { selection, standings, from };
+  }
   const order = parent.container?.childOrder ?? [];
   const zoomOpen = zoomIsOpenIn(view, parent.id);
   const wasTab = (id: NodeId) => {
     const standing = standings.get(id)?.standing;
-    return standing === 'unshown' ? id === named : tabs.has(id);
+    return standing === 'mounted' ? id === named : tabs.has(id);
   };
   // Views can filter out different children, so ask one that draws the selected tab.
   const active = named && (shown.get(named) ?? view.getNode(named));
@@ -324,7 +336,7 @@ function readStandings(
   );
   const effective = effectiveStackActive(stack.options, order, wasTab, zoomOpen);
   // A mounted arrival may already be named even before a host can draw it.
-  const namedArrival = named !== undefined && standings.get(named)?.standing === 'unshown';
+  const namedArrival = named !== undefined && standings.get(named)?.standing === 'mounted';
   return { selection, standings, from: namedArrival ? effective : (drawn ?? effective) };
 }
 
@@ -353,13 +365,14 @@ export function fallback(
   if (!stack) return;
   const returned = (id: NodeId) => {
     const tab = c.nodes.get(id);
-    return (
-      tab &&
-      tab.lifecycle === left.standings.get(id)?.lifecycle &&
-      tab.lifecycle.state === 'visible' &&
-      isLiveResident(c, tab, source) &&
-      stack.includes(tab)
-    );
+    if (
+      !tab ||
+      tab.lifecycle !== left.standings.get(id)?.lifecycle ||
+      !isLiveResident(c, tab, source)
+    )
+      return false;
+    const asShown = asSelectable(tab, tab.lifecycle.state);
+    return asShown !== undefined && stack.includes(asShown);
   };
   // A hidden pane, or one being unregistered, is still a child here.
   const departed =

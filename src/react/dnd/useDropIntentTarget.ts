@@ -13,7 +13,7 @@ import {
 import type { EdgeScrollOptions } from '../../dnd/edgeScroll.js';
 import { childElementsForContainer } from '../../dnd/insertionIndex.js';
 import { topmostAt } from '../../dnd/paint-stack.js';
-import { stickyGutterAt, stickySlot } from '../../dnd/paneLayer.js';
+import { paneLayerFromFront } from '../../dnd/paneLayer.js';
 import { visibleSeamOf } from '../../dnd/seamIndex.js';
 import { insertDropWrap } from '../../dnd/structuralDrop.js';
 import type { AcceptPolicy } from '../../drag-engine/index.js';
@@ -383,13 +383,10 @@ export function useDropIntentTarget(
         const stack = arrangement();
         if (!el || latest.current.isFlow || stack?.arranges !== 'stack') return false;
         const source = controller?.state()?.draggingId;
-        const { visible, elements, previewed, children, frame, oblique, base } = samplePanes(
-          el,
-          source,
-        );
+        const { visible, elements, previewed, children, frame, oblique } = samplePanes(el, source);
         const members = stack.members(visible);
         const shown = children.filter(({ id }) => id !== source);
-        const localPoint = base && oblique ? frame.toLayout(point) : undefined;
+        const localPoint = oblique ? frame.toLayout(point) : undefined;
         const front = frontPane(
           shown,
           elements,
@@ -498,7 +495,7 @@ export function useDropIntentTarget(
         const sign = (screenAxis: 'x' | 'y') => frameAxis(frame, screenAxis, quarter);
         const reflected = sign(axis) < 0;
         const mapped = [...filtered];
-        const localPoint = base && oblique ? frame.toLayout(point) : undefined;
+        const localPoint = oblique ? frame.toLayout(point) : undefined;
         // Strip children keep their DOM order through a raise, while layout
         // places them in the new order. Midpoint scanning needs that order.
         if (
@@ -548,21 +545,22 @@ export function useDropIntentTarget(
           sourceId,
           localPoint,
         );
-        const front = hit?.id === sourceId ? undefined : hit;
-        const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
-        const gutter =
-          !front &&
+        const frozenLayer =
           heldPanes &&
-          (hit
-            ? stickySlot(heldPanes, hit.id)
-            : stickyGutterAt(
-                children,
-                heldPanes,
-                point,
-                quarter,
-                (quarter ? gapY : gapX) * Math.abs(sign('x')),
-                (quarter ? gapX : gapY) * Math.abs(sign('y')),
-              ));
+          paneLayerFromFront(
+            children,
+            heldPanes,
+            localPoint ?? point,
+            localPoint ? gapX : (quarter ? gapY : gapX) * Math.abs(sign('x')),
+            hit,
+            sourceId,
+            !localPoint && quarter,
+            localPoint ? gapY : (quarter ? gapX : gapY) * Math.abs(sign('y')),
+            localPoint ? layoutPaneRect : undefined,
+          );
+        const gutter = frozenLayer && 'held' in frozenLayer ? frozenLayer : undefined;
+        const front = gutter || hit?.id === sourceId ? undefined : hit;
+        const onSticky = front !== undefined && heldPanes?.has(front.id as NodeId) === true;
         const tiled = isRow || isPlacedGrid ? arranged.members(visible) : undefined;
         const atSeam = ({ id, rect, layoutRect, flowInline }: DropChild) =>
           (!isFlow || flowInline !== undefined) &&
@@ -594,7 +592,6 @@ export function useDropIntentTarget(
           flow && oblique
             ? flowDirection(el, css, placedGap, layoutAxis, layoutAxis, () => 1, grid)
             : undefined;
-        const localFlowPoint = localFlow ? (localPoint ?? frame.toLayout(point)) : undefined;
         let gridLine: GridLine | undefined;
         if (placedFlow) {
           const track = layoutAxis === 'x' ? 'row' : 'col';
@@ -649,11 +646,11 @@ export function useDropIntentTarget(
               layer.length > 0
                 ? seamAmongMapped(
                     layer,
-                    localFlow && localFlowPoint
+                    localFlow && localPoint
                       ? seamInLines(
                           layer,
                           under,
-                          localFlowPoint,
+                          localPoint,
                           layoutAxis,
                           localFlow,
                           layoutPaneRect,

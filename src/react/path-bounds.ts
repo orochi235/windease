@@ -41,71 +41,187 @@ function readNumbers(command: string, args: string): number[] | undefined {
   return whole ? numbers : undefined;
 }
 
-/** Where a cubic curve turns back along one axis, as positions from 0 to 1. */
-function turns(p0: number, p1: number, p2: number, p3: number): number[] {
-  const a = p3 - 3 * p2 + 3 * p1 - p0;
-  const b = 2 * (p2 - 2 * p1 + p0);
-  const c = p1 - p0;
-  const root = Math.sqrt(b * b - 4 * a * c);
-  const found = Math.abs(a) < 1e-9 ? [-c / b] : [(-b + root) / (2 * a), (-b - root) / (2 * a)];
-  return found.filter((t) => t > 0 && t < 1);
+type Box = { x: number; y: number; w: number; h: number };
+type FillRule = 'evenodd' | 'nonzero';
+type EdgeEnd = { position: number; winding: number };
+
+const EMPTY = { x: 0, y: 0, w: 0, h: 0 };
+const TAU = 2 * Math.PI;
+const roundoff = (scale: number) => 64 * Number.EPSILON * scale;
+const magnitude = ([x, y]: Point) => Math.max(Math.abs(x), Math.abs(y));
+const around = (angle: number, period = TAU) => ((angle % period) + period) % period;
+const difference = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
+const distance = (a: Point, b: Point) => magnitude(difference(a, b));
+
+type Polynomial = [Point, Point, Point, Point];
+type PolynomialSegment = { power: Polynomial; degree: 1 | 2 | 3; error: number };
+type Ellipse = { center: Point; rx: number; ry: number; turn: number };
+type ArcSegment = { ellipse: Ellipse; start: Point; end: Point; sweep: boolean; error: number };
+
+function lineSegment(from: Point, to: Point): PolynomialSegment | undefined {
+  const delta = difference(to, from);
+  if (delta[0] === 0 && delta[1] === 0) return undefined;
+  return {
+    power: [from, delta, [0, 0], [0, 0]],
+    degree: 1,
+    error: roundoff(Math.max(magnitude(from), magnitude(to), magnitude(delta))),
+  };
 }
 
-/** Flatten an SVG elliptical arc with its projected extrema retained. */
-function arcPoints(
-  [x0, y0]: Point,
-  numbers: readonly number[],
-  { a, b, c, d }: LinearTransform,
-): Point[] {
-  const [rawX = 0, rawY = 0, turn = 0, large = 0, sweep = 0, x1 = 0, y1 = 0] = numbers;
+function bezierSegment(p0: Point, p1: Point, p2: Point, p3: Point): PolynomialSegment | undefined {
+  const a = difference(p1, p0);
+  const b = difference(p2, p1);
+  const c = difference(p3, p2);
+  const cross = ([x, y]: Point, [u, v]: Point) => x * v - y * u;
+  const error = roundoff(Math.max(magnitude(p0), magnitude(p1), magnitude(p2), magnitude(p3)));
+  const guide = [a, b, c].reduce((long, v) => (magnitude(v) > magnitude(long) ? v : long));
+  if ([a, b, c].every((v) => Math.abs(cross(guide, v)) <= magnitude(guide) * error))
+    return lineSegment(p0, p3);
+  const power: Polynomial = [
+    p0,
+    [3 * a[0], 3 * a[1]],
+    [3 * (b[0] - a[0]), 3 * (b[1] - a[1])],
+    [c[0] - 2 * b[0] + a[0], c[1] - 2 * b[1] + a[1]],
+  ];
+  if (magnitude(power[3]) > error) return { power, degree: 3, error };
+  power[3] = [0, 0];
+  return { power, degree: 2, error };
+}
+
+function polynomialAt(p: Polynomial, t: number): Point {
+  const axis = (i: 0 | 1) => ((p[3][i] * t + p[2][i]) * t + p[1][i]) * t + p[0][i];
+  return [axis(0), axis(1)];
+}
+
+function polynomialSlope(p: Polynomial, t: number): Point {
+  const axis = (i: 0 | 1) => (3 * p[3][i] * t + 2 * p[2][i]) * t + p[1][i];
+  return [axis(0), axis(1)];
+}
+
+/** Locate a segment on the same polynomial under an affine parameter change. */
+function polynomialInterval(
+  carrier: PolynomialSegment,
+  segment: PolynomialSegment,
+): [number, number] | undefined {
+  const { degree, power: p } = carrier;
+  if (degree !== segment.degree) return undefined;
+  const q = segment.power;
+  const axis = Math.abs(p[degree][0]) >= Math.abs(p[degree][1]) ? 0 : 1;
+  const ratio = q[degree][axis] / p[degree][axis];
+  const error = Math.max(carrier.error, segment.error);
+  const tryScale = (scale: number): [number, number] | undefined => {
+    if (!scale) return undefined;
+    const start =
+      (q[degree - 1]![axis] / scale ** (degree - 1) - p[degree - 1]![axis]) /
+      (degree * p[degree][axis]);
+    const end = start + scale;
+    if (
+      distance(polynomialAt(p, start), q[0]) > error ||
+      distance(polynomialAt(p, end), polynomialAt(q, 1)) > error
+    )
+      return undefined;
+    if (degree > 1) {
+      // Positions and first derivatives at both ends determine a cubic. This
+      // also rejects curves that only meet or happen to cross.
+      for (const t of [0, 1]) {
+        const [x, y] = polynomialSlope(p, t === 0 ? start : end);
+        if (distance([x * scale, y * scale], polynomialSlope(q, t)) > error) return undefined;
+      }
+    }
+    return [start, end];
+  };
+  if (degree === 1) return tryScale(ratio);
+  if (degree === 3) return tryScale(Math.cbrt(ratio));
+  const scale = Math.sqrt(ratio);
+  return tryScale(scale) ?? tryScale(-scale);
+}
+
+/** Convert SVG endpoint arcs to an ellipse with a canonical positive major axis. */
+function arcSegment(start: Point, end: Point, numbers: readonly number[]): ArcSegment | undefined {
+  const [rawX = 0, rawY = 0, rotation = 0, large = 0, sweep = 0] = numbers;
   let rx = Math.abs(rawX);
   let ry = Math.abs(rawY);
-  if (rx === 0 || ry === 0 || (x0 === x1 && y0 === y1)) return [];
-  const cos = Math.cos((turn * Math.PI) / 180);
-  const sin = Math.sin((turn * Math.PI) / 180);
+  if (rx === 0 || ry === 0 || distance(start, end) === 0) return undefined;
+  const [x0, y0] = start;
+  const [x1, y1] = end;
+  let turn = ((rotation % 360) * Math.PI) / 180;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
   const dx = (x0 - x1) / 2;
   const dy = (y0 - y1) / 2;
   const u = cos * dx + sin * dy;
   const v = cos * dy - sin * dx;
-  // Radii too short to join the ends grow until they do.
   const reach = Math.hypot(u / rx, v / ry);
   if (reach > 1) {
     rx *= reach;
     ry *= reach;
   }
-  const spread = (u / rx) ** 2 + (v / ry) ** 2;
-  const k = Math.sqrt(Math.max(0, 1 / spread - 1)) * (!large === !sweep ? -1 : 1);
+  const k =
+    reach >= 1 - 4 * Number.EPSILON
+      ? 0
+      : Math.sqrt(1 / (reach * reach) - 1) * (!large === !sweep ? -1 : 1);
   const cu = (k * rx * v) / ry;
   const cv = (-k * ry * u) / rx;
-  const cx = cos * cu - sin * cv + (x0 + x1) / 2;
-  const cy = sin * cu + cos * cv + (y0 + y1) / 2;
-  const start = Math.atan2((v - cv) / ry, (u - cu) / rx);
-  const end = Math.atan2((-v - cv) / ry, (-u - cu) / rx);
-  const around = (angle: number) => ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  const [from, length] = sweep ? [start, around(end - start)] : [end, around(start - end)];
-  const across = Math.atan2(ry * (c * cos - a * sin), rx * (a * cos + c * sin));
-  const down = Math.atan2(ry * (d * cos - b * sin), rx * (b * cos + d * sin));
-  const segments = Math.ceil(length / (Math.PI / 16));
-  const offsets = [across, across + Math.PI, down, down + Math.PI]
-    .map((angle) => around(angle - from))
-    .filter((offset) => offset > 1e-12 && offset < length - 1e-12);
-  for (let i = 1; i < segments; i++) offsets.push((length * i) / segments);
-  offsets.sort((a, b) => (sweep ? a - b : b - a));
-  return offsets.map((offset) => {
-    const angle = from + offset;
-    const along = rx * Math.cos(angle);
-    const over = ry * Math.sin(angle);
-    return [cx + cos * along - sin * over, cy + sin * along + cos * over];
-  });
+  const center: Point = [cos * cu - sin * cv + (x0 + x1) / 2, sin * cu + cos * cv + (y0 + y1) / 2];
+  if (rx < ry) {
+    [rx, ry] = [ry, rx];
+    turn += Math.PI / 2;
+  }
+  turn = rx === ry ? 0 : around(turn, Math.PI);
+  const error = roundoff(Math.max(magnitude(start), magnitude(end), magnitude(center), rx));
+  return { ellipse: { center, rx, ry, turn }, start, end, sweep: sweep === 1, error };
 }
 
-type Box = { x: number; y: number; w: number; h: number };
-type FillRule = 'evenodd' | 'nonzero';
-type EdgeEnd = { position: number; point: Point; winding: number };
+function ellipseAngle(ellipse: Ellipse, point: Point): number {
+  const [x, y] = difference(point, ellipse.center);
+  const cos = Math.cos(ellipse.turn);
+  const sin = Math.sin(ellipse.turn);
+  return around(Math.atan2((cos * y - sin * x) / ellipse.ry, (cos * x + sin * y) / ellipse.rx));
+}
 
-const EMPTY = { x: 0, y: 0, w: 0, h: 0 };
-const reversed = (start: Point, end: Point) =>
-  start[0] > end[0] || (start[0] === end[0] && start[1] > end[1]);
+function ellipsePoint({ center, rx, ry, turn }: Ellipse, t: number): Point {
+  const x = rx * Math.cos(t);
+  const y = ry * Math.sin(t);
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  return [center[0] + cos * x - sin * y, center[1] + sin * x + cos * y];
+}
+
+function sameEllipse(a: ArcSegment, b: ArcSegment): boolean {
+  const p = a.ellipse;
+  const q = b.ellipse;
+  const error = Math.max(a.error, b.error);
+  const angle = Math.abs(p.turn - q.turn);
+  return (
+    distance(p.center, q.center) <= error &&
+    Math.abs(p.rx - q.rx) <= error &&
+    Math.abs(p.ry - q.ry) <= error &&
+    Math.min(angle, Math.PI - angle) * (p.rx - p.ry) <= error
+  );
+}
+
+function addInterval(ends: EdgeEnd[], from: number, to: number): void {
+  ends.push({ position: from, winding: 1 }, { position: to, winding: -1 });
+}
+
+/** Visit only the parts of a carrier that still have a winding jump. */
+function filledIntervals(
+  ends: EdgeEnd[],
+  rule: FillRule,
+  error: number,
+  include: (from: number, to: number) => void,
+): void {
+  ends.sort((a, b) => a.position - b.position);
+  let winding = 0;
+  let from = ends[0]!.position;
+  for (const { position, winding: delta } of ends) {
+    if (position > from + error) {
+      if (rule === 'evenodd' ? winding % 2 !== 0 : winding !== 0) include(from, position);
+      from = position;
+    }
+    winding += delta;
+  }
+}
 
 // Clip readers ask for the same path repeatedly across elements and frames. Bound
 // retained path data while reusing both parsing and the fill calculation.
@@ -141,62 +257,20 @@ export function pathBounds(
 function measurePath(data: string, matrix: LinearTransform, rule: FillRule): Box | undefined {
   const { a, b, c, d } = matrix;
   const map = ([x, y]: Point): Point => [a * x + c * y, b * x + d * y];
-  const lines = new Map<string, EdgeEnd[]>();
-  // A segment changes the winding across its line. When coincident edges
-  // cancel, only their uncancelled intervals can touch fill. Other crossings
-  // affect isolated points and cannot change the bounds of those intervals.
+  const polynomials: PolynomialSegment[] = [];
+  const arcs: ArcSegment[] = [];
   const edge = (from: Point, to: Point) => {
-    const dx = to[0] - from[0];
-    const dy = to[1] - from[1];
-    if (dx === 0 && dy === 0) return;
-    const axis = Math.abs(dx) >= Math.abs(dy) ? 0 : 1;
-    const slope = axis === 0 ? dy / dx : dx / dy;
-    const intercept = from[1 - axis]! - from[axis] * slope;
-    const key = `${axis}:${slope.toPrecision(13)}:${intercept.toPrecision(13)}`;
-    const ends = lines.get(key) ?? [];
-    ends.push(
-      { position: from[axis], point: from, winding: 1 },
-      { position: to[axis], point: to, winding: -1 },
-    );
-    lines.set(key, ends);
+    const line = lineSegment(from, to);
+    if (line) polynomials.push(line);
   };
-
   let at: Point = [0, 0];
   let start: Point = at;
   /** The last control point, which a smooth curve mirrors, and the curve it belongs to. */
   let control: Point = at;
   let curve = '';
-  const addCurve = (points: Point[], end: Point) => {
-    let previous = at;
-    for (const point of points) {
-      edge(previous, point);
-      previous = point;
-    }
-    edge(previous, end);
-  };
   const cubic = (first: Point, second: Point, last: Point) => {
-    // Use the same vertices for a contour traversed in either direction.
-    const reverse = reversed(at, last);
-    const [p0, p1, p2, p3] = reverse ? [last, second, first, at] : [at, first, second, last];
-    const from = map(p0);
-    const c1 = map(p1);
-    const c2 = map(p2);
-    const end = map(p3);
-    const times = [
-      ...turns(from[0], c1[0], c2[0], end[0]),
-      ...turns(from[1], c1[1], c2[1], end[1]),
-    ];
-    for (let i = 1; i < 16; i++) times.push(i / 16);
-    times.sort((a, b) => (reverse ? b - a : a - b));
-    addCurve(
-      times.map((t): Point => {
-        const s = 1 - t;
-        const on = (i: 0 | 1) =>
-          s ** 3 * p0[i] + 3 * s * s * t * p1[i] + 3 * s * t * t * p2[i] + t ** 3 * p3[i];
-        return [on(0), on(1)];
-      }),
-      last,
-    );
+    const segment = bezierSegment(at, first, second, last);
+    if (segment) polynomials.push(segment);
   };
   const mirrored = (kind: string): Point =>
     curve === kind ? [2 * at[0] - control[0], 2 * at[1] - control[1]] : at;
@@ -247,11 +321,9 @@ function measurePath(data: string, matrix: LinearTransform, rule: FillRule): Box
         curve = 'quadratic';
       } else {
         if (command === 'A') {
-          const reverse = reversed(at, end);
-          const flags = n.slice(0, 5);
-          if (reverse) flags[4] = flags[4] ? 0 : 1;
-          const points = arcPoints(reverse ? end : at, [...flags, ...(reverse ? at : end)], matrix);
-          addCurve(reverse ? points.reverse() : points, end);
+          const arc = arcSegment(at, end, n);
+          if (arc) arcs.push(arc);
+          else edge(at, end);
         } else edge(at, end);
         curve = '';
       }
@@ -271,22 +343,86 @@ function measurePath(data: string, matrix: LinearTransform, rule: FillRule): Box
     right = Math.max(right, x);
     bottom = Math.max(bottom, y);
   };
-  for (const ends of lines.values()) {
-    ends.sort((a, b) => a.position - b.position);
-    let winding = 0;
-    let previous: EdgeEnd | undefined;
-    for (const current of ends) {
-      if (
-        previous &&
-        current.position > previous.position &&
-        (rule === 'evenodd' ? winding % 2 !== 0 : winding !== 0)
-      ) {
-        include(previous.point);
-        include(current.point);
-      }
-      winding += current.winding;
-      previous = current;
+  const curves: { segment: PolynomialSegment; ends: EdgeEnd[]; error: number }[] = [];
+  // Establish the parameter frame on the largest segment. Matches are then
+  // generally contractions, even when a path uses very short subdivisions.
+  const degreeScale = (s: PolynomialSegment) => magnitude(s.power[s.degree]);
+  polynomials.sort((a, b) => degreeScale(b) - degreeScale(a));
+  for (const segment of polynomials) {
+    let matched = false;
+    for (const carrier of curves) {
+      const interval = polynomialInterval(carrier.segment, segment);
+      if (!interval) continue;
+      addInterval(carrier.ends, ...interval);
+      carrier.error = Math.max(carrier.error, segment.error);
+      matched = true;
+      break;
     }
+    if (!matched) {
+      const ends: EdgeEnd[] = [];
+      addInterval(ends, 0, 1);
+      curves.push({ segment, ends, error: segment.error });
+    }
+  }
+  for (const { segment, ends, error } of curves) {
+    const p = segment.power;
+    const projected = p.map(map);
+    const extrema: number[] = [];
+    for (const axis of [0, 1] as const) {
+      const a = 3 * projected[3]![axis];
+      const b = 2 * projected[2]![axis];
+      const c = projected[1]![axis];
+      if (a === 0) {
+        if (b !== 0) extrema.push(-c / b);
+      } else {
+        const root = Math.sqrt(b * b - 4 * a * c);
+        const q = -0.5 * (b + (b < 0 ? -root : root));
+        extrema.push(q / a, c / q);
+      }
+    }
+    const travel = Math.max(magnitude(p[1]), magnitude(p[2]), magnitude(p[3]));
+    filledIntervals(ends, rule, error / travel, (from, to) => {
+      include(polynomialAt(p, from));
+      include(polynomialAt(p, to));
+      for (const t of extrema) if (t > from && t < to) include(polynomialAt(p, t));
+    });
+  }
+
+  const ellipses: { segment: ArcSegment; ends: EdgeEnd[]; error: number }[] = [];
+  for (const segment of arcs) {
+    let carrier = ellipses.find(({ segment: original }) => sameEllipse(original, segment));
+    if (!carrier) {
+      carrier = { segment, ends: [], error: segment.error };
+      ellipses.push(carrier);
+    }
+    const { ellipse } = carrier.segment;
+    const start = ellipseAngle(ellipse, segment.sweep ? segment.start : segment.end);
+    const end = ellipseAngle(ellipse, segment.sweep ? segment.end : segment.start);
+    const add = segment.sweep
+      ? addInterval
+      : (ends: EdgeEnd[], a: number, b: number) => addInterval(ends, b, a);
+    if (end < start) {
+      add(carrier.ends, start, TAU);
+      add(carrier.ends, 0, end);
+    } else add(carrier.ends, start, end);
+    carrier.error = Math.max(carrier.error, segment.error);
+  }
+  for (const {
+    segment: { ellipse },
+    ends,
+    error,
+  } of ellipses) {
+    const { rx, ry, turn } = ellipse;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    const across = Math.atan2(ry * (c * cos - a * sin), rx * (a * cos + c * sin));
+    const down = Math.atan2(ry * (d * cos - b * sin), rx * (b * cos + d * sin));
+    const extrema = [across, across + Math.PI, down, down + Math.PI].map((t) => around(t));
+    filledIntervals(ends, rule, error / ry, (from, to) => {
+      include(ellipsePoint(ellipse, from));
+      include(ellipsePoint(ellipse, to));
+      for (const t of extrema) if (t > from && t < to) include(ellipsePoint(ellipse, t));
+    });
   }
   return left > right ? EMPTY : { x: left, y: top, w: right - left, h: bottom - top };
 }

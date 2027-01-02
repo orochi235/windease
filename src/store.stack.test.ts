@@ -709,6 +709,51 @@ describe('Store.setActiveChild', () => {
   });
 });
 
+it.each(['move', 'batch'] as const)(
+  'keeps a newer stack selection after a deferred %s',
+  (operation) => {
+    const { s, z, a, b } = seeded();
+    const stack = id('hook-stack');
+    const first = id('first');
+    const second = id('second');
+    s.registerNode(
+      createNode({
+        id: stack,
+        parentId: z,
+        container: { strategyId: 'stack', config: { show: 'dropped' } },
+      }),
+    );
+    for (const child of [first, second]) {
+      s.registerNode(createNode({ id: child, parentId: stack }));
+      s.showNode(child);
+    }
+    const attached = new ContainerHost(
+      s,
+      stack,
+      new Map([
+        [
+          'stack',
+          {
+            ...stackStrategy,
+            land: ({ ids }: { ids: readonly NodeId[] }) => {
+              if (!ids.includes(a)) return;
+              if (operation === 'move') s.moveNode(b, stack);
+              else s.moveNodes([b], stack);
+              s.stackNodes(first, second, { id: id('unused') });
+            },
+          } as never,
+        ],
+      ]),
+    );
+    try {
+      s.moveNode(a, stack);
+      expect(s.truth.getContainerView(stack)?.config).toMatchObject({ activeId: first });
+    } finally {
+      attached.destroy();
+    }
+  },
+);
+
 it('lets a land hook reset the destination selection with undefined', () => {
   const { s, z, a } = seeded();
   const stack = id('hook-stack');

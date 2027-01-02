@@ -173,7 +173,7 @@ export function captureArrivalSelection(
       strategyInstallations.get(lifecycle) === strategy &&
       (deferred || pending
         ? explicitSelectionWrite(currentSelection) === explicitSelectionWrite(selection) &&
-          (!pending || currentSelection?.kind !== 'arrival' || currentSelection.sequence < sequence)
+          (currentSelection?.kind !== 'arrival' || currentSelection.sequence < sequence)
         : currentSelection === selection)
     );
   };

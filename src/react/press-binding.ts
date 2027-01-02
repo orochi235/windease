@@ -81,7 +81,7 @@ function strategyDefinition(
     for (const key of isPass ? Reflect.ownKeys(layer) : Object.getOwnPropertyNames(layer)) {
       const descriptor = Object.getOwnPropertyDescriptor(layer, key)!;
       if (key === 'pressSignature') {
-        if (!declaresSignature) pressSignature = descriptor.value;
+        if (!declaresSignature) pressSignature = Reflect.get(strategy, key);
         declaresSignature = true;
         continue;
       }

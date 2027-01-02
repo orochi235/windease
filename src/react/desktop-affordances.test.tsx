@@ -964,6 +964,17 @@ describe('desktop affordances in <Container>', () => {
     expect(placementOf(store, 'b')).toMatchObject({ x: 28 });
   });
 
+  it('advertises the screen arrows accepted by a rotated one-axis handle', () => {
+    const { store, hit } = renderDesktop({ drag: 'x' });
+    const band = hit('desktop:drag:b');
+    band.parentElement!.style.rotate = '90deg';
+    fireEvent.focus(band);
+    expect(band.getAttribute('aria-keyshortcuts')).toBe('ArrowUp ArrowDown');
+    expect(fireEvent.keyDown(band, { key: 'ArrowRight' })).toBe(true);
+    expect(fireEvent.keyDown(band, { key: 'ArrowDown' })).toBe(false);
+    expect(placementOf(store, 'b')).toMatchObject({ x: 28, y: 0 });
+  });
+
   it('says where a window landed after a key moved it', () => {
     const { hit } = renderDesktop({ drag: true });
     fireEvent.keyDown(hit('desktop:drag:b'), { key: 'ArrowRight' });
@@ -1139,6 +1150,50 @@ describe('desktop affordances in <Container>', () => {
     expect(raised).toHaveBeenCalled();
     expect(view.container.querySelector('[data-affordance-hit]')).toBeNull();
     expect(active.mock.calls.filter(([id]) => id !== null)).toEqual([]);
+  });
+
+  it('reports a late corner resize after a clamped perpendicular arrow', async () => {
+    const store = new Store();
+    let land = () => {};
+    function Desktop() {
+      const [size, setSize] = useState({ w: 50, h: 50 });
+      return (
+        <Zone
+          strategyId="desktop"
+          config={{ resizable: ['se'] }}
+          viewport={{ w: 200, h: 100 }}
+          affordances
+        >
+          <Panel
+            id={asNodeId('a')}
+            title="Window"
+            placement={{ x: 0, y: 0, size }}
+            hints={{ maxSize: { w: 100, h: 50 } }}
+            onPlacementChange={(next) => {
+              land = () => setSize(next.size as typeof size);
+            }}
+          />
+        </Zone>
+      );
+    }
+    const { container } = render(
+      <Provider store={store}>
+        <StrategyRegistryProvider strategies={STRATEGIES}>
+          <Desktop />
+        </StrategyRegistryProvider>
+      </Provider>,
+    );
+    const report = vi.fn();
+    store.events.on('seam.resized', report);
+    const corner = container.querySelector('[data-affordance-hit="desktop:resize:se:a"]')!;
+    fireEvent.keyDown(corner, { key: 'ArrowRight' });
+    fireEvent.keyDown(corner, { key: 'ArrowDown' });
+    fireEvent.keyUp(corner, { key: 'ArrowDown' });
+    fireEvent.keyUp(corner, { key: 'ArrowRight' });
+    expect(report).not.toHaveBeenCalled();
+    await act(async () => land());
+    expect(placementOf(store, 'a').size).toMatchObject({ w: 58, h: 50 });
+    expect(report).toHaveBeenCalledTimes(1);
   });
 
   it('lets the keyboard resize a corner-only window on both axes', () => {

@@ -1096,6 +1096,64 @@ describe("seam bury — overshoot: 'hide' under controlled placement", () => {
     },
   );
 
+  it.each(['resize', 'arrange'] as const)(
+    'reports a late controlled resize after cancel under a %s lock',
+    async (lock) => {
+      const answers: (() => void)[] = [];
+      const { store, seam } = mountControlled(undefined, undefined, (answer) =>
+        answers.push(answer),
+      );
+      const report = vi.fn();
+      store.events.on('seam.resized', report);
+      const id = asNodeId(lock === 'resize' ? 'a' : 'root');
+      window.addEventListener('pointercancel', () => store.setLock(id, { [lock]: true }), {
+        capture: true,
+        once: true,
+      });
+      down(seam);
+      const x = move(seam, 30);
+      expect(answers.length).toBeGreaterThan(0);
+      fireEvent.pointerCancel(seam, { pointerId: 1, clientX: x, clientY: 0 });
+      expect(report).not.toHaveBeenCalled();
+      await act(async () => {
+        store.setLock(id, { [lock]: false });
+        for (const answer of answers) answer();
+      });
+      expect(report.mock.calls.flatMap(([event]) => event.resized).sort()).toEqual(['a', 'b']);
+    },
+  );
+
+  it('reports a late controlled resize after the cancellation owner throws', async () => {
+    const failure = new Error('cancel refused');
+    const answers: (() => void)[] = [];
+    const { store, seam } = mountControlled(
+      (id, width) => {
+        if (id === 'a' && width === 200) throw failure;
+      },
+      undefined,
+      (answer) => answers.push(answer),
+    );
+    const report = vi.fn();
+    store.events.on('seam.resized', report);
+    const onError = vi.fn((event: ErrorEvent) => {
+      if (event.error === failure) event.preventDefault();
+    });
+    window.addEventListener('error', onError);
+    try {
+      down(seam);
+      const x = move(seam, 30);
+      fireEvent.pointerCancel(seam, { pointerId: 1, clientX: x, clientY: 0 });
+      expect(onError.mock.calls.some(([event]) => event.error === failure)).toBe(true);
+      expect(report).not.toHaveBeenCalled();
+      await act(async () => {
+        for (const answer of answers) answer();
+      });
+      expect(report.mock.calls.flatMap(([event]) => event.resized).sort()).toEqual(['a', 'b']);
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+  });
+
   it('reports a restoration when a keyboard hide’s controlled sizes arrive later', async () => {
     const answers: (() => void)[] = [];
     let delay = false;

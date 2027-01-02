@@ -21,6 +21,69 @@ function add(
 }
 
 describe('Store lifecycle departures', () => {
+  it.each(['move', 'batch', 'unregister'] as const)(
+    'keeps the drawn tab when %s removes a hidden configured tab',
+    (operation) => {
+      const store = new Store();
+      const stack = add(store, 'stack', undefined, { strategyId: 'stack', config: {} });
+      const target = add(store, 'target', undefined, { strategyId: 'strip', config: {} });
+      const first = add(store, 'first', stack);
+      add(store, 'second', stack);
+      const hidden = add(store, 'hidden', stack);
+      store.hideNode(hidden);
+      store.updateContainerConfig(stack, { activeId: hidden, fallback: 'prev' });
+      const host = new ContainerHost(store, stack, new Map([['stack', stackStrategy as never]]));
+      host.setViewport({ w: 300, h: 180 });
+      try {
+        expect([...host.layout().placements.keys()]).toEqual([first]);
+        if (operation === 'move') store.moveNode(hidden, target);
+        else if (operation === 'batch') store.moveNodes([hidden], target);
+        else store.unregisterNode(hidden);
+        expect([...host.layout().placements.keys()]).toEqual([first]);
+      } finally {
+        host.destroy();
+      }
+    },
+  );
+
+  it('keeps the selection of a mounted tab returned by its departure hook', () => {
+    const store = new Store();
+    const stack = add(store, 'stack', undefined, { strategyId: 'stack', config: {} });
+    const target = add(store, 'target', undefined, { strategyId: 'strip', config: {} });
+    add(store, 'first', stack);
+    const mounted = asNodeId('mounted');
+    store.registerNode(createNode({ id: mounted, parentId: stack }));
+    store.updateContainerConfig(stack, { activeId: mounted, fallback: 'prev' });
+    store.setContainerState(stack, {});
+    const host = new ContainerHost(
+      store,
+      stack,
+      new Map([
+        [
+          'stack',
+          {
+            ...stackStrategy,
+            depart: (id: NodeId, state: unknown) => {
+              store.moveNode(id, stack);
+              return state;
+            },
+          } as never,
+        ],
+      ]),
+    );
+    host.setViewport({ w: 300, h: 180 });
+    try {
+      host.layout();
+      store.moveNode(mounted, target);
+      expect(store.truth.getParent(mounted)?.id).toBe(stack);
+      expect(store.truth.getContainerView(stack)?.config).toMatchObject({ activeId: mounted });
+      store.showNode(mounted);
+      expect([...host.layout().placements.keys()]).toEqual([mounted]);
+    } finally {
+      host.destroy();
+    }
+  });
+
   it.each(['move', 'batch'] as const)(
     'keeps the selected tab when %s removes a floating pane',
     (operation) => {

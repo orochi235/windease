@@ -110,6 +110,7 @@ export interface HostState {
   readonly parentId: NodeId;
   readonly registry: StrategyRegistry;
   stateWrites?: { normal: StateWriteOptions; forced: StateWriteOptions };
+  /** Top-level admission last sent to layout input readers. */
   admittedChildren?: NodeId[];
   nestedAdmissions?:
     | Map<StoreView, Map<NodeId, Map<(node: Node) => boolean, readonly NodeId[]>>>
@@ -409,17 +410,27 @@ export function runStrategy(
   );
 }
 
+/** Report a changed admission even while the cached layout is stale. */
+export function refreshAdmission(s: HostState): void {
+  const { includeChild, admittedChildren } = s;
+  if (!includeChild || !admittedChildren) return;
+  let index = 0;
+  let changed: NodeId[] | undefined;
+  for (const child of s.store.published.getChildren(s.parentId)) {
+    if (!includeChild(child)) continue;
+    if (!changed && admittedChildren[index] !== child.id)
+      changed = admittedChildren.slice(0, index);
+    changed?.push(child.id);
+    index++;
+  }
+  if (!changed && index === admittedChildren.length) return;
+  s.admittedChildren = changed ?? admittedChildren.slice(0, index);
+  inputsChanged(s);
+}
+
 export function filterChanged(s: HostState): boolean {
   if (s.dirty) return false;
-  const { includeChild, admittedChildren, nestedAdmissions } = s;
-  const view = s.store.published;
-  if (includeChild && admittedChildren) {
-    let index = 0;
-    for (const child of view.getChildren(s.parentId)) {
-      if (includeChild(child) && admittedChildren[index++] !== child.id) return true;
-    }
-    if (index !== admittedChildren.length) return true;
-  }
+  const { nestedAdmissions } = s;
   if (nestedAdmissions) {
     for (const [tree, containers] of nestedAdmissions) {
       for (const [id, filters] of containers) {

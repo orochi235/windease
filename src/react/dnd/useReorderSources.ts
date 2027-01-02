@@ -113,14 +113,14 @@ function retainGripStyles(grip: Element, policy: 'claim' | 'hold'): GripStyles {
   });
 }
 
-const holdStyleWatches = new WeakMap<
+const gripStyleWatches = new WeakMap<
   Document,
   {
     add(grip: Element, sync: () => void): () => void;
   }
 >();
 
-function watchHoldStyleRoots(doc: Document, Observer: typeof MutationObserver) {
+function watchGripStyleRoots(doc: Document, Observer: typeof MutationObserver) {
   const grips = new Map<() => void, Element>();
   let roots = new Set<Node>();
   const follow = () => {
@@ -143,26 +143,26 @@ function watchHoldStyleRoots(doc: Document, Observer: typeof MutationObserver) {
       return () => {
         if (!grips.delete(sync)) return;
         follow();
-        if (grips.size === 0) holdStyleWatches.delete(doc);
+        if (grips.size === 0) gripStyleWatches.delete(doc);
       };
     },
   };
 }
 
-function followHoldGripStyles(grip: Element): GripStyles {
-  let styles = retainGripStyles(grip, 'hold');
+function followGripStyles(grip: Element, policy: 'claim' | 'hold'): GripStyles {
+  let styles = retainGripStyles(grip, policy);
   const doc = grip.ownerDocument;
   const Observer = doc.defaultView?.MutationObserver;
   if (!Observer) return styles;
-  let watch = holdStyleWatches.get(doc);
+  let watch = gripStyleWatches.get(doc);
   if (!watch) {
-    watch = watchHoldStyleRoots(doc, Observer);
-    holdStyleWatches.set(doc, watch);
+    watch = watchGripStyleRoots(doc, Observer);
+    gripStyleWatches.set(doc, watch);
   }
   const stop = watch.add(grip, () => {
     if (grip.getRootNode() === styles.root) return;
     styles.release();
-    styles = retainGripStyles(grip, 'hold');
+    styles = retainGripStyles(grip, policy);
   });
   return {
     get root() {
@@ -178,7 +178,7 @@ function followHoldGripStyles(grip: Element): GripStyles {
 /** Retain hold suppression CSS in a shadow root and its document's touch guard. */
 export const bindHoldGrip = bindGripPresses((grip) => {
   if (!grip) return;
-  const styles = followHoldGripStyles(grip);
+  const styles = followGripStyles(grip, 'hold');
   const releaseGuard = retainGripTouchGuard(grip);
   return () => {
     styles.release();
@@ -263,8 +263,7 @@ function bindHandlePolicy(
       if (bound?.root === root) continue;
       gripPolicyOwners.get(handle)?.();
       handle.setAttribute(GRIP_POLICY, policy);
-      const styles =
-        policy === 'hold' ? followHoldGripStyles(handle) : retainGripStyles(handle, policy);
+      const styles = followGripStyles(handle, policy);
       marked.set(handle, styles);
       gripPolicyOwners.set(handle, () => unmark(handle, styles));
     }

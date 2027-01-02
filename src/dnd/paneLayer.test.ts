@@ -147,3 +147,11 @@ it.each([false, true])(
     expect(probe([covered, corner, next], 105)?.before).toBe('corner');
   },
 );
+
+it.each([0, 2, 3])('gives the frozen gutter precedence over scrolling panes at depth %s', (z) => {
+  const point = { x: 155, y: 10 };
+  const panes = [...PANES, pane('spanning', 50, 0, z, 240)];
+  expect(paneLayerAt(panes, STICKY, point, 10)).toEqual(
+    z > 2 ? { pane: 'spanning' } : { held: 'y', before: 'colB' },
+  );
+});

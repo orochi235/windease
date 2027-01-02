@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import type { Node, NodeId, Store } from '../index.js';
 import { useChildren, useNode, useRootNodes } from './hooks.js';
 import { registrationKey } from './node-registration-key.js';
@@ -19,6 +19,7 @@ export interface ChromeArgs {
  * needs — and decides where `args.children` is mounted inside it. Returning
  * without mounting them hides the whole subtree. Swapping hook-using handlers
  * within one chrome slot remounts it when their function names differ.
+ * React components created with memo or forwardRef can also serve as handlers.
  */
 export type ChromeHandler = (args: ChromeArgs) => ReactNode;
 
@@ -31,26 +32,36 @@ export type ChromeHandler = (args: ChromeArgs) => ReactNode;
 export type ChromeMap = Record<string, ChromeHandler>;
 
 /**
- * Accepts either a single chrome handler (function) or a kind-keyed map.
+ * Accepts either a single chrome handler or a kind-keyed map.
  * The function form dispatches on whatever the consumer wants; the map
  * form keys on `node.kind` (with `'default'` as a fallback).
  */
 export type Chrome = ChromeHandler | ChromeMap;
+
+function isChromeHandler(value: unknown): value is ChromeHandler {
+  return (
+    typeof value === 'function' ||
+    (typeof value === 'object' &&
+      value !== null &&
+      '$$typeof' in value &&
+      typeof value.$$typeof === 'symbol')
+  );
+}
 
 export function resolveChrome(
   chrome: Chrome,
   node: Node,
 ): { key: string; handler: ChromeHandler } | null {
   const slot = (key: string, handler: ChromeHandler) => ({
-    key: JSON.stringify([key, handler.name]),
+    key: JSON.stringify([key, typeof handler === 'function' ? handler.name : undefined]),
     handler,
   });
-  if (typeof chrome === 'function') return slot('function', chrome);
+  if (isChromeHandler(chrome)) return slot('function', chrome);
   const kind = node.kind;
-  if (kind !== undefined && Object.hasOwn(chrome, kind) && typeof chrome[kind] === 'function') {
+  if (kind !== undefined && Object.hasOwn(chrome, kind) && isChromeHandler(chrome[kind])) {
     return slot(`kind:${kind}`, chrome[kind]);
   }
-  return Object.hasOwn(chrome, 'default') && typeof chrome.default === 'function'
+  return Object.hasOwn(chrome, 'default') && isChromeHandler(chrome.default)
     ? slot('kind:default', chrome.default)
     : null;
 }
@@ -58,7 +69,9 @@ export function resolveChrome(
 // A handler can use hooks. Its slot owns them and keeps the returned component
 // mounted as a parent supplies a fresh inline callback on each render.
 function ChromeSlot({ handler, node, children }: ChromeArgs & { handler: ChromeHandler }) {
-  return handler({ node, children });
+  return typeof handler === 'function'
+    ? handler({ node, children })
+    : createElement(handler, { node, children });
 }
 
 /** Props for {@link NodeRenderer}. */

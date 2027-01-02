@@ -15,3 +15,46 @@ it.each([
   const bounds = pathBounds(data)!;
   for (const key of ['x', 'y', 'w', 'h'] as const) expect(bounds[key]).toBeCloseTo(expected[key]);
 });
+
+const square = 'M0 0 H10 V10 H0 Z';
+const line = 'M0 0 L100 29 Z';
+const splitLine = 'M0 0 L100 29 L50 14.5 Z';
+const curve = 'M0 0 C0 64 64 64 64 0 Z';
+const splitCurve = 'M0 0 C0 32 16 48 32 48 C48 48 64 32 64 0 Z';
+const reverseCurve = 'M64 0 C64 32 48 48 32 48 C16 48 0 32 0 0 Z';
+const arc = 'M0 50 A50 50 0 0 1 100 50 Z';
+const splitArc = 'M0 50 A50 50 0 0 1 50 0 A50 50 0 0 1 100 50 Z';
+const reverseArc = 'M100 50 A50 50 0 0 0 50 0 A50 50 0 0 0 0 50 Z';
+const matrix = { a: 0.8, b: 0.6, c: -0.6, d: 0.8 };
+const empty = { x: 0, y: 0, w: 0, h: 0 };
+
+it.each([line, splitLine])('cancels a retraced line before projecting: %s', (trail) => {
+  for (const rule of ['evenodd', 'nonzero'] as const) {
+    expect(pathBounds(`${square} ${trail}`, undefined, rule)).toEqual(pathBounds(square));
+    expect(pathBounds(`${square} ${trail}`, matrix, rule)).toEqual(pathBounds(square, matrix));
+  }
+});
+
+it.each([
+  ['evenodd', curve, splitCurve],
+  ['nonzero', curve, reverseCurve],
+  ['evenodd', arc, splitArc],
+  ['nonzero', arc, reverseArc],
+] as const)(
+  'cancels coincident %s contours with different segment boundaries',
+  (rule, whole, split) => {
+    expect(pathBounds(`${whole} ${split}`, undefined, rule)).toEqual(empty);
+    expect(pathBounds(`${whole} ${split}`, matrix, rule)).toEqual(empty);
+  },
+);
+
+it.each(['evenodd', 'nonzero'] as const)(
+  'keeps the surviving half of a partially retraced %s cubic',
+  (rule) => {
+    const rest = 'M0 0 C0 32 16 48 32 48 L64 0 Z';
+    const removed = 'M64 0 C64 32 48 48 32 48 Z';
+    const bounds = pathBounds(`${curve} ${removed}`, matrix, rule)!;
+    const expected = pathBounds(rest, matrix, rule)!;
+    for (const key of ['x', 'y', 'w', 'h'] as const) expect(bounds[key]).toBeCloseTo(expected[key]);
+  },
+);

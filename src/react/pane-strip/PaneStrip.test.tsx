@@ -73,6 +73,15 @@ describe('PaneStrip', () => {
     expect([width('files'), width('main')]).toEqual([174, 406]);
   });
 
+  it('keeps a resized pane whose id matches an inherited object property', async () => {
+    const panes = PANES.map((pane) => (pane.id === 'files' ? { ...pane, id: '__proto__' } : pane));
+    const onSizesChange = vi.fn();
+    const { width, seam } = await show({ panes, onSizesChange });
+    await key(seam('Files'), 'ArrowRight');
+    expect(onSizesChange).toHaveBeenLastCalledWith({ ['__proto__']: 158 });
+    expect(width('files')).toBe(158);
+  });
+
   it('puts the sizes back on Escape and reports nothing', async () => {
     const onSizesChange = vi.fn();
     const { width, seam } = await show({ onSizesChange });
@@ -124,7 +133,7 @@ describe('PaneStrip', () => {
     ).toEqual(['separator', 'separator']);
   });
 
-  it('lets what a pane shows as it comes back take focus as it mounts', async () => {
+  it.each([false, true])('focuses newly shown content with siblings hidden: %s', async (alone) => {
     function Focused() {
       const ref = useRef<HTMLButtonElement>(null);
       useEffect(() => ref.current?.focus(), []);
@@ -136,7 +145,9 @@ describe('PaneStrip', () => {
     }
     const at = (open: boolean) =>
       PANES.map((p) =>
-        p.id === 'files' ? { ...p, hidden: !open, content: open ? <Focused /> : null } : p,
+        p.id === 'files'
+          ? { ...p, hidden: !open, content: open ? <Focused /> : null }
+          : { ...p, hidden: alone },
       );
     const { update, getByText } = await show({ panes: at(false) });
     await update({ panes: at(true) });
@@ -192,6 +203,54 @@ describe('PaneStrip', () => {
     expect([width('files'), width('main'), width('notes')]).toEqual([348, 552, 300]);
   });
 
+  it.each([0.25, 0])(
+    'allocates a %s share against the whole strip beside folded content',
+    async (share) => {
+      const panes: StripPane[] = [
+        { id: 'files', title: 'Files', content: 'files', size: share },
+        { id: 'main', title: 'Main', content: 'main', fill: true },
+        { id: 'header', title: 'Header', content: 'header', folded: true },
+      ];
+      class Measure {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          if (!target.closest('[data-node="share-header"]')) return;
+          this.callback(
+            [{ target, contentRect: { width: 100, height: 100 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+      vi.stubGlobal('ResizeObserver', Measure);
+      try {
+        const onSizesChange = vi.fn();
+        const { width, seam } = await show({ panes, id: 'share', unit: 'share', onSizesChange });
+        expect(width('header')).toBe(100);
+        expect(width('files')).toBe(share * 600);
+        expect(width('main')).toBe(500 - share * 600);
+        await key(seam('Files'), 'ArrowRight', 3);
+        expect(width('files')).toBe(share * 600 + 24);
+        expect(onSizesChange).toHaveBeenLastCalledWith({ files: share + 24 / 600 });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it('converts an uncontrolled choice when switching between pixels and shares', async () => {
+    const { width, seam, update } = await show();
+    await key(seam('Files'), 'ArrowRight', 3);
+    const panes = PANES.map((pane) => (pane.size ? { ...pane, size: pane.size / 600 } : pane));
+    await update({ panes, unit: 'share' });
+    expect(width('files')).toBe(174);
+    await update({ panes, unit: 'share', viewport: { w: 1200, h: 100 } });
+    expect(width('files')).toBe(348);
+    await update({ panes: PANES, unit: 'px', viewport: { w: 1200, h: 100 } });
+    expect(width('files')).toBe(348);
+  });
+
   it.each([
     ['closed', 0, 24],
     ['without a size', undefined, 324],
@@ -232,6 +291,155 @@ describe('PaneStrip', () => {
     expect(heights()).toEqual([66, 84, 140, 100]);
     await update({ viewport: { w: 100, h: 560 } });
     expect(heights()).toEqual([76, 84, 200, 200]);
+  });
+
+  it('lets a held pane recover when another pane changes its chosen extent', async () => {
+    const panes: StripPane[] = [
+      { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },
+      { id: 'mid', title: 'Mid', content: 'mid', size: 200, min: 50 },
+      { id: 'low', title: 'Low', content: 'low', size: 200, min: 50 },
+      { id: 'end', title: 'End', content: 'end', size: 200, min: 50 },
+    ];
+    const { height, seam, update } = await show({ axis: 'y', panes, viewport: { w: 100, h: 350 } });
+    await key(seam('Top and'), 'ArrowDown', 2);
+    expect(height('low')).toBe(100);
+    await update({
+      panes: panes.map((pane) => (pane.id === 'end' ? { ...pane, size: 50 } : pane)),
+    });
+    expect(height('low')).toBe(150);
+  });
+
+  it('lets squeezed shares recover when the fixed fill minimum leaves more room', async () => {
+    const panes: StripPane[] = [
+      { id: 'top', title: 'Top', content: 'top', fill: true, min: 150 },
+      { id: 'mid', title: 'Mid', content: 'mid', size: 0.25, min: 50 },
+      { id: 'low', title: 'Low', content: 'low', size: 0.25, min: 50 },
+      { id: 'end', title: 'End', content: 'end', size: 0.25, min: 50 },
+    ];
+    const { height, seam, update } = await show({
+      axis: 'y',
+      panes,
+      unit: 'share',
+      viewport: { w: 100, h: 350 },
+    });
+    await key(seam('Top and'), 'ArrowDown', 2);
+    expect(height('low')).toBeLessThan(88);
+    await update({ viewport: { w: 100, h: 900 } });
+    expect(height('low')).toBe(225);
+    expect(height('end')).toBe(225);
+  });
+
+  it('lets a held pane recover as a folded header shrinks', async () => {
+    let header = 90;
+    const observations = new Map<Element, () => void>();
+    class Measure {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        if (!target.closest('[data-node="measured-header"]')) return;
+        const notify = () =>
+          this.callback(
+            [{ target, contentRect: { width: 100, height: header } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        observations.set(target, notify);
+        notify();
+      }
+      unobserve(target: Element) {
+        observations.delete(target);
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', Measure);
+    try {
+      const panes: StripPane[] = [
+        { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },
+        { id: 'mid', title: 'Mid', content: 'mid', size: 200, min: 50 },
+        { id: 'low', title: 'Low', content: 'low', size: 200, min: 50 },
+        { id: 'end', title: 'End', content: 'end', size: 200, min: 50 },
+        { id: 'header', title: 'Header', content: 'header', size: 200, min: 50 },
+      ];
+      const onSizesChange = vi.fn();
+      const { height, seam, update } = await show({
+        id: 'measured',
+        axis: 'y',
+        panes,
+        viewport: { w: 100, h: 450 },
+        onSizesChange,
+      });
+      await key(seam('Top and'), 'ArrowDown', 2);
+      expect(onSizesChange).toHaveBeenCalledTimes(1);
+      const initial = height('low');
+      await update({
+        panes: panes.map((pane) => (pane.id === 'header' ? { ...pane, folded: true } : pane)),
+      });
+      const folded = height('low');
+      expect(folded).toBeGreaterThan(initial);
+      expect(height('header')).toBe(90);
+      header = 50;
+      await act(async () => {
+        for (const notify of observations.values()) notify();
+      });
+      expect(height('header')).toBe(50);
+      expect(height('low')).toBeGreaterThan(folded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  describe('controlled holds in a squeezed strip', () => {
+    const panes: StripPane[] = [
+      { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },
+      { id: 'mid', title: 'Mid', content: 'mid', size: 200, min: 50 },
+      { id: 'low', title: 'Low', content: 'low', size: 200, min: 50 },
+      { id: 'end', title: 'End', content: 'end', size: 200, min: 50 },
+    ];
+    const viewport = { w: 100, h: 350 };
+
+    it('restores the whole row on refusal and adopts a later clamped choice', async () => {
+      const sizes = {};
+      const view = await show({ axis: 'y', panes, viewport, sizes });
+      const extents = () => panes.map(({ id }) => view.height(id));
+      await key(view.seam('Top and'), 'ArrowDown', 2);
+      expect(extents()).toEqual([50, 100, 100, 100]);
+      await view.update({ sizes: { mid: 90 } });
+      expect(extents()).toEqual([60, 90, 100, 100]);
+    });
+
+    it('keeps accepted sibling holds when a later resize is refused or canceled', async () => {
+      const view = await show({ axis: 'y', panes, viewport, sizes: {} });
+      const extents = () => panes.map(({ id }) => view.height(id));
+      await key(view.seam('Top and'), 'ArrowDown', 2);
+      await view.update({ sizes: { mid: 84 } });
+      expect(extents()).toEqual([66, 84, 100, 100]);
+      await key(view.seam('Top and'), 'ArrowDown');
+      expect(extents()).toEqual([66, 84, 100, 100]);
+      const seam = view.seam('Top and');
+      await act(async () => fireEvent.pointerDown(seam, { ...pointer(0), clientY: 66 }));
+      await act(async () => fireEvent.pointerMove(window, { ...pointer(0), clientY: 80 }));
+      expect(extents()[0]).toBeGreaterThan(66);
+      await act(async () => fireEvent.keyDown(window, { key: 'Escape' }));
+      expect(extents()).toEqual([66, 84, 100, 100]);
+    });
+
+    it.each(['replaced', 'changed'] as const)(
+      'ends a hold when its pane is %s',
+      async (operation) => {
+        const view = await show({ axis: 'y', panes, viewport, sizes: {} });
+        await key(view.seam('Top and'), 'ArrowDown', 2);
+        await view.update({ sizes: { mid: 84 } });
+        expect(view.height('low')).toBe(100);
+        if (operation === 'changed') {
+          await view.update({ sizes: { mid: 84, low: 100 } });
+        } else {
+          await view.update({
+            sizes: { mid: 84 },
+            panes: panes.map((pane) => (pane.id === 'low' ? { ...pane, id: 'other' } : pane)),
+          });
+        }
+        await view.update({ sizes: { mid: 84 }, panes });
+        expect(view.height('low')).toBeGreaterThan(100);
+      },
+    );
   });
 
   it('keeps what its panes hold mounted while they are dragged and folded', async () => {

@@ -31,20 +31,44 @@ export function paneLayerAt(
   quarter = false,
   gapY = gap,
 ): PaneLayer | undefined {
-  let front: { id: string; z: number; stuck: boolean } | undefined;
-  for (const { id, rect } of panes) {
+  let front: (typeof panes)[number] | undefined;
+  for (const pane of panes) {
+    const { id, rect } = pane;
     if (!within(rect, point, 'x') || !within(rect, point, 'y')) continue;
     const stuck = sticky.has(id);
     if (id === source && !stuck) continue;
     // A sticky pane is drawn over those that scroll beneath it at its own depth.
-    if (!front || rect.z > front.z || (rect.z === front.z && (stuck || !front.stuck)))
-      front = { id, z: rect.z, stuck };
+    if (
+      !front ||
+      rect.z > front.rect.z ||
+      (rect.z === front.rect.z && (stuck || !sticky.has(front.id)))
+    )
+      front = pane;
   }
-  if (front) {
-    if (front.id !== source) return { pane: front.id };
-    return stickySlot(sticky, front.id);
+  return paneLayerFromFront(panes, sticky, point, gap, front, source, quarter, gapY);
+}
+
+const paneRect = (pane: { rect: Box }) => pane.rect;
+
+/** Apply frozen-track precedence to a front pane already resolved in paint order. */
+export function paneLayerFromFront<P extends { id: string; rect: Box }>(
+  panes: readonly P[],
+  sticky: ReadonlyMap<string, StickyInset>,
+  point: { x: number; y: number },
+  gapX: number,
+  front: P | undefined,
+  source?: string,
+  quarter = false,
+  gapY = gapX,
+  rectOf: (pane: P) => Box = paneRect,
+): PaneLayer | undefined {
+  if (front && sticky.has(front.id)) {
+    return front.id === source ? stickySlot(sticky, front.id) : { pane: front.id };
   }
-  return stickyGutterAt(panes, sticky, point, quarter, gap, gapY);
+  return (
+    stickyGutterAt(panes, sticky, point, quarter, gapX, gapY, rectOf, front?.rect.z) ??
+    (front && { pane: front.id })
+  );
 }
 
 /** The track held by the pane itself, with the frozen row taking precedence. */
@@ -53,13 +77,15 @@ export function stickySlot(sticky: ReadonlyMap<string, StickyInset>, id: string)
 }
 
 /** The frozen track holding the point when no pane but the one in flight is under it. */
-export function stickyGutterAt(
-  panes: readonly { id: string; rect: Box }[],
+export function stickyGutterAt<P extends { id: string; rect: Box }>(
+  panes: readonly P[],
   sticky: ReadonlyMap<string, StickyInset>,
   point: { x: number; y: number },
   quarter: boolean,
   gapX: number,
   gapY = gapX,
+  rectOf: (pane: P) => Box = paneRect,
+  frontDepth = -Infinity,
 ): StickyGutter | undefined {
   for (const held of ['y', 'x'] as const) {
     const across = quarter ? (held === 'x' ? 'y' : 'x') : held;
@@ -71,13 +97,16 @@ export function stickyGutterAt(
     let end = -Infinity;
     let depth = -Infinity;
     let start = Infinity;
-    for (const { id, rect } of panes) {
+    for (const pane of panes) {
+      const { id } = pane;
+      const rect = rectOf(pane);
       if (sticky.get(id)?.[held] === undefined || !within(rect, point, across)) continue;
       const at = rect[along];
       const far = at + rect[extent];
       // The dragged pane's own slot still belongs to the frozen track.
       const size = rect[extent];
-      if (size > 0 && at <= cursor && cursor <= far) return { held, before: id };
+      if (size > 0 && at <= cursor && cursor <= far && frontDepth === -Infinity)
+        return { held, before: id };
       if (size > 0 && far < cursor && far >= end - EPSILON) {
         if (far > end + EPSILON || rect.z >= depth) {
           before = id;
@@ -87,7 +116,8 @@ export function stickyGutterAt(
       }
       if ((at > cursor || (size === 0 && at === cursor)) && at < start) start = at;
     }
-    if (before !== undefined && start <= end + gap + EPSILON) return { held, before };
+    if (before !== undefined && depth >= frontDepth && start <= end + gap + EPSILON)
+      return { held, before };
   }
   return undefined;
 }

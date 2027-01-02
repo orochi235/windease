@@ -573,6 +573,89 @@ it.each([
   },
 );
 
+it.each(['row', 'column', 'turned row', 'oblique row'] as const)(
+  'keeps cell probes and insertion on a frozen %s over a scrolling pane in a gutter',
+  async (track) => {
+    const store = storeWithNodes();
+    store.registerNode(createNode({ kind: 'panel', id: THIRD, parentId: Z }));
+    store.showNode(THIRD);
+    store.setStrategy(Z, 'grid');
+    const column = track === 'column';
+    const angle = track === 'turned row' ? 90 : track === 'oblique row' ? 45 : 0;
+    store.updateContainerConfig(Z, { gap: 20, flow: column ? 'column' : 'row' });
+    const held = column ? 'x' : 'y';
+    const rect = (x: number, y: number) => ({
+      x: column ? y : x,
+      y: column ? x : y,
+      w: 100,
+      h: 100,
+      z: 0,
+    });
+    const base: ContainerLayout = {
+      placements: new Map([
+        [HEADER, rect(0, 0)],
+        [BODY, rect(120, 0)],
+        [THIRD, { ...rect(0, 50), [column ? 'h' : 'w']: 220 }],
+      ]),
+      sticky: new Map([
+        [HEADER, { [held]: 0 }],
+        [BODY, { [held]: 0 }],
+      ]),
+      affordances: [],
+      unplaced: [],
+      isPreview: false,
+      mode: 'placed',
+      viewport: { w: 220, h: 220 },
+      visible: { x: 0, y: 0, w: 220, h: 220 },
+      view: IDENTITY_VIEW,
+    };
+    const cellAt = vi.fn<NonNullable<DropIntentTargetOptions['cellAt']>>(() => null);
+    let controller!: DragController;
+    const { getByTestId } = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <Fixture
+            capture={(value) => {
+              controller = value;
+            }}
+            observe={() => {}}
+            preview
+            retarget={false}
+            strategyId="grid"
+            readBaseLayout={() => base}
+            stickyAxis={false}
+            cellAt={cellAt}
+            measureThird
+          />
+        </DragProvider>
+      </Provider>,
+    );
+    const target = getByTestId('target');
+    const scroller = getByTestId('inner');
+    bounds(target, 0, 220, 220);
+    bounds(scroller, 0, 220, 220);
+    if (column) scroller.scrollLeft = 50;
+    else scroller.scrollTop = 50;
+    if (angle) {
+      target.style.rotate = `${angle}deg`;
+      if (angle === 45) bounds(target, 0, 220 * Math.SQRT2, 220 * Math.SQRT2);
+      Object.defineProperties(target, {
+        offsetWidth: { value: 220 },
+        offsetHeight: { value: 220 },
+      });
+    }
+    const frame = elementFrame(target);
+    const at = frame.toScreen({ ...rect(110, 75), w: 0, h: 0 });
+    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+    await sample(controller, at.x, at.y);
+    const probe = cellAt.mock.lastCall;
+    expect(probe?.[1]).toBe(SOURCE);
+    expect(probe?.[0].x).toBeCloseTo(column ? 25 : 110);
+    expect(probe?.[0].y).toBeCloseTo(column ? 110 : 25);
+    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+  },
+);
+
 it.each(['configuration', 'sticky pane'] as const)(
   'resolves a placed strip from its resting sample while the %s changes',
   async (change) => {
@@ -2384,73 +2467,91 @@ it.each([30, 100, 150])(
   },
 );
 
-it.each([30, 100, 150].flatMap((angle) => ['flex', 'grid'].map((layout) => ({ angle, layout }))))(
-  'uses the local midpoint of a $layout pane turned $angle degrees',
-  async ({ angle, layout }) => {
-    const store = storeWithNodes();
-    const placed = layout === 'grid';
-    if (placed) store.setStrategy(Z, 'grid');
-    const size = { w: 100, h: 200 };
-    const base: ContainerLayout = {
-      placements: new Map([
-        [HEADER, { x: 0, y: 0, z: 0, w: 100, h: 100 }],
-        [BODY, { x: 0, y: 100, z: 0, w: 100, h: 100 }],
-      ]),
-      affordances: [],
-      unplaced: [],
-      isPreview: false,
-      mode: 'placed',
-      viewport: size,
-      visible: { ...size, x: 0, y: 0 },
-      view: IDENTITY_VIEW,
-    };
-    let controller!: DragController;
-    const { getByTestId } = render(
-      <Provider store={store}>
-        <DragProvider dragOverlay={null}>
-          <Fixture
-            capture={(value) => {
-              controller = value;
-            }}
-            preview={false}
-            retarget={false}
-            observe={() => {}}
-            {...(placed
-              ? { strategyId: 'grid', readBaseLayout: () => base, stickyAxis: false as const }
-              : { flow: 'inferred' as const })}
-            useBuiltin
-          />
-        </DragProvider>
-      </Provider>,
-    );
-    const target = getByTestId('target');
-    Object.assign(target.style, {
-      rotate: `${angle}deg`,
-      display: 'flex',
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+it.each(
+  [30, 45, 100, 150].flatMap((angle) => ['flex', 'grid'].map((layout) => ({ angle, layout }))),
+)('uses the local midpoint of a $layout pane turned $angle degrees', async ({ angle, layout }) => {
+  const store = storeWithNodes();
+  const placed = layout === 'grid';
+  if (placed) store.setStrategy(Z, 'grid');
+  const size = { w: 100, h: 200 };
+  const base: ContainerLayout = {
+    placements: new Map([
+      [HEADER, { x: 0, y: 0, z: 0, w: 100, h: 100 }],
+      [BODY, { x: 0, y: 100, z: 0, w: 100, h: 100 }],
+    ]),
+    affordances: [],
+    unplaced: [],
+    isPreview: false,
+    mode: 'placed',
+    viewport: size,
+    visible: { ...size, x: 0, y: 0 },
+    view: IDENTITY_VIEW,
+  };
+  let controller!: DragController;
+  const { getByTestId } = render(
+    <Provider store={store}>
+      <DragProvider dragOverlay={null}>
+        <Fixture
+          capture={(value) => {
+            controller = value;
+          }}
+          preview={false}
+          retarget={false}
+          observe={() => {}}
+          {...(placed
+            ? { strategyId: 'grid', readBaseLayout: () => base, stickyAxis: false as const }
+            : { flow: 'inferred' as const, stickyAxis: false as const })}
+          splitOnDrop={!placed}
+          stackOnDrop={!placed}
+          useBuiltin
+        />
+      </DragProvider>
+    </Provider>,
+  );
+  const target = getByTestId('target');
+  Object.assign(target.style, {
+    rotate: `${angle}deg`,
+    display: 'flex',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  });
+  const radians = (angle * Math.PI) / 180;
+  const extent = 100 * (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
+  bounds(target, 0, extent, 2 * extent);
+  bounds(getByTestId('inner'), 0, extent, 2 * extent);
+  Object.defineProperties(target, { offsetWidth: { value: 100 }, offsetHeight: { value: 200 } });
+  const frame = elementFrame(target);
+  for (const [name, y] of [
+    ['header', 0],
+    ['body', 100],
+  ] as const) {
+    const pane = getByTestId(name);
+    Object.assign(pane.style, { width: '100px', height: '100px' });
+    const box = frame.toScreen({ x: 0, y, z: 0, w: 100, h: 100 });
+    pane.getBoundingClientRect = () => new DOMRect(box.x, box.y, box.w, box.h);
+  }
+  act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
+  if (!placed) {
+    const edge = frame.toScreen({ x: 50, y: 5, z: 0, w: 0, h: 0 });
+    await sample(controller, edge.x, edge.y);
+    expect(controller.state()?.hover?.intent).toMatchObject({
+      kind: 'split',
+      ontoId: HEADER,
+      axis: 'y',
+      edge: 'start',
     });
-    const radians = (angle * Math.PI) / 180;
-    const extent = 100 * (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
-    bounds(target, 0, extent, 2 * extent);
-    bounds(getByTestId('inner'), 0, extent, 2 * extent);
-    Object.defineProperties(target, { offsetWidth: { value: 100 }, offsetHeight: { value: 200 } });
-    const frame = elementFrame(target);
-    for (const [name, y] of [
-      ['header', 0],
-      ['body', 100],
-    ] as const) {
-      const pane = getByTestId(name);
-      Object.assign(pane.style, { width: '100px', height: '100px' });
-      const box = frame.toScreen({ x: 0, y, z: 0, w: 100, h: 100 });
-      pane.getBoundingClientRect = () => new DOMRect(box.x, box.y, box.w, box.h);
-    }
-    act(() => expect(controller.tryBegin(SOURCE)).toBe(true));
-    const at = frame.toScreen({ x: 55, y: 90, z: 0, w: 0, h: 0 });
-    await sample(controller, at.x, at.y);
-    expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
-  },
-);
+    const center = frame.toScreen({ x: 50, y: 50, z: 0, w: 0, h: 0 });
+    await sample(controller, center.x, center.y);
+    expect(controller.state()?.hover?.intent).toMatchObject({ kind: 'stack', ontoId: HEADER });
+    const outside = frame.toScreen({ x: -5, y: 50, z: 0, w: 0, h: 0 });
+    await sample(controller, outside.x, outside.y);
+    expect(controller.state()?.hover?.intent?.kind).toBe('insert');
+    return;
+  }
+  const at = frame.toScreen({ x: 55, y: 90, z: 0, w: 0, h: 0 });
+  await sample(controller, at.x, at.y);
+  expect(controller.state()?.hover?.intent).toEqual({ kind: 'insert', index: 1 });
+});
 
 it.each(['strip', 'desktop'])(
   'reports the screen direction of a quarter-turned %s',
