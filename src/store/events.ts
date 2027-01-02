@@ -103,10 +103,9 @@ export interface StoreEvents {
   'container.autoPruneChanged': { id: NodeId; from: boolean; to: boolean };
   'container.autoUnsplitChanged': { id: NodeId; from: boolean; to: boolean };
   /**
-   * Per-container strategy state (e.g. a resize ratio) changed. Stored on
-   * `node.container.state`; round-trips through snapshot. By design this
-   * field should NOT participate in undo/redo when v2 history lands —
-   * resize gestures shouldn't pollute the timeline.
+   * Per-container strategy state (e.g. a resize ratio or the page shown)
+   * changed. Snapshots include `node.container.state`, so undo and redo
+   * over `serialize` restore it.
    */
   'container.stateChanged': { id: NodeId; from: unknown; to: unknown };
   'container.strategyChanged': { id: NodeId; from: string; to: string };
