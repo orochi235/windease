@@ -19,7 +19,6 @@ import {
   releaseDragHandoffs,
   resizePartsChanged,
   settleKeyMove,
-  startOver,
   TRACK_PLACEMENT_OFFER,
   undoDrag,
   watchDragAnswers,
@@ -441,8 +440,6 @@ export function AffordanceHandle({
         handedOff: new Set(),
         settled: null,
       };
-      // Keys pressed before an Escape are not reported yet, and hiding restores none of them.
-      if (unreported.current) startOver(unreported.current.log);
     }
   }, [store, affordance]);
   const resizes = affordance.bounds !== undefined || affordance.kind.startsWith('resize-');
@@ -1060,6 +1057,7 @@ export function AffordanceHandle({
         // host's, but the next step still starts from the sizes it finds.
         if (gesture.state().armed !== null || (overshoot.current ?? 0) !== 0) e.preventDefault();
         endGesture(false, 'escape');
+        reportResize();
         return;
       }
       const horizontal = bounds.orientation === 'horizontal';

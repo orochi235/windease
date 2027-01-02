@@ -71,6 +71,20 @@ describe('grid gutters in the React layer', () => {
     expect(position()).toBe(Number(hit.getAttribute('aria-valuemax')));
   });
 
+  it('reports a completed track resize when End repeats after Escape', () => {
+    const store = makeStore();
+    store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] }, justify: 'end' });
+    const resized = vi.fn();
+    store.events.on('seam.resized', resized);
+    const { container } = render(tree(store));
+    const hit = container.querySelector<HTMLElement>('[data-affordance-hit="track-x-0"]')!;
+    fireEvent.keyDown(hit, { key: 'End' });
+    fireEvent.keyDown(hit, { key: 'Escape' });
+    fireEvent.keyDown(hit, { key: 'End', repeat: true });
+    fireEvent.keyUp(hit, { key: 'End' });
+    expect(resized).toHaveBeenCalledTimes(1);
+  });
+
   it('reaches End from the live track position while bounds publication is throttled', () => {
     const store = makeStore(new Store({ throttle: { notifyMs: 100 }, clock: new FakeClock() }));
     store.updateContainerConfig(Z, { cols: 2, tracks: { cols: [100, 100] }, justify: 'end' });

@@ -780,17 +780,6 @@ export function mergeDragLog(into: DragLog, step: DragLog, store?: Store): void 
   into[dragWrites] = writes;
 }
 
-/** Count what `log` has written so far as already there, for a gesture that starts over from it. */
-export function startOver(log: DragLog): void {
-  for (const pane of log[dragPanes].values()) {
-    pane.placement.clear();
-    pane.hint = undefined;
-  }
-  log[dragContainer] = undefined;
-  log[dragConfig] = undefined;
-  log[dragState] = undefined;
-}
-
 /**
  * `captured`, with what a pane holds now in place of any value `logs` no longer own, so putting
  * it back leaves that value alone. The latest log comes last. `along` reads the part of a value
