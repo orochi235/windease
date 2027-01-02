@@ -689,3 +689,68 @@ test('follows preview, pointer and scroll clip bindings into an adopted document
     newClip: 200,
   });
 });
+
+test('remeasures intrinsic, inline and clip geometry after external DOM changes', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (source) => {
+    const { asNodeId, ContainerHost, Store }: typeof import('../src/index.js') = await import(
+      source
+    );
+    const fixture = document.createElement('section');
+    fixture.innerHTML = `
+      <style>
+        .toggle.wide + .measured { letter-spacing: 4px }
+        .toggle[data-wide] + .measured { letter-spacing: 8px }
+        .measured { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }
+        .line { width: 140px; height: 80px; font: 16px/20px monospace }
+        .line span { background: yellow }
+        .clip { width: 200px; height: 100px; overflow: auto; padding: 0 10px; border: 0 }
+        [data-compact] > .clip, .clip[data-compact] { padding: 0; border-width: 0 10px; border-style: solid }
+      </style>
+      <div class="toggle"></div><div class="measured">long text</div>
+      <div class="line">x <span>some text</span></div>
+      <div class="clip-parent"><div class="clip"></div></div>
+    `;
+    document.body.append(fixture);
+    const width = asNodeId('width');
+    const inline = asNodeId('inline');
+    const host = new ContainerHost(new Store(), asNodeId('parent'), new Map());
+    host.setViewport({ w: 400, h: 200 });
+    host.observeNatural(width, fixture.querySelector('.measured')!, undefined, {
+      width: 'max-content',
+    });
+    host.observeNatural(inline, fixture.querySelector('span')!);
+    host.observeScroll(fixture.querySelector('.clip')!);
+    const read = () => ({
+      width: host.naturalSize(width)?.w,
+      height: host.naturalSize(inline)?.h,
+      clip: host.layout().visible.w,
+    });
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const before = read();
+    fixture.querySelector('.toggle')!.classList.add('wide');
+    (fixture.querySelector('.line')!.firstChild as Text).data = 'adjacent ';
+    fixture.querySelector('.clip-parent')!.setAttribute('data-compact', '');
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const after = read();
+    fixture.querySelector('.toggle')!.setAttribute('data-wide', '');
+    fixture.querySelector('.clip-parent')!.removeAttribute('data-compact');
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const fromSiblingAttribute = read();
+    fixture.querySelector('.clip')!.setAttribute('data-compact', '');
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const fromOwnClipAttribute = read();
+    host.destroy();
+    fixture.remove();
+    return { before, after, fromSiblingAttribute, fromOwnClipAttribute };
+  }, measurementSource);
+  expect(result.after.width).toBeGreaterThan(result.before.width!);
+  expect(result.after.height).toBeGreaterThan(result.before.height!);
+  expect(result.before.clip).toBe(220);
+  expect(result.after.clip).toBe(200);
+  expect(result.fromSiblingAttribute.width).toBeGreaterThan(result.after.width!);
+  expect(result.fromSiblingAttribute.clip).toBe(220);
+  expect(result.fromOwnClipAttribute.clip).toBe(200);
+});

@@ -1,12 +1,22 @@
 import { pointInVisibleBox } from '../clip-box.js';
-import { watchStylesheets } from '../dom-stylesheets.js';
+import { changesStylesheet, watchStylesheets } from '../dom-stylesheets.js';
 import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
 import { restoreInlineStyle } from '../inline-style.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
-import { composedParent, isOrdinaryInline, pointOnDescendant } from '../view-dom.js';
-import { createAncestryWatch, surfaceScrollListeners } from './ancestry.js';
+import {
+  composedContains,
+  composedParent,
+  isOrdinaryInline,
+  pointOnDescendant,
+} from '../view-dom.js';
+import {
+  createAncestryWatch,
+  drainStyleDependencies,
+  surfaceScrollListeners,
+  watchStyleDependencies,
+} from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
 import type { NaturalOptions, PointerOptions } from './types.js';
@@ -163,6 +173,7 @@ function intrinsicExtent(el: Element, axis: 'width' | 'height'): number | undefi
   );
   const prior = box.getAttribute('style');
   const restoreScroll = preserveProbeScroll(box);
+  drainStyleDependencies(el.ownerDocument);
   for (const [observer, queue] of maxContentObservers) {
     if (observer.takeRecords().length) queue();
   }
@@ -194,6 +205,7 @@ function intrinsicExtent(el: Element, axis: 'width' | 'height'): number | undefi
       restoreInlineStyle(box, prior);
     }
     restoreScroll?.();
+    drainStyleDependencies(el.ownerDocument, el);
     for (const observer of maxContentObservers.keys()) observer.takeRecords();
   }
 }
@@ -419,7 +431,7 @@ export function observeNatural(
   };
   const watchContent = () => {
     if (owner.disconnectContent) return;
-    const watch = watchIntrinsicWidth(el, remeasure, reobserve, probes);
+    const watch = watchIntrinsicWidth(el, remeasure, reobserve, probes, () => wrappingBox);
     owner.refreshContent = watch.refresh;
     owner.disconnectContent = watch.disconnect;
   };
@@ -497,6 +509,7 @@ function watchIntrinsicWidth(
   remeasure: () => void,
   reobserve: () => void,
   observeQueries: boolean,
+  wrappingBox: () => Element | undefined,
 ) {
   let watchedDocument: Document | undefined;
   let connected = el.isConnected;
@@ -509,8 +522,6 @@ function watchIntrinsicWidth(
     refreshTargets();
     remeasure();
   };
-  const content = Observer && new Observer(refresh);
-  const ancestors = Observer && new Observer(refresh);
   // A width probe takes records across hosts, including mutations outside their measurement boxes.
   let queued = false;
   const queueRefresh = () => {
@@ -521,6 +532,23 @@ function watchIntrinsicWidth(
       refresh();
     });
   };
+  const content = Observer && new Observer(queueRefresh);
+  const ancestors = Observer && new Observer(queueRefresh);
+  let ancestorNodes: readonly Node[] = [];
+  const dependencies = watchStyleDependencies((records) => {
+    const wrapping = wrappingBox();
+    const affects = (record: MutationRecord) => {
+      if (changesStylesheet(record)) return false;
+      if (record.attributeName !== 'style') return true;
+      const element = record.target as Element;
+      return (
+        ancestorNodes.includes(element) ||
+        composedContains(el, element) ||
+        (wrapping !== undefined && composedContains(wrapping, element))
+      );
+    };
+    if (records.some(affects)) queueRefresh();
+  });
   if (content) maxContentObservers.set(content, queueRefresh);
   if (ancestors) maxContentObservers.set(ancestors, queueRefresh);
   const queryResize = observeQueries
@@ -539,6 +567,8 @@ function watchIntrinsicWidth(
     ancestors,
     refresh,
     (nodes, document) => {
+      ancestorNodes = nodes;
+      dependencies.follow(nodes, document);
       if (document !== watchedDocument) {
         if (watchedDocument) watchDocument(watchedDocument, false);
         watchedDocument = document;
@@ -620,6 +650,7 @@ function watchIntrinsicWidth(
       if (content) maxContentObservers.delete(content);
       if (ancestors) maxContentObservers.delete(ancestors);
       ancestry.disconnect();
+      dependencies.stop();
       content?.disconnect();
       queryResize?.disconnect();
       if (watchedDocument) watchDocument(watchedDocument, false);
@@ -642,10 +673,13 @@ function watchScrollClip(
     ancestry.refresh();
     sample();
   };
+  const dependencies = watchStyleDependencies(() => sample());
   const Observer = el.ownerDocument?.defaultView?.MutationObserver;
   const observer = Observer && new Observer(refresh);
   const ancestry = createAncestryWatch(el, observer, refresh, (ancestors, document) => {
     followDocument(document);
+    if (document?.scrollingElement !== el) dependencies.follow(ancestors, document);
+    else dependencies.stop();
     observer?.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
     if (document !== watchedDocument) {
       sheets?.stop();
@@ -664,6 +698,7 @@ function watchScrollClip(
   ancestry.refresh();
   return () => {
     ancestry.disconnect();
+    dependencies.stop();
     sheets?.stop();
     el.removeEventListener('transitionend', sample);
     el.removeEventListener('transitioncancel', sample);

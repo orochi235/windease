@@ -106,3 +106,112 @@ export function surfaceScrollListeners(el: Element, read: (scroller: Node) => vo
     },
   };
 }
+
+const STYLE_DEPENDENCIES: MutationObserverInit = {
+  attributes: true,
+  childList: true,
+  characterData: true,
+  subtree: true,
+};
+
+type StyleListener = (records: readonly MutationRecord[]) => void;
+
+const styleWatches = new WeakMap<Document, ReturnType<typeof documentStyleWatch>>();
+
+function documentStyleWatch(document: Document) {
+  const Observer = document.defaultView?.MutationObserver;
+  const listeners = new Map<StyleListener, readonly ShadowRoot[]>();
+  const roots = new Set<ShadowRoot>();
+  let pending: MutationRecord[] = [];
+  const report = (records: MutationRecord[]) => {
+    if (records.length) {
+      for (const listener of listeners.keys()) listener(records);
+    }
+  };
+  const observer = Observer && new Observer(report);
+  const enqueue = (records: MutationRecord[]) => {
+    if (!records.length) return;
+    if (!pending.length) {
+      queueMicrotask(() => {
+        const batch = pending;
+        pending = [];
+        report(batch);
+      });
+    }
+    for (const record of records) pending.push(record);
+  };
+  const addRoot = (root: ShadowRoot) => {
+    if (roots.has(root)) return;
+    roots.add(root);
+    observer?.observe(root, STYLE_DEPENDENCIES);
+  };
+  observer?.observe(document, STYLE_DEPENDENCIES);
+  return {
+    follow(listener: StyleListener, next: readonly ShadowRoot[]) {
+      const before = listeners.get(listener);
+      listeners.set(listener, next);
+      if (before?.some((root) => !next.includes(root))) this.trim();
+      else for (const root of next) addRoot(root);
+    },
+    forget(listener: StyleListener) {
+      if (!listeners.delete(listener)) return;
+      if (listeners.size) {
+        if (roots.size) this.trim();
+      } else {
+        observer?.disconnect();
+        styleWatches.delete(document);
+      }
+    },
+    trim() {
+      const wanted = new Set<ShadowRoot>();
+      for (const trees of listeners.values()) for (const root of trees) wanted.add(root);
+      if ([...roots].some((root) => !wanted.has(root))) {
+        enqueue(observer?.takeRecords() ?? []);
+        observer?.disconnect();
+        observer?.observe(document, STYLE_DEPENDENCIES);
+        roots.clear();
+      }
+      for (const root of wanted) addRoot(root);
+    },
+    drain(probe?: Element) {
+      const records = observer?.takeRecords();
+      if (!records?.length) return;
+      enqueue(
+        probe
+          ? records.filter((record) => record.target !== probe || record.attributeName !== 'style')
+          : records,
+      );
+    },
+  };
+}
+
+/** Share the document's selector and text invalidation between its measurement bindings. */
+export function watchStyleDependencies(listener: StyleListener) {
+  let watch: ReturnType<typeof documentStyleWatch> | undefined;
+  return {
+    follow(ancestors: readonly Node[], document: Document | undefined) {
+      let next = document && styleWatches.get(document);
+      if (document?.defaultView && !next) {
+        next = documentStyleWatch(document);
+        styleWatches.set(document, next);
+      }
+      if (watch !== next) {
+        watch?.forget(listener);
+        watch = next;
+      }
+      watch?.follow(
+        listener,
+        ancestors.filter((node): node is ShadowRoot => node.nodeType === 11 && 'host' in node),
+      );
+    },
+    stop() {
+      watch?.forget(listener);
+      watch = undefined;
+    },
+  };
+}
+
+/** Preserve other pending changes but drop the style writes of a completed synchronous probe. */
+export function drainStyleDependencies(document: Document, probe?: Element): void {
+  styleWatches.get(document)?.drain(probe);
+}
