@@ -78,13 +78,16 @@ const order = (store: Store, parent: string) =>
   store.getNode(id(parent))?.container?.childOrder.map(String);
 
 describe('controlled directional moves', () => {
-  it('proposes a reorder without writing to the Store', () => {
+  it.each([false, true])('proposes a reorder without writing to the Store (bound: %s)', (bind) => {
     const { store, geometry } = row();
     const plan = resolveMove({ store, from: id('a'), direction: 'right', geometry });
     const commit = vi.fn();
 
     applyMove(store, plan!, {
-      orderControlFor: (parent) => (parent === id('z') ? commit : undefined),
+      orderControlFor: (parent) => {
+        if (parent !== id('z')) return undefined;
+        return bind ? (order, change) => commit(order, change) : commit;
+      },
     });
 
     expect(commit).toHaveBeenCalledWith([id('b'), id('a'), id('c')], {

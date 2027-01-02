@@ -4,6 +4,7 @@ import {
   commitControlled,
   isStoreOrderCommit,
   prepareControlled,
+  sameOrder,
 } from '../../dnd/controlledOrder.js';
 import { dropSplit, dropStack, splitWrapperHints } from '../../dnd/structuralDrop.js';
 import type { NodeId } from '../../node.js';
@@ -34,6 +35,7 @@ export type DropApplyWorld = Pick<
   /** False if the registry is known to have no current store-backed owner. */
   readonly hasStoreOrderControl?: () => boolean;
   /** The host that owns a parent's child order, if one does. */
+  readonly registeredOrderControls?: boolean | undefined;
   readonly orderControlFor: (parentId: NodeId) => ChildOrderCommit | undefined;
 };
 
@@ -126,10 +128,6 @@ export function applyDrop(
   }
 }
 
-function sameOrder(a: readonly NodeId[] | undefined, b: readonly NodeId[] | undefined): boolean {
-  return a === b || (a?.length === b?.length && a?.every((id, i) => id === b?.[i]) === true);
-}
-
 /** A drop may change a controlled order only if that owner is offered the transfer. */
 function keepsOwnedOrders(
   { store, orderControlFor }: DropApplyWorld,
@@ -181,6 +179,7 @@ function commitOrder(
       tried.reader,
       insertIndex,
       finalize,
+      world.registeredOrderControls,
     );
     // A redirect can leave the requested owner's order untouched and have no host recipient.
     return handoff ?? (written() && admitted());
@@ -199,6 +198,7 @@ function commitOrder(
     targetId,
     moved.reader,
     insertIndex,
+    world.registeredOrderControls,
   );
   if (!calls) return false;
 

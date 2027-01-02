@@ -328,7 +328,11 @@ function admitsDrop(
 }
 
 export function applyWorldOf(world: DropWorld): DropApplyWorld {
-  return { ...world, orderControlFor: (id) => world.orderControls.get(id) };
+  return {
+    ...world,
+    registeredOrderControls: true,
+    orderControlFor: (id) => world.orderControls.get(id),
+  };
 }
 
 /** Ask every distinct container involved in the drop about the tree it leaves. */
@@ -351,7 +355,7 @@ export function admitsOutcome(
 
 /** What a keyboard move is tried and committed in. */
 export type MoveWorld = PolicyWorld &
-  Pick<DropApplyWorld, 'orderControlFor'> & {
+  Pick<DropApplyWorld, 'orderControlFor' | 'registeredOrderControls'> & {
     readonly strategies?: StrategyRegistry | undefined;
     readonly geometry?: GeometrySource | undefined;
   };

@@ -150,8 +150,10 @@ end notification once the outermost transaction stands. A rollback of the drop's
 savepoint discards the callback. Recipients are taken from the admitted result,
 including the requested destination when its order changed. If a redirect has
 no host recipient, the store applies the admitted drop. If later work changes
-the pane's membership, a relevant order, or an owner registration, the proposal
-is discarded. Callback writes share a separate transaction. If a callback throws,
+the pane’s lifecycle, parent, cell, a relevant order, or an owner registration,
+the proposal is discarded. A registry identifies the registered callback. A
+plain move resolver may bind a fresh callback, so settlement checks that it
+still resolves a host owner and invokes the current callback. Callback writes share a separate transaction. If a callback throws,
 those writes roll back and the error is traced.
 
 ### Compact grid admission with fixed columns

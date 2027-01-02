@@ -295,33 +295,46 @@ describe('controlled child order', () => {
     expect(s.getContainerState(Z1)).toEqual({ left: true });
   });
 
-  it('gives the source host the destination settled by the store owner', () => {
-    const s = buildStore();
-    const overflow = asNodeId('overflow');
-    const moved = asNodeId('b');
-    s.registerNode(createNode({ id: overflow, container: { strategyId: 'strip', config: {} } }));
-    const engine = new DragEngine(s);
-    const source = vi.fn();
-    engine.registerOrderControl(Z1, source);
-    engine.registerOrderControl(
-      Z2,
-      storeOrderCommit(() => s.moveNode(moved, overflow)),
-    );
-    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
-    engine.tryBegin(moved);
-    engine.updateHoverByPoint(50, 50);
-    expect(engine.state()?.hover?.accepted).toBe(true);
-    engine.drop();
-    expect(source).toHaveBeenCalledWith(
-      expect.any(Array),
-      expect.objectContaining({
-        fromParentId: Z1,
-        toParentId: overflow,
-        toOrder: [moved],
-        insertIndex: 0,
-      }),
-    );
-  });
+  it.each(['unchanged', 'color', 'cell'])(
+    'settles the source order after a %s placement update',
+    (edit) => {
+      const s = buildStore();
+      const overflow = asNodeId('overflow');
+      const moved = asNodeId('b');
+      s.registerNode(createNode({ id: overflow, container: { strategyId: 'strip', config: {} } }));
+      const engine = new DragEngine(s);
+      const source = vi.fn();
+      engine.registerOrderControl(Z1, source);
+      engine.registerOrderControl(
+        Z2,
+        storeOrderCommit(() => s.moveNode(moved, overflow)),
+      );
+      engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+      engine.tryBegin(moved);
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      s.events.on('node.moved', ({ id }) => {
+        if (id !== moved) return;
+        if (edit === 'color') s.patchPlacement(id, { color: 'blue' });
+        if (edit === 'cell') s.patchPlacement(id, { cell: { col: 1, row: 2 } });
+      });
+      engine.drop();
+      expect(s.getParent(moved)?.id).toBe(overflow);
+      if (edit === 'cell') {
+        expect(source).not.toHaveBeenCalled();
+        return;
+      }
+      expect(source).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          fromParentId: Z1,
+          toParentId: overflow,
+          toOrder: [moved],
+          insertIndex: 0,
+        }),
+      );
+    },
+  );
 
   it.each([false, true])(
     'checks an intermediate host order after a second redirect (%s)',

@@ -21,6 +21,7 @@ import {
   type NavIntent,
   type NodeId,
   navigableLeaves,
+  registeredOrderControls,
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
@@ -705,6 +706,7 @@ export function FocusProvider({ children, announce = true }: FocusProviderProps)
         // container's. Without a controller, or where it has none, the container's stands.
         acceptPolicyFor: (parentId: NodeId) =>
           drag?.acceptPolicyFor(parentId) ?? containerControl(store, parentId, 'acceptPolicy'),
+        [registeredOrderControls]: true as const,
         orderControlFor: (parentId: NodeId) =>
           drag?.orderControlFor(parentId) ?? containerControl(store, parentId, 'commitOrder'),
         ...(drag
