@@ -647,6 +647,42 @@
    "at": "2027-01-01T02:26:52.582Z",
    "matcher": "claude-opus-5-6",
    "findings": 7
+  },
+  {
+   "n": 56,
+   "source": "gemini",
+   "model": "gemini-4-hydrogen",
+   "by": {
+    "harness": "gemini",
+    "model": "hydrogen",
+    "version": "4",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/56-gemini.md",
+   "costUsd": 2.62446325,
+   "minutes": 11.20035,
+   "at": "2027-01-02T02:41:56.923Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.7676342999999999,
+   "minutes": 5.0145333333333335,
+   "at": "2027-01-02T02:52:18.147Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -7992,6 +8028,93 @@
      55
     ]
    }
+  },
+  {
+   "id": "D251",
+   "claim": "A same-parent moveNode with a dock or float placement skips structural change linking",
+   "where": "src/store/move/move-node.ts:93-95 (moveOne)",
+   "severity": "medium",
+   "scenario": "On a throttled store with dwell (e.g. `dwell: { focus: 200 }` with child `a` recently focused) or stagger (`maxPerTick: 1`), `a` sits at index 0 of `parent` (`[a, b]`) without a grid `cell` or `arrivalPlacement`. Calling `floatNode(store, desktop, a, parent, { at })` (which calls `moveNode(a, parent, undefined, { [PLACE_ARRIVAL]: ... })`) or an in-place `dockNode(store, a, parent, { at: 0, from })` that changes `a`'s index via `APPLY_DOCK_METADATA` runs `moveOne`'s same-parent branch. `reorderInParent` marks `parent` dirty with `bypass: true` (`arrange` in `src/store/move/order.ts:36`) and skips `linkChanges(c, [id, parentId])` (`src/store/move/reorder.ts:73-75`) because `applyArrival` returns `false`; then `APPLY_DOCK_METADATA` or `PLACE_ARRIVAL` mutates `a`'s placement/hints (`bypass: false`) without calling `linkChanges(c, [id, newParentId])`. As a result, `parent` publishes immediately with the updated `childOrder` (and container state/selection) while `store.published.getNode(a)` still holds the pre-move placement until `a`'s dwell or stagger wave expires, whereas cross-parent `moveNode` (`src/store/move/move-node.ts:131`) links `[id, fromParentId, newParentId]` so child and parent publish together.",
+   "fix": [
+    "src/store/move/move-node.ts"
+   ],
+   "size": "line",
+   "cause": "missing linkChanges on same-parent APPLY_DOCK_METADATA / PLACE_ARRIVAL path",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 56,
+   "sightings": [
+    56
+   ],
+   "sources": {
+    "gemini": [
+     56
+    ]
+   }
+  },
+  {
+   "id": "D252",
+   "claim": "A deferred drop can override a newer tab chosen by stacking",
+   "where": "src/store/move/move-node.ts:165 (moveOne)",
+   "severity": "medium",
+   "scenario": "Attach a stack strategy with `show: 'dropped'` and a `land` hook. While A is landing, the hook moves B into the stack, then calls `stackNodes(C, D, ...)` on two existing tabs on the current page. B's landing is queued behind A's hook. The same-parent stack operation selects C immediately, but B's older deferred arrival then selects B because `keepsSelection(true)` checks only for explicit config writes. The newer stacking operation should keep C selected. The batch move callback at `src/store/move/move-nodes.ts:234` has the same issue.",
+   "fix": [
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "deferred selection skips arrival sequence validation",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D253",
+   "claim": "Moving a hidden configured tab can switch the tab the stack is showing",
+   "where": "src/store/move/settle.ts:327 (readStandings)",
+   "severity": "medium",
+   "scenario": "In a stack ordered `[A, C, B]`, hide B and apply a stack config with `activeId: B` and `fallback: 'prev'`. With A and C visible, the stack draws A. Move hidden B to another parent. The departure treats B as an arrival waiting to be shown and selects C as its predecessor. A was the active displayed tab and should stay displayed. The special case is needed for a named arrival still in `mounted` state, but it also matches `hidden`.",
+   "size": "function",
+   "cause": "hidden tabs and mounted arrivals share the same standing",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D254",
+   "claim": "A departure hook that puts back a mounted tab still loses its selection",
+   "where": "src/store/move/settle.ts:359 (fallback)",
+   "severity": "medium",
+   "scenario": "Configure a stack with visible A, mounted B, `activeId: B` and `fallback: 'prev'`. A hosted `depart` hook moves B back to the same stack when it leaves. B returns under its original record, stays mounted, and retains its place as the named tab until the outer move runs fallback. The return check requires `visible`, so fallback selects A. Showing B later leaves A selected even though B returned and no hook changed the selection.",
+   "size": "function",
+   "cause": "returned-tab check excludes a named mounted tab",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D176",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -8091,7 +8214,7 @@
   ]
  },
  "lines": 1085,
- "reviewAt": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 71,
@@ -8196,6 +8319,13 @@
    "after": 47,
    "from": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "to": "f1366236fdfa6387bc9c2bea16aeb6fd10b46365",
+   "changed": true
+  },
+  {
+   "run": 707,
+   "after": 55,
+   "from": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+   "to": "c25da71164b900b64d3ad5e9552d4cd673235e09",
    "changed": true
   }
  ],
@@ -8316,6 +8446,33 @@
    "from": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "to": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "changed": false
+  },
+  {
+   "id": "D235",
+   "run": null,
+   "verdict": "fixed",
+   "after": 55,
+   "from": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+   "to": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+   "changed": false
+  },
+  {
+   "id": "D236",
+   "run": null,
+   "verdict": "fixed",
+   "after": 55,
+   "from": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+   "to": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+   "changed": false
+  },
+  {
+   "id": "D238",
+   "run": null,
+   "verdict": "fixed",
+   "after": 55,
+   "from": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+   "to": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+   "changed": false
   }
  ],
  "drifts": [
@@ -8366,6 +8523,12 @@
    "from": "a191f79faff117bc2d11072e3530e1a05acf9412",
    "to": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
    "kept": 1
+  },
+  {
+   "after": 55,
+   "from": "c25da71164b900b64d3ad5e9552d4cd673235e09",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.983
   }
  ],
  "firstArea": "store_3"

@@ -1033,6 +1033,59 @@
    "at": "2027-01-01T18:27:18.542Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 84,
+   "source": "gemini",
+   "model": "gemini-4-neon",
+   "by": {
+    "harness": "gemini",
+    "model": "neon",
+    "version": "4",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/84-gemini.md",
+   "costUsd": 0.3189042,
+   "minutes": 1.6069666666666667,
+   "at": "2027-01-02T02:46:41.873Z",
+   "findings": 0
+  },
+  {
+   "n": 85,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "by": {
+    "harness": "claude",
+    "model": "sonnet",
+    "version": "5.6",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/85-claude.md",
+   "costUsd": 1.113236,
+   "minutes": 2.87815,
+   "at": "2027-01-02T03:09:33.680Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 86,
+   "source": "gemini",
+   "model": "gemini-4-neon",
+   "by": {
+    "harness": "gemini",
+    "model": "neon",
+    "version": "4",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/86-gemini.md",
+   "costUsd": 1.46054765,
+   "minutes": 5.627633333333334,
+   "at": "2027-01-02T03:15:53.823Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
   }
  ],
  "defects": [
@@ -7214,6 +7267,50 @@
      83
     ]
    }
+  },
+  {
+   "id": "D252",
+   "claim": "The popover ghost host keeps the browser's and app's popover styles, so a custom overlay loses the page's text color",
+   "where": "src/react/dnd/overlayMount.ts:105 (useOverlayMount)",
+   "severity": "low",
+   "scenario": "a dark-themed app (`body { color: white }`, no `color-scheme: dark`) passes a custom `dragOverlay` that inherits its text color. The host is shown as `popover=\"manual\"`, and the browser's `[popover] { color: CanvasText }` rule applies because the inline reset sets no `color`. The ghost's text turns black on the dark theme. In the fallback path (no `showPopover`) the same host inherits the page's white, so the two mounts differ. For the same reason, an app's global `[popover]::backdrop` or `::backdrop` styling (a dimming layer) covers the page for the length of every drag, including with `defaultDragOverlay`.",
+   "fix": [
+    "src/react/dnd/overlayMount.ts"
+   ],
+   "size": "line",
+   "cause": "popover host resets box styles but not inherited color or its backdrop",
+   "confidence": "likely",
+   "reach": "occasional",
+   "firstOccasion": 85,
+   "sightings": [
+    85
+   ],
+   "sources": {
+    "claude": [
+     85
+    ]
+   }
+  },
+  {
+   "id": "D253",
+   "claim": "seamInLines jumps across a spanning pane to a distant row gutter, so the drop resolves to the wrong row's seam",
+   "where": "src/react/dnd/flowSeams.ts:213 (seamInLines)",
+   "severity": "medium",
+   "scenario": "A 3-column grid (CSS grid or placed `grid` strategy, `axis: 'x'`, `gap: 10`) has row-spanning panes `S` (`x: 0..100, y: 0..110`) and `T` (`x: 110..210, y: 0..110`) in columns 1–2, and single-row panes `A` (`x: 220..320, y: 0..50`) and `B` (`x: 220..320, y: 60..110`) in column 3 (`panes = [S, T, A, B]`). Dragging to `point = { x: 105, y: 55 }` — centered in the inline gap between `S` and `T` (5 px from each, 115 px from `A`/`B` with `T` in between) — enters the `spanningGutter` block because `crossDistance(S) === 0` leaves `nearestLine` unset; the loop skips `S` and `T` (`acrossGap === 0`), matches `previous = A` and `next = B` with `before + after === 10 <= 10.5`, and returns `firstOnLine(B)` (`3`, before `B`) instead of `1` (between `S` and `T`). The same jump happens in a 2-column grid with container padding when dragging in the padding directly beside `S` (`x: 5, y: 75` beside `S` at `x: 20..120, y: 20..130` with `A`/`B` at `x: 130..230`): `y = 65` and `y = 85` return `0` (before `S`), while `y = 75` jumps across `S` to return `2` (before `B`).",
+   "size": "function",
+   "cause": "`spanningGutter` scan ignores spanning panes lying closer along the main axis or between the point and the distant gutter",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D225",
+   "firstOccasion": 86,
+   "sightings": [
+    86
+   ],
+   "sources": {
+    "gemini": [
+     86
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -7447,7 +7544,7 @@
   "lines": 1096
  },
  "lines": 856,
- "reviewAt": "eb07ee20910f90d3ad9131651b70dac893f9fe98",
+ "reviewAt": "6c5d3bffce10b384e6e8cfa36fe8b5e128f2515d",
  "fixMoves": [
   {
    "run": 243,
@@ -7538,6 +7635,13 @@
    "after": 71,
    "from": "34f74787ecb7861cbb9dafced3bfbccb9997f904",
    "to": "b05056b2451c55305bb84b89afd37d0705a7db60",
+   "changed": true
+  },
+  {
+   "run": 733,
+   "after": 83,
+   "from": "eb07ee20910f90d3ad9131651b70dac893f9fe98",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
    "changed": true
   }
  ],
@@ -7760,6 +7864,15 @@
    "after": 71,
    "from": "b05056b2451c55305bb84b89afd37d0705a7db60",
    "to": "b05056b2451c55305bb84b89afd37d0705a7db60",
+   "changed": false
+  },
+  {
+   "id": "D229",
+   "run": null,
+   "verdict": "fixed",
+   "after": 86,
+   "from": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "to": "6c5d3bffce10b384e6e8cfa36fe8b5e128f2515d",
    "changed": false
   }
  ],

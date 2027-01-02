@@ -1,0 +1,567 @@
+{
+ "run": 754,
+ "areas": [
+  {
+   "area": "react.container",
+   "ledgerCommit": "7c8dbd049865a6f45edaa68788dac2ccca6d75e4",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a13693e348748304151d950d353f9f55438c02e2",
+     "defects": [
+      {
+       "id": "D210",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D212",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D214",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx",
+        "src/drag-log.ts"
+       ]
+      },
+      {
+       "id": "D215",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D209",
+       "recurrent": false,
+       "files": [
+        "src/react/AffordanceHandle.tsx"
+       ]
+      },
+      {
+       "id": "D213",
+       "recurrent": false,
+       "files": [
+        "src/react/NodeRenderer.tsx"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D210",
+       "verdict": "fixed",
+       "line": "[D210] Repeated acknowledged resize offers grow without bound (scour) | fixed 9e0d1544e | Resource-cost: History copies inspect each retained offer. Each changed answer can require a search through the retained history.",
+       "sha": "9e0d1544e"
+      },
+      {
+       "id": "D212",
+       "verdict": "fixed",
+       "line": "[D212] Escape followed by a key repeat loses a grid resize report (scour) | fixed c973b1a55",
+       "sha": "c973b1a55"
+      },
+      {
+       "id": "D214",
+       "verdict": "fixed",
+       "line": "[D214] Failed drag cancellation drops pending resize handoffs (scour) | fixed b35e7a34a",
+       "sha": "b35e7a34a"
+      },
+      {
+       "id": "D215",
+       "verdict": "fixed",
+       "line": "[D215] Clamped corner keyboard steps drop pending resize handoffs (scour) | fixed b35e7a34a",
+       "sha": "b35e7a34a"
+      },
+      {
+       "id": "D209",
+       "verdict": "fixed",
+       "line": "[D209] Turned one-axis grips advertise the wrong arrows (scour) | fixed 4b50385e1",
+       "sha": "4b50385e1"
+      },
+      {
+       "id": "D213",
+       "verdict": "fixed",
+       "line": "[D213] Memoized chrome makes panes disappear (scour) | fixed bfcb03c36",
+       "sha": "bfcb03c36"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour754-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 36,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.580935929032258,
+     "minutes": 5.4931838709677425
+    }
+   ]
+  },
+  {
+   "area": "react.dnd.drop",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a13693e348748304151d950d353f9f55438c02e2",
+     "defects": [
+      {
+       "id": "D285",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D287",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D286",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useDropIntentTarget.ts"
+       ]
+      },
+      {
+       "id": "D288",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/useReorderSources.ts"
+       ]
+      },
+      {
+       "id": "D289",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts",
+        "src/container-host/wire.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D285",
+       "verdict": "fixed",
+       "line": "[D285] Oblique flow panes resolve drop bands in screen bounds (scour) | fixed 21e8366bd",
+       "sha": "21e8366bd"
+      },
+      {
+       "id": "D287",
+       "verdict": "fixed",
+       "line": "[D287] A scrolling pane takes a frozen gutter’s insertion seam (scour) | fixed 952810ae5 | Resource-cost: A nonsticky hit in a frozen grid can scan panes for gutters on each pointer sample.",
+       "sha": "952810ae5"
+      },
+      {
+       "id": "D286",
+       "verdict": "fixed",
+       "line": "[D286] A rotated frozen gutter falls through to scrolling content (scour) | fixed 952810ae5 | Resource-cost: A nonsticky hit in a frozen grid can scan panes for gutters on each pointer sample.",
+       "sha": "952810ae5"
+      },
+      {
+       "id": "D288",
+       "verdict": "fixed",
+       "line": "[D288] A moved reorder grip loses its shadow-root touch styles (scour) | fixed 648c2bb72 | Resource-cost: Root and document mutation callbacks now also scan mounted claim grips.",
+       "sha": "648c2bb72"
+      },
+      {
+       "id": "D289",
+       "verdict": "fixed",
+       "line": "[D289] An external tab strip misses changes to its host’s filter (scour) | fixed 3ce74c6bd | Resource-cost: Admission checks scan published children on store changes even while a filtered host’s layout is stale.",
+       "sha": "3ce74c6bd"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour754-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 36,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.4841132741935484,
+     "minutes": 4.5776532258064515
+    }
+   ]
+  },
+  {
+   "area": "react.dnd.provider",
+   "ledgerCommit": "4810f4ab7d16f430f162657d0260f44d1ccb4f32",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a13693e348748304151d950d353f9f55438c02e2",
+     "defects": [
+      {
+       "id": "D253",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/flowSeams.ts"
+       ]
+      },
+      {
+       "id": "D252",
+       "recurrent": false,
+       "files": [
+        "src/react/dnd/overlayMount.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D253",
+       "verdict": "fixed",
+       "line": "[D253] A spanning pane loses its seam to a distant grid gutter (scour) | fixed b209e9a04",
+       "sha": "b209e9a04"
+      },
+      {
+       "id": "D252",
+       "verdict": "fixed",
+       "line": "[D252] App popover styles leak onto the drag ghost host (scour) | fixed c8492a9c5",
+       "sha": "c8492a9c5"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour754-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 36,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.19364530967741936,
+     "minutes": 1.831061290322581
+    }
+   ]
+  },
+  {
+   "area": "react.presets-hooks",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a13693e348748304151d950d353f9f55438c02e2",
+     "defects": [
+      {
+       "id": "D185",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx",
+        "src/react/pane-strip/held-sizes.ts"
+       ]
+      },
+      {
+       "id": "D188",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D191",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D193",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D181",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D190",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D187",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D182",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D183",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D184",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D179",
+       "recurrent": false,
+       "files": [
+        "src/react/pane-strip/PaneStrip.tsx"
+       ]
+      },
+      {
+       "id": "D189",
+       "recurrent": false,
+       "files": [
+        "src/react/path-bounds.ts"
+       ]
+      },
+      {
+       "id": "D180",
+       "recurrent": false,
+       "files": [
+        "src/react/path-bounds.ts"
+       ]
+      },
+      {
+       "id": "D186",
+       "recurrent": false,
+       "files": [
+        "src/react/press-binding.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D185",
+       "verdict": "fixed",
+       "line": "[D185] Restoring an old choice revives an ended hold (scour) | fixed 2e9148d5d",
+       "sha": "2e9148d5d"
+      },
+      {
+       "id": "D188",
+       "verdict": "fixed",
+       "line": "[D188] Refusing a controlled resize changes sibling sizes (scour) | fixed 2e9148d5d",
+       "sha": "2e9148d5d"
+      },
+      {
+       "id": "D191",
+       "verdict": "fixed",
+       "line": "[D191] Temporary holds survive pane removal (scour) | fixed 2e9148d5d",
+       "sha": "2e9148d5d"
+      },
+      {
+       "id": "D193",
+       "verdict": "fixed",
+       "line": "[D193] A zero-share pane reopens short of the seam (scour) | fixed 41535da29",
+       "sha": "41535da29"
+      },
+      {
+       "id": "D181",
+       "verdict": "fixed",
+       "line": "[D181] Share sizes use inconsistent denominators (scour) | fixed 41535da29",
+       "sha": "41535da29"
+      },
+      {
+       "id": "D190",
+       "verdict": "fixed",
+       "line": "[D190] A unit switch reinterprets saved pixels as shares (scour) | fixed 41535da29",
+       "sha": "41535da29"
+      },
+      {
+       "id": "D187",
+       "verdict": "fixed",
+       "line": "[D187] Held shares fail to recover when room returns (scour) | fixed 41535da29",
+       "sha": "41535da29"
+      },
+      {
+       "id": "D182",
+       "verdict": "fixed",
+       "line": "[D182] Reopening the only pane mounts its new content too early (scour) | fixed 20cc8537f",
+       "sha": "20cc8537f"
+      },
+      {
+       "id": "D183",
+       "verdict": "fixed",
+       "line": "[D183] Removed panes leave measured extents behind (scour) | fixed 592080b8c | Resource-cost: While sizes are held, changed layout snapshots can compare folded extents across the strip.",
+       "sha": "592080b8c"
+      },
+      {
+       "id": "D184",
+       "verdict": "fixed",
+       "line": "[D184] A shrinking folded header fails to free room for held panes (scour) | fixed 592080b8c | Resource-cost: While sizes are held, changed layout snapshots can compare folded extents across the strip.",
+       "sha": "592080b8c"
+      },
+      {
+       "id": "D179",
+       "verdict": "fixed",
+       "line": "[D179] A pane named `__proto__` loses its resized size (scour) | fixed 109eb2626",
+       "sha": "109eb2626"
+      },
+      {
+       "id": "D189",
+       "verdict": "fixed",
+       "line": "[D189] A reversed line enlarges the filled clip bounds (scour) | fixed 03b5fe361 | Resource-cost: Finding coincident carriers can compare quadratically many segment pairs for an uncached path.",
+       "sha": "03b5fe361"
+      },
+      {
+       "id": "D180",
+       "verdict": "fixed",
+       "line": "[D180] Equivalent curves fail to cancel across different subdivisions (scour) | fixed 03b5fe361 | Resource-cost: Finding coincident carriers can compare quadratically many segment pairs for an uncached path.",
+       "sha": "03b5fe361"
+      },
+      {
+       "id": "D186",
+       "verdict": "fixed",
+       "line": "[D186] Getter-backed press signatures are ignored (scour) | fixed 7ba016e78",
+       "sha": "7ba016e78"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour754-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 36,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 1.3555171677419355,
+     "minutes": 12.817429032258067
+    }
+   ]
+  },
+  {
+   "area": "store.move",
+   "ledgerCommit": "b6cf2238f23af10488b3f8ce5305286c2c0c8d05",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "a13693e348748304151d950d353f9f55438c02e2",
+     "defects": [
+      {
+       "id": "D253",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D254",
+       "recurrent": false,
+       "files": [
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D251",
+       "recurrent": false,
+       "files": [
+        "src/store/move/move-node.ts"
+       ]
+      },
+      {
+       "id": "D252",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D253",
+       "verdict": "fixed",
+       "line": "[D253] Moving a hidden configured tab changes the drawn tab (scour) | fixed c5307f9df",
+       "sha": "c5307f9df"
+      },
+      {
+       "id": "D254",
+       "verdict": "fixed",
+       "line": "[D254] A returned mounted tab loses its selection (scour) | fixed c5307f9df",
+       "sha": "c5307f9df"
+      },
+      {
+       "id": "D251",
+       "verdict": "fixed",
+       "line": "[D251] An in-place dock or float can publish order and placement separately (scour) | fixed a7e311262",
+       "sha": "a7e311262"
+      },
+      {
+       "id": "D252",
+       "verdict": "fixed",
+       "line": "[D252] A deferred drop overrides a newer stack selection (scour) | fixed 079c90578",
+       "sha": "079c90578"
+      }
+     ],
+     "commits": 25,
+     "branch": "scour754-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 36,
+      "testFiles": {
+       "failed": 0,
+       "passed": 289,
+       "total": 289
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.3872906193548387,
+     "minutes": 3.662122580645162
+    }
+   ]
+  }
+ ],
+ "commit": "a13693e348748304151d950d353f9f55438c02e2",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-02T06:10:00.260Z",
+ "queuedAt": "2027-01-02T06:38:24.658Z",
+ "finished": "2027-01-02T06:38:24.797Z"
+}

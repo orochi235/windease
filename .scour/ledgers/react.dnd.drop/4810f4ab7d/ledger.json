@@ -803,6 +803,42 @@
    "at": "2027-01-01T02:20:40.981Z",
    "matcher": "claude-opus-5-6",
    "findings": 8
+  },
+  {
+   "n": 68,
+   "source": "codex",
+   "model": "gpt-6.1-terra",
+   "by": {
+    "harness": "codex",
+    "model": "terra",
+    "version": "6.1",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/68-codex.md",
+   "costUsd": 0.33755865,
+   "minutes": 1.4100833333333334,
+   "at": "2027-01-02T02:44:20.228Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 69,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/69-codex.md",
+   "costUsd": 1.2569442,
+   "minutes": 7.7331166666666675,
+   "at": "2027-01-02T02:59:45.165Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -7343,6 +7379,114 @@
      67
     ]
    }
+  },
+  {
+   "id": "D285",
+   "claim": "Obliquely rotated flow panes use screen bounds for split and stack bands, so the band chosen does not match the rotated pane under the pointer",
+   "where": "src/react/dnd/useDropIntentTarget.ts:501 (useDropIntentTarget)",
+   "severity": "medium",
+   "scenario": "A horizontal flow container with `splitOnDrop` is rotated 45 degrees, and the pointer is at local (50, 5) on a 100×100 pane. That is in the pane's top split band, but its screen bounding box puts the pointer about 72.5% across and 27.5% down, so the resolver returns an insertion instead of a split. With stacking enabled it can instead stack at that edge.",
+   "size": "function",
+   "cause": "local hit-testing is enabled only when a base layout exists, but flow containers never supply one",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D267",
+   "firstOccasion": 68,
+   "sightings": [
+    68
+   ],
+   "sources": {
+    "codex": [
+     68
+    ]
+   }
+  },
+  {
+   "id": "D286",
+   "claim": "In a rotated grid, a drop in the gutter of the frozen row falls through to the scrolling row underneath",
+   "where": "src/react/dnd/useDropIntentTarget.ts:558 (useDropIntentTarget getDropIntent)",
+   "severity": "medium",
+   "scenario": "Rotate a two-column placed grid 45° and freeze the first row. With 50px square cells and a 10px gap, aim at layout point (55, 2) between the first two cells while dragging a pane in from another container. The first cell's screen box ends to the left of the pointer and the second cell's screen box starts below it. The gutter lookup therefore finds no pair, removes the frozen row from the seam search, and offers an insertion among the scrolling rows. The seam belongs between the first two cells, as it does before rotation.",
+   "size": "function",
+   "cause": "frozen gutter tested in screen coordinates under an oblique transform",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D196",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D287",
+   "claim": "With the pointer in a frozen row's gutter, a scrolling grid cell underneath takes the insertion seam",
+   "where": "src/react/dnd/useDropIntentTarget.ts:553 (useDropIntentTarget getDropIntent)",
+   "severity": "medium",
+   "scenario": "Freeze a grid's first row, with A and B in separate columns, and put C across both columns in the next row. Scroll C under the frozen row and aim an arriving pane into the horizontal gap between A and B. C is the only pane whose rect contains the pointer, so `front` is C. The gutter lookup is skipped and insertion is offered beside C. The frozen row is supposed to keep the seam between A and B when scrolling cells pass underneath it.",
+   "size": "function",
+   "cause": "any pane hit suppresses frozen gutter detection",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D167",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D288",
+   "claim": "A reorder grip loses its touch policy when its mounted tree moves into a shadow root",
+   "where": "src/react/dnd/useReorderSources.ts:275 (bindHandlePolicy)",
+   "severity": "medium",
+   "scenario": "Render a reorder-by-handle Zone with a boxed, marked button into a React root in the document. Move that root's mount element into an open shadow root without remounting it. The ref stays attached and the move changes no descendants of the reorder source, so its observer never binds the shadow stylesheet. The button still carries the claim marker, which also skips the late touch claim at press time. A swipe scrolls instead of starting reorder, although mounting the same tree directly into the shadow root lets the button claim the swipe.",
+   "size": "function",
+   "cause": "claim styles are not rebound on an enclosing tree move",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D174",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
+  },
+  {
+   "id": "D289",
+   "claim": "An external tab strip keeps showing stale tabs when its host's filter changes",
+   "where": "src/react/dnd/useStack.ts:85 (useStack readHost)",
+   "severity": "medium",
+   "scenario": "Mount a memoized external `useStack` strip for a measured stack `ContainerHost`. Give the host an `includeChild` callback that reads a mode flag from a separate store node and admits only tab A or only tab B according to that flag. After the host lays out A, change the flag with `setMeta` on the separate node. The host detects the changed filter and lays out B. The strip keeps listing and selecting A until another render, because the stack and its children keep their published records and the host's layout invalidation leaves `host.inputs()` unchanged.",
+   "fix": [
+    "src/focus/strategy-visibility.ts",
+    "src/container-host/wire.ts"
+   ],
+   "size": "design",
+   "cause": "the external model subscribes to host inputs but not host layout invalidation",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 69,
+   "sightings": [
+    69
+   ],
+   "sources": {
+    "codex": [
+     69
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -7576,7 +7720,7 @@
   "lines": 1096
  },
  "lines": 1150,
- "reviewAt": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 241,
@@ -7661,6 +7805,13 @@
    "from": "9dc32313f2bc931b7f283c147e2e472667375c29",
    "to": "71206b1d28a40f6d9846b244ac5555f037cfed21",
    "changed": true
+  },
+  {
+   "run": 710,
+   "after": 67,
+   "from": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+   "to": "18c82c81479f2564a3e8e5cdf6056670a0ddd30c",
+   "changed": true
   }
  ],
  "drifts": [
@@ -7736,6 +7887,12 @@
    "from": "1e843bad126d55f9ad9d4ac6b83b9153620ffc52",
    "to": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
    "kept": 0.907
+  },
+  {
+   "after": 67,
+   "from": "18c82c81479f2564a3e8e5cdf6056670a0ddd30c",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.984
   }
  ],
  "spotFixes": [
@@ -7881,6 +8038,15 @@
    "after": 59,
    "from": "9dc32313f2bc931b7f283c147e2e472667375c29",
    "to": "9dc32313f2bc931b7f283c147e2e472667375c29",
+   "changed": false
+  },
+  {
+   "id": "D267",
+   "run": null,
+   "verdict": "fixed",
+   "after": 67,
+   "from": "18c82c81479f2564a3e8e5cdf6056670a0ddd30c",
+   "to": "18c82c81479f2564a3e8e5cdf6056670a0ddd30c",
    "changed": false
   }
  ],

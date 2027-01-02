@@ -6,8 +6,9 @@
   "src/react/index.ts",
   "src/react/measure.tsx",
   "src/react/node-registration-key.ts",
+  "src/react/pane-strip/PaneStrip.tsx",
+  "src/react/pane-strip/held-sizes.ts",
   "src/react/path-bounds.ts",
-  "src/react/placement-hosts.ts",
   "src/react/press-binding.ts"
  ],
  "occasions": [
@@ -822,6 +823,96 @@
    "at": "2026-12-31T04:08:56.068Z",
    "matcher": "claude-opus-5-6",
    "findings": 5
+  },
+  {
+   "n": 74,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/74-codex.md",
+   "costUsd": 0.4237715,
+   "minutes": 2.3963833333333335,
+   "at": "2027-01-02T02:23:37.967Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 8
+  },
+  {
+   "n": 75,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "by": {
+    "harness": "claude",
+    "model": "sonnet",
+    "version": "5.6",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/75-claude.md",
+   "costUsd": 0.7654109000000001,
+   "minutes": 2.420183333333333,
+   "at": "2027-01-02T03:05:16.985Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 76,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/76-codex.md",
+   "costUsd": 1.0714758,
+   "minutes": 2.456366666666667,
+   "at": "2027-01-02T03:25:36.873Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 12
+  },
+  {
+   "n": 77,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/77-codex.md",
+   "costUsd": 0.3858067,
+   "minutes": 1.9409999999999998,
+   "at": "2027-01-02T03:27:51.032Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 7
+  },
+  {
+   "n": 78,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/78-codex.md",
+   "costUsd": 1.3360642,
+   "minutes": 2.5354166666666664,
+   "at": "2027-01-02T03:34:49.664Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 11
   }
  ],
  "defects": [
@@ -5126,12 +5217,374 @@
      73
     ]
    }
+  },
+  {
+   "id": "D179",
+   "claim": "A pane named `__proto__` loses its resized size on release",
+   "where": "src/react/pane-strip/PaneStrip.tsx:240 (settle)",
+   "severity": "medium",
+   "scenario": "Give a 150px rail the stable string ID `__proto__` and resize it beside a fill pane in an uncontrolled strip. With no earlier own entry for that ID, assigning the numeric result to the ordinary report object invokes the inherited prototype setter and stores no size. The report omits the rail and the rail returns to 150px on release. The documented size map should accept the pane's ID as an own key.",
+   "size": "line",
+   "cause": "assignment into a prototype-bearing record",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    76,
+    77,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76,
+     77,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D180",
+   "claim": "Equivalent curves with different segment boundaries fail to cancel in the path bounds",
+   "where": "src/react/path-bounds.ts:192 (cubic)",
+   "severity": "medium",
+   "scenario": "Use CSS `clip-path: path(evenodd, \"M0 0 C0 64 64 64 64 0 Z M0 0 C0 32 16 48 32 48 C48 48 64 32 64 0 Z\")`. The second contour is the first subdivided exactly at its midpoint, so the fill is empty. Each half gets as many samples as the entire first curve, producing different chords that the edge sweep cannot cancel. The resulting nonempty clip bounds leave room for hit testing an element whose path fills nothing.",
+   "size": "design",
+   "cause": "curve cancellation based on independently sampled chords",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D169",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    76,
+    77,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76,
+     77,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D181",
+   "claim": "Share sizes use different denominators depending on the other panes",
+   "where": "src/react/pane-strip/PaneStrip.tsx:126 (Pane)",
+   "severity": "medium",
+   "scenario": "In a 400px strip with `unit=\"share\"`, give a pane size 0.25 and include a fill pane and a folded pane measuring 100px. The share pane gets 75px because strip layout allocates its fraction from the 300px left after the folded pane. It gets 100px when that folded pane is hidden without changing the viewport. The API defines 0.25 as a fraction of the whole strip. The reverse conversion also passes strategy shares through unchanged, so a resize can report a fraction of the remaining space while the pixel proposal path divides by the whole viewport.",
+   "size": "design",
+   "cause": "public viewport shares passed through as strip allocator weights",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    76
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76
+    ]
+   }
+  },
+  {
+   "id": "D182",
+   "claim": "Reopening the only pane can mount its new content while it is still hidden",
+   "where": "src/react/pane-strip/PaneStrip.tsx:139 (Pane)",
+   "severity": "medium",
+   "scenario": "Take the focus-on-open pattern from the PaneStrip tests and hide all the other panes as well. When the host opens the rail and supplies the mounting button, the previous published layout has zero placements. Pane treats that empty layout as ready, so the button's one-shot focus effect can run while the shell still reads the published hidden lifecycle. The later layout makes the button visible without rerunning its focus effect.",
+   "size": "function",
+   "cause": "empty measured layout mistaken for an unmeasured layout",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    76,
+    77,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76,
+     77,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D183",
+   "claim": "Removed panes leave their last extent in the strip indefinitely",
+   "where": "src/react/pane-strip/PaneStrip.tsx:142 (Pane)",
+   "severity": "high",
+   "scenario": "Keep a strip mounted and replace its detail pane with one keyed by each successive opened document. Each measured pane adds an entry to the parent extent map. Unmount runs no cleanup, and the removed component never renders with an undefined extent, so the map retains one entry per document ever opened.",
+   "size": "function",
+   "cause": "missing extent cleanup on unmount",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    76,
+    77,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76,
+     77,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D184",
+   "claim": "A folded header can free room without letting squeezed panes recover",
+   "where": "src/react/pane-strip/PaneStrip.tsx:177 (StripRoom)",
+   "severity": "medium",
+   "scenario": "After a seam resize has left other panes held below their chosen sizes, shorten the content of an already folded visible pane, such as a header that stops wrapping. The folded pane's measured extent falls and Pane records it, but neither the viewport length nor the open/folded/hidden flags change. The strip skips its regrowth calculation and leaves the held panes squeezed despite gaining usable room.",
+   "size": "design",
+   "cause": "room change tracking omits measured pane extents",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    75,
+    76,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76,
+     78
+    ],
+    "claude": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D185",
+   "claim": "A controlled size can revive a hold that an earlier update ended",
+   "where": "src/react/pane-strip/held-sizes.ts:28 (drawnSize)",
+   "severity": "medium",
+   "scenario": "Use the squeezed 350px stack from the PaneStrip tests and resize its first seam, leaving the untouched low pane held at 100px over a chosen 200px. Have the controlled host choose 100px for that pane and then restore 200px at the same viewport size. The first choice bypasses the hold without deleting it. The second choice makes the old hold match again, so the pane keeps its 100px request instead of participating in layout with the newly chosen 200px request.",
+   "fix": [
+    "src/react/pane-strip/PaneStrip.tsx",
+    "src/react/pane-strip/held-sizes.ts"
+   ],
+   "size": "function",
+   "cause": "stale hold survives a committed choice change",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    75,
+    76,
+    77,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76,
+     77,
+     78
+    ],
+    "claude": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D186",
+   "claim": "Getter-backed press signatures never participate in strategy replacement checks",
+   "where": "src/react/press-binding.ts:84 (strategyDefinition)",
+   "severity": "medium",
+   "scenario": "Use a strategy factory with a pure `get pressSignature() { return mode }` property and a hook that closes over the same mode. Replace a signed strategy with another result of that factory in a different mode while holding a seam. Both objects satisfy the declared string property and expose different signatures, but the descriptor has a getter and no value, so the comparison treats both as unsigned and can carry the press into the replacement.",
+   "size": "function",
+   "cause": "accessor signature read as a data descriptor",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74,
+    76,
+    77,
+    78
+   ],
+   "sources": {
+    "codex": [
+     74,
+     76,
+     77,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D187",
+   "claim": "In `unit=\"share\"` a held pane never returns to its chosen share",
+   "where": "src/react/pane-strip/PaneStrip.tsx:265 (roomChanged)",
+   "severity": "low",
+   "scenario": "`unit=\"share\"`, a strip short enough that pixel minimums (for example the fill pane's `min`) squeeze the sized panes, then a seam drag. The panes that weren't moved are held at their squeezed shares. Enlarging the strip until the chosen shares would fit changes nothing about the hold, because `roomChanged` returns early for shares. Those panes stay at the smaller fraction until remount or until their chosen size changes, while the host's saved `sizes` still say the larger one. held-sizes.ts says a held pane grows back toward its chosen size as the strip gains room.",
+   "size": "function",
+   "cause": "the regrow path is skipped altogether for the share unit",
+   "confidence": "likely",
+   "reach": "rare",
+   "firstOccasion": 75,
+   "sightings": [
+    75
+   ],
+   "sources": {
+    "claude": [
+     75
+    ]
+   }
+  },
+  {
+   "id": "D188",
+   "claim": "Refusing a controlled resize can still change the sizes of the entire squeezed row",
+   "where": "src/react/pane-strip/PaneStrip.tsx:234 (settle)",
+   "severity": "medium",
+   "scenario": "Use the 350px vertical strip from the regrowth test with a 50px minimum fill and three 200px panes with 50px minima, passing sizes={} and ignoring reports. Initially the panes draw at 50,100,100,100. Grow the fill by 16 and release. Only the resized pane drops its proposal and returns to requesting 200. Its siblings keep new 100px overrides, so the row squeezes different requests and cannot return to its original proportions as promised.",
+   "size": "design",
+   "cause": "sibling holds survive rejection",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 76,
+   "sightings": [
+    76,
+    78
+   ],
+   "sources": {
+    "codex": [
+     76,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D189",
+   "claim": "Reversing a straight segment can add an unfilled region to the clip bounds",
+   "where": "src/react/path-bounds.ts:154 (measurePath edge)",
+   "severity": "medium",
+   "scenario": "A clip path M0 0 H10 V10 H0 Z M0 0 L100 29 Z fills only the 10px square. The outgoing line has intercept zero, but the return computes 29 - 100 * 0.29, a small nonzero value. toPrecision preserves that difference, so the edges never cancel and bounds expand to 100 by 29. This happens at integer screen coordinates.",
+   "size": "function",
+   "cause": "direction-dependent intercept key",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D168",
+   "firstOccasion": 76,
+   "sightings": [
+    76,
+    78
+   ],
+   "sources": {
+    "codex": [
+     76,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D190",
+   "claim": "Changing the strip's unit reinterprets saved pixel extents as shares",
+   "where": "src/react/pane-strip/PaneStrip.tsx:205 (PaneStrip)",
+   "severity": "medium",
+   "scenario": "Drag an uncontrolled sidebar to 180px in a 600px strip beside a fill pane, then switch unit to share and supply a 0.3 initial size. The saved 180 still wins and is passed as a share of 180, consuming the whole row and collapsing the fill pane to zero. Stored sizes need conversion or invalidation on a unit change.",
+   "size": "function",
+   "cause": "untagged internal sizes across unit changes",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 76,
+   "sightings": [
+    76,
+    78
+   ],
+   "sources": {
+    "codex": [
+     76,
+     78
+    ]
+   }
+  },
+  {
+   "id": "D191",
+   "claim": "Temporary seam holds survive removal of the panes they describe",
+   "where": "src/react/pane-strip/PaneStrip.tsx:236 (settle), src/react/pane-strip/held-sizes.ts:48 (regrown)",
+   "severity": "high",
+   "scenario": "In a controlled strip, repeatedly replace a squeezed group with new panes after dragging one seam per group. settle deletes only moved IDs. regrown copies the map and visits only present panes, so holds for departed siblings accumulate indefinitely even when the host discards their saved sizes. Every later proposal copies all those entries. Reusing a departed ID with the same initial size also restores its obsolete squeeze.",
+   "size": "function",
+   "cause": "no pruning of absent IDs from temporary holds",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "codex": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D192",
+   "claim": "Incremental viewport growth gives squeezed panes more room than the strip gained",
+   "where": "src/react/pane-strip/PaneStrip.tsx:260 (roomChanged)",
+   "severity": "medium",
+   "scenario": "Continue the existing four-pane squeeze case after settling at heights 66, 84, 100, 100 in a 350px strip. Grow to 390px, which regrows the third pane to 140px, then to 400px. The second update compares against the room at the last proposal and hands out another 50px, although the strip gained just 10px. This shrinks the fill pane and can squeeze fixed panes again during growth.",
+   "size": "function",
+   "cause": "room baseline stays at the last resize proposal",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 77,
+   "sightings": [
+    77
+   ],
+   "sources": {
+    "codex": [
+     77
+    ]
+   }
+  },
+  {
+   "id": "D193",
+   "claim": "Reopening a zero-share pane beside folded content undershoots the seam",
+   "where": "src/react/pane-strip/PaneStrip.tsx:87 (proposedSize)",
+   "severity": "medium",
+   "scenario": "In a 600px share strip put a zero-size rail beside a fill pane and a folded 100px header. Drag the rail to 60px. With no positive share the strategy proposes 60 pixels. PaneStrip reports and reapplies 60/600, but resolveRow and allocateExplicitSizes apply that share to the 500px left after the header. The rail draws at 50px. A rail already using a positive share gets its proposal divided by the remaining space in storedOf instead.",
+   "size": "function",
+   "cause": "inconsistent share denominators",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 78,
+   "sightings": [
+    78
+   ],
+   "sources": {
+    "codex": [
+     78
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1571,
- "reviewAt": "3fca58f06ee7e748d8b67a1f24ef1826474d505c",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 4,
@@ -5258,6 +5711,13 @@
    "from": "04dea67da97dc08b62b0440ade3601de84280cc9",
    "to": "3f5c7852b721b4e4594ec55881011d10137b1d83",
    "changed": true
+  },
+  {
+   "run": 681,
+   "after": 73,
+   "from": "3fca58f06ee7e748d8b67a1f24ef1826474d505c",
+   "to": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -5359,6 +5819,24 @@
    "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
    "to": "8f630c9fe475744694cecf82847c909d972cd9ee",
    "changed": false
+  },
+  {
+   "id": "D168",
+   "run": null,
+   "verdict": "fixed",
+   "after": 73,
+   "from": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+   "to": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+   "changed": false
+  },
+  {
+   "id": "D171",
+   "run": null,
+   "verdict": "fixed",
+   "after": 73,
+   "from": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+   "to": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+   "changed": false
   }
  ],
  "drifts": [
@@ -5399,6 +5877,14 @@
    "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
    "to": "3fca58f06ee7e748d8b67a1f24ef1826474d505c",
    "kept": 1
+  },
+  {
+   "after": 73,
+   "from": "9e46998ff5210e58afc48cc837ede4d8571a7e61",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.708,
+   "gained": 2,
+   "lost": 1
   }
  ]
 }

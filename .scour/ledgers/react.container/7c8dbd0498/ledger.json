@@ -836,6 +836,59 @@
    "at": "2027-01-01T00:53:34.623Z",
    "matcher": "claude-opus-5-6",
    "findings": 1
+  },
+  {
+   "n": 74,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/74-codex.md",
+   "costUsd": 0.6901211,
+   "minutes": 4.4705,
+   "at": "2027-01-02T02:34:41.623Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 75,
+   "source": "gemini",
+   "model": "gemini-4-neon",
+   "by": {
+    "harness": "gemini",
+    "model": "neon",
+    "version": "4",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/75-gemini.md",
+   "costUsd": 0.2322075,
+   "minutes": 0.99705,
+   "at": "2027-01-02T02:36:28.650Z",
+   "findings": 0
+  },
+  {
+   "n": 76,
+   "source": "gemini",
+   "model": "gemini-4-neon",
+   "by": {
+    "harness": "gemini",
+    "model": "neon",
+    "version": "4",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/76-gemini.md",
+   "costUsd": 1.7869531,
+   "minutes": 6.523883333333333,
+   "at": "2027-01-02T03:16:55.880Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -5622,12 +5675,159 @@
      71
     ]
    }
+  },
+  {
+   "id": "D209",
+   "claim": "A one-axis move handle in a turned frame advertises keyboard keys that it ignores",
+   "where": "src/react/AffordanceHandle.tsx:1163 (AffordanceHandle)",
+   "severity": "low",
+   "scenario": "Enable horizontal-only dragging for a desktop pane and turn its container 90° with CSS. The focused title handle advertises Left and Right through aria-keyshortcuts, but layoutArrow maps those keys to the disabled layout axis and the handler only accepts Up and Down. The advertised shortcuts should match the keys that move the drawn pane.",
+   "size": "function",
+   "cause": "shortcut labels use layout axes while key dispatch uses screen axes",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D210",
+   "claim": "A focused resize handle accumulates acknowledged offers without bound even when the pane never moves",
+   "where": "src/react/AffordanceHandle.tsx:399 (AffordanceHandle.reportResize)",
+   "severity": "high",
+   "scenario": "Give a desktop pane a controlled size and let its onPlacementChange callback clamp further growth to its current width, acknowledging that width with change.acknowledge. Keep focus on its east resize handle and repeatedly press Right. The strategy keeps proposing the same larger width because the app clamp lives in the callback. Every keyup merges another acknowledged handoff into reportedKeys, even though there is no size change to report and the desktop edge has no bury action. The log and the work of merging it grow with the number of presses until focus leaves.",
+   "size": "function",
+   "cause": "keyboard completion retains resize history for handles that cannot bury, and acknowledged repeats are kept individually",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D171",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D211",
+   "claim": "An open shadow root attached after mount is not picked up, so sibling order can stay stale",
+   "where": "src/react/ParentContext.tsx:328 (useChildRegistry.bind.updateRoots)",
+   "severity": "medium",
+   "scenario": "Mount two equal fixed-size Panels inside a Zone using an already-defined custom wrapper that attaches an open shadow root later, such as after a lazy component initializes. Have the root assign the existing light children to two named slots in reverse order without changing either shell's size. No observed DOM subtree changed, slotchange stays inside the new root, and the shell ResizeObserver has no size change to report. The registry keeps the pre-shadow childOrder until an unrelated render or interaction refreshes it, even though the composed order changed.",
+   "size": "design",
+   "cause": "root discovery depends on notifications that attaching a shadow root need not generate",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D199",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D212",
+   "claim": "Escape followed by a key repeat loses the report for a completed grid track resize",
+   "where": "src/react/AffordanceHandle.tsx:445 (AffordanceHandle.capture)",
+   "severity": "medium",
+   "scenario": "Focus an end-aligned grid track seam with two 100px tracks and hold End to move it to its maximum. While End is still held, press Escape and let End repeat at the clamp before releasing it. Escape ends the keyboard gesture while leaving the changed track config in the store. The repeat starts a new capture and clears the unreported log's config delta, then writes nothing at the clamp. Keyup emits no seam.resized, so a listener saving track sizes keeps the old config.",
+   "size": "function",
+   "cause": "the new bury capture resets the pending resize report's strategy history",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D213",
+   "claim": "Memoized React chrome components satisfy the declared handler type but are not resolved as handlers, so the pane silently disappears",
+   "where": "src/react/NodeRenderer.tsx:50 (resolveChrome)",
+   "severity": "medium",
+   "scenario": "Take the ordinary named chrome component used by Root and wrap it in React.memo, then pass it in chrome={{ panel: MemoPanel }} for a visible panel. React's memo component type has a call signature compatible with ChromeHandler, so the map typechecks. At runtime memo returns a React component object, which fails the function-only check. With no default, the panel and its subtree render nothing. The declared API should either render the accepted component or reject it at type checking.",
+   "size": "design",
+   "cause": "the handler type admits callable React component types whose runtime representation is an object",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 74,
+   "sightings": [
+    74
+   ],
+   "sources": {
+    "codex": [
+     74
+    ]
+   }
+  },
+  {
+   "id": "D214",
+   "claim": "Canceling a drag whose undo fails drops the pending controlled-pane resize handoffs before they are reported",
+   "where": "src/react/AffordanceHandle.tsx:704 (AffordanceHandle.finish)",
+   "severity": "medium",
+   "scenario": "User drags a seam resizing a controlled pane whose placement owner commits asynchronously (pending handoff in `drag-log.ts`'s `awaiting` map). Mid-drag, a resize lock is applied to the pane (or an arrange lock to the parent), and the drag is canceled (Escape, pointercancel, window blur, or lost pointer capture). `finish` calls `undoDrag(store, parentId, report.log, ...)`, which returns `false` because of the lock (or throws if a restoration callback throws), and `undoDrag`'s `finally` block unconditionally calls `releaseDragHandoffs(store, report.log)`. Because `watchResizeAnswers` has not run yet, `handoff.onResizeStored` is unset, so `releaseDragHandoffs` settles and deletes the pending handoff. `finish` then restores `unreported.current = report` and calls `reportResize()` to report the kept drag sizes, but `watchResizeAnswers` finds no handoff to attach `lateResize` to. When the placement owner subsequently commits the dragged size to the store, `seam.resized` is never emitted; it should still be emitted just like any other drag whose sizes were kept.",
+   "fix": [
+    "src/react/AffordanceHandle.tsx",
+    "src/drag-log.ts"
+   ],
+   "size": "function",
+   "cause": "undoDrag releases pending handoffs in finally before finish falls back to reportResize",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D198",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "gemini": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D215",
+   "claim": "A repeated or clamped keyboard step on a resize-xy handle drops the pending controlled-pane resize handoffs before keyup, so the resize goes unreported",
+   "where": "src/react/AffordanceHandle.tsx:1006 (AffordanceHandle.onKeyDown)",
+   "severity": "medium",
+   "scenario": "On a `resize-xy` handle (`travel` set, `bounds` absent, such as a desktop window's corner resize handle) belonging to a controlled pane whose placement owner commits asynchronously, the user presses `ArrowRight` to widen the pane to its limit. `onKeyDown` dispatches the resize with a per-step `log1` and stores it in `keyMoveLog.current` (even though `resize-xy` does not render `data-move-live` at line 1185). Before `keyup`, a second `keydown` arrives that is clamped and writes nothing (e.g., key repeat on `ArrowRight` at max width, or pressing `ArrowDown` at max height). `onKeyDown` calls `finishKeyMove()`, which calls `releaseDragHandoffs(store, log1)` before `onKeyUp`/`reportResize()` has attached `watchResizeAnswers`. Because `handoff.onResizeStored` is still unset, `releaseDragHandoffs` settles and deletes `log1`'s pending handoff, and the clamped second step creates no new handoff. On `keyup`, `reportResize()` calls `watchResizeAnswers` and finds nothing; when the placement owner later commits the first step's resize, `seam.resized` is never emitted. `resize-xy` steps should not route through `keyMoveLog`/`finishKeyMove` (which are only for move narration), so their handoffs stay live until `reportResize()` runs.",
+   "size": "line",
+   "cause": "resize-xy key steps share keyMoveLog/finishKeyMove with move handles and release handoffs before keyup",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "gemini": [
+     76
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1347,
- "reviewAt": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 11,
@@ -5760,6 +5960,13 @@
    "after": 65,
    "from": "bbbc02bb37fe94a08cd335bb0481af3365484424",
    "to": "3f5c7852b721b4e4594ec55881011d10137b1d83",
+   "changed": true
+  },
+  {
+   "run": 728,
+   "after": 73,
+   "from": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
+   "to": "5b7983f6290beb60eecb14b89b4273fbce6e05fa",
    "changed": true
   }
  ],
@@ -6020,6 +6227,12 @@
    "from": "5b858bb1cac3582ff905e080a4eb9db186605fe8",
    "to": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
    "kept": 0.995
+  },
+  {
+   "after": 73,
+   "from": "5b7983f6290beb60eecb14b89b4273fbce6e05fa",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 1
   }
  ]
 }
