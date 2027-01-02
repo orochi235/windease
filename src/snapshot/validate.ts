@@ -68,8 +68,8 @@ export function validateSnapshotLinks(nodes: SerializedNode[]): Map<string, Seri
  * Everything registration would otherwise trip over partway through: unique
  * ids, parent and child agreeing in both directions, roots without a
  * membership, every node reachable from a root, and at most one focused node.
- * Runs before anything is written, because neither the in-place hydrate's
- * wipe nor `store.transact` can be undone. `strayRoots` admits an unlisted
+ * Rejects malformed snapshots before teardown so registration can assume
+ * consistent links. `strayRoots` admits an unlisted
  * node with no membership as an extra root, which hydrate does and graft
  * cannot.
  */
