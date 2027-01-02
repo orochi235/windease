@@ -75,6 +75,20 @@ describe('an element moved in the composed tree while it is bound', () => {
     });
   }
 
+  it('captures scroll offsets once even inside nested slots', () => {
+    fontByAncestor();
+    const outer = element();
+    let inner = outer;
+    for (let depth = 0; depth < 4; depth++) {
+      inner.attachShadow({ mode: 'open' }).append(document.createElement('slot'));
+      inner = element('', inner);
+    }
+    const readScroll = vi.fn(() => 0);
+    Object.defineProperty(inner, 'scrollTop', { get: readScroll });
+    measure(A, outer);
+    expect(readScroll).toHaveBeenCalledTimes(1);
+  });
+
   it('measures an initially hidden span when it becomes inline', async () => {
     const span = document.createElement('span');
     span.style.display = 'none';

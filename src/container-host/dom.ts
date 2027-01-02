@@ -72,14 +72,19 @@ function hasTransitionTime(list: string): boolean {
 /** Keep both descendant and enclosing scroll positions across the forced layout. */
 function preserveProbeScroll(el: Element): (() => void) | undefined {
   let offsets: Map<Element, ReturnType<typeof scrollOffset>> | undefined;
+  const visited = new Set<Element>();
   const capture = (box: Element) => {
+    if (visited.has(box)) return false;
+    visited.add(box);
     const offset = scrollOffset(box);
-    if (!offset.x && !offset.y) return;
-    offsets ??= new Map();
-    offsets.set(box, offset);
+    if (offset.x || offset.y) {
+      offsets ??= new Map();
+      offsets.set(box, offset);
+    }
+    return true;
   };
   const visit = (box: Element) => {
-    capture(box);
+    if (!capture(box)) return;
     if (box.shadowRoot) {
       for (const child of box.shadowRoot.children) visit(child);
     }
@@ -91,7 +96,7 @@ function preserveProbeScroll(el: Element): (() => void) | undefined {
   visit(el);
   for (let parent = composedParent(el); parent; parent = composedParent(parent)) capture(parent);
   const page = el.ownerDocument.scrollingElement;
-  if (page && !offsets?.has(page)) capture(page);
+  if (page) capture(page);
   if (!offsets) return;
   const saved = offsets;
   return () => {
