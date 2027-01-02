@@ -580,3 +580,65 @@ it('follows a mounted hold grip between the document and shadow roots', async ()
     second.remove();
   }
 });
+
+it.each(['claim', 'hold'] as const)(
+  'moves a reorder handle’s %s stylesheet with its mounted tree',
+  async (policy) => {
+    const store = new Store();
+    const pane = asNodeId('pane');
+    store.registerNode(
+      createNode({
+        id: Z,
+        container: { strategyId: 'strip', config: { reorder: 'handle', touchScroll: policy } },
+      }),
+    );
+    store.showNode(Z);
+    store.registerNode(createNode({ kind: 'panel', id: pane, parentId: Z }));
+    store.showNode(pane);
+    const mount = document.body.appendChild(document.createElement('div'));
+    const hosts = [0, 1].map(() => document.body.appendChild(document.createElement('div')));
+    const roots = hosts.map((host) => host.attachShadow({ mode: 'open' }));
+    for (const root of roots)
+      Object.defineProperty(root, 'adoptedStyleSheets', { value: [], writable: true });
+    Object.defineProperty(CSSStyleSheet.prototype, 'replaceSync', {
+      value: vi.fn(),
+      configurable: true,
+    });
+    const view = render(
+      <Provider store={store}>
+        <DragProvider dragOverlay={null}>
+          <StrategyRegistryProvider strategies={{ strip: stripStrategy as never }}>
+            <Container
+              parentId={Z}
+              chrome={{
+                panel: () => (
+                  <button type="button" data-windease-handle="">
+                    Move
+                  </button>
+                ),
+              }}
+              viewport={{ w: 100, h: 100 }}
+            />
+          </StrategyRegistryProvider>
+        </DragProvider>
+      </Provider>,
+      { container: mount },
+    );
+    try {
+      await act(async () => roots[0]!.append(mount));
+      expect(roots.map((root) => root.adoptedStyleSheets.length)).toEqual([1, 0]);
+      await act(async () => roots[1]!.append(mount));
+      expect(roots.map((root) => root.adoptedStyleSheets.length)).toEqual([0, 1]);
+      await act(async () => document.body.append(mount));
+      expect(roots.map((root) => root.adoptedStyleSheets.length)).toEqual([0, 0]);
+      await act(async () => roots[0]!.append(mount));
+      view.unmount();
+      expect(roots.map((root) => root.adoptedStyleSheets.length)).toEqual([0, 0]);
+    } finally {
+      view.unmount();
+      Reflect.deleteProperty(CSSStyleSheet.prototype, 'replaceSync');
+      mount.remove();
+      for (const host of hosts) host.remove();
+    }
+  },
+);
