@@ -973,9 +973,11 @@ A drop over an empty cell then moves the child in and writes its
 `placement.cell`, in one transaction, so one undo step; a gap counts as the
 cell before it. Over a cell a child already holds, the drop inserts at an index
 as before. A grid has the rows its children reach, so a drop below the last
-one is an ordinary insert too. The preview shows the child in the cell. A
-parent whose order the host controls (`onChildOrderChange`) refuses a cell
-drop. Any strategy can offer the same by implementing `cellAt`, the pure
+one is an ordinary insert too. The preview shows the child in the cell. An
+arrival from another parent with either side controlled by
+`onChildOrderChange` is handed to the host with `change.cell` and leaves the
+Store untouched. A child changing cells within its own grid writes the cell
+to the Store without calling the order owner. Any strategy can offer the same by implementing `cellAt`, the pure
 hit-test behind it. See the **Periodic table** grid story.
 
 ### Cells of a fixed size
