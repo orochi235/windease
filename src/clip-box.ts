@@ -277,6 +277,21 @@ function clipsAway(point: ScreenPoint, parent: Element, style: CSSStyleDeclarati
   return outside(elementFrame(parent).within(point), edge, clipX, clipY);
 }
 
+/** Whether overflow on this holding ancestor can affect the drawn element. */
+export function ancestorClipsOverflow(
+  element: Element,
+  style: CSSStyleDeclaration,
+  doc: Document,
+  view: Window,
+): boolean {
+  return (
+    style.display !== 'contents' &&
+    element !== doc.documentElement &&
+    (element !== doc.body || bodyClips(element, style, view)) &&
+    !isOrdinaryInline(element, style)
+  );
+}
+
 /** Which boxes can clip this element, from its own shape up through its ancestors. */
 export function* visibleClips(el: Element, ownStyle: CSSStyleDeclaration) {
   const doc = el.ownerDocument;
@@ -296,12 +311,7 @@ export function* visibleClips(el: Element, ownStyle: CSSStyleDeclaration) {
   for (const { element, style, holds, aboveTopLayer } of holdingAncestors(el, ownStyle)) {
     const hidden = style.display === 'none' || style.contentVisibility === 'hidden';
     const shape = !aboveTopLayer && style.display !== 'contents';
-    const overflow =
-      shape &&
-      holds &&
-      element !== doc.documentElement &&
-      (element !== doc.body || bodyClips(element, style, view)) &&
-      !isOrdinaryInline(element, style);
+    const overflow = !aboveTopLayer && holds && ancestorClipsOverflow(element, style, doc, view);
     yield {
       element,
       style,

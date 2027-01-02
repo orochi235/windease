@@ -2314,3 +2314,33 @@ it('keeps nested drop targets with the moving view even when their parent has a 
   removePortal();
   expect(dropAt(20)).toBe(originalChild);
 });
+
+it.each(['span', 'button', 'fieldset'])(
+  'uses the overflow clip of an inline %s box',
+  (localName) => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const clip = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      localName,
+      namespaceURI: 'http://www.w3.org/1999/xhtml',
+      matches: (selector: string) => selector.split(', ').includes(localName),
+      clientWidth: 100,
+      clientHeight: 100,
+    });
+    const target = Object.assign(makeFakeElement(100, 0, 100, 100), {
+      parentElement: clip,
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: (el: Element) =>
+            el === clip
+              ? { display: 'inline', overflow: 'hidden' }
+              : { display: 'block', overflow: 'visible' },
+        },
+      },
+    });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 150, y: 50 });
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe(localName === 'span' ? 'z2' : 'z1');
+  },
+);

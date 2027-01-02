@@ -1,4 +1,5 @@
 import {
+  ancestorClipsOverflow,
   bodyClips,
   clippingBoxes,
   documentViewport,
@@ -205,13 +206,7 @@ function eachClip(
       continue;
     }
     // A positioned pane can escape implicit overflow clips below its containing block.
-    if (!holds) continue;
-    if (
-      parent === el.ownerDocument.documentElement ||
-      (view && parent === el.ownerDocument.body && !bodyClips(parent, style, view)) ||
-      (style.display === 'inline' && parent.namespaceURI !== 'http://www.w3.org/2000/svg')
-    )
-      continue;
+    if (!holds || !view || !ancestorClipsOverflow(parent, style, el.ownerDocument, view)) continue;
     const axes = overflowClipAxes(style);
     if (!axes.x && !axes.y) continue;
     const pageClip = pageClipFor(parent, style);
