@@ -190,6 +190,8 @@ function groupPlacementHolds(
       [APPLY_ATOMIC_PLACEMENT]: atomic ?? ((write: () => void) => write()),
     });
   }
+  if (existing?.[HAND_OFF_COMMITTED_PLACEMENT])
+    Object.assign(changes, { [HAND_OFF_COMMITTED_PLACEMENT]: true });
   const move = existing?.[REQUIRES_UNLOCKED_MOVE];
   if (move !== undefined) Object.assign(changes, { [REQUIRES_UNLOCKED_MOVE]: move });
   return changes;
@@ -205,8 +207,7 @@ function withCascadeSlot(
   patch: Record<string, unknown>,
 ): PlacementProposal[] {
   const id = asNodeId(item.id);
-  if (!needsCascadeSlot(item))
-    return [{ id, patch }];
+  if (!needsCascadeSlot(item)) return [{ id, patch }];
   // Hand off the first explicit placement and its reserved slot as one write.
   patch[CASCADE_FOOTPRINT] = { w: rect.w, h: rect.h };
   return Object.assign([{ id, patch }], {
@@ -354,7 +355,9 @@ export function dispatchDesktop(ctx: DispatchContext, geometry: DesktopGeometry)
     );
     const zoom = proposals?.[0];
     const window = windows?.find(({ item }) => item.id === control.id);
-    return windows && zoom && window ? withCascadeSlot(window, zoom.patch) : proposals;
+    if (!windows || !zoom || !window) return proposals;
+    const changes = withCascadeSlot(window, zoom.patch);
+    return holdMinimizedWindows(ctx, geometry, changes);
   }
   if (event.kind !== 'drag') return;
   const {
