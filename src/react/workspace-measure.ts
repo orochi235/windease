@@ -58,6 +58,7 @@ export function measureZoomFrame(
   wrapper: HTMLElement,
   root: HTMLElement,
   id: NodeId,
+  area = clientArea(wrapper),
 ): ZoomFrame | undefined {
   if (isTraceEnabled('workspace')) {
     const view = root.ownerDocument.defaultView;
@@ -88,7 +89,7 @@ export function measureZoomFrame(
     break;
   }
   if (!containing) return undefined;
-  const { w, h } = clientArea(wrapper);
+  const { w, h } = area;
   const from = elementFrame(wrapper);
   const { x: left, y: top } = from.scroll;
   if (containing === wrapper) return { id, x: left, y: top, w, h };

@@ -427,10 +427,11 @@ export function Workspace({
     }
     // Match the live padding box. A size-contained auto-height workspace can
     // resolve its intrinsic height after sizing an absolutely positioned root.
-    setZoomHeight(zoomed ? clientArea(wrapper).h : undefined);
+    const area = zoomed ? clientArea(wrapper) : undefined;
+    setZoomHeight(area?.h);
     const root = zoomId === undefined ? undefined : els.get(zoomId);
     const frame =
-      root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId) : undefined;
+      root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId, area) : undefined;
     setZoomFrame((prev) => (sameZoomFrame(frame, prev) ? prev : frame));
     const { input, layout } = latest.current;
     const next = measure(wrapper, els, { store: input.store, roots: layout.roots });
@@ -535,7 +536,7 @@ export function Workspace({
       view?.removeEventListener('resize', refresh);
       styles.stop();
     };
-  }, [els, remeasure, zoomId]);
+  }, [els, remeasure]);
 
   const endpointsHeld = useCallback(
     (seam: WorkspaceSeam) =>

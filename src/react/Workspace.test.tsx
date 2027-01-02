@@ -26,6 +26,45 @@ import { Context, Provider } from './Provider.js';
 import { Zone } from './presets/index.js';
 import { StrategyRegistryProvider } from './strategies.js';
 import { Workspace, WorkspaceRoot } from './Workspace.js';
+import { measureZoomFrame } from './workspace-measure.js';
+
+it.each(['position: relative', 'transform: translateX(30px)'])(
+  'projects fractional zoom frames into a slotted root’s containing block with %s',
+  (style) => {
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText =
+      'position: relative; width: 500.5px; height: 300.25px; border: 2px solid';
+    Object.defineProperties(wrapper, {
+      clientWidth: { value: 501 },
+      clientHeight: { value: 300 },
+      clientLeft: { value: 2 },
+      clientTop: { value: 2 },
+    });
+    const host = wrapper.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'open' });
+    const containing = shadow.appendChild(document.createElement('div'));
+    containing.style.cssText = style;
+    containing.appendChild(document.createElement('slot'));
+    const root = host.appendChild(document.createElement('div'));
+    root.style.position = 'absolute';
+    // Browsers can report the light-tree ancestor as offsetParent.
+    Object.defineProperty(root, 'offsetParent', { value: wrapper });
+    document.body.append(wrapper);
+    try {
+      vi.spyOn(root, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList);
+      vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 504.5, 304.25));
+      vi.spyOn(containing, 'getBoundingClientRect').mockReturnValue(new DOMRect(32, 42, 200, 100));
+      expect(measureZoomFrame(wrapper, root, asNodeId('zoom'))).toMatchObject({
+        x: -30,
+        y: -40,
+        w: 500.5,
+        h: 300.25,
+      });
+    } finally {
+      wrapper.remove();
+    }
+  },
+);
 
 const SIDE = asNodeId('side');
 const MAIN = asNodeId('main');
