@@ -2365,7 +2365,10 @@ it('keeps drop geometry with the published parent until the DOM catches up', () 
   });
   const controller = new DragController(store);
   controller.registerDropTarget(outer, outerView, {
-    childPoints: () => (_, { x, y }) => onScreen({ x, y: y + 100 }),
+    childPoints:
+      () =>
+      (_, { x, y }) =>
+        onScreen({ x, y: y + 100 }),
   });
   controller.registerDropTarget(inner, innerView);
   store.moveNode(inner, asNodeId('z1'));
@@ -2374,4 +2377,28 @@ it('keeps drop geometry with the published parent until the DOM catches up', () 
   expect(target?.geometryCarrier?.()).toBe(inner);
   store.flushNow();
   expect(target?.geometryCarrier?.()).toBeNull();
+});
+
+it('prefers an exact element for inherited drop geometry', () => {
+  const controller = new DragController(buildStore());
+  const id = asNodeId('z2');
+  const outer = makeFakeElement(0, 0, 100, 100);
+  const inner = Object.assign(makeFakeElement(0, 0, 100, 100), { parentElement: outer });
+  const innerPoints = () => onScreen({ x: 10, y: 20 });
+  const outerPoints = () => onScreen({ x: 30, y: 40 });
+  const innerSizes = new Map([[asNodeId('p'), { w: 100, h: 50 }]]);
+  const outerSizes = new Map([[asNodeId('p'), { w: 30, h: 40 }]]);
+  controller.registerDropTarget(id, inner, {
+    childPoints: () => innerPoints,
+    drawnPlacements: () => innerSizes,
+  });
+  controller.registerDropTarget(id, outer, {
+    childPoints: () => outerPoints,
+    drawnPlacements: () => outerSizes,
+  });
+  controller.registerDropTarget(id, inner, { acceptPolicy: () => true });
+
+  const target = controller['elements'].get(id)?.at(-1)?.target;
+  expect(target?.drawnPlacements?.()).toBe(innerSizes);
+  expect(target?.childPoints?.()).toBe(innerPoints);
 });

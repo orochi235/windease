@@ -763,6 +763,20 @@ export class DragController {
         return scrollingLayer()?.layer.edgeScroll;
       },
     };
+    const drawingLayer = (key: 'drawnPlacements' | 'childPoints') => {
+      if (registration[key]) return registration;
+      const el = registration.element();
+      if (!el) return undefined;
+      let related: DropElementRegistration | undefined;
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const layer = layers[i]!;
+        if (!layer[key]) continue;
+        const owner = layer.element();
+        if (owner === el) return layer;
+        if (owner && !related && relatedViews(owner, el)) related = layer;
+      }
+      return related;
+    };
     const target = (): DropTarget => ({
       present: () => registration.element() !== null,
       mayContain: ({ x, y }) => {
@@ -818,33 +832,8 @@ export class DragController {
       ...(options?.getInsertionIndex ? { getInsertionIndex: options.getInsertionIndex } : {}),
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
-      drawnPlacements: () => {
-        if (registration.drawnPlacements) return registration.drawnPlacements();
-        const el = registration.element();
-        if (!el) return undefined;
-        // A layer on this very element answers before one that holds it or sits inside it.
-        let related: DropElementRegistration | undefined;
-        for (let i = layers.length - 1; i >= 0; i--) {
-          const layer = layers[i]!;
-          if (!layer.drawnPlacements) continue;
-          const owner = layer.element();
-          if (owner === el) return layer.drawnPlacements();
-          if (owner && !related && relatedViews(owner, el)) related = layer;
-        }
-        return related?.drawnPlacements?.();
-      },
-      childPoints: () => {
-        if (registration.childPoints) return registration.childPoints();
-        const el = registration.element();
-        if (!el) return unchangedChildPoint;
-        for (let i = layers.length - 1; i >= 0; i--) {
-          const layer = layers[i]!;
-          if (!layer.childPoints) continue;
-          const owner = layer.element();
-          if (owner && relatedViews(owner, el)) return layer.childPoints();
-        }
-        return unchangedChildPoint;
-      },
+      drawnPlacements: () => drawingLayer('drawnPlacements')?.drawnPlacements?.(),
+      childPoints: () => drawingLayer('childPoints')?.childPoints?.() ?? unchangedChildPoint,
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
       scroll,
