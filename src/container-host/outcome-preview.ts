@@ -44,6 +44,7 @@ import { trace } from '../trace.js';
 export interface OutcomeLayoutInputs {
   readonly viewport: Size;
   readonly visible?: VisibleRect;
+  readonly onStickyWrapper?: () => void;
   readonly registry: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
   readonly root?: HeadlessPreviewRoot;
   readonly rendererContext?: LayoutContext;
@@ -380,25 +381,28 @@ export function previewLayout(
   };
   const sticky = new Map<NodeId, StickyInset>();
   // Metadata can describe a visible tab whose body the strategy does not place.
-  const projectUnplaced = (layout: LayoutResult<NodeId, unknown>, x: number, y: number) => {
+  const projectUnplaced = (layout: LayoutResult<NodeId, unknown>, transform: SlotTransform) => {
     let pending: Map<NodeId, Record<string, number>> | undefined;
     for (const [id, values] of layout.channels ?? []) {
       if (layout.placements.has(id)) continue;
       const drawn = drawnAs(id);
       if (drawn !== undefined) {
         pending ??= new Map();
-        pending.set(drawn, values);
+        pending.set(
+          drawn,
+          transform.turn
+            ? { ...values, rotation: (transform.turn * 90 + (values.rotation ?? 0)) % 360 }
+            : values,
+        );
       }
     }
     if (pending) {
       const projected =
-        x || y
-          ? mapChannelRects({ ...layout, channels: pending }, (r) => ({
-              ...r,
-              x: r.x + x,
-              y: r.y + y,
-            }))
-          : pending;
+        transform === identitySlot
+          ? pending
+          : mapChannelRects({ ...layout, channels: pending }, (rect) =>
+              projectRect(transform, rect),
+            );
       for (const [id, values] of projected!) channels.set(id as NodeId, values);
     }
     for (const [id, value] of (layout === result ? layout.sticky : undefined) ?? []) {
@@ -407,7 +411,7 @@ export function previewLayout(
       if (drawn !== undefined) sticky.set(drawn, value);
     }
   };
-  projectUnplaced(result, 0, 0);
+  projectUnplaced(result, identitySlot);
   const overflow: Overflow = { w: 0, h: 0, ...result.overflow };
   // Only the layout of the container the source lands in has a verdict, placed or not.
   let isPreview: boolean | undefined = result.isPreview;
@@ -426,7 +430,7 @@ export function previewLayout(
     layout: LayoutResult<NodeId, unknown>;
     id: NodeId;
     rect: PlacedRect;
-    offset: { x: number; y: number };
+    transform: SlotTransform;
   }
   let wrapperPaint: Map<NodeId, PreviewPaint> | undefined;
   const visible = inputs.visible ?? { x: 0, y: 0, ...inputs.viewport };
@@ -434,50 +438,54 @@ export function previewLayout(
     frame: Frame,
     ancestors: readonly Frame[] = [],
     shownShift?: LayoutPoint,
+    parentViewport?: Size,
   ): PreviewPaint | undefined => {
-    const { id, offset } = frame;
+    const { id, transform } = frame;
     const parent = ancestors.at(-1);
-    const local = parent
-      ? stuckRect(frame.rect, frame.layout.sticky?.get(id), {
-          x: 0,
-          y: 0,
-          w: parent.rect.w,
-          h: parent.rect.h,
-        })
+    const local = parentViewport
+      ? stuckRect(frame.rect, frame.layout.sticky?.get(id), { x: 0, y: 0, ...parentViewport })
       : frame.rect;
-    const rect = { ...local, x: local.x + offset.x, y: local.y + offset.y };
+    const rect = projectRect(transform, local);
     if (created(id)) {
       const rowWrapper = isRowWrapper(id);
       // The layout remains in the resting slot. Input coordinates belong to the displayed one.
-      const shown = parent
-        ? shownShift && { ...rect, x: rect.x + shownShift.x, y: rect.y + shownShift.y }
-        : stuckRect(rect, frame.layout.sticky?.get(id), visible);
-      const shift = parent
-        ? shownShift
-        : shown && shown !== rect
-          ? { x: shown.x - rect.x, y: shown.y - rect.y }
-          : undefined;
+      const inset = parent ? undefined : frame.layout.sticky?.get(id);
+      if (inset) inputs.onStickyWrapper?.();
+      const shown = parent ? undefined : stuckRect(rect, inset, visible);
+      const shift =
+        shown && shown !== rect ? { x: shown.x - rect.x, y: shown.y - rect.y } : shownShift;
+      const turn = quarterTurns(frame.layout.channels?.get(id)?.rotation);
+      const innerViewport = turn % 2 ? { w: local.h, h: local.w } : local;
+      const innerTransform = slotTransform(transform, local, turn);
       const inner = layoutOutcome(
         tree,
         id,
-        createdContainerInputs(inputs, shown ?? rect, measured),
+        createdContainerInputs(inputs, innerViewport, innerTransform, shift, measured),
         inspectPlacements(id, rowWrapper),
         true,
       );
       frames.push(inner);
-      projectUnplaced(inner, rect.x, rect.y);
+      projectUnplaced(inner, innerTransform);
       trace('layout', `preview: new wrapper ${id} places ${inner.placements.size}`);
       isPreview = inner.isPreview ?? isPreview;
       showsSplit ||= rowWrapper;
       if (inner.isPreview === false) dropsChild = true;
       if (inner.overflow) {
         const { w, h, left = 0, top = 0 } = inner.overflow;
-        // An edge the group's own content stays within reaches no further than its panes.
+        const edge = projectRect(innerTransform, {
+          x: -left,
+          y: -top,
+          w: innerViewport.w + left + w,
+          h: innerViewport.h + top + h,
+        });
+        const right = edge.x + edge.w;
+        const bottom = edge.y + edge.h;
+        // Only an overflow edge adds reach beyond that of the drawn children.
         reach({
-          left: left > 0 ? rect.x - left : 0,
-          top: top > 0 ? rect.y - top : 0,
-          right: w > 0 ? rect.x + rect.w + w : 0,
-          bottom: h > 0 ? rect.y + rect.h + h : 0,
+          left: edge.x < rect.x ? edge.x : 0,
+          top: edge.y < rect.y ? edge.y : 0,
+          right: right > rect.x + rect.w ? right : 0,
+          bottom: bottom > rect.y + rect.h ? bottom : 0,
         });
       }
       const children = new Map<NodeId, PreviewPaint>();
@@ -485,9 +493,10 @@ export function previewLayout(
       let spreads = false;
       for (const [child, r] of inner.placements) {
         const paint = place(
-          { layout: inner, id: child, rect: r, offset: rect },
+          { layout: inner, id: child, rect: r, transform: innerTransform },
           [...ancestors, frame],
           shift,
+          innerViewport,
         )!;
         firstDepth ??= paint.z;
         spreads ||= paint.z !== firstDepth || paint.spreads;
@@ -504,9 +513,21 @@ export function previewLayout(
       if (!values) continue;
       const projected = mapChannelRects(
         { ...owner.layout, channels: new Map([[owner.id, values]]) },
-        (r) => projectSlotChannel(r, owner.rect, owner.offset, rect),
+        (r) => {
+          const frame = owner.transform;
+          if (!frame.turn) return projectSlotChannel(r, owner.rect, frame, rect);
+          const pane = projectRect(inverseSlot(frame), rect);
+          return projectRect(frame, projectSlotChannel(r, owner.rect, identitySlot, pane));
+        },
       )?.get(owner.id);
       channels.set(drawn, { ...channels.get(drawn), ...projected });
+    }
+    const painted = channels.get(drawn);
+    if (painted && (transform.turn || painted.rotation !== undefined)) {
+      const ownRotation = frame.layout.channels?.get(id)?.rotation ?? 0;
+      painted.rotation = (transform.turn * 90 + ownRotation) % 360;
+    } else if (transform.turn) {
+      channels.set(drawn, { rotation: transform.turn * 90 });
     }
     const slot = ancestors[0] ?? frame;
     const inset = slot.layout.sticky?.get(slot.id);
@@ -518,7 +539,7 @@ export function previewLayout(
   };
   let spreads = false;
   for (const [id, rect] of result.placements) {
-    const paint = place({ layout: result, id, rect, offset: { x: 0, y: 0 } });
+    const paint = place({ layout: result, id, rect, transform: identitySlot });
     if (paint) {
       spreads ||= paint.spreads;
       wrapperPaint ??= new Map();
@@ -798,35 +819,80 @@ function sameHandleTargets(a: Affordance, b: Affordance | undefined): boolean {
 }
 
 /** The same inputs a new wrapper's host receives in its own layout box. */
+interface SlotTransform {
+  x: number;
+  y: number;
+  turn: number;
+}
+
+const identitySlot: SlotTransform = { x: 0, y: 0, turn: 0 };
+
+function quarterTurns(rotation: number | undefined): number {
+  return rotation && rotation % 90 === 0 ? (((rotation / 90) % 4) + 4) % 4 : 0;
+}
+
+/** The inner coordinate frame starts at the corner that rotates into its origin. */
+function slotTransform(parent: SlotTransform, slot: PlacedRect, turn: number): SlotTransform {
+  const x = slot.x + (turn === 1 || turn === 2 ? slot.w : 0);
+  const y = slot.y + (turn >= 2 ? slot.h : 0);
+  const origin = projectPoint(parent, x, y);
+  return { ...origin, turn: (parent.turn + turn) % 4 };
+}
+
+function projectPoint(frame: SlotTransform, x: number, y: number): LayoutPoint {
+  switch (frame.turn) {
+    case 1:
+      return { x: frame.x - y, y: frame.y + x };
+    case 2:
+      return { x: frame.x - x, y: frame.y - y };
+    case 3:
+      return { x: frame.x + y, y: frame.y - x };
+    default:
+      return { x: frame.x + x, y: frame.y + y };
+  }
+}
+
+function inverseSlot(frame: SlotTransform): SlotTransform {
+  const turn = (4 - frame.turn) % 4;
+  return { ...projectPoint({ ...identitySlot, turn }, -frame.x, -frame.y), turn };
+}
+
+function projectRect<T extends { x: number; y: number; w: number; h: number }>(
+  frame: SlotTransform,
+  rect: T,
+): T {
+  switch (frame.turn) {
+    case 1:
+      return { ...rect, x: frame.x - rect.y - rect.h, y: frame.y + rect.x, w: rect.h, h: rect.w };
+    case 2:
+      return { ...rect, x: frame.x - rect.x - rect.w, y: frame.y - rect.y - rect.h };
+    case 3:
+      return { ...rect, x: frame.x + rect.y, y: frame.y - rect.x - rect.w, w: rect.h, h: rect.w };
+    default:
+      return { ...rect, x: frame.x + rect.x, y: frame.y + rect.y };
+  }
+}
+
 function createdContainerInputs(
   { registry, root, drag, pointer, preview }: OutcomeLayoutInputs,
-  { x, y, w, h }: PlacedRect,
+  { w, h }: Size,
+  transform: SlotTransform,
+  shift: LayoutPoint | undefined,
   natural: OutcomeLayoutInputs['natural'],
 ): OutcomeLayoutInputs {
-  const localX = pointer && pointer.x - x;
-  const localY = pointer && pointer.y - y;
-  const inside =
-    localX !== undefined &&
-    localY !== undefined &&
-    localX >= 0 &&
-    localX < w &&
-    localY >= 0 &&
-    localY < h;
+  const local = inverseSlot(transform);
+  const at = (point: LayoutPoint) =>
+    projectPoint(local, point.x - (shift?.x ?? 0), point.y - (shift?.y ?? 0));
+  const position = pointer && at(pointer);
+  const inside = position && position.x >= 0 && position.y >= 0 && position.x < w && position.y < h;
   return {
     viewport: { w, h },
     registry,
     ...(root ? { root } : {}),
     ...(natural ? { natural } : {}),
     ...(drag ? { drag } : {}),
-    ...(inside ? { pointer: { x: localX, y: localY } } : {}),
-    ...(preview
-      ? {
-          preview: {
-            insertId: preview.insertId,
-            cursor: { x: preview.cursor.x - x, y: preview.cursor.y - y },
-          },
-        }
-      : {}),
+    ...(inside ? { pointer: position } : {}),
+    ...(preview ? { preview: { insertId: preview.insertId, cursor: at(preview.cursor) } } : {}),
   };
 }
 

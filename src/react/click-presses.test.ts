@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { clickPresses } from './click-presses.js';
 
 function release(pointerId: number, type = 'pointerup') {
@@ -7,7 +7,8 @@ function release(pointerId: number, type = 'pointerup') {
 
 it('drops unmatched releases and associates a legacy click with the newest press', () => {
   const presses = clickPresses<string>();
-  const control = document.createElement('button');
+  const control = document.body.appendChild(document.createElement('button'));
+  onTestFinished(() => control.remove());
   for (let id = 1; id <= 10; id++) {
     presses.start(control, id, 'old pane');
     release(id);
@@ -22,7 +23,8 @@ it('drops unmatched releases and associates a legacy click with the newest press
 
 it('keeps held pointers independent when another pointer is canceled', () => {
   const presses = clickPresses<string>();
-  const control = document.createElement('button');
+  const control = document.body.appendChild(document.createElement('button'));
+  onTestFinished(() => control.remove());
   presses.start(control, 1, 'first');
   presses.start(control, 2, 'second');
   release(2, 'pointercancel');
@@ -30,4 +32,20 @@ it('keeps held pointers independent when another pointer is canceled', () => {
 
   expect(presses.consume(2)).toBeUndefined();
   expect(presses.consume(1)).toBe('first');
+});
+
+it('releases the window listeners for an unmounted pane at the next pointer press', () => {
+  const presses = clickPresses<string>();
+  const control = document.body.appendChild(document.createElement('button'));
+  const unlisten = vi.spyOn(window, 'removeEventListener');
+  try {
+    presses.start(control, 1, 'unmounted pane');
+    control.remove();
+    release(2, 'pointerdown');
+    expect(unlisten).toHaveBeenCalledWith('pointerup', expect.any(Function), true);
+    expect(presses.consume(1)).toBeUndefined();
+  } finally {
+    presses.clear();
+    unlisten.mockRestore();
+  }
 });

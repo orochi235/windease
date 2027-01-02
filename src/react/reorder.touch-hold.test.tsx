@@ -4,8 +4,10 @@ import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asNodeId,
+  claimTouchMoves,
   createNode,
   type DragController,
+  retainTouchMoveGuard,
   Store,
   stripStrategy,
   TOUCH_HOLD_DELAY,
@@ -367,6 +369,26 @@ describe("touchScroll: 'hold'", () => {
     wait(40);
     expect(view.controller().state()?.draggingId).toBe('a');
     fireEvent.pointerCancel(window, { pointerType: 'touch', pointerId: 1 });
+  });
+
+  it('lets a custom adapter claim moves in its grip window', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const target = frame.contentWindow!;
+    const release = retainTouchMoveGuard(target);
+    const unclaim = claimTouchMoves(7, target);
+    try {
+      const move = target.document.createEvent('Event');
+      move.initEvent('touchmove', true, true);
+      Object.defineProperty(move, 'changedTouches', { value: [{ identifier: 7 }] });
+      target.dispatchEvent(move);
+      expect(move.defaultPrevented).toBe(true);
+      expect(touchMoveBlocked()).toBe(false);
+    } finally {
+      unclaim();
+      release();
+      frame.remove();
+    }
   });
 
   it('retains, claims and draws the active drag in the grip window', () => {

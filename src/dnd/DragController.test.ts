@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ContainerHost } from '../container-host/index.js';
 import {
   asNodeId,
@@ -11,6 +11,7 @@ import {
 } from '../index.js';
 import { onScreen } from '../space.js';
 import { measuredSize } from '../tear.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { DragController, pointerDragSource } from './DragController.js';
 
 /** Refuses anything but exactly 2 items — enough to exercise
@@ -26,8 +27,7 @@ function runFrame(frames: (() => void)[]): void {
   for (const callback of frames.splice(0)) callback();
 }
 
-function buildStore(): Store {
-  const s = new Store();
+function buildStore(s = new Store()): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -582,6 +582,8 @@ describe('DragController', () => {
       const store = buildStore();
       const controller = new DragController(store);
       const parent = Object.assign(makeFakeElement(0, 0, 0, 0), {
+        namespaceURI: 'http://www.w3.org/1999/xhtml',
+        matches: () => false,
         clientWidth: 0,
         clientHeight: 0,
         clientTop: 0,
@@ -1197,9 +1199,10 @@ describe('DragController', () => {
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe('z2');
   });
 
-  it.each([false, true])(
-    'accumulates a subpixel step only within the drag (reverse=%s)',
-    (reverse) => {
+  it.each(['column', 'column-reverse', 'wrap-reverse'])(
+    'accumulates a subpixel step only within the drag (%s)',
+    (mode) => {
+      const reverse = mode !== 'column';
       const frames: (() => void)[] = [];
       vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
       vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -1219,7 +1222,8 @@ describe('DragController', () => {
               width: 'auto',
               height: 'auto',
               display: 'flex',
-              flexDirection: reverse ? 'column-reverse' : 'column',
+              flexDirection: mode === 'wrap-reverse' ? 'row' : mode,
+              flexWrap: mode === 'wrap-reverse' ? mode : 'nowrap',
             }),
           },
         },
@@ -2314,3 +2318,217 @@ it('keeps nested drop targets with the moving view even when their parent has a 
   removePortal();
   expect(dropAt(20)).toBe(originalChild);
 });
+
+it.each(['span', 'button', 'fieldset'])(
+  'uses the overflow clip of an inline %s box',
+  (localName) => {
+    const store = buildStore();
+    const controller = new DragController(store);
+    const clip = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      localName,
+      namespaceURI: 'http://www.w3.org/1999/xhtml',
+      matches: (selector: string) => selector.split(', ').includes(localName),
+      clientWidth: 100,
+      clientHeight: 100,
+    });
+    const target = Object.assign(makeFakeElement(100, 0, 100, 100), {
+      parentElement: clip,
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: (el: Element) =>
+            el === clip
+              ? { display: 'inline', overflow: 'hidden' }
+              : { display: 'block', overflow: 'visible' },
+        },
+      },
+    });
+    controller.registerDropTarget(asNodeId('z2'), target);
+    controller.tryBegin(asNodeId('p'));
+    controller.drop({ x: 150, y: 50 });
+    expect(store.truth.getParent(asNodeId('p'))?.id).toBe(localName === 'span' ? 'z2' : 'z1');
+  },
+);
+
+it('keeps drop geometry with the published parent until the DOM catches up', () => {
+  const store = buildStore(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+  const outer = asNodeId('z2');
+  const inner = asNodeId('inner');
+  store.registerNode(
+    createNode({ id: inner, parentId: outer, container: { strategyId: 'stack', config: {} } }),
+  );
+  store.showNode(outer);
+  store.showNode(inner);
+  store.flushNow();
+  const document = {
+    defaultView: { getComputedStyle: () => ({ position: 'static', overflow: 'visible' }) },
+  };
+  const outerView = Object.assign(makeFakeElement(0, 0, 100, 50), { ownerDocument: document });
+  const innerView = Object.assign(makeFakeElement(0, 100, 100, 50), {
+    ownerDocument: document,
+    parentElement: outerView,
+  });
+  const controller = new DragController(store);
+  controller.registerDropTarget(outer, outerView, {
+    childPoints:
+      () =>
+      (_, { x, y }) =>
+        onScreen({ x, y: y + 100 }),
+  });
+  controller.registerDropTarget(inner, innerView);
+  store.moveNode(inner, asNodeId('z1'));
+  expect(store.published.getParent(inner)?.id).toBe(outer);
+  // biome-ignore lint/complexity/useLiteralKeys: Bracket access exercises the registered target directly.
+  const target = controller['elements'].get(inner)?.[0]?.target;
+  expect(target?.geometryCarrier?.()).toBe(inner);
+  store.flushNow();
+  expect(target?.geometryCarrier?.()).toBeNull();
+});
+
+it('prefers an exact element for inherited drop geometry', () => {
+  const controller = new DragController(buildStore());
+  const id = asNodeId('z2');
+  const outer = makeFakeElement(0, 0, 100, 100);
+  const inner = Object.assign(makeFakeElement(0, 0, 100, 100), { parentElement: outer });
+  const innerPoints = () => onScreen({ x: 10, y: 20 });
+  const outerPoints = () => onScreen({ x: 30, y: 40 });
+  const innerSizes = new Map([[asNodeId('p'), { w: 100, h: 50 }]]);
+  const outerSizes = new Map([[asNodeId('p'), { w: 30, h: 40 }]]);
+  controller.registerDropTarget(id, inner, {
+    childPoints: () => innerPoints,
+    drawnPlacements: () => innerSizes,
+  });
+  controller.registerDropTarget(id, outer, {
+    childPoints: () => outerPoints,
+    drawnPlacements: () => outerSizes,
+  });
+  controller.registerDropTarget(id, inner, { acceptPolicy: () => true });
+
+  // biome-ignore lint/complexity/useLiteralKeys: Bracket access exercises the registered target directly.
+  const target = controller['elements'].get(id)?.at(-1)?.target;
+  expect(target?.drawnPlacements?.()).toBe(innerSizes);
+  expect(target?.childPoints?.()).toBe(innerPoints);
+});
+
+it.each(['static', 'absolute', 'fixed'])(
+  'attributes a %s scroller and clip to the pane only when the pane holds it',
+  (position) => {
+    const controller = new DragController(buildStore());
+    const id = asNodeId('z2');
+    const pane = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      getAttribute: (name: string) => (name === 'data-placement-box' ? 'pane' : null),
+    });
+    const scroller = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      parentElement: pane,
+      clientWidth: 100,
+      clientHeight: 100,
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: (el: Element) => ({ position: el === pane ? 'static' : position }),
+        },
+      },
+    });
+    controller.registerDropTarget(id, scroller, { scrollEl: scroller });
+    // biome-ignore lint/complexity/useLiteralKeys: Bracket access exercises the registered target directly.
+    const target = controller['elements'].get(id)?.[0]?.target;
+    const expected = position === 'static' ? 'pane' : undefined;
+    expect(target?.scroll?.within?.()).toBe(expected);
+    expect(target?.clips?.()?.map((clip) => clip.within)).toEqual([expected, expected]);
+  },
+);
+
+it.each(['drop', 'cancel'] as const)(
+  'keeps live target elements only during a sample before %s',
+  (end) => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const controller = new DragController(buildStore());
+    const id = asNodeId('z2');
+    const first = makeFakeElement(0, 0, 100, 100);
+    const next = makeFakeElement(100, 0, 100, 100);
+    let element = first;
+    const read = vi.fn(() => element);
+    const samples: number[] = [];
+    controller.registerDropTarget(id, read, {
+      acceptPolicy: () => {
+        // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+        samples.push(controller['dropSampleElements']?.size ?? 0);
+        return true;
+      },
+    });
+    controller.tryBegin(asNodeId('p'));
+    controller.updateHoverByPoint(50, 50);
+    runFrame(frames);
+    expect(samples).toContain(1);
+    // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+    expect(controller['dropSampleElements']).toBeUndefined();
+    element = next;
+    read.mockClear();
+    controller.updateHoverByPoint(150, 50);
+    runFrame(frames);
+    expect(read).toHaveReturnedWith(next);
+    controller[end]();
+    // biome-ignore lint/complexity/useLiteralKeys: The sample cache has no public accessor.
+    expect(controller['dropSampleElements']).toBeUndefined();
+  },
+);
+
+it.each(['frame', 'release'])(
+  'honors a modal in a new closed shadow root on the first %s',
+  (mode) => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const store = buildStore();
+    const controller = new DragController(store);
+    const source = asNodeId('p');
+    const other = asNodeId('other');
+    store.registerNode(createNode({ id: other, container: { strategyId: 'stack', config: {} } }));
+    const host = Object.assign(makeFakeElement(0, 0, 100, 100), { isConnected: true });
+    const dialog = Object.assign(makeFakeElement(200, 200, 100, 100), {
+      localName: 'dialog',
+      isConnected: true,
+      matches: (selector: string) => selector === 'dialog:modal',
+    });
+    const root = Object.assign(new EventTarget(), { host, elementFromPoint: () => dialog });
+    const view = Object.assign(new EventTarget(), {
+      getComputedStyle: () => ({ display: 'block', position: 'static' }),
+    });
+    const doc = Object.assign(new EventTarget(), {
+      elementFromPoint: () => host,
+      defaultView: view,
+    });
+    Object.assign(view, { document: doc });
+    const background = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      ownerDocument: doc,
+      hasAttribute: () => false,
+    });
+    const replacement = Object.assign(makeFakeElement(200, 200, 100, 100), {
+      ownerDocument: doc,
+      getRootNode: () => root,
+      parentElement: dialog,
+      hasAttribute: () => false,
+    });
+    let mounted = false;
+    controller.registerDropTarget(asNodeId('z2'), background);
+    controller.registerDropTarget(other, () => (mounted ? replacement : null));
+    expect(controller.tryBegin(source, { targetWindow: view as unknown as Window })).toBe(true);
+    const point = { x: 50, y: 50 };
+    mounted = true;
+    if (mode === 'frame') {
+      controller.updateHoverByPoint(point.x, point.y);
+      runFrame(frames);
+      expect(controller.state()?.hover).toBeNull();
+      controller.cancel();
+    } else {
+      controller.drop(point);
+      expect(store.truth.getParent(source)?.id).toBe('z1');
+    }
+  },
+);

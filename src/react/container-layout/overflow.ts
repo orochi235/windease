@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { scrollAxisReversed } from '../../clip-box.js';
 import { type FitMode, trace } from '../../index.js';
 import { bindingElement, type ElementInput } from '../../view-dom.js';
 import { canTransition } from '../css-transitions.js';
@@ -583,14 +584,7 @@ function scrollAtOnce(el: Element, left: number, top: number): void {
  *  content starts at the right or bottom edge. */
 function reversedAxes(el: Element): { x: boolean; y: boolean } {
   const css = el.ownerDocument.defaultView?.getComputedStyle(el);
-  const writingMode = css?.writingMode ?? '';
-  const vertical = /^(vertical|sideways)-/.test(writingMode);
-  // A flex container's content starts at its main-start edge.
-  const flex = css?.display === 'flex' || css?.display === 'inline-flex' ? css.flexDirection : '';
-  const inline =
-    ((css?.direction === 'rtl') !== (writingMode === 'sideways-lr')) !== (flex === 'row-reverse');
-  const block = writingMode.endsWith('-rl') !== (flex === 'column-reverse');
-  return vertical ? { x: block, y: inline } : { x: inline, y: block };
+  return { x: scrollAxisReversed(css, 'x'), y: scrollAxisReversed(css, 'y') };
 }
 
 function compensatedScroll(

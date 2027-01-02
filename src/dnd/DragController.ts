@@ -1,9 +1,11 @@
 import {
+  ancestorClipsOverflow,
   bodyClips,
   clippingBoxes,
   documentViewport,
   overflowClipAxes,
   overflowOf,
+  scrollAxisReversed,
   scrollsOverflow,
   shapeClipBounds,
 } from '../clip-box.js';
@@ -154,12 +156,25 @@ function targetClips(
   return drawn ? clips : null;
 }
 
-/** The nearest pane `el` is drawn in, or is. */
+function paneMarker(el: Element): NodeId | undefined {
+  return (el.getAttribute?.('data-placement-box') ?? el.getAttribute?.('data-node') ?? undefined) as
+    | NodeId
+    | undefined;
+}
+
+/** The nearest pane that carries this box, including the box itself. */
 function paneHolding(el: Element): NodeId | undefined {
-  for (let node: Element | null = el; node; node = composedParent(node)) {
-    const id =
-      node.getAttribute?.('data-placement-box') ?? node.getAttribute?.('data-node') ?? undefined;
-    if (id !== undefined) return id as NodeId;
+  const own = paneMarker(el);
+  if (own !== undefined) return own;
+  if (!el.ownerDocument?.defaultView) {
+    for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
+      const marker = paneMarker(parent);
+      if (marker !== undefined) return marker;
+    }
+  }
+  for (const { element, holds } of holdingAncestors(el)) {
+    const marker = holds ? paneMarker(element) : undefined;
+    if (marker !== undefined) return marker;
   }
   return undefined;
 }
@@ -205,13 +220,7 @@ function eachClip(
       continue;
     }
     // A positioned pane can escape implicit overflow clips below its containing block.
-    if (!holds) continue;
-    if (
-      parent === el.ownerDocument.documentElement ||
-      (view && parent === el.ownerDocument.body && !bodyClips(parent, style, view)) ||
-      (style.display === 'inline' && parent.namespaceURI !== 'http://www.w3.org/2000/svg')
-    )
-      continue;
+    if (!holds || !view || !ancestorClipsOverflow(parent, style, el.ownerDocument, view)) continue;
     const axes = overflowClipAxes(style);
     if (!axes.x && !axes.y) continue;
     const pageClip = pageClipFor(parent, style);
@@ -295,15 +304,7 @@ function scrollAxis(
     axis === 'x'
       ? element.scrollWidth - element.clientWidth
       : element.scrollHeight - element.clientHeight;
-  const flex = style?.display === 'flex' || style?.display === 'inline-flex';
-  const writing = style?.writingMode ?? '';
-  const vertical = /^(vertical|sideways)-/.test(writing);
-  const inline = axis === (vertical ? 'y' : 'x');
-  const reversedWriting = inline
-    ? (style?.direction === 'rtl') !== (writing === 'sideways-lr')
-    : axis === 'x' && writing.endsWith('-rl');
-  const reversedFlex = flex && style?.flexDirection === (inline ? 'row-reverse' : 'column-reverse');
-  const reversed = reversedWriting !== reversedFlex;
+  const reversed = scrollAxisReversed(style, axis);
   const end = amount < 0 ? (reversed ? -length : 0) : reversed ? 0 : length;
   if (amount < 0 ? next > end : next < end) return { pending: amount, continues: true };
   // Client and scroll extents round to integers. Let the browser clamp a
@@ -406,15 +407,14 @@ export class DragController {
   private readonly engine: DragEngine;
   private readonly elements = new Map<NodeId, DropElementRegistration[]>();
   private dropModal: Element | undefined;
-  private dropSample = 0;
-  private activeDropSample = 0;
+  private dropSampleElements:
+    | Map<DropElementRegistration, { raw: Element | null; resolved?: Element | null }>
+    | undefined;
   private reflection = 0;
   private stamped: Element | null = null;
   private pointerSession: PointerSession | null = null;
   /** The roots followed now, each with a token for the notification that added it. */
   private readonly dragShadows = new Map<ShadowRoot, object>();
-  private readonly dragShadowHosts = new Map<Element, ShadowRoot>();
-  private readonly shadowAtHost = (host: Element) => this.dragShadowHosts.get(host);
   private readonly dragShadowListeners = new Set<(root: ShadowRoot, present: boolean) => void>();
   private sourceElement: Element | undefined;
   /** The pointer that began the drag, when the host said which. The safety
@@ -449,14 +449,21 @@ export class DragController {
     const options: DragEngineOptions = {
       schedule: this.scheduler,
       [withDropScope]: (point, sample) => {
-        const document = this.dragDocument;
-        this.dropModal = document && nativeModalAt(document, point.x, point.y, this.shadowAtHost);
-        const previous = this.activeDropSample;
-        this.activeDropSample = ++this.dropSample;
+        const previous = this.dropSampleElements;
+        this.dropSampleElements = new Map();
         try {
+          const document = this.dragDocument;
+          let roots: Set<ShadowRoot> | undefined;
+          this.dropModal =
+            document &&
+            nativeModalAt(document, point.x, point.y, (host) => {
+              roots ??= this.collectDragShadows(document) ?? new Set();
+              for (const root of roots) if (root.host === host) return root;
+              return undefined;
+            });
           return sample();
         } finally {
-          this.activeDropSample = previous;
+          this.dropSampleElements = previous;
         }
       },
       naturalSizeOf: (parentId, id) => this.naturalSizeOf(parentId, id),
@@ -504,7 +511,6 @@ export class DragController {
         pointerSession?.end();
         const removed = [...this.dragShadows.keys()];
         this.dragShadows.clear();
-        this.dragShadowHosts.clear();
         this.reflectHover(state);
         for (const root of removed) this.announceDragShadow(root, undefined);
       }
@@ -535,10 +541,8 @@ export class DragController {
     const token = present ? {} : undefined;
     if (token) {
       this.dragShadows.set(root, token);
-      this.dragShadowHosts.set(root.host, root);
     } else {
       this.dragShadows.delete(root);
-      this.dragShadowHosts.delete(root.host);
     }
     this.announceDragShadow(root, token);
   }
@@ -657,22 +661,18 @@ export class DragController {
   ): DropTargetRegistration<DropTargetOptions | undefined> {
     const layers = this.elements.get(id) ?? [];
     const readRawElement = typeof element === 'function' ? element : () => element;
-    let resolvedAt = 0;
-    let resolved: Element | null = null;
     const readElement = () => {
-      const sample = this.activeDropSample;
-      if (sample && resolvedAt === sample) return resolved;
+      const cached = this.sampleDropElement(registration);
+      const resolved = cached?.resolved;
+      if (resolved !== undefined) return resolved;
       const root = this.dragDocument;
       const scoped = this.dropModal;
-      const raw = readRawElement();
+      const raw = cached ? cached.raw : readRawElement();
       const element =
         root && raw?.ownerDocument !== root
           ? null
           : availableDropElement(raw, scoped && isNativeModal(scoped) ? scoped : undefined);
-      if (sample) {
-        resolvedAt = sample;
-        resolved = element;
-      }
+      if (cached) cached.resolved = element;
       return element;
     };
     let lastScroll: { layer: DropElementRegistration; box: Element } | undefined;
@@ -723,7 +723,7 @@ export class DragController {
       return null;
     };
     const viewOf = (pane: NodeId, el: Element) => {
-      const parent = this.store.truth.getNode(pane)?.membership?.parentId;
+      const parent = this.store.published.getNode(pane)?.membership?.parentId;
       return parent === undefined ? undefined : this.containingView(parent, el);
     };
     const scroll: NonNullable<DropTarget['scroll']> = {
@@ -767,6 +767,20 @@ export class DragController {
       get options() {
         return scrollingLayer()?.layer.edgeScroll;
       },
+    };
+    const drawingLayer = (key: 'drawnPlacements' | 'childPoints') => {
+      if (registration[key]) return registration;
+      const el = registration.element();
+      if (!el) return undefined;
+      let related: DropElementRegistration | undefined;
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const layer = layers[i]!;
+        if (!layer[key]) continue;
+        const owner = layer.element();
+        if (owner === el) return layer;
+        if (owner && !related && relatedViews(owner, el)) related = layer;
+      }
+      return related;
     };
     const target = (): DropTarget => ({
       present: () => registration.element() !== null,
@@ -823,33 +837,8 @@ export class DragController {
       ...(options?.getInsertionIndex ? { getInsertionIndex: options.getInsertionIndex } : {}),
       ...(options?.getDropIntent ? { getDropIntent: options.getDropIntent } : {}),
       ...(options?.splits !== undefined ? { splits: options.splits } : {}),
-      drawnPlacements: () => {
-        if (registration.drawnPlacements) return registration.drawnPlacements();
-        const el = registration.element();
-        if (!el) return undefined;
-        // A layer on this very element answers before one that holds it or sits inside it.
-        let related: DropElementRegistration | undefined;
-        for (let i = layers.length - 1; i >= 0; i--) {
-          const layer = layers[i]!;
-          if (!layer.drawnPlacements) continue;
-          const owner = layer.element();
-          if (owner === el) return layer.drawnPlacements();
-          if (owner && !related && relatedViews(owner, el)) related = layer;
-        }
-        return related?.drawnPlacements?.();
-      },
-      childPoints: () => {
-        if (registration.childPoints) return registration.childPoints();
-        const el = registration.element();
-        if (!el) return unchangedChildPoint;
-        for (let i = layers.length - 1; i >= 0; i--) {
-          const layer = layers[i]!;
-          if (!layer.childPoints) continue;
-          const owner = layer.element();
-          if (owner && relatedViews(owner, el)) return layer.childPoints();
-        }
-        return unchangedChildPoint;
-      },
+      drawnPlacements: () => drawingLayer('drawnPlacements')?.drawnPlacements?.(),
+      childPoints: () => drawingLayer('childPoints')?.childPoints?.() ?? unchangedChildPoint,
       ...(options?.cedes ? { cedes: options.cedes } : {}),
       ...(options?.cedesWithResolver ? { cedesWithResolver: true } : {}),
       scroll,
@@ -907,7 +896,7 @@ export class DragController {
    *  needs a containing layout for its logical parent before it denotes a slot. */
   private geometryCarrier(id: NodeId, el: Element): NodeId | null | undefined {
     if (!el.ownerDocument?.defaultView) return undefined;
-    const parent = this.store.truth.getNode(id)?.membership?.parentId;
+    const parent = this.store.published.getNode(id)?.membership?.parentId;
     const views = parent === undefined ? undefined : this.elements.get(parent);
     for (const { element, holds } of holdingAncestors(el)) {
       if (!holds) continue;
@@ -915,9 +904,8 @@ export class DragController {
         if (views?.some((view) => view.element() === element)) return id;
         if (element.getAttribute?.('data-node-container') === parent) return undefined;
       }
-      const pane =
-        element.getAttribute?.('data-placement-box') ?? element.getAttribute?.('data-node');
-      if (pane != null && pane !== id) return pane as NodeId;
+      const pane = paneMarker(element);
+      if (pane !== undefined && pane !== id) return pane;
     }
     return null;
   }
@@ -1183,24 +1171,29 @@ export class DragController {
     );
   }
 
-  /** Follow the shadow roots the source and the registered layers are drawn in. */
-  private syncDragShadows(): void {
+  private sampleDropElement(
+    layer: DropElementRegistration,
+  ): { raw: Element | null; resolved?: Element | null } | undefined {
+    const sample = this.dropSampleElements;
+    if (!sample) return undefined;
+    const prior = sample.get(layer);
+    if (prior) return prior;
+    const current = { raw: layer.readElement() };
+    sample.set(layer, current);
+    return current;
+  }
+
+  /** Collect the roots without calling observers during a drop sample. */
+  private collectDragShadows(document: Document | undefined): Set<ShadowRoot> | undefined {
     const drag = this.engine.collapseDrag();
-    if (!drag) return;
-    // An observer can end the drag, or end it and start another.
+    if (!drag) return undefined;
     const current = () => this.engine.collapseDrag() === drag;
-    const view =
-      this.targetWindow === undefined
-        ? typeof window === 'undefined'
-          ? undefined
-          : window
-        : this.targetWindow;
     const wanted = new Set<ShadowRoot>();
     const addRoots = (element: Element | null | undefined) => {
       if (
         !element ||
         element.isConnected === false ||
-        (view && element.ownerDocument !== view.document)
+        (document && element.ownerDocument !== document)
       )
         return;
       collectShadowRoots(wanted, element, true);
@@ -1216,12 +1209,32 @@ export class DragController {
     addRoots(this.sourceElement);
     for (const layers of this.elements.values()) {
       for (const layer of layers) {
-        addRootsOf(layer.readElement);
+        addRootsOf(() => {
+          const cached = this.sampleDropElement(layer);
+          return cached ? cached.raw : layer.readElement();
+        });
         if (!current()) return;
         addRootsOf(layer.scrollElement);
         if (!current()) return;
       }
     }
+    return wanted;
+  }
+
+  /** Follow the shadow roots the source and the registered layers are drawn in. */
+  private syncDragShadows(): void {
+    const drag = this.engine.collapseDrag();
+    if (!drag) return;
+    // An observer can end the drag, or end it and start another.
+    const current = () => this.engine.collapseDrag() === drag;
+    const view =
+      this.targetWindow === undefined
+        ? typeof window === 'undefined'
+          ? undefined
+          : window
+        : this.targetWindow;
+    const wanted = this.collectDragShadows(view?.document);
+    if (!wanted || !current()) return;
     for (const root of this.dragShadows.keys()) {
       if (!current()) return;
       if (!wanted.has(root)) this.publishDragShadow(root, false);

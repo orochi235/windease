@@ -49,12 +49,16 @@ export type MovePlan =
       anchorAt?: number;
     };
 
+/** @internal A registry resolver returns its registered callback by identity. */
+export const registeredOrderControls = Symbol();
+
 /** Destination policies for a keyboard transfer. */
 export interface MoveAcceptance {
   strategies?: StrategyRegistry;
   /** Resolve the host's current drop policy, if one is registered. */
   acceptPolicyFor?: (parentId: NodeId) => AcceptPolicy | undefined;
   naturalSizeOf?: DropWorld['naturalSizeOf'];
+  [registeredOrderControls]?: true;
   /** Resolve the owner of a controlled child order. */
   orderControlFor?: (parentId: NodeId) => ChildOrderCommit | undefined;
   /** Whether a keyboard move may replace the host's declared sibling order. */
@@ -132,7 +136,14 @@ function moveTargetIsShown(store: Store, id: NodeId, view: MoveView): boolean {
 /** The one world a move is resolved and committed in. */
 function moveWorld(
   store: Store,
-  { strategies, geometry, naturalSizeOf, orderControlFor, activeDrag }: MoveAcceptance,
+  {
+    strategies,
+    geometry,
+    naturalSizeOf,
+    orderControlFor,
+    activeDrag,
+    [registeredOrderControls]: registered,
+  }: MoveAcceptance,
 ): MoveWorld {
   return {
     store,
@@ -143,6 +154,7 @@ function moveWorld(
     geometry,
     naturalSizeOf: (container: NodeId, child: NodeId) =>
       measuredSize(store, container, child, naturalSizeOf),
+    registeredOrderControls: registered,
     orderControlFor: orderControlFor ?? (() => undefined),
     ...(activeDrag ? { readCollapseDrag: activeDrag } : {}),
   };
@@ -300,6 +312,7 @@ export function applyMove(
     allowsSiblingReorder,
     geometry,
     activeDrag: readDrag,
+    [registeredOrderControls]: registered,
   }: MoveAcceptance = {},
 ): void {
   const drag = readDrag ? readDrag() : geometry?.activeDrag?.();
@@ -315,6 +328,7 @@ export function applyMove(
     return node?.membership?.parentId === parentId && keyboardMoveShown(view, plan.id);
   };
   const acceptance: MoveAcceptance = {
+    ...(registered ? { [registeredOrderControls]: registered } : {}),
     ...(geometry ? { geometry } : {}),
     ...(strategies ? { strategies } : {}),
     ...(acceptPolicyFor ? { acceptPolicyFor } : {}),

@@ -51,8 +51,9 @@ export function writeNatural(
   const replaced = reporting !== undefined && registrationPending(s.store, reporting);
   if (replaced) {
     let restored = false;
+    const generation = s.natural.generation;
     coreOf(s.store).journal.note(s.natural, key, () => {
-      if (s.destroyed) return;
+      if (s.natural.generation !== generation) return;
       if (prev) s.natural.set(key, prev);
       else s.natural.delete(key, owner);
       s.inputs = {};
@@ -108,7 +109,8 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
 }
 
 function viewGeometryChanged(s: HostState): void {
-  if (s.preview && s.cache?.isPreview && s.cache.sticky?.size) invalidate(s);
+  if (s.preview && (s.previewReadsVisible || (s.cache?.isPreview && s.cache.sticky?.size)))
+    invalidate(s);
   else republish(s);
 }
 

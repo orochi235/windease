@@ -31,6 +31,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Added
 
+- `retainTouchMoveGuard` and `claimTouchMoves` accept the grip’s window for custom drag adapters mounted in iframes.
+
 - `<PaneStrip>` in `windease/react`: panes in a row or a stack that keep the sizes they are dragged to, one of them
   filling, any of them hidden or folded, with no store or registry to set up. See
   [the README](README.md#a-strip-of-panes-that-remembers-its-sizes).
@@ -39,6 +41,9 @@ Ordinary bug fixes are not listed. They are in the git log.
 - For strategy authors: `navigate` receives the row's `hidden` children, and the `StrategyPlacementPatch` type is exported.
 
 ### Changed
+
+- Flattened drop previews compose the `rotation` channels of turned wrappers and their children. See
+  [Turning items a quarter](README.md#turning-items-a-quarter) for preview rendering.
 
 - Arrow keys on a seam or a move or resize handle follow the screen when the layout is turned or mirrored. They used to
   follow the layout's own axes.

@@ -131,6 +131,11 @@ export interface RevealState {
   travel: number;
 }
 
+/** @internal Keyboard activation has no travel sample. */
+export function permitsRevealTravel(reveal: TrackRevealInput['reveal'], travel?: number): boolean {
+  return travel === undefined || travel * reveal.direction > reveal.threshold;
+}
+
 /**
  * Whether a handle over a hidden pane has been dragged far enough the way the
  * pane opens to show it on release. A reducer over one move at a time, like
@@ -139,9 +144,10 @@ export interface RevealState {
  * @group Layout
  */
 export function trackReveal(input: TrackRevealInput): RevealState {
-  const { direction, threshold } = input.reveal;
+  const { direction } = input.reveal;
   const along = Math.max(0, (input.travel + input.delta) * direction);
-  return { armed: along > threshold, travel: along === 0 ? 0 : along * direction };
+  const travel = along === 0 ? 0 : along * direction;
+  return { armed: permitsRevealTravel(input.reveal, travel), travel };
 }
 
 /** The row's pane sizes as a seam gesture found them. See {@link captureSeam}.

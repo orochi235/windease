@@ -30,10 +30,12 @@ function host(): ContainerHost {
 
 describe('an element moved in the composed tree while it is bound', () => {
   let resize: (el: Element) => void;
+  let resizeCallbacks: ResizeObserverCallback[];
   let h: ContainerHost;
 
   beforeEach(() => {
     const callbacks: ResizeObserverCallback[] = [];
+    resizeCallbacks = callbacks;
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -74,6 +76,37 @@ describe('an element moved in the composed tree while it is bound', () => {
       return { width: wide ? '200px' : '100px', writingMode: '' } as CSSStyleDeclaration;
     });
   }
+
+  it('captures scroll offsets once even inside nested slots', () => {
+    fontByAncestor();
+    const outer = element();
+    let inner = outer;
+    for (let depth = 0; depth < 4; depth++) {
+      inner.attachShadow({ mode: 'open' }).append(document.createElement('slot'));
+      inner = element('', inner);
+    }
+    const readScroll = vi.fn(() => 0);
+    Object.defineProperty(inner, 'scrollTop', { get: readScroll });
+    measure(A, outer);
+    expect(readScroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the width of inline fragments during a chrome-only resize', async () => {
+    const chrome = element();
+    const span = document.createElement('span');
+    span.style.cssText = 'display: inline; width: 300px';
+    chrome.append(span);
+    Object.defineProperties(span, {
+      offsetWidth: { value: 80 },
+      offsetHeight: { value: 20 },
+    });
+    h.observeNatural(A, span, chrome);
+    expect(h.naturalSize(A)?.w).toBe(80);
+    chrome.style.paddingLeft = '10px';
+    resizeCallbacks[1]!([], {} as ResizeObserver);
+    expect(h.naturalSize(A)?.w).toBe(90);
+    await settle();
+  });
 
   it('measures an initially hidden span when it becomes inline', async () => {
     const span = document.createElement('span');

@@ -1,12 +1,22 @@
 import { pointInVisibleBox } from '../clip-box.js';
-import { watchStylesheets } from '../dom-stylesheets.js';
+import { changesStylesheet, watchStylesheets } from '../dom-stylesheets.js';
 import { elementFrame, scrollClip, scrollOffset } from '../element-frame.js';
 import { restoreInlineStyle } from '../inline-style.js';
 import type { NodeId } from '../node.js';
 import { type LayoutPoint, type ScreenPoint, screenPoint } from '../space.js';
 import { trace } from '../trace.js';
-import { composedParent, isOrdinaryInline, pointOnDescendant } from '../view-dom.js';
-import { createAncestryWatch, surfaceScrollListeners } from './ancestry.js';
+import {
+  composedContains,
+  composedParent,
+  isOrdinaryInline,
+  pointOnDescendant,
+} from '../view-dom.js';
+import {
+  createAncestryWatch,
+  drainStyleDependencies,
+  surfaceScrollListeners,
+  watchStyleDependencies,
+} from './ancestry.js';
 import { forgetNatural, setPointer, setScroll, setViewport, writeNatural } from './inputs.js';
 import { type HostState, holdNotices, NO_SCROLL, payNotice } from './state.js';
 import type { NaturalOptions, PointerOptions } from './types.js';
@@ -72,14 +82,19 @@ function hasTransitionTime(list: string): boolean {
 /** Keep both descendant and enclosing scroll positions across the forced layout. */
 function preserveProbeScroll(el: Element): (() => void) | undefined {
   let offsets: Map<Element, ReturnType<typeof scrollOffset>> | undefined;
+  const visited = new Set<Element>();
   const capture = (box: Element) => {
+    if (visited.has(box)) return false;
+    visited.add(box);
     const offset = scrollOffset(box);
-    if (!offset.x && !offset.y) return;
-    offsets ??= new Map();
-    offsets.set(box, offset);
+    if (offset.x || offset.y) {
+      offsets ??= new Map();
+      offsets.set(box, offset);
+    }
+    return true;
   };
   const visit = (box: Element) => {
-    capture(box);
+    if (!capture(box)) return;
     if (box.shadowRoot) {
       for (const child of box.shadowRoot.children) visit(child);
     }
@@ -91,7 +106,7 @@ function preserveProbeScroll(el: Element): (() => void) | undefined {
   visit(el);
   for (let parent = composedParent(el); parent; parent = composedParent(parent)) capture(parent);
   const page = el.ownerDocument.scrollingElement;
-  if (page && !offsets?.has(page)) capture(page);
+  if (page) capture(page);
   if (!offsets) return;
   const saved = offsets;
   return () => {
@@ -103,37 +118,79 @@ function preserveProbeScroll(el: Element): (() => void) | undefined {
   };
 }
 
+/** Override only the transitions the probe could start, preserving the authored list order. */
+function probeTransitions(
+  style: CSSStyleDeclaration,
+  original: CSSStyleDeclaration,
+  dimensions: readonly string[],
+  inline: boolean,
+): (() => void) | undefined {
+  const authored = original.transitionProperty;
+  if (
+    !authored ||
+    authored === 'none' ||
+    !(hasTransitionTime(original.transitionDuration) || hasTransitionTime(original.transitionDelay))
+  )
+    return undefined;
+  const properties = dimensions.flatMap((axis) => [axis, `min-${axis}`, `max-${axis}`]);
+  properties.push('flex-grow', 'flex-shrink', 'flex-basis');
+  if (inline) properties.push('display');
+  const count = authored.split(',').length;
+  const zeroed = (list: string) => {
+    const times = list.split(',');
+    return (
+      Array.from({ length: count }, (_, i) => times[i % times.length]).join(',') +
+      ',0s'.repeat(properties.length)
+    );
+  };
+  const property = `${authored},${properties.join(',')}`;
+  const duration = zeroed(original.transitionDuration);
+  const delay = zeroed(original.transitionDelay);
+  return () => {
+    style.setProperty('transition-property', property, 'important');
+    style.setProperty('transition-duration', duration, 'important');
+    style.setProperty('transition-delay', delay, 'important');
+  };
+}
+
 /** Probe an intrinsic axis, then restore the drawn box before paint. */
-function intrinsicExtent(
-  el: Element,
-  axis: 'width' | 'height',
-  value: 'max-content' | 'auto',
-): number | undefined {
+function intrinsicExtent(el: Element, axis: 'width' | 'height'): number | undefined {
   const box = el as HTMLElement;
   const view = el.ownerDocument?.defaultView;
   if (!box.style || !view) return undefined;
   const original = view.getComputedStyle(box);
   const writing = original.writingMode;
-  const transitions =
-    original.transitionProperty &&
-    original.transitionProperty !== 'none' &&
-    (hasTransitionTime(original.transitionDuration) || hasTransitionTime(original.transitionDelay));
   const vertical = /^(vertical|sideways)-/.test(writing);
   const logical = vertical === (axis === 'width') ? 'block-size' : 'inline-size';
+  const drawnWidth = axis === 'height' ? original.width : undefined;
+  const cross = vertical ? 'block-size' : 'inline-size';
+  const inline = isOrdinaryInline(el, original);
+  const suppressTransitions = probeTransitions(
+    box.style,
+    original,
+    axis === 'height' ? [axis, logical, 'width', cross] : [axis, logical],
+    inline,
+  );
   const prior = box.getAttribute('style');
   const restoreScroll = preserveProbeScroll(box);
+  drainStyleDependencies(el.ownerDocument);
   for (const [observer, queue] of maxContentObservers) {
     if (observer.takeRecords().length) queue();
   }
   try {
-    if (transitions) box.style.setProperty('transition-property', 'none', 'important');
-    if (isOrdinaryInline(el, original))
-      box.style.setProperty('display', 'inline-block', 'important');
-    for (const property of [axis, logical]) {
+    suppressTransitions?.();
+    if (inline) box.style.setProperty('display', 'inline-block', 'important');
+    const size = (property: string, value: string) => {
       box.style.setProperty(property, value, 'important');
       box.style.setProperty(`max-${property}`, 'none', 'important');
       box.style.setProperty(`min-${property}`, '0', 'important');
+    };
+    if (drawnWidth !== undefined) {
+      size('width', drawnWidth);
+      size(cross, drawnWidth);
     }
+    size(axis, 'max-content');
+    size(logical, 'max-content');
     box.style.setProperty('flex-shrink', '0', 'important');
     box.style.setProperty('flex-grow', '0', 'important');
     box.style.setProperty('flex-basis', 'auto', 'important');
@@ -141,13 +198,14 @@ function intrinsicExtent(
     return contentExtent(box, style, axis);
   } finally {
     restoreInlineStyle(box, prior);
-    if (transitions) {
-      box.style.setProperty('transition-property', 'none', 'important');
+    if (suppressTransitions) {
+      suppressTransitions();
       // Settle the restored size before enabling transitions again.
       void view.getComputedStyle(box)[axis];
       restoreInlineStyle(box, prior);
     }
     restoreScroll?.();
+    drainStyleDependencies(el.ownerDocument, el);
     for (const observer of maxContentObservers.keys()) observer.takeRecords();
   }
 }
@@ -325,6 +383,7 @@ export function observeNatural(
     const reportChrome = () => {
       if (!owns()) return;
       if (chrome !== el) writeChrome(el, chrome);
+      if (owner.inline && owner.sampleInline?.()) return;
       // A wider border can leave the box less room before its own resize is reported.
       const view = el.ownerDocument?.defaultView;
       const w =
@@ -354,9 +413,8 @@ export function observeNatural(
       }
     };
   }
-  if (options?.width === 'max-content')
-    owner.measureWidth = () => intrinsicExtent(el, 'width', 'max-content');
-  if (options?.height === 'auto') owner.measureHeight = () => intrinsicExtent(el, 'height', 'auto');
+  if (options?.width === 'max-content') owner.measureWidth = () => intrinsicExtent(el, 'width');
+  if (options?.height === 'auto') owner.measureHeight = () => intrinsicExtent(el, 'height');
   const probes = Boolean(owner.measureWidth || owner.measureHeight);
   const reobserve = () => {
     if (!observed || !owns()) return;
@@ -373,7 +431,7 @@ export function observeNatural(
   };
   const watchContent = () => {
     if (owner.disconnectContent) return;
-    const watch = watchIntrinsicWidth(el, remeasure, reobserve, probes);
+    const watch = watchIntrinsicWidth(el, remeasure, reobserve, probes, () => wrappingBox);
     owner.refreshContent = watch.refresh;
     owner.disconnectContent = watch.disconnect;
   };
@@ -451,10 +509,11 @@ function watchIntrinsicWidth(
   remeasure: () => void,
   reobserve: () => void,
   observeQueries: boolean,
+  wrappingBox: () => Element | undefined,
 ) {
-  let watchedDocument = el.ownerDocument;
+  let watchedDocument: Document | undefined;
   let connected = el.isConnected;
-  const Observer = watchedDocument.defaultView?.MutationObserver;
+  const Observer = el.ownerDocument.defaultView?.MutationObserver;
   let active = true;
   let targets = new Set<Node>();
   const events = ['load', 'input', 'change', 'slotchange'] as const;
@@ -463,8 +522,6 @@ function watchIntrinsicWidth(
     refreshTargets();
     remeasure();
   };
-  const content = Observer && new Observer(refresh);
-  const ancestors = Observer && new Observer(refresh);
   // A width probe takes records across hosts, including mutations outside their measurement boxes.
   let queued = false;
   const queueRefresh = () => {
@@ -475,6 +532,23 @@ function watchIntrinsicWidth(
       refresh();
     });
   };
+  const content = Observer && new Observer(queueRefresh);
+  const ancestors = Observer && new Observer(queueRefresh);
+  let ancestorNodes: readonly Node[] = [];
+  const dependencies = watchStyleDependencies((records) => {
+    const wrapping = wrappingBox();
+    const affects = (record: MutationRecord) => {
+      if (changesStylesheet(record)) return false;
+      if (record.attributeName !== 'style') return true;
+      const element = record.target as Element;
+      return (
+        ancestorNodes.includes(element) ||
+        composedContains(el, element) ||
+        (wrapping !== undefined && composedContains(wrapping, element))
+      );
+    };
+    if (records.some(affects)) queueRefresh();
+  });
   if (content) maxContentObservers.set(content, queueRefresh);
   if (ancestors) maxContentObservers.set(ancestors, queueRefresh);
   const queryResize = observeQueries
@@ -492,7 +566,14 @@ function watchIntrinsicWidth(
     el,
     ancestors,
     refresh,
-    (nodes) => {
+    (nodes, document) => {
+      ancestorNodes = nodes;
+      dependencies.follow(nodes, document);
+      if (document !== watchedDocument) {
+        if (watchedDocument) watchDocument(watchedDocument, false);
+        watchedDocument = document;
+        if (document) watchDocument(document, true);
+      }
       queryResize?.disconnect();
       for (const node of nodes) {
         if (node.nodeType === 1) queryResize?.observe(node as Element);
@@ -525,11 +606,6 @@ function watchIntrinsicWidth(
     const attached = el.isConnected;
     if (connected && !attached) reobserve();
     connected = attached;
-    if (el.ownerDocument !== watchedDocument) {
-      watchDocument(watchedDocument, false);
-      watchedDocument = el.ownerDocument;
-      watchDocument(watchedDocument, true);
-    }
     ancestry.refresh();
     const found = new Set<Node>();
     const enter = (target: Node) => {
@@ -567,7 +643,6 @@ function watchIntrinsicWidth(
   observeContent(el);
   refreshTargets();
   listen(el, true);
-  watchDocument(watchedDocument, true);
   return {
     refresh: refreshTargets,
     disconnect() {
@@ -575,9 +650,10 @@ function watchIntrinsicWidth(
       if (content) maxContentObservers.delete(content);
       if (ancestors) maxContentObservers.delete(ancestors);
       ancestry.disconnect();
+      dependencies.stop();
       content?.disconnect();
       queryResize?.disconnect();
-      watchDocument(watchedDocument, false);
+      if (watchedDocument) watchDocument(watchedDocument, false);
       listen(el, false);
       for (const target of targets) listen(target, false);
       targets.clear();
@@ -586,17 +662,34 @@ function watchIntrinsicWidth(
 }
 
 /** The client box can change while both ResizeObserver boxes stay the same. */
-function watchScrollClip(el: Element, doc: Document, sample: () => void): () => void {
-  const sheets = watchStylesheets(doc, sample);
+function watchScrollClip(
+  el: Element,
+  sample: () => void,
+  followDocument: (document: Document | undefined) => void,
+): () => void {
+  let watchedDocument: Document | undefined;
+  let sheets: ReturnType<typeof watchStylesheets> | undefined;
   const refresh = () => {
     ancestry.refresh();
     sample();
   };
-  const Observer = doc.defaultView?.MutationObserver;
+  const dependencies = watchStyleDependencies(() => sample());
+  const Observer = el.ownerDocument?.defaultView?.MutationObserver;
   const observer = Observer && new Observer(refresh);
-  const ancestry = createAncestryWatch(el, observer, refresh, (ancestors) => {
+  const ancestry = createAncestryWatch(el, observer, refresh, (ancestors, document) => {
+    followDocument(document);
+    if (document?.scrollingElement !== el) dependencies.follow(ancestors, document);
+    else dependencies.stop();
     observer?.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
-    sheets.follow(
+    if (document !== watchedDocument) {
+      sheets?.stop();
+      watchedDocument = document;
+      sheets =
+        document && document.scrollingElement !== el
+          ? watchStylesheets(document, sample)
+          : undefined;
+    }
+    sheets?.follow(
       ancestors.filter((node): node is ShadowRoot => node.nodeType === 11 && 'host' in node),
     );
   });
@@ -605,7 +698,8 @@ function watchScrollClip(el: Element, doc: Document, sample: () => void): () => 
   ancestry.refresh();
   return () => {
     ancestry.disconnect();
-    sheets.stop();
+    dependencies.stop();
+    sheets?.stop();
     el.removeEventListener('transitionend', sample);
     el.removeEventListener('transitioncancel', sample);
   };
@@ -625,25 +719,31 @@ export function observeScroll(s: HostState, dom: DomBindings, el: Element): () =
   };
   const sample = () => sampleScroll(s, dom);
   dom.readScroll = read;
-  const doc = el.ownerDocument;
-  const page = doc?.scrollingElement === el;
-  const scrollTarget = page ? doc : el;
-  scrollTarget.addEventListener('scroll', sample, { passive: true });
+  let scrollTarget: Element | Document | undefined;
+  let win: Window | null | undefined;
   const resizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(sample);
   resizes?.observe(el);
-  // Padding can change the clip while either sizing box stays fixed.
+  const followDocument = (document: Document | undefined) => {
+    const page = document?.scrollingElement === el;
+    const next = page ? document : el;
+    if (scrollTarget === next) return;
+    scrollTarget?.removeEventListener('scroll', sample);
+    win?.removeEventListener('resize', sample);
+    scrollTarget = next;
+    scrollTarget?.addEventListener('scroll', sample, { passive: true });
+    win = page ? document?.defaultView : null;
+    // The page scroller's visible box follows the window, not the element.
+    win?.addEventListener('resize', sample);
+  };
   const borderResizes =
-    !page && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sample) : undefined;
+    typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sample) : undefined;
   borderResizes?.observe(el, { box: 'border-box' });
-  const stopStyles = !page && doc?.defaultView ? watchScrollClip(el, doc, sample) : undefined;
-  // The page's scroller shows the window, whose height its own box doesn't follow.
-  const win = page ? doc.defaultView : null;
-  win?.addEventListener('resize', sample);
+  const stopStyles = watchScrollClip(el, sample, followDocument);
   const off = () => {
-    scrollTarget.removeEventListener('scroll', sample);
+    scrollTarget?.removeEventListener('scroll', sample);
     resizes?.disconnect();
     borderResizes?.disconnect();
-    stopStyles?.();
+    stopStyles();
     win?.removeEventListener('resize', sample);
     if (dom.scrollTeardown !== off) return;
     dom.scrollTeardown = null;
@@ -730,8 +830,7 @@ export function observePointer(
     return changed;
   };
   const reread = () => read();
-  const doc = el.ownerDocument;
-  const win = doc?.defaultView;
+  let win: Window | null | undefined;
   let frame: number | undefined;
   const trackPosition = () => {
     frame = undefined;
@@ -742,25 +841,23 @@ export function observePointer(
   };
   const scroll = surfaceScrollListeners(el, () => sampleScroll(s, dom));
   // React and other bindings may apply the transform after calling setView.
-  const Observer = doc?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
+  const Observer = el.ownerDocument?.defaultView?.MutationObserver ?? globalThis.MutationObserver;
   const moved = () => {
     ancestry.refresh();
     read();
   };
   const viewChange = Observer ? new Observer(moved) : null;
-  const ancestry = createAncestryWatch(el, viewChange, moved, (nodes) => {
+  const ancestry = createAncestryWatch(el, viewChange, moved, (nodes, document) => {
     viewChange?.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'slot'] });
-    scroll.follow(nodes);
+    scroll.follow(nodes, document);
+    bindWindow(document?.defaultView);
   });
   const move = (e: Event) => {
-    if (pointers.size === 0) {
-      frame = win?.requestAnimationFrame?.(trackPosition);
-      win?.addEventListener('resize', reread);
-      ancestry.refresh();
-    }
+    const first = pointers.size === 0;
     const ev = e as PointerEvent;
     pointers.delete(ev.pointerId);
     pointers.set(ev.pointerId, screenPoint(ev));
+    if (first) ancestry.refresh();
     read(true);
   };
   // A touch has no hover: its enter is the finger landing, and reading it would reshape the
@@ -770,11 +867,20 @@ export function observePointer(
     if ((e as PointerEvent).pointerType === 'touch') return;
     move(e);
   };
-  const stopWatching = () => {
-    pointers.clear();
+  const bindWindow = (next?: Window | null) => {
+    if (win === next) return;
     if (frame !== undefined) win?.cancelAnimationFrame(frame);
     frame = undefined;
     win?.removeEventListener('resize', reread);
+    win?.removeEventListener('blur', clear);
+    win = next;
+    frame = win?.requestAnimationFrame?.(trackPosition);
+    win?.addEventListener('resize', reread);
+    win?.addEventListener('blur', clear);
+  };
+  const stopWatching = () => {
+    pointers.clear();
+    bindWindow();
     scroll.clear();
     ancestry.disconnect();
   };
@@ -790,14 +896,12 @@ export function observePointer(
     }
     clear();
   };
-  win?.addEventListener('blur', clear);
   el.addEventListener('pointermove', move, true);
   el.addEventListener('pointerenter', enter);
   el.addEventListener('pointerleave', leave);
   el.addEventListener('pointercancel', leave, true);
   const off = () => {
     stopWatching();
-    win?.removeEventListener('blur', clear);
     scroll.stop();
     el.removeEventListener('pointermove', move, true);
     el.removeEventListener('pointerenter', enter);

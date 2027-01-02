@@ -109,10 +109,15 @@ export function axisFromRects(
   let first: AxisRect | undefined;
   let second: AxisRect | undefined;
   let previous: AxisRect | undefined;
+  let firstOrigin: AxisRect | undefined;
+  let secondOrigin: AxisRect | undefined;
   for (const { rect: b } of rects) {
-    const bm = b[extent] ?? b[length] ?? 0;
-    const bc = b[crossExtent] ?? b[crossLength] ?? 0;
-    if (bm <= 0 || bc <= 0) continue;
+    const bm = b[extent] ?? b[length];
+    const bc = b[crossExtent] ?? b[crossLength];
+    if ((bm !== undefined && bm <= 0) || (bc !== undefined && bc <= 0)) continue;
+    if (!firstOrigin) firstOrigin = b;
+    else secondOrigin ??= b;
+    if (bm === undefined || bc === undefined) continue;
     const a = previous;
     previous = b;
     if (!a) {
@@ -129,8 +134,8 @@ export function axisFromRects(
       return inline;
   }
   if (blockFlow) return across;
-  const a = second ? first : rects[0]?.rect;
-  const b = second ?? rects[1]?.rect;
+  const a = second ? first : firstOrigin;
+  const b = second ?? secondOrigin;
   if (!a || !b) return 'y';
   const aw = a.w ?? a.width ?? 0;
   const ah = a.h ?? a.height ?? 0;

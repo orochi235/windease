@@ -9,6 +9,7 @@ import { useLayoutContext } from '../../LayoutContext.js';
 import {
   type PlacedMeasureWidth,
   placedMeasureWidth,
+  rotationSwapsAxes,
   unplacedMeasureStyle,
   unplacedMeasureWidth,
 } from '../../measure.js';
@@ -75,7 +76,7 @@ export function AbsoluteWrapper({
   const lastWidth = useRef<({ parent: NodeId | undefined } & PlacedMeasureWidth) | undefined>(
     undefined,
   );
-  const turned = channels?.get(selfId)?.rotation === 90;
+  const turned = rotationSwapsAxes(channels?.get(selfId)?.rotation);
   const placedWidth = placed && placedMeasureWidth(placed, turned);
   useLayoutEffect(() => {
     if (placedWidth !== undefined) {

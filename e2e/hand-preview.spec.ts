@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { boxOf } from './fixtures.js';
+import { boxOf, settledBox } from './fixtures.js';
 
 /**
  * A preview handed to `useContainerLayout` by hand lays out the drop it names.
@@ -63,4 +63,23 @@ test.describe('hand-set preview', () => {
     await page.getByLabel('pin b at 1').check();
     await expect.poll(() => order(page)).toEqual(['p', 'b', 'a', 'c']);
   });
+});
+
+test('draws a horizontal split in a turned pane as vertically stacked boxes', async ({ page }) => {
+  await page.goto('/?story=hand-set-preview--turned-split');
+  const target = page.locator('[data-placement-box="b"]');
+  await expect(target).toBeVisible();
+  const original = await settledBox(target);
+  await page.getByLabel('Preview a split in the turned pane').check();
+  await expect(surface(page)).toHaveAttribute('data-preview', 'true');
+  const incoming = page.locator('[data-placement-box="p"]');
+  await expect(incoming.locator('span')).toHaveCSS('rotate', '90deg');
+  const [p, b] = [await settledBox(incoming), await settledBox(target)];
+  expect(p.x).toBeCloseTo(original.x);
+  expect(b.x).toBeCloseTo(original.x);
+  expect(p.w).toBeCloseTo(original.w);
+  expect(b.w).toBeCloseTo(original.w);
+  expect(p.h).toBeGreaterThan(0);
+  expect(p.y + p.h).toBeCloseTo(b.y);
+  expect(b.y + b.h).toBeCloseTo(original.y + original.h);
 });

@@ -263,15 +263,16 @@ you to remove `placement.cell` so the pane follows the new order.
 the destination strategy's `land` hook assigned.
 Two things to know:
 
-- **Controlled means the store is not written at all.** If either side of a
-  cross-parent drop is controlled, `moveNode` does not run and each controlled
-  parent gets its own call. Moving the record — including into an uncontrolled
+- **A host order callback takes the place of the store write.** The controlled
+  source and settled destination of a cross-parent drop each get their own call. Moving the record — including into an uncontrolled
   zone — is yours. For a cross-parent drop, the callback's `toOrder` contains
   the settled destination order. To replay the move through the Store, use
   `store.moveNode(movedId, toParentId, insertIndex)` with the callback's
   pre-departure index. If a destination's `land` hook redirects the pane,
   the callback names the settled parent and the pane's index in its settled
-  order. The requested parent's owner still receives its own order. A redirect
+  order. The requested parent's owner receives its own order if that order
+  changed. If the source and settled destination are uncontrolled and the
+  requested parent's order is unchanged, the Store applies the move. A redirect
   back to the source is a reorder. Controlled or not, the settled parent is asked
   about the drop too: its visibility, `lock.accept`, `accepts`, `acceptPolicy` and
   strategy each can refuse it.
@@ -864,7 +865,10 @@ width and height swapped, and every placement carries a `rotation` channel —
 `90` for turned a quarter clockwise, `0` for upright — so the host knows to
 draw its content turned. Read it with `useChannelsForSelf(id)?.rotation`, or
 from `result.channels` when calling a strategy directly. Without `rotate`
-there is no channel. Squares are never turned.
+there is no channel. Squares are never turned. A flattened drop preview adds
+a wrapper’s rotation to each child’s own rotation. When reading preview
+channels, swap the upright dimensions for 90° or 270° and apply the full
+rotation angle when drawing.
 
 What "fits better" means differs by packer, and ties always stay upright:
 
@@ -973,9 +977,11 @@ A drop over an empty cell then moves the child in and writes its
 `placement.cell`, in one transaction, so one undo step; a gap counts as the
 cell before it. Over a cell a child already holds, the drop inserts at an index
 as before. A grid has the rows its children reach, so a drop below the last
-one is an ordinary insert too. The preview shows the child in the cell. A
-parent whose order the host controls (`onChildOrderChange`) refuses a cell
-drop. Any strategy can offer the same by implementing `cellAt`, the pure
+one is an ordinary insert too. The preview shows the child in the cell. An
+arrival from another parent with either side controlled by
+`onChildOrderChange` is handed to the host with `change.cell` and leaves the
+Store untouched. A child changing cells within its own grid writes the cell
+to the Store without calling the order owner. Any strategy can offer the same by implementing `cellAt`, the pure
 hit-test behind it. See the **Periodic table** grid story.
 
 ### Cells of a fixed size
@@ -1521,7 +1527,10 @@ stylesheet turns off its long-press callout and text selection. While one is
 mounted, a non-passive `touchmove` listener sits on its own window, canceling moves
 only once a hold has armed. `TOUCH_HOLD_DELAY`, `TOUCH_HOLD_SLOP`, and the
 DOM-free `startTouchHold` are exported for a host driving `DragController`
-itself. See the **Reorder / Touch Hold** story.
+itself. Retain a listener with `retainTouchMoveGuard(targetWindow)` and claim
+the armed touch with `claimTouchMoves(identifier, targetWindow)`. Pass the same
+window to both helpers, using the grip’s `ownerDocument.defaultView` for an
+iframe. Both default to the current window. See the **Reorder / Touch Hold** story.
 
 `useDragHandle` sets no `touch-action`, since you own the element: give it
 `touch-action: none` yourself for an immediate touch drag, or leave it alone
@@ -1546,8 +1555,9 @@ type DropIntent =
 Within the hovered child, bands along the main axis resolve to `insert` at the
 neighbouring seam, bands along the cross axis to `split`, and the centre to
 `stack`; corners go to the main axis. Bands are carved only for the intents you
-enable, so a resolver with none enabled returns exactly what
-`insertionIndexByMidpoint` returns — which is what makes this additive.
+enable. With no bands enabled, ascending order uses
+`insertionIndexByMidpoint`. Descending order counts the midpoints passed from
+the high end.
 
 A split's `axis` is the axis of the strip it would *create* — the cross axis of
 the container that resolved it, one flip from that container's own.

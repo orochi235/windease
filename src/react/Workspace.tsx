@@ -591,14 +591,14 @@ export function Workspace({
     [endpointsHeld],
   );
   const permitsReveal = useCallback(
-    (affordance: WorkspaceLayout['affordances'][number]) => {
+    (affordance: WorkspaceLayout['affordances'][number], travel?: number) => {
       const held = affordance.meta as WorkspaceSeam | undefined;
       const id = affordance.reveal?.id as NodeId | undefined;
       return (
         held !== undefined &&
         id !== undefined &&
         endpointsHeld(held) &&
-        canCommitWorkspaceReveal(latest.current.input, held, id)
+        canCommitWorkspaceReveal(latest.current.input, held, id, travel)
       );
     },
     [endpointsHeld],

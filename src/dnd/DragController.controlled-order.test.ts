@@ -295,73 +295,103 @@ describe('controlled child order', () => {
     expect(s.getContainerState(Z1)).toEqual({ left: true });
   });
 
-  it('gives the source host the destination settled by the store owner', () => {
-    const s = buildStore();
-    const overflow = asNodeId('overflow');
-    const moved = asNodeId('b');
-    s.registerNode(createNode({ id: overflow, container: { strategyId: 'strip', config: {} } }));
-    const engine = new DragEngine(s);
-    const source = vi.fn();
-    engine.registerOrderControl(Z1, source);
-    engine.registerOrderControl(
-      Z2,
-      storeOrderCommit(() => s.moveNode(moved, overflow)),
-    );
-    engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
-    engine.tryBegin(moved);
-    engine.updateHoverByPoint(50, 50);
-    expect(engine.state()?.hover?.accepted).toBe(true);
-    engine.drop();
-    expect(source).toHaveBeenCalledWith(
-      expect.any(Array),
-      expect.objectContaining({
-        fromParentId: Z1,
-        toParentId: overflow,
-        toOrder: [moved],
-        insertIndex: 0,
-      }),
-    );
-  });
-
-  it('skips the bare landing host when a store owner sends the pane elsewhere', () => {
-    const store = buildStore();
-    const moved = asNodeId('b');
-    const bare = asNodeId('bare');
-    const overflow = asNodeId('overflow');
-    for (const id of [bare, overflow]) {
-      store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
-    }
-    const routing: typeof stackStrategy = {
-      ...stackStrategy,
-      land: ({ store: landing }) => {
-        landing.moveNode(moved, bare);
-      },
-    };
-    const host = new ContainerHost(store, Z2, new Map([['stack', routing]]));
-    try {
-      const engine = new DragEngine(store);
-      const untouched = vi.fn();
+  it.each(['unchanged', 'color', 'cell'])(
+    'settles the source order after a %s placement update',
+    (edit) => {
+      const s = buildStore();
+      const overflow = asNodeId('overflow');
+      const moved = asNodeId('b');
+      s.registerNode(createNode({ id: overflow, container: { strategyId: 'strip', config: {} } }));
+      const engine = new DragEngine(s);
       const source = vi.fn();
-      engine.registerOrderControl(bare, untouched);
       engine.registerOrderControl(Z1, source);
       engine.registerOrderControl(
         Z2,
-        storeOrderCommit(() => store.moveNode(moved, overflow)),
+        storeOrderCommit(() => s.moveNode(moved, overflow)),
       );
       engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
       engine.tryBegin(moved);
-      engine.drop({ x: 50, y: 50 });
-
-      expect(store.getParent(moved)?.id).toBe(overflow);
-      expect(source).toHaveBeenCalledExactlyOnceWith(
-        [asNodeId('a'), asNodeId('c')],
-        expect.objectContaining({ toParentId: overflow }),
+      engine.updateHoverByPoint(50, 50);
+      expect(engine.state()?.hover?.accepted).toBe(true);
+      s.events.on('node.moved', ({ id }) => {
+        if (id !== moved) return;
+        if (edit === 'color') s.patchPlacement(id, { color: 'blue' });
+        if (edit === 'cell') s.patchPlacement(id, { cell: { col: 1, row: 2 } });
+      });
+      engine.drop();
+      expect(s.getParent(moved)?.id).toBe(overflow);
+      if (edit === 'cell') {
+        expect(source).not.toHaveBeenCalled();
+        return;
+      }
+      expect(source).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.objectContaining({
+          fromParentId: Z1,
+          toParentId: overflow,
+          toOrder: [moved],
+          insertIndex: 0,
+        }),
       );
-      expect(untouched).not.toHaveBeenCalled();
-    } finally {
-      host.destroy();
-    }
-  });
+    },
+  );
+
+  it.each([false, true])(
+    'checks an intermediate host order after a second redirect (%s)',
+    (reorder) => {
+      const store = buildStore();
+      const moved = asNodeId('b');
+      const bare = asNodeId('bare');
+      const overflow = asNodeId('overflow');
+      for (const id of [bare, overflow]) {
+        store.registerNode(createNode({ id, container: { strategyId: 'strip', config: {} } }));
+      }
+      const first = asNodeId('bare-first');
+      const second = asNodeId('bare-second');
+      for (const id of [first, second]) store.registerNode(createNode({ id, parentId: bare }));
+      const routing: typeof stackStrategy = {
+        ...stackStrategy,
+        land: ({ store: landing }) => {
+          landing.moveNode(moved, bare);
+        },
+      };
+      const host = new ContainerHost(store, Z2, new Map([['stack', routing]]));
+      try {
+        const engine = new DragEngine(store);
+        const untouched = vi.fn();
+        const source = vi.fn();
+        engine.registerOrderControl(bare, untouched);
+        engine.registerOrderControl(Z1, source);
+        engine.registerOrderControl(
+          Z2,
+          storeOrderCommit(() => {
+            if (reorder) store.reorderInParent(second, 0);
+            store.moveNode(moved, overflow);
+          }),
+        );
+        engine.addDropTarget(Z2, { bounds: () => ({ x: 0, y: 0, z: 0, w: 100, h: 100 }) });
+        engine.tryBegin(moved);
+        engine.updateHoverByPoint(50, 50);
+        if (reorder) expect(engine.state()?.hover?.accepted).toBe(false);
+        engine.drop({ x: 50, y: 50 });
+        expect(store.truth.getNode(bare)?.container?.childOrder).toEqual([first, second]);
+        expect(untouched).not.toHaveBeenCalled();
+        if (reorder) {
+          expect(store.getParent(moved)?.id).toBe(Z1);
+          expect(source).not.toHaveBeenCalled();
+          return;
+        }
+
+        expect(store.getParent(moved)?.id).toBe(overflow);
+        expect(source).toHaveBeenCalledExactlyOnceWith(
+          [asNodeId('a'), asNodeId('c')],
+          expect.objectContaining({ toParentId: overflow }),
+        );
+      } finally {
+        host.destroy();
+      }
+    },
+  );
 
   it.each(['unregister', 'mixed unregister', 'unrelated', 'live', 'store live'] as const)(
     'refuses a controlled callback that changes the transfer (%s)',

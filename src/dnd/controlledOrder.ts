@@ -99,6 +99,7 @@ export function commitControlled(
   reader: TruthView,
   insertIndex?: number,
   finalize?: () => boolean,
+  registeredOrderControls?: boolean,
 ): boolean | undefined {
   const calls = prepareControlled(
     store,
@@ -107,6 +108,7 @@ export function commitControlled(
     requestedParentId,
     reader,
     insertIndex,
+    registeredOrderControls,
   );
   return calls?.(false, undefined, finalize);
 }
@@ -119,6 +121,7 @@ export function prepareControlled(
   requestedParentId: NodeId,
   reader: TruthView,
   insertIndex?: number,
+  registeredOrderControls?: boolean,
 ):
   | ((storeBacked: boolean, admitted?: TruthView, finalize?: () => boolean) => boolean | undefined)
   | undefined {
@@ -192,11 +195,12 @@ export function prepareControlled(
           requestedParentId !== fromParentId
         ? handoff(orderControlFor(requestedParentId), requestedParentId)
         : undefined;
-    const deliver = () => {
+    const deliver = (commits?: readonly (ChildOrderCommit | undefined)[]) => {
       store.transact(() => {
-        destination?.commit(destination.order, destination.change);
-        source?.commit(source.order, source.change);
-        requested?.commit(requested.order, requested.change);
+        if (destination)
+          (commits?.[0] ?? destination.commit)(destination.order, destination.change);
+        if (source) (commits?.[1] ?? source.commit)(source.order, source.change);
+        if (requested) (commits?.[2] ?? requested.commit)(requested.order, requested.change);
       }, 'controlledDrop');
       trace('dnd', `drop: ${movedId} → ${destinationId} (controlled)`);
     };
@@ -207,23 +211,38 @@ export function prepareControlled(
     if (!destination && !source && !requested) return undefined;
     if (finalize?.() === false) return false;
     const livePane = store.truth.getNode(movedId);
+    const liveCell = livePane?.membership?.placement.cell as LayoutCell | undefined;
     const relevant = [fromParentId, destinationId];
     if (requested) relevant.push(requested.id);
     const baseline = relevant.map((id) => [id, orderOf(id, store.truth)] as const);
     const settled = (stood: boolean) => {
       const pane = store.truth.getNode(movedId);
+      const cell = pane?.membership?.placement.cell as LayoutCell | undefined;
       if (
         !stood ||
         pane?.lifecycle !== livePane?.lifecycle ||
-        pane?.membership !== livePane?.membership ||
-        baseline.some(([id, prior]) => orderOf(id, store.truth) !== prior) ||
-        [destination, source, requested].some(
-          (call) => call && orderControlFor(call.id) !== call.commit,
-        )
+        pane?.membership?.parentId !== livePane?.membership?.parentId ||
+        cell?.col !== liveCell?.col ||
+        cell?.row !== liveCell?.row ||
+        baseline.some(([id, prior]) => !sameOrder(orderOf(id, store.truth), prior))
+      )
+        return;
+      const calls = [destination, source, requested];
+      const commits = calls.map((call) => call && orderControlFor(call.id));
+      if (
+        calls.some((call, i) => {
+          if (!call) return false;
+          const current = commits[i];
+          return (
+            !current ||
+            isStoreOrderCommit(current) ||
+            (registeredOrderControls && current !== call.commit)
+          );
+        })
       )
         return;
       try {
-        deliver();
+        deliver(commits);
       } catch (error) {
         trace('dnd', `drop failed: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -231,4 +250,11 @@ export function prepareControlled(
     if (!whenTransactionSettles(store, settled)) settled(true);
     return true;
   };
+}
+
+export function sameOrder(
+  a: readonly NodeId[] | undefined,
+  b: readonly NodeId[] | undefined,
+): boolean {
+  return a === b || (a?.length === b?.length && a?.every((id, i) => id === b?.[i]) === true);
 }

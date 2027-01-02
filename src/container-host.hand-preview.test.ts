@@ -409,6 +409,42 @@ describe('a preview set by hand', () => {
     host.destroy();
   });
 
+  it.each(['unlocked by landing', 'created by landing'])(
+    'checks a redirected destination %s against its original lock',
+    (mode) => {
+      const store = scene();
+      const parking = asNodeId('parking');
+      const parkingSpec = { id: parking, container: { strategyId: 'strip', config: {} } };
+      const existing = mode === 'unlocked by landing';
+      if (existing) {
+        store.registerNode(createNode(parkingSpec));
+        store.showNode(parking);
+        store.setLock(parking, { accept: true });
+      }
+      const strategy: typeof stripStrategy = {
+        ...stripStrategy,
+        land: ({ store: writer }) => {
+          if (existing) writer.setLock(parking, { accept: false });
+          else {
+            writer.registerNode(createNode(parkingSpec));
+            writer.showNode(parking);
+          }
+          writer.reorderInParent(B, 0);
+          writer.moveNode(P, parking);
+        },
+      };
+      const host = new ContainerHost(store, Z, new Map([['strip', strategy as never]]));
+      host.setViewport(VIEWPORT);
+      const preview = { insertId: P, insertIndex: 1, cursor };
+      host.setPreview(preview);
+      const first = existing ? A : B;
+      expect(host.layout().placements.get(first)?.x).toBe(0);
+      const run = runStrategyForContainer(store, Z, VIEWPORT, strategy, undefined, preview);
+      expect(run.placements.get(first)?.x).toBe(0);
+      host.destroy();
+    },
+  );
+
   it('falls back alike on the host and through runStrategyForContainer', () => {
     const store = scene();
     store.setLock(A, { move: true });

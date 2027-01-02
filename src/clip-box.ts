@@ -260,6 +260,27 @@ export function clippingBoxes(
   };
 }
 
+/** Whether this physical axis scrolls from zero toward a negative offset. */
+export function scrollAxisReversed(
+  style: CSSStyleDeclaration | undefined,
+  axis: 'x' | 'y',
+): boolean {
+  const writing = style?.writingMode ?? '';
+  const vertical = /^(vertical|sideways)-/.test(writing);
+  const inline = axis === (vertical ? 'y' : 'x');
+  const writingReversed = inline
+    ? (style?.direction === 'rtl') !== (writing === 'sideways-lr')
+    : axis === 'x' && writing.endsWith('-rl');
+  const flex = style?.display === 'flex' || style?.display === 'inline-flex' ? style : undefined;
+  if (!flex) return writingReversed;
+  const mainAxis =
+    inline === (flex.flexDirection !== 'column' && flex.flexDirection !== 'column-reverse');
+  const flexReversed = mainAxis
+    ? flex.flexDirection === 'row-reverse' || flex.flexDirection === 'column-reverse'
+    : flex.flexWrap === 'wrap-reverse';
+  return writingReversed !== flexReversed;
+}
+
 /** Axes constrained by overflow or paint containment on an eligible ancestor. */
 export function overflowClipAxes(style: CSSStyleDeclaration | undefined) {
   const paint = containsPaint(style);
@@ -275,6 +296,21 @@ function clipsAway(point: ScreenPoint, parent: Element, style: CSSStyleDeclarati
   if (!clipX && !clipY) return false;
   const { edge } = clippingBoxes(parent, style, clippingBorderSize(parent));
   return outside(elementFrame(parent).within(point), edge, clipX, clipY);
+}
+
+/** Whether overflow on this holding ancestor can affect the drawn element. */
+export function ancestorClipsOverflow(
+  element: Element,
+  style: CSSStyleDeclaration,
+  doc: Document,
+  view: Window,
+): boolean {
+  return (
+    style.display !== 'contents' &&
+    element !== doc.documentElement &&
+    (element !== doc.body || bodyClips(element, style, view)) &&
+    !isOrdinaryInline(element, style)
+  );
 }
 
 /** Which boxes can clip this element, from its own shape up through its ancestors. */
@@ -296,12 +332,7 @@ export function* visibleClips(el: Element, ownStyle: CSSStyleDeclaration) {
   for (const { element, style, holds, aboveTopLayer } of holdingAncestors(el, ownStyle)) {
     const hidden = style.display === 'none' || style.contentVisibility === 'hidden';
     const shape = !aboveTopLayer && style.display !== 'contents';
-    const overflow =
-      shape &&
-      holds &&
-      element !== doc.documentElement &&
-      (element !== doc.body || bodyClips(element, style, view)) &&
-      !isOrdinaryInline(element, style);
+    const overflow = !aboveTopLayer && holds && ancestorClipsOverflow(element, style, doc, view);
     yield {
       element,
       style,

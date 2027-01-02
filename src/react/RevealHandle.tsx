@@ -191,9 +191,14 @@ export function RevealHandle({
         onLostCapture: 'continue',
         move: (move) => latestStep.current(screenPoint(move)),
         release: (up) => {
-          latestStep.current(screenPoint(up), true);
-          trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
-          latestFinish.current(true);
+          let sampled = false;
+          try {
+            latestStep.current(screenPoint(up), true);
+            sampled = true;
+            trace('dnd', `reveal release: ${affordance.id} travel ${travel.current}`);
+          } finally {
+            latestFinish.current(sampled);
+          }
         },
         cancel: (reason, event) => {
           if (reason === 'escape') event.preventDefault();

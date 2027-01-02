@@ -1,5 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { boxOf, openStory, settledBox } from './fixtures.js';
+
+const measurementSource = `/@fs/${fileURLToPath(new URL('../src/index.ts', import.meta.url))
+  .replaceAll('\u005c', '/')
+  .replace(/^\//, '')}`;
 
 const STORY = 'content-sizing--content-sized-dock';
 
@@ -507,4 +512,244 @@ test('reports the unwrapped intrinsic width of inline text', async ({ page }) =>
   await expect.poll(width).toBe(unwrapped);
   await page.getByRole('button', { name: 'Toggle text length' }).click();
   await expect.poll(width).toBeGreaterThan(unwrapped);
+});
+
+test('probes auto height at the drawn width without flex or grid stretch', async ({ page }) => {
+  await page.goto('/');
+  const samples = await page.evaluate(async (source) => {
+    const { asNodeId, ContainerHost, Store }: typeof import('../src/index.js') = await import(
+      source
+    );
+    const cases = [
+      ['display:flex;width:200px;align-items:start', 'flex:1 1 0;min-width:0', 100, 40],
+      ['display:flex;width:200px;height:200px', 'flex:1 1 0;min-width:0', 100, 40],
+      [
+        'display:flex;flex-direction:column;width:100px;height:25px',
+        'flex:1 1 0;min-height:0',
+        100,
+        40,
+      ],
+      ['display:grid;width:100px;height:200px', '', 100, 40],
+      [
+        'display:flex;width:200px;height:200px',
+        'flex:1 1 0;box-sizing:border-box;padding:10px;min-width:0',
+        100,
+        40,
+      ],
+      ['display:flex;width:200px;height:200px', 'flex:1 1 0;writing-mode:vertical-rl', 100, 60],
+    ] as const;
+    return Promise.all(
+      cases.map(async ([parentStyle, style, width, naturalHeight]) => {
+        const parent = document.createElement('div');
+        parent.style.cssText = parentStyle;
+        const measure = document.createElement('div');
+        measure.style.cssText = `font: 20px/20px monospace;${style}`;
+        if (style.includes('vertical')) {
+          const child = document.createElement('div');
+          child.style.height = '60px';
+          measure.append(child);
+        } else measure.textContent = '123456 123456';
+        const sibling = document.createElement('div');
+        sibling.style.cssText = 'flex:none;width:100px';
+        parent.append(measure);
+        if (parentStyle.includes('width:200px')) parent.append(sibling);
+        document.body.append(parent);
+        const drawnWidth = measure.offsetWidth;
+        const host = new ContainerHost(new Store(), asNodeId('owner'), new Map());
+        const id = asNodeId('measured');
+        host.observeNatural(id, measure, undefined, { height: 'auto' });
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        const height = host.naturalSize(id)?.h;
+        host.destroy();
+        parent.remove();
+        return { drawnWidth, width, height, naturalHeight };
+      }),
+    );
+  }, measurementSource);
+  for (const { drawnWidth, width, height, naturalHeight } of samples) {
+    expect(drawnWidth).toBe(width);
+    expect(height).toBeCloseTo(naturalHeight);
+  }
+});
+
+test('keeps a running opacity transition during an intrinsic size probe', async ({ page }) => {
+  await page.goto('/');
+  const preserved = await page.evaluate(async (source) => {
+    const { asNodeId, ContainerHost, Store }: typeof import('../src/index.js') = await import(
+      source
+    );
+    const measure = document.createElement('div');
+    measure.style.cssText = 'width:50px;height:20px;opacity:0;transition:opacity 10s linear';
+    measure.textContent = 'Some measurable text';
+    document.body.append(measure);
+    void getComputedStyle(measure).opacity;
+    measure.style.opacity = '1';
+    const fade = measure.getAnimations()[0]!;
+    await fade.ready;
+    const host = new ContainerHost(new Store(), asNodeId('owner'), new Map());
+    const id = asNodeId('measured');
+    host.observeNatural(id, measure, undefined, { width: 'max-content' });
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const result = {
+      measured: (host.naturalSize(id)?.w ?? 0) > 50,
+      sameTransition: measure.getAnimations().includes(fade),
+      stillFading: Number(getComputedStyle(measure).opacity) < 1,
+    };
+    host.destroy();
+    measure.remove();
+    return result;
+  }, measurementSource);
+  expect(preserved).toEqual({ measured: true, sameTransition: true, stillFading: true });
+});
+
+test('follows preview, pointer and scroll clip bindings into an adopted document', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const result = await page.evaluate(
+    async ({ entry, hostModule }) => {
+      const { asNodeId, Store, createNode }: typeof import('../src/index.js') = await import(entry);
+      const hostApi: typeof import('../src/container-host/host.js') = await import(hostModule);
+      const store = new Store();
+      const id = asNodeId('surface');
+      store.registerNode(createNode({ id, container: { strategyId: 'probe', config: {} } }));
+      const strategy: import('../src/layout-types.js').LayoutStrategy = {
+        name: 'probe',
+        layout({ pointer: point }) {
+          pointer = point ?? null;
+          return { placements: new Map(), affordances: [] };
+        },
+      };
+      let pointer: import('../src/space.js').LayoutPoint | null = null;
+      const host = new hostApi.ContainerHost(store, id, new Map([['probe', strategy]]));
+      host.setViewport({ w: 200, h: 200 });
+      const surface = document.createElement('div');
+      surface.className = 'adopted-surface';
+      surface.style.cssText = 'width:200px;height:100px;overflow:auto;position:fixed;top:0;left:0';
+      const css = '.adopted-surface {padding:0 10px;border:0}';
+      const oldStylesheet = document.createElement('style');
+      oldStylesheet.textContent = css;
+      document.head.append(oldStylesheet);
+      document.body.append(surface);
+      host.observeScroll(surface);
+      host.observePointer(surface);
+      const readings: Node[] = [];
+      const stopPreview = host[hostApi.previewScroll](surface, (scroller) =>
+        readings.push(scroller),
+      );
+      surface.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: 25, clientY: 25, pointerId: 1 }),
+      );
+      host.layout();
+      const before = pointer !== null;
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      const adopted = frame.contentDocument!;
+      const sheet = adopted.createElement('style');
+      sheet.textContent = css;
+      adopted.head.append(sheet);
+      adopted.body.append(surface);
+      await new Promise(requestAnimationFrame);
+      const originalClip = host.layout().visible.w;
+      sheet.textContent = '.adopted-surface {padding:0;border:solid black;border-width:0 10px}';
+      await new Promise(requestAnimationFrame);
+      const newClip = host.layout().visible.w;
+      document.dispatchEvent(new Event('scroll'));
+      adopted.dispatchEvent(new Event('scroll'));
+      window.dispatchEvent(new Event('blur'));
+      host.layout();
+      const afterOldBlur = pointer !== null;
+      frame.contentWindow!.dispatchEvent(new Event('blur'));
+      host.layout();
+      const afterNewBlur = pointer !== null;
+      stopPreview();
+      host.destroy();
+      frame.remove();
+      oldStylesheet.remove();
+      return {
+        before,
+        previewInNewDocument: readings.length === 1 && readings[0] === adopted,
+        afterOldBlur,
+        afterNewBlur,
+        originalClip,
+        newClip,
+      };
+    },
+    {
+      entry: measurementSource,
+      hostModule: measurementSource.replace('index.ts', 'container-host/host.ts'),
+    },
+  );
+  expect(result).toEqual({
+    before: true,
+    previewInNewDocument: true,
+    afterOldBlur: true,
+    afterNewBlur: false,
+    originalClip: 220,
+    newClip: 200,
+  });
+});
+
+test('remeasures intrinsic, inline and clip geometry after external DOM changes', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const result = await page.evaluate(async (source) => {
+    const { asNodeId, ContainerHost, Store }: typeof import('../src/index.js') = await import(
+      source
+    );
+    const fixture = document.createElement('section');
+    fixture.innerHTML = `
+      <style>
+        .toggle.wide + .measured { letter-spacing: 4px }
+        .toggle[data-wide] + .measured { letter-spacing: 8px }
+        .measured { width: 50px; height: 20px; white-space: nowrap; font: 12px monospace }
+        .line { width: 140px; height: 80px; font: 16px/20px monospace }
+        .line span { background: yellow }
+        .clip { width: 200px; height: 100px; overflow: auto; padding: 0 10px; border: 0 }
+        [data-compact] > .clip, .clip[data-compact] { padding: 0; border-width: 0 10px; border-style: solid }
+      </style>
+      <div class="toggle"></div><div class="measured">long text</div>
+      <div class="line">x <span>some text</span></div>
+      <div class="clip-parent"><div class="clip"></div></div>
+    `;
+    document.body.append(fixture);
+    const width = asNodeId('width');
+    const inline = asNodeId('inline');
+    const host = new ContainerHost(new Store(), asNodeId('parent'), new Map());
+    host.setViewport({ w: 400, h: 200 });
+    host.observeNatural(width, fixture.querySelector('.measured')!, undefined, {
+      width: 'max-content',
+    });
+    host.observeNatural(inline, fixture.querySelector('span')!);
+    host.observeScroll(fixture.querySelector('.clip')!);
+    const read = () => ({
+      width: host.naturalSize(width)?.w,
+      height: host.naturalSize(inline)?.h,
+      clip: host.layout().visible.w,
+    });
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const before = read();
+    fixture.querySelector('.toggle')!.classList.add('wide');
+    (fixture.querySelector('.line')!.firstChild as Text).data = 'adjacent ';
+    fixture.querySelector('.clip-parent')!.setAttribute('data-compact', '');
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const after = read();
+    fixture.querySelector('.toggle')!.setAttribute('data-wide', '');
+    fixture.querySelector('.clip-parent')!.removeAttribute('data-compact');
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const fromSiblingAttribute = read();
+    fixture.querySelector('.clip')!.setAttribute('data-compact', '');
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const fromOwnClipAttribute = read();
+    host.destroy();
+    fixture.remove();
+    return { before, after, fromSiblingAttribute, fromOwnClipAttribute };
+  }, measurementSource);
+  expect(result.after.width).toBeGreaterThan(result.before.width!);
+  expect(result.after.height).toBeGreaterThan(result.before.height!);
+  expect(result.before.clip).toBe(220);
+  expect(result.after.clip).toBe(200);
+  expect(result.fromSiblingAttribute.width).toBeGreaterThan(result.after.width!);
+  expect(result.fromSiblingAttribute.clip).toBe(220);
+  expect(result.fromOwnClipAttribute.clip).toBe(200);
 });

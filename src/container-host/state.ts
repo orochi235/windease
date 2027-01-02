@@ -1,5 +1,6 @@
 import { type CollapseDrag, resolveCollapse } from '../collapse.js';
 import type { DropTrial, DropTrials } from '../drag-engine/accept/outcomes.js';
+import { machineIdentity } from '../fsm.js';
 import { checkStrategyConfig } from '../layout/config-check.js';
 import {
   guardChildFilter,
@@ -57,7 +58,12 @@ export class NaturalMeasurement {
 
 /** Keep a sample available to older published or trial views of the same pane. */
 class NaturalMeasurements extends Map<string, NaturalMeasurement> {
-  #byOwner = new WeakMap<LifecycleCap, NaturalMeasurement>();
+  #byOwner = new WeakMap<object, NaturalMeasurement>();
+  #generation = 0;
+
+  get generation(): number {
+    return this.#generation;
+  }
 
   constructor(private readonly store: Store) {
     super();
@@ -68,7 +74,7 @@ class NaturalMeasurements extends Map<string, NaturalMeasurement> {
     if (!pane && !latest?.owner) return latest;
     const owner = (pane ?? this.store.truth.getNode(asNodeId(key)))?.lifecycle;
     if (latest && (!latest.owner || latest.owner === owner)) return latest;
-    return owner && this.#byOwner.get(owner);
+    return owner && this.#byOwner.get(machineIdentity(owner));
   }
 
   stored(key: string): NaturalMeasurement | undefined {
@@ -86,6 +92,7 @@ class NaturalMeasurements extends Map<string, NaturalMeasurement> {
   }
 
   override clear(): void {
+    this.#generation++;
     this.#byOwner = new WeakMap();
     super.clear();
   }
@@ -132,6 +139,7 @@ export interface HostState {
   handTrial: DropTrial | undefined;
   handPreflightCurrent: (() => boolean) | undefined;
   attemptedOutcome: PreviewOutcome | undefined;
+  previewReadsVisible: boolean;
   /** The trial the last layout showed its preview from, if it showed one. */
   shownOutcome: PreviewOutcome | undefined;
   pointer: LayoutPoint | null;
@@ -185,6 +193,7 @@ export function createHostState(
     handTrial: undefined,
     handPreflightCurrent: undefined,
     attemptedOutcome: undefined,
+    previewReadsVisible: false,
     shownOutcome: undefined,
     pointer: null,
     drag: null,
