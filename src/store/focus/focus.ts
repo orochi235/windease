@@ -1,5 +1,6 @@
 import { readRaiseConfig } from '../../container-config.js';
 import { CapabilityMissingError } from '../../errors.js';
+import { isWithin } from '../../focus/successor.js';
 import { desktopStacking } from '../../focus/arrangement.js';
 import {
   type AttachedHost,
@@ -38,8 +39,8 @@ export function focusNode(c: StoreCore, id: NodeId, departure?: FocusDeparture):
   if (!target.focus) {
     throw new CapabilityMissingError(id, 'focus', 'focusNode');
   }
-  if (!takesFocus(c, target)) return;
-  handFocusTo(c, id, target.focus);
+  if (refusesFocus(c, id)) return;
+  if (target.focus.state !== 'focused' || c.focusedId !== id) handFocusTo(c, id, target.focus);
   if (c.focusedId !== id) return;
   const first = nextRaise(c, id, departure);
   if (!first) return;
@@ -155,7 +156,13 @@ function planRaise(
     }
     mode = preferredMode ?? fallbackMode ?? mode;
   }
-  if (trigger !== 'explicit' && mode !== 'click' && (trigger !== 'focus' || mode !== 'focus'))
+  if (
+    trigger !== 'explicit' &&
+    mode !== 'click' &&
+    !(mode === 'focus' &&
+      (trigger === 'focus' ||
+        (c.focusedId !== null && isWithin(store.truth, c.focusedId, child.id))))
+  )
     return undefined;
 
   const rank = raisedRank(c, order, child.id, ranking, projection);
