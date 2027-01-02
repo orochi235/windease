@@ -29,12 +29,13 @@ function guardFor(targetWindow: Window): TouchGuard {
 }
 
 /**
- * Keep a non-passive `touchmove` capture listener on `window` until the returned
+ * Keep a non-passive `touchmove` capture listener on `targetWindow` until the returned
  * function is called. A browser decides at `touchstart` whether it may scroll
  * without waiting on script, so retain it while a hold-to-drag source is mounted.
  */
-export function retainTouchMoveGuard(): () => void {
-  return typeof window === 'undefined' ? noop : retainTouchMoveGuardFor(window);
+export function retainTouchMoveGuard(targetWindow?: Window): () => void {
+  const view = targetWindow ?? (typeof window === 'undefined' ? undefined : window);
+  return view ? retainTouchMoveGuardFor(view) : noop;
 }
 
 /** @internal Keep one touch guard per drag source document. */
@@ -57,9 +58,10 @@ export function retainTouchMoveGuardFor(targetWindow: Window): () => void {
 }
 
 /** Cancel moves of the claimed touch until released. Without an identifier,
- *  cancel all touch moves. Needs a retained guard. */
-export function claimTouchMoves(identifier?: number): () => void {
-  return typeof window === 'undefined' ? noop : claimTouchMovesFor(window, identifier);
+ *  cancel all touch moves. Needs a retained guard in the same window. */
+export function claimTouchMoves(identifier?: number, targetWindow?: Window): () => void {
+  const view = targetWindow ?? (typeof window === 'undefined' ? undefined : window);
+  return view ? claimTouchMovesFor(view, identifier) : noop;
 }
 
 /** @internal Claim only moves in the pressed grip's window. */

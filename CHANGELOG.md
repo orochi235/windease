@@ -31,6 +31,8 @@ Ordinary bug fixes are not listed. They are in the git log.
 
 ### Added
 
+- `retainTouchMoveGuard` and `claimTouchMoves` accept the grip’s window for custom drag adapters mounted in iframes.
+
 - `<PaneStrip>` in `windease/react`: panes in a row or a stack that keep the sizes they are dragged to, one of them
   filling, any of them hidden or folded, with no store or registry to set up. See
   [the README](README.md#a-strip-of-panes-that-remembers-its-sizes).

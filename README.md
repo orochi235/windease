@@ -1524,7 +1524,10 @@ stylesheet turns off its long-press callout and text selection. While one is
 mounted, a non-passive `touchmove` listener sits on its own window, canceling moves
 only once a hold has armed. `TOUCH_HOLD_DELAY`, `TOUCH_HOLD_SLOP`, and the
 DOM-free `startTouchHold` are exported for a host driving `DragController`
-itself. See the **Reorder / Touch Hold** story.
+itself. Retain a listener with `retainTouchMoveGuard(targetWindow)` and claim
+the armed touch with `claimTouchMoves(identifier, targetWindow)`. Pass the same
+window to both helpers, using the grip’s `ownerDocument.defaultView` for an
+iframe. Both default to the current window. See the **Reorder / Touch Hold** story.
 
 `useDragHandle` sets no `touch-action`, since you own the element: give it
 `touch-action: none` yourself for an immediate touch drag, or leave it alone
