@@ -1,5 +1,5 @@
 import type { LayoutResult, LayoutStrategy, Rect, Size } from '../layout-types.js';
-import { trace } from '../trace.js';
+import { isTraceEnabled, trace } from '../trace.js';
 import {
   fitsWithin,
   PACK_OVERFLOW_MODES,
@@ -122,7 +122,8 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
     const gap = packGap(options);
     const bounded = packBounded(options);
     const rotate = packRotate(options);
-    const { queue } = packQueue(items, options);
+    const appliedSort = isTraceEnabled('layout') ? ([] as string[]) : undefined;
+    const { queue } = packQueue(items, options, appliedSort);
     const placed = new Map<string, Rect>();
     const turned = new Set<string>();
 
@@ -150,7 +151,7 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
     );
     trace(
       'layout',
-      `skyline: ${placed.size} of ${items.length} at w=${container.w}, gap ${gap}${rotate ? `, ${turned.size} turned` : ''}, outline of ${sky.length} segments`,
+      `skyline: ${placed.size} of ${items.length} at w=${container.w}, gap ${gap}, sort ${appliedSort?.join(', ') || 'none'}${rotate ? `, ${turned.size} turned` : ''}, outline of ${sky.length} segments`,
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;

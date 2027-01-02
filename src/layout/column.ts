@@ -1,5 +1,5 @@
 import type { LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
-import { trace } from '../trace.js';
+import { isTraceEnabled, trace } from '../trace.js';
 import {
   fitsContainer,
   fitsWithin,
@@ -98,7 +98,8 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     const gap = packGap(options);
     const bounded = packBounded(options);
     const rotate = packRotate(options);
-    const { queue } = packQueue(items, options);
+    const appliedSort = isTraceEnabled('layout') ? ([] as string[]) : undefined;
+    const { queue } = packQueue(items, options, appliedSort);
 
     const fixed = fixedCount(cfg.cols);
     let narrowest = Number.POSITIVE_INFINITY;
@@ -189,7 +190,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     );
     trace(
       'layout',
-      `column: ${placed.size} of ${items.length} in ${count} columns of ${columnWidth} at w=${container.w}${lead > 0 ? ` from x=${lead}` : ''}, gap ${gap}${rotate ? `, ${turned.size} turned` : ''}`,
+      `column: ${placed.size} of ${items.length} in ${count} columns of ${columnWidth} at w=${container.w}${lead > 0 ? ` from x=${lead}` : ''}, gap ${gap}, sort ${appliedSort?.join(', ') || 'none'}${rotate ? `, ${turned.size} turned` : ''}`,
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;

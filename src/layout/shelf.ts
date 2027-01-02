@@ -1,6 +1,6 @@
 import { MIN_NAVIGABLE_PX } from '../focus/minimum-extent.js';
 import type { LayoutResult, LayoutStrategy, Rect } from '../layout-types.js';
-import { trace } from '../trace.js';
+import { isTraceEnabled, trace } from '../trace.js';
 import {
   fitsWithin,
   PACK_OVERFLOW_MODES,
@@ -99,7 +99,8 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
     const gap = packGap(options);
     const bounded = packBounded(options);
     const rotate = packRotate(options);
-    const { queue } = packQueue(items, options);
+    const appliedSort = isTraceEnabled('layout') ? ([] as string[]) : undefined;
+    const { queue } = packQueue(items, options, appliedSort);
     const placed = new Map<string, Rect>();
     const turned = new Set<string>();
 
@@ -148,7 +149,7 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
     );
     trace(
       'layout',
-      `shelf: ${placed.size} of ${items.length} in ${rows} rows at w=${container.w}, gap ${gap}${rotate ? `, ${turned.size} turned` : ''}`,
+      `shelf: ${placed.size} of ${items.length} in ${rows} rows at w=${container.w}, gap ${gap}, sort ${appliedSort?.join(', ') || 'none'}${rotate ? `, ${turned.size} turned` : ''}`,
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;
