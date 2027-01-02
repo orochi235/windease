@@ -203,6 +203,54 @@ describe('PaneStrip', () => {
     expect([width('files'), width('main'), width('notes')]).toEqual([348, 552, 300]);
   });
 
+  it.each([0.25, 0])(
+    'allocates a %s share against the whole strip beside folded content',
+    async (share) => {
+      const panes: StripPane[] = [
+        { id: 'files', title: 'Files', content: 'files', size: share },
+        { id: 'main', title: 'Main', content: 'main', fill: true },
+        { id: 'header', title: 'Header', content: 'header', folded: true },
+      ];
+      class Measure {
+        constructor(private callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          if (!target.closest('[data-node="share-header"]')) return;
+          this.callback(
+            [{ target, contentRect: { width: 100, height: 100 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+      vi.stubGlobal('ResizeObserver', Measure);
+      try {
+        const onSizesChange = vi.fn();
+        const { width, seam } = await show({ panes, id: 'share', unit: 'share', onSizesChange });
+        expect(width('header')).toBe(100);
+        expect(width('files')).toBe(share * 600);
+        expect(width('main')).toBe(500 - share * 600);
+        await key(seam('Files'), 'ArrowRight', 3);
+        expect(width('files')).toBe(share * 600 + 24);
+        expect(onSizesChange).toHaveBeenLastCalledWith({ files: share + 24 / 600 });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  it('converts an uncontrolled choice when switching between pixels and shares', async () => {
+    const { width, seam, update } = await show();
+    await key(seam('Files'), 'ArrowRight', 3);
+    const panes = PANES.map((pane) => (pane.size ? { ...pane, size: pane.size / 600 } : pane));
+    await update({ panes, unit: 'share' });
+    expect(width('files')).toBe(174);
+    await update({ panes, unit: 'share', viewport: { w: 1200, h: 100 } });
+    expect(width('files')).toBe(348);
+    await update({ panes: PANES, unit: 'px', viewport: { w: 1200, h: 100 } });
+    expect(width('files')).toBe(348);
+  });
+
   it.each([
     ['closed', 0, 24],
     ['without a size', undefined, 324],
@@ -259,6 +307,26 @@ describe('PaneStrip', () => {
       panes: panes.map((pane) => (pane.id === 'end' ? { ...pane, size: 50 } : pane)),
     });
     expect(height('low')).toBe(150);
+  });
+
+  it('lets squeezed shares recover when the fixed fill minimum leaves more room', async () => {
+    const panes: StripPane[] = [
+      { id: 'top', title: 'Top', content: 'top', fill: true, min: 150 },
+      { id: 'mid', title: 'Mid', content: 'mid', size: 0.25, min: 50 },
+      { id: 'low', title: 'Low', content: 'low', size: 0.25, min: 50 },
+      { id: 'end', title: 'End', content: 'end', size: 0.25, min: 50 },
+    ];
+    const { height, seam, update } = await show({
+      axis: 'y',
+      panes,
+      unit: 'share',
+      viewport: { w: 100, h: 350 },
+    });
+    await key(seam('Top and'), 'ArrowDown', 2);
+    expect(height('low')).toBeLessThan(88);
+    await update({ viewport: { w: 100, h: 900 } });
+    expect(height('low')).toBe(225);
+    expect(height('end')).toBe(225);
   });
 
   it('keeps what its panes hold mounted while they are dragged and folded', async () => {

@@ -15,7 +15,14 @@ import { type LayoutInfo, useLayoutContext, useLayoutForSelf } from '../LayoutCo
 import { Provider } from '../Provider.js';
 import { Panel, Zone } from '../presets/index.js';
 import { StrategyRegistryProvider } from '../strategies.js';
-import { drawnSize, type HeldSizes, leftToFill, regrown, type SizedPane } from './held-sizes.js';
+import {
+  drawnSize,
+  type HeldSize,
+  type HeldSizes,
+  leftToFill,
+  regrown,
+  type SizedPane,
+} from './held-sizes.js';
 
 const STRATEGIES = { strip: stripStrategy as unknown as LayoutStrategy<unknown> };
 const UNCAPPED = 1e6;
@@ -74,18 +81,14 @@ export interface PaneStripProps {
   scrollRef?: ElementInput;
 }
 
-/** The size a proposed placement states along `side`, in `unit`. The strip writes pixels for a pane that has no share,
- *  or a share of nothing, so those are counted against the strip's `length`. */
-function proposedSize(
-  next: Readonly<Record<string, unknown>>,
-  side: 'w' | 'h',
-  unit: 'px' | 'share',
-  length: number,
-): number | undefined {
-  const share = next.share as Partial<Record<'w' | 'h', number>> | number | undefined;
-  const size = (next.size as Partial<Record<'w' | 'h', number>> | undefined)?.[side];
-  if (size !== undefined) return unit === 'share' && length > 0 ? size / length : size;
-  return typeof share === 'number' ? share : share?.[side];
+type StripUnit = NonNullable<PaneStripProps['unit']>;
+
+function toPixels(size: number, unit: StripUnit, length: number): number {
+  return unit === 'share' ? size * length : size;
+}
+
+function fromPixels(size: number, unit: StripUnit, length: number): number {
+  return unit === 'share' ? size / length : size;
 }
 
 interface PaneProps {
@@ -93,7 +96,6 @@ interface PaneProps {
   pane: StripPane;
   order: number;
   side: 'w' | 'h';
-  unit: 'px' | 'share';
   size: number | undefined;
   onProposal: (next: Readonly<Record<string, unknown>>) => void;
 }
@@ -113,7 +115,7 @@ function useContentOncePlaced(content: ReactNode, hidden: boolean, placed: boole
   return drawn;
 }
 
-function Pane({ id, pane, order, side, unit, size, onProposal }: PaneProps) {
+function Pane({ id, pane, order, side, size, onProposal }: PaneProps) {
   const { title, min = 0, max, fill = false, folded = false, hidden = false } = pane;
   // Held steady between renders, since the panel reconciles each new object into the store.
   const meta = useMemo(() => ({ title }), [title]);
@@ -121,11 +123,8 @@ function Pane({ id, pane, order, side, unit, size, onProposal }: PaneProps) {
     if (folded) return { fill: undefined, size: undefined, share: undefined };
     if (fill) return { fill: true, size: undefined, share: undefined };
     if (size === undefined) return { fill: undefined, size: undefined, share: undefined };
-    // A strip reads no share of nothing.
-    if (unit === 'share' && size > 0)
-      return { fill: undefined, size: undefined, share: { [side]: size } };
     return { fill: undefined, size: { [side]: size }, share: undefined };
-  }, [fill, folded, side, size, unit]);
+  }, [fill, folded, side, size]);
   const hints = useMemo(() => {
     const limit = (extent: number) => ({ w: 0, h: 0, [side]: extent });
     return {
@@ -187,16 +186,36 @@ export function PaneStrip({
   const zone = asNodeId(id ?? ownId);
   const side = axis === 'x' ? 'w' : 'h';
   const nodeId = (id: string) => asNodeId(`${zone}-${id}`);
-  const [own, setOwn] = useState(NO_SIZES);
-  const chosen = sizes ?? own;
+  const [measuredLength, setMeasuredLength] = useState(0);
+  const length = viewport?.[side] ?? measuredLength;
+  const [own, setOwn] = useState({ unit, sizes: NO_SIZES });
+  const ownSizes = useMemo(() => {
+    if (unit === own.unit || length <= 0) return own.sizes;
+    return Object.fromEntries(
+      Object.entries(own.sizes).map(([id, size]) => [
+        id,
+        fromPixels(toPixels(size, own.unit, length), unit, length),
+      ]),
+    );
+  }, [own, unit, length]);
+  useLayoutEffect(() => {
+    if (own.unit !== unit && length > 0) setOwn({ unit, sizes: ownSizes });
+  }, [own.unit, unit, length, ownSizes]);
+  const chosen = sizes ?? (own.unit !== unit && length <= 0 ? NO_SIZES : ownSizes);
   const [held, setHeld] = useState<HeldSizes>(() => new Map());
   const chosenOf = (pane: StripPane) =>
     Object.hasOwn(chosen, pane.id) ? chosen[pane.id] : pane.size;
 
+  const pixelsOf = (choice: number | undefined, viewportLength = length) =>
+    choice === undefined || (unit === 'share' && viewportLength <= 0)
+      ? undefined
+      : toPixels(choice, unit, viewportLength);
+
   // Every proposal of one seam movement comes before the next render, so each builds on what this holds.
   const now = useRef({
     held,
-    length: 0,
+    length,
+    unit,
     left: Number.POSITIVE_INFINITY,
     placements: undefined as LayoutInfo['placements'] | undefined,
     panes,
@@ -211,6 +230,7 @@ export function PaneStrip({
       id: pane.id,
       sizeless: !!pane.fill || !!pane.hidden,
       chosen: chosenOf(pane),
+      pixels: pixelsOf(chosenOf(pane), now.current.length),
       ...(pane.folded
         ? { extent: now.current.placements?.get(nodeId(pane.id))?.[side] ?? 0 }
         : null),
@@ -220,22 +240,29 @@ export function PaneStrip({
     if (pane.fill || pane.folded) return;
     hold(new Map(now.current.held).set(pane.id, { size, over: chosenOf(pane) }));
     now.current.left = leftToFill(now.current.length, sized(), now.current.held);
-    if (size !== undefined) onSizing?.(pane.id, size);
+    if (size !== undefined) onSizing?.(pane.id, fromPixels(size, unit, now.current.length));
   };
 
   const settle = (resized: readonly NodeId[]) => {
     const moved = panes.filter((pane) => !pane.fill && resized.includes(nodeId(pane.id)));
     if (moved.length === 0) return;
-    const next = Object.assign(Object.create(null) as Record<string, number>, chosen);
+    const next = { ...chosen };
     const rest = new Map(now.current.held);
     for (const pane of moved) {
-      const size = drawnSize(rest, pane.id, chosenOf(pane));
-      if (size !== undefined) next[pane.id] = size;
+      const choice = chosenOf(pane);
+      const size = drawnSize(rest, pane.id, choice, pixelsOf(choice, now.current.length));
+      if (size !== undefined)
+        Object.defineProperty(next, pane.id, {
+          value: fromPixels(size, unit, now.current.length),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       rest.delete(pane.id);
     }
     trace('layout', `pane strip: ${moved.map((pane) => `${pane.id} ${next[pane.id]}`).join(', ')}`);
     hold(rest);
-    if (sizes === undefined) setOwn(next);
+    if (sizes === undefined) setOwn({ unit, sizes: next });
     onSizesChange?.(next);
   };
   const onResized = useRef(settle);
@@ -265,11 +292,43 @@ export function PaneStrip({
           const id = nodeId(pane.id);
           return previous.placements?.get(id)?.[side] !== layout.placements.get(id)?.[side];
         }));
+    const shrunk = length < previous.length;
+    if (viewport === undefined && previous.length !== length) setMeasuredLength(length);
     previous.length = length;
     previous.placements = layout.placements;
     previous.panes = panes;
     previous.chosen = chosen;
-    if (!changed || unit === 'share' || previous.held.size === 0) return;
+    if (previous.unit !== unit && length > 0) {
+      const lastUnit = previous.unit;
+      previous.unit = unit;
+      if (previous.held.size)
+        hold(
+          new Map(
+            [...previous.held].map(([id, { size, over }]) => [
+              id,
+              {
+                size,
+                over:
+                  over === undefined
+                    ? undefined
+                    : fromPixels(toPixels(over, lastUnit, length), unit, length),
+              },
+            ]),
+          ),
+        );
+    }
+    if (!changed || previous.held.size === 0) return;
+    if (unit === 'share' && shrunk) {
+      let clamped: Map<string, HeldSize> | undefined;
+      for (const [id, held] of previous.held) {
+        const ceiling = pixelsOf(held.over, length);
+        if (held.size !== undefined && ceiling !== undefined && held.size > ceiling) {
+          clamped ??= new Map(previous.held);
+          clamped.set(id, { ...held, size: ceiling });
+        }
+      }
+      if (clamped) hold(clamped);
+    }
     const at = sized();
     const next = regrown(
       now.current.held,
@@ -300,10 +359,13 @@ export function PaneStrip({
               pane={pane}
               order={order}
               side={side}
-              unit={unit}
-              size={drawnSize(held, pane.id, chosenOf(pane))}
+              size={
+                unit === 'share' && length <= 0
+                  ? undefined
+                  : drawnSize(held, pane.id, chosenOf(pane), pixelsOf(chosenOf(pane)))
+              }
               onProposal={(next) =>
-                propose(pane, proposedSize(next, side, unit, now.current.length))
+                propose(pane, (next.size as Partial<Record<'w' | 'h', number>> | undefined)?.[side])
               }
             />
           ))}
