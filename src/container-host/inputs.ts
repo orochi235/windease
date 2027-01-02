@@ -109,7 +109,8 @@ export function setViewport(s: HostState, v: { w: number; h: number } | null): v
 }
 
 function viewGeometryChanged(s: HostState): void {
-  if (s.preview && s.cache?.isPreview && s.cache.sticky?.size) invalidate(s);
+  if (s.preview && (s.previewReadsVisible || (s.cache?.isPreview && s.cache.sticky?.size)))
+    invalidate(s);
   else republish(s);
 }
 

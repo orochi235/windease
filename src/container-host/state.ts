@@ -139,6 +139,7 @@ export interface HostState {
   handTrial: DropTrial | undefined;
   handPreflightCurrent: (() => boolean) | undefined;
   attemptedOutcome: PreviewOutcome | undefined;
+  previewReadsVisible: boolean;
   /** The trial the last layout showed its preview from, if it showed one. */
   shownOutcome: PreviewOutcome | undefined;
   pointer: LayoutPoint | null;
@@ -192,6 +193,7 @@ export function createHostState(
     handTrial: undefined,
     handPreflightCurrent: undefined,
     attemptedOutcome: undefined,
+    previewReadsVisible: false,
     shownOutcome: undefined,
     pointer: null,
     drag: null,

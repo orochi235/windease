@@ -44,6 +44,7 @@ import { trace } from '../trace.js';
 export interface OutcomeLayoutInputs {
   readonly viewport: Size;
   readonly visible?: VisibleRect;
+  readonly onStickyWrapper?: () => void;
   readonly registry: ReadonlyMap<string, LayoutStrategy<unknown, string, unknown>>;
   readonly root?: HeadlessPreviewRoot;
   readonly rendererContext?: LayoutContext;
@@ -449,9 +450,11 @@ export function previewLayout(
     if (created(id)) {
       const rowWrapper = isRowWrapper(id);
       // The layout remains in the resting slot. Input coordinates belong to the displayed one.
+      const inset = parent ? undefined : frame.layout.sticky?.get(id);
+      if (inset) inputs.onStickyWrapper?.();
       const shown = parent
         ? shownShift && { ...rect, x: rect.x + shownShift.x, y: rect.y + shownShift.y }
-        : stuckRect(rect, frame.layout.sticky?.get(id), visible);
+        : stuckRect(rect, inset, visible);
       const shift = parent
         ? shownShift
         : shown && shown !== rect

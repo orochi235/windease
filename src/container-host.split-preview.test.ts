@@ -183,6 +183,41 @@ describe('ContainerHost split preview', () => {
     expect(placements.get(A)).toEqual({ x: 0, y: 0, z: 0, w: 100, h: 50 });
   });
 
+  it('reconsiders a refused split when scrolling moves its sticky wrapper', () => {
+    const outer: typeof stripStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input);
+        return {
+          ...result,
+          placements: new Map(
+            [...result.placements].map(([id, rect]) => [id, { ...rect, x: 0, w: 100 }]),
+          ),
+          sticky: new Map([...result.placements.keys()].map((id) => [id, { x: 0 }])),
+        };
+      },
+    };
+    const inner: typeof stripStrategy = {
+      ...stripStrategy,
+      layout(input) {
+        const result = stripStrategy.layout(input);
+        return input.preview && input.preview.cursor.x >= input.container.w
+          ? { ...result, isPreview: false }
+          : result;
+      },
+    };
+    const registry: StrategyRegistry = new Map([
+      ['outer', outer as never],
+      ['strip', inner as never],
+    ]);
+    const h = host(build('outer'), registry);
+    h.setPreview(splitOntoB);
+    expect(h.layout().isPreview).toBe(false);
+    h.setScroll({ x: 100, y: 0 });
+    expect(h.layout().isPreview).toBe(true);
+    h.destroy();
+  });
+
   it('honors the prospective group config', () => {
     const store = build();
     const h = host(store);

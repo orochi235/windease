@@ -56,6 +56,7 @@ export function compute(s: HostState): ContainerLayout {
   s.handTrial = undefined;
   s.handPreflightCurrent = undefined;
   s.attemptedOutcome = undefined;
+  s.previewReadsVisible = false;
   const run = strategy && viewport && runHostPreview(s, viewport);
   s.shownOutcome = run?.outcome;
   s.laidOut = s.store.collapsePolicy ? projectedRows(s) : undefined;
@@ -129,6 +130,9 @@ function runHostPreview(s: HostState, viewport: Size): PreviewRun | undefined {
       viewport,
       rendererContext: contextOf(s),
       visible: visibleRect(s.scroll, s.view, viewport, s.clip),
+      onStickyWrapper: () => {
+        s.previewReadsVisible = true;
+      },
       registry: s.registry,
       natural: s.natural,
       ...(s.includeChild ? { includeChild: s.includeChild } : {}),
