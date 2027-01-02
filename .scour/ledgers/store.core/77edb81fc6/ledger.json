@@ -846,6 +846,96 @@
    "at": "2027-01-01T00:50:57.764Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 76,
+   "source": "gemini",
+   "model": "gemini-4-hydrogen",
+   "by": {
+    "harness": "gemini",
+    "model": "hydrogen",
+    "version": "4",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/76-gemini.md",
+   "costUsd": 2.1207186,
+   "minutes": 9.418116666666666,
+   "at": "2027-01-02T02:37:04.155Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
+  },
+  {
+   "n": 77,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/77-codex.md",
+   "costUsd": 1.4430646,
+   "minutes": 2.5438,
+   "at": "2027-01-02T02:39:57.111Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 78,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/78-codex.md",
+   "costUsd": 0.49055569999999993,
+   "minutes": 2.1572,
+   "at": "2027-01-02T03:25:10.699Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 79,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/79-codex.md",
+   "costUsd": 0.5691472,
+   "minutes": 3.22215,
+   "at": "2027-01-02T03:33:38.709Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 80,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/80-codex.md",
+   "costUsd": 1.410699,
+   "minutes": 2.3146999999999998,
+   "at": "2027-01-02T03:39:31.234Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
   }
  ],
  "defects": [
@@ -6866,6 +6956,219 @@
      75
     ]
    }
+  },
+  {
+   "id": "D246",
+   "claim": "Activating an arriving tab in a flowed paged stack does not turn to the page that holds it, so the arrival is selected but not shown",
+   "where": "src/store/container.ts:250 (selectArrival)",
+   "severity": "medium",
+   "scenario": "A container uses `pageStrategy(stackStrategy)` with `{ mode: 'flowed', inner: { show: 'dropped', activeId: 'a' } }`, child `a` on page 0 (`state: { page: 0 }`), and a measured `ContainerHost`. Moving or stacking `b` into the container appends `b` (placed on page 1 by `paginate`), `stack.selectIncluded(b)` succeeds because `pageScoped` is false under `mode: 'flowed'`, and `selectArrival` sets `config.inner.activeId` to `b` via `writeContainerConfig`, but leaves `container.state` at `{ page: 0 }`. The host keeps laying out page 0 (`a`) instead of showing `b` (and `recordRecentTabChanges` sees `frontRecentTab` remain `a`, so `recentIds` is not updated either), whereas `setActiveChild` calls `arrangement.pageStateFor` and `setContainerState` to switch to page 1.",
+   "fix": [
+    "src/store/container.ts"
+   ],
+   "size": "function",
+   "cause": "`selectArrival` omits `arrangement.pageStateFor` + `setContainerState`",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 76,
+   "sightings": [
+    76,
+    78
+   ],
+   "sources": {
+    "gemini": [
+     76
+    ],
+    "codex": [
+     78
+    ]
+   }
+  },
+  {
+   "id": "D247",
+   "claim": "When stack fallback picks a tab on another flowed page, the page is not turned, so the fallback tab is selected but not shown",
+   "where": "src/store/container.ts:61 (selectStackFallback)",
+   "severity": "medium",
+   "scenario": "A container uses `pageStrategy(stackStrategy)` with `{ mode: 'flowed', inner: { fallback: 'first' } }` (or `fallback: 'recent'`), children `['a', 'b', 'c']` (one per flowed page), a measured `ContainerHost`, and `b` active on page 1 (`state: { page: 1 }`). Hiding, moving out, or unregistering `b` triggers `fallback` -> `selectStackFallback`, which clears `activeId` (selecting `'a'` on page 0; or under `'recent'`, sets `activeId` to a recent tab on another page) without updating `container.state` via `pageStateFor` + `setContainerState`. Because `state.page` remains `1` while the remaining flowed pages become `[['a'], ['c']]`, the host draws `'c'` instead of `'a'`.",
+   "fix": [
+    "src/store/container.ts",
+    "src/store/move/settle.ts"
+   ],
+   "size": "function",
+   "cause": "fallback updates `activeId` without syncing `container.state` to the target flowed page",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 76,
+   "sightings": [
+    76
+   ],
+   "sources": {
+    "gemini": [
+     76
+    ]
+   }
+  },
+  {
+   "id": "D248",
+   "claim": "A mounted tab can lose its deferred selection when two views read different stack options",
+   "where": "src/store/container.ts:234 (selectArrival)",
+   "severity": "medium",
+   "scenario": "After the build window, use two hosts for the same strategy ID, both admitting only visible children. The older host draws a plain stack, the newer one floatingStrategy(stackStrategy). Give the parent top-level show 'dropped' and an inner bag without show. Register a mounted floating pane and show it. Neither host admits it at registration, so the code checks only the newer host's inner options and returns before recording a pending arrival. On show only the plain stack tiles it, but it never selects it. Moving the same already-visible pane in selects it through the plain view.",
+   "size": "design",
+   "cause": "deciding eligibility from the default view before identifying the admitting view",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 77,
+   "sightings": [
+    77,
+    79,
+    80
+   ],
+   "sources": {
+    "codex": [
+     77,
+     79,
+     80
+    ]
+   },
+   "fix": [
+    "src/focus/arrangement.ts"
+   ]
+  },
+  {
+   "id": "D249",
+   "claim": "A deferred move can overwrite a later registration's selection",
+   "where": "src/store/container.ts:174 (captureArrivalSelection)",
+   "severity": "medium",
+   "scenario": "After the initial build, a show 'dropped' stack's depart hook moves B into that same stack, then registers and shows C there. Use an unfiltered host with a land hook. The move queues B's landing behind the running hook, while registration selects C immediately. When participants.ts drains the queue, keepsSelection(true) checks only the explicit choice, so B overwrites C. C was the later arrival and would win if B had landed immediately or waited for first show.",
+   "size": "line",
+   "cause": "arrival sequence comparison limited to pending first shows",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D245",
+   "firstOccasion": 77,
+   "sightings": [
+    77,
+    78,
+    80
+   ],
+   "sources": {
+    "codex": [
+     77,
+     78,
+     80
+    ]
+   }
+  },
+  {
+   "id": "D250",
+   "claim": "Switching a tab can erase the stack's other options",
+   "where": "src/store/container.ts:102 (writeContainerConfig)",
+   "severity": "high",
+   "scenario": "Set a stack's config with updateContainerConfig to an instance of a class with own fields headerSize = 36, show = 'dropped' and fallback = 'next'. The layout reads these through strategyOptions. Call setActiveChild for a different child. The store supplies only { activeId }, but the existing config fails isPlainRecord, so the patch replaces the entire config. The tab band disappears and future moves and departures lose their policies. The same loss occurs when the store selects a dropped child automatically. A selection should preserve the other options even when direct updates of opaque configs use replacement.",
+   "size": "function",
+   "cause": "internal selection delta treated as a complete opaque config",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 77,
+   "sightings": [
+    77,
+    80
+   ],
+   "sources": {
+    "codex": [
+     77,
+     80
+    ]
+   }
+  },
+  {
+   "id": "D251",
+   "claim": "An explicit activeId update in a secondary stack view can be overwritten on first show",
+   "where": "src/store/container.ts:114 (writeContainerConfig)",
+   "severity": "medium",
+   "scenario": "Attach a plain stack host and then a floatingStrategy(stackStrategy) host for the same ID, both filtering out mounted panes. Set show to 'dropped' both at the top level and under inner. After the build, register a mounted floating pane N, then call updateContainerConfig with a top-level activeId selecting existing tab B in the plain view. The default host reads inner, so both activeChanged and writesActiveId are false, even though the plain view switches to B. Showing N then passes the pending selection check and overwrites B through that plain view. The explicit choice in the view that actually draws N should supersede its pending arrival.",
+   "size": "design",
+   "cause": "tracking explicit selection writes only in the default view's config bag",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 77,
+   "sightings": [
+    77,
+    78,
+    80
+   ],
+   "sources": {
+    "codex": [
+     77,
+     78,
+     80
+    ]
+   },
+   "fix": [
+    "src/focus/arrangement.ts"
+   ]
+  },
+  {
+   "id": "D252",
+   "claim": "Transaction event docs wrongly imply that a throwing call never delivers a begin/end pair",
+   "where": "src/store/events.ts:135 (StoreEvents)",
+   "severity": "low",
+   "scenario": "A transaction commits a change and its listeners keep responding until delivery hits the event-loop limit. The caller receives an event-loop error even though listeners already heard transaction.begin and the store delivers the owed transaction.end when it cuts off the loop. The event docs should distinguish a rolled-back transaction from a delivery error after commit, as docs/decisions.md specifies.",
+   "size": "line",
+   "cause": "rollback and post-commit delivery failure conflated",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 79,
+   "sightings": [
+    79
+   ],
+   "sources": {
+    "codex": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D253",
+   "claim": "Event timing docs promise delivery before an inner mutation returns",
+   "where": "src/store/events.ts:22 (StoreEvents)",
+   "severity": "low",
+   "scenario": "Subscribe to node.metaChanged and then call store.transact with a callback that calls store.setMeta and immediately reads what the listener recorded. The inner setMeta has already returned but delivery is held until the outer transaction commits. The timing promise should refer to the outermost committing call.",
+   "size": "line",
+   "cause": "documented delivery boundary omits open transactions",
+   "confidence": "sure",
+   "reach": "ordinary",
+   "recurs": "D210",
+   "firstOccasion": 79,
+   "sightings": [
+    79
+   ],
+   "sources": {
+    "codex": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "D254",
+   "claim": "The state change event docs say to exclude state that history restores",
+   "where": "src/store/events.ts:105 (StoreEvents)",
+   "severity": "low",
+   "scenario": "Wire HistoryController to serialize(store) as in src/guide/09-05-undo.stories.mdx, then switch pages with the page strategy. Undo restores the previous container.state.page, as the README's page section promises. The state event docs instead tell readers that strategy state should be excluded from undo and redo, which would prevent page switches from being undone.",
+   "size": "line",
+   "cause": "future history guidance predates snapshot-based undo",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 79,
+   "sightings": [
+    79
+   ],
+   "sources": {
+    "codex": [
+     79
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -6911,7 +7214,7 @@
   "lines": 2244
  },
  "lines": 1383,
- "reviewAt": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 36,
@@ -7065,6 +7368,13 @@
    "after": 72,
    "from": "962dc56a1f7eb0854dc00360d987ee04b4bbd2c3",
    "to": "141da06ae80383472e4f66204173521c21fa76f3",
+   "changed": true
+  },
+  {
+   "run": 731,
+   "after": 75,
+   "from": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
+   "to": "3e3ae82a38093ec38de0ac763b4cea53d4daecb2",
    "changed": true
   }
  ],
@@ -7333,6 +7643,12 @@
    "from": "141da06ae80383472e4f66204173521c21fa76f3",
    "to": "b4fc7634b2d921661d2d9c6858108d65319bba1a",
    "kept": 0.998
+  },
+  {
+   "after": 75,
+   "from": "3e3ae82a38093ec38de0ac763b4cea53d4daecb2",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 1
   }
  ],
  "firstArea": "store_1"

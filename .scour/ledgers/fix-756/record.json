@@ -1,0 +1,158 @@
+{
+ "run": 756,
+ "areas": [
+  {
+   "area": "store.core",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "5dd6d23026357b38cf9373d518920dd4c372d395",
+     "defects": [
+      {
+       "id": "D247",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts",
+        "src/store/move/settle.ts"
+       ]
+      },
+      {
+       "id": "D246",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D250",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D249",
+       "recurrent": false,
+       "files": [
+        "src/store/container.ts"
+       ]
+      },
+      {
+       "id": "D253",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts"
+       ]
+      },
+      {
+       "id": "D252",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts"
+       ]
+      },
+      {
+       "id": "D254",
+       "recurrent": false,
+       "files": [
+        "src/store/events.ts"
+       ]
+      },
+      {
+       "id": "D251",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      },
+      {
+       "id": "D248",
+       "recurrent": false,
+       "files": [
+        "src/focus/arrangement.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D247",
+       "verdict": "fixed",
+       "line": "[D247] Flowed stack fallback leaves the chosen tab offscreen (scour) | fixed 0c6b93936. Resource cost grows with the eligible row length and inner layout cost when the fallback paginates the row.",
+       "sha": "0c6b93936"
+      },
+      {
+       "id": "D246",
+       "verdict": "fixed",
+       "line": "[D246] Flowed stack arrival leaves the chosen tab offscreen (scour) | fixed 0c6b93936. Resource cost grows with the eligible row length and inner layout cost when the arrival paginates the row.",
+       "sha": "0c6b93936"
+      },
+      {
+       "id": "D250",
+       "verdict": "fixed",
+       "line": "[D250] Tab selection erases opaque strategy options (scour) | fixed 9eaf37799",
+       "sha": "9eaf37799"
+      },
+      {
+       "id": "D249",
+       "verdict": "not a defect",
+       "line": "[D249] A deferred move overwrites a later registration’s selection (scour) | not a defect (no longer applies). The frozen tree compares arrival sequences for queued landings and first shows. A throwaway test confirmed the later registration stays selected.",
+       "sha": null
+      },
+      {
+       "id": "D253",
+       "verdict": "fixed",
+       "line": "[D253] Event docs promise delivery before an inner mutation returns (scour) | fixed fedec3b2a",
+       "sha": "fedec3b2a"
+      },
+      {
+       "id": "D252",
+       "verdict": "fixed",
+       "line": "[D252] Transaction event docs conflate rollback with delivery errors (scour) | fixed fedec3b2a",
+       "sha": "fedec3b2a"
+      },
+      {
+       "id": "D254",
+       "verdict": "fixed",
+       "line": "[D254] History docs advise excluding persisted strategy state (scour) | fixed 972bdc1af",
+       "sha": "972bdc1af"
+      },
+      {
+       "id": "D251",
+       "verdict": "fixed",
+       "line": "[D251] A pending arrival overrides an explicit selection in a secondary view (scour) | fixed 1c4bdf2d7",
+       "sha": "1c4bdf2d7"
+      },
+      {
+       "id": "D248",
+       "verdict": "fixed",
+       "line": "[D248] A mounted arrival misses selection when views read different options (scour) | fixed 1c4bdf2d7",
+       "sha": "1c4bdf2d7"
+      }
+     ],
+     "commits": 5,
+     "branch": "scour756-store.core-b1",
+     "verify": {
+      "ok": true,
+      "files": 17,
+      "testFiles": {
+       "failed": 0,
+       "passed": 287,
+       "total": 287
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5317443000000001,
+     "minutes": 11.91455
+    }
+   ]
+  }
+ ],
+ "commit": "5dd6d23026357b38cf9373d518920dd4c372d395",
+ "on": "main",
+ "started": "2027-01-02T06:57:32.362Z",
+ "queuedAt": "2027-01-02T07:09:28.201Z",
+ "finished": "2027-01-02T07:09:28.380Z"
+}
