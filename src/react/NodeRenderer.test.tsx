@@ -1,8 +1,14 @@
 import { act, fireEvent, render } from '@testing-library/react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { asNodeId, createNode, Store } from '../index.js';
-import { type ChromeMap, NodeRenderer, Root } from './NodeRenderer.js';
+import {
+  type Chrome,
+  type ChromeArgs,
+  type ChromeMap,
+  NodeRenderer,
+  Root,
+} from './NodeRenderer.js';
 import { Context, Provider } from './Provider.js';
 
 const chrome: ChromeMap = {
@@ -428,4 +434,30 @@ it('resets local chrome when a standalone renderer switches node ids', () => {
 
   expect(getByRole('textbox')).not.toBe(former);
   expect((getByRole('textbox') as HTMLInputElement).value).toBe('second');
+});
+
+it.each<(handler: ChromeMap[string]) => Chrome>([
+  (handler) => handler,
+  (handler) => ({ panel: handler }),
+  (handler) => ({ default: handler }),
+])('renders memoized chrome and passes updated node props', (wrap) => {
+  const store = new Store();
+  const id = asNodeId('memo-panel');
+  store.registerNode(createNode({ id, kind: 'panel', meta: { title: 'Before' } }));
+  store.showNode(id);
+  const handler = memo(function MemoPanel({ node }: ChromeArgs) {
+    const [prefix] = useState('Panel');
+    return (
+      <span>
+        {prefix}: {String(node.meta?.title)}
+      </span>
+    );
+  });
+  const view = render(<Root store={store} chrome={wrap(handler)} />);
+  expect(view.getByText('Panel: Before')).toBeTruthy();
+  act(() => {
+    store.setMeta(id, { title: 'After' });
+    store.flushNow();
+  });
+  expect(view.getByText('Panel: After')).toBeTruthy();
 });
