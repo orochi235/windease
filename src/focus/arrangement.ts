@@ -42,6 +42,7 @@ import {
   focusHosts,
   focusLayoutInputs,
   hasMultipleFocusHosts,
+  admitsTo,
   layoutAdmission,
   layoutAdmissions,
   strategyNamed,
@@ -552,7 +553,7 @@ function buildArrangement(
       // An unmeasured view has no pages of its own; read them from a measured one.
       if (flowed && layout && !layout.viewport) {
         for (const candidate of focusHosts(view.store, node.id)) {
-          if (candidate === layout.host || candidate.includeChild?.(child) === false) continue;
+          if (candidate === layout.host || !admitsTo(candidate.includeChild, child)) continue;
           const inputs = focusLayoutInputs(view.store, node, undefined, candidate);
           if (inputs.viewport && inputs.strategy === outerStrategy) {
             pageLayout = inputs;

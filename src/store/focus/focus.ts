@@ -3,6 +3,7 @@ import { CapabilityMissingError } from '../../errors.js';
 import { isWithin } from '../../focus/successor.js';
 import { desktopStacking } from '../../focus/arrangement.js';
 import {
+  admitsTo,
   type AttachedHost,
   type FocusDeparture,
   focusHost,
@@ -286,17 +287,6 @@ function admitsHeldRank(node: Node, include: ((node: Node) => boolean) | undefin
     node.lifecycle.state === 'hidden' &&
     admitsTo(include, { ...node, lifecycle: viewOf(node.lifecycle, 'visible') })
   );
-}
-
-/** Whether a view's filter takes the pane. One that throws counts as taking it, as in
- *  `childrenShowing`, so an app's filter cannot stop a focus handoff or the close behind it. */
-function admitsTo(include: ((node: Node) => boolean) | undefined, node: Node): boolean {
-  try {
-    return include?.(node) !== false;
-  } catch (error) {
-    trace('store', `raise: includeChild threw for ${node.id}, taken as shown: ${error}`);
-    return true;
-  }
 }
 
 const toEnd = (order: readonly NodeId[], id: NodeId) => ({ run: [id], at: order.length - 1 });
