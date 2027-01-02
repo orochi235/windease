@@ -2404,3 +2404,30 @@ it('prefers an exact element for inherited drop geometry', () => {
   expect(target?.drawnPlacements?.()).toBe(innerSizes);
   expect(target?.childPoints?.()).toBe(innerPoints);
 });
+
+it.each(['static', 'absolute', 'fixed'])(
+  'attributes a %s scroller and clip to the pane only when the pane holds it',
+  (position) => {
+    const controller = new DragController(buildStore());
+    const id = asNodeId('z2');
+    const pane = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      getAttribute: (name: string) => (name === 'data-placement-box' ? 'pane' : null),
+    });
+    const scroller = Object.assign(makeFakeElement(0, 0, 100, 100), {
+      parentElement: pane,
+      clientWidth: 100,
+      clientHeight: 100,
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: (el: Element) => ({ position: el === pane ? 'static' : position }),
+        },
+      },
+    });
+    controller.registerDropTarget(id, scroller, { scrollEl: scroller });
+    // biome-ignore lint/complexity/useLiteralKeys: Bracket access exercises the registered target directly.
+    const target = controller['elements'].get(id)?.[0]?.target;
+    const expected = position === 'static' ? 'pane' : undefined;
+    expect(target?.scroll?.within?.()).toBe(expected);
+    expect(target?.clips?.()?.map((clip) => clip.within)).toEqual([expected, expected]);
+  },
+);

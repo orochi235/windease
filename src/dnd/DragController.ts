@@ -156,12 +156,25 @@ function targetClips(
   return drawn ? clips : null;
 }
 
-/** The nearest pane `el` is drawn in, or is. */
+function paneMarker(el: Element): NodeId | undefined {
+  return (el.getAttribute?.('data-placement-box') ?? el.getAttribute?.('data-node') ?? undefined) as
+    | NodeId
+    | undefined;
+}
+
+/** The nearest pane that carries this box, including the box itself. */
 function paneHolding(el: Element): NodeId | undefined {
-  for (let node: Element | null = el; node; node = composedParent(node)) {
-    const id =
-      node.getAttribute?.('data-placement-box') ?? node.getAttribute?.('data-node') ?? undefined;
-    if (id !== undefined) return id as NodeId;
+  const own = paneMarker(el);
+  if (own !== undefined) return own;
+  if (!el.ownerDocument?.defaultView) {
+    for (let parent = composedParent(el); parent; parent = composedParent(parent)) {
+      const marker = paneMarker(parent);
+      if (marker !== undefined) return marker;
+    }
+  }
+  for (const { element, holds } of holdingAncestors(el)) {
+    const marker = holds ? paneMarker(element) : undefined;
+    if (marker !== undefined) return marker;
   }
   return undefined;
 }
@@ -892,9 +905,8 @@ export class DragController {
         if (views?.some((view) => view.element() === element)) return id;
         if (element.getAttribute?.('data-node-container') === parent) return undefined;
       }
-      const pane =
-        element.getAttribute?.('data-placement-box') ?? element.getAttribute?.('data-node');
-      if (pane != null && pane !== id) return pane as NodeId;
+      const pane = paneMarker(element);
+      if (pane !== undefined && pane !== id) return pane;
     }
     return null;
   }
