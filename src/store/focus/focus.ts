@@ -170,16 +170,16 @@ function planRaise(
     );
     if (
       proposed &&
-      orderedViews.some(({ host }) => {
+      (orderedViews.some(({ host }) => {
         const shown = shownChildren(store.truth, parent, { ...projection, host, order: proposed });
-        return (
-          !shown ||
-          shown.has(child.id) ||
-          (projection === undefined &&
-            (child.lifecycle.state !== 'visible' ||
-              !shownChildren(store.truth, parent, { host })?.has(child.id)))
-        );
-      })
+        return !shown || shown.has(child.id);
+      }) ||
+        (projection === undefined &&
+          (child.lifecycle.state !== 'visible' ||
+            !orderedViews.some(({ host }) => {
+              const shown = shownChildren(store.truth, parent, { host });
+              return !shown || shown.has(child.id);
+            }))))
     )
       next = proposed;
   }
