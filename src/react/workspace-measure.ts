@@ -16,6 +16,7 @@ import type { ScreenDelta } from '../space.js';
 import { isTraceEnabled, trace } from '../trace.js';
 import {
   borderBoxSize,
+  clientArea,
   fixedMargins,
   isOrdinaryInline,
   linearTransform,
@@ -81,8 +82,7 @@ export function measureZoomFrame(
   }
   const containing = root.offsetParent;
   if (!containing) return undefined;
-  const w = wrapper.clientWidth;
-  const h = wrapper.clientHeight;
+  const { w, h } = clientArea(wrapper);
   const from = elementFrame(wrapper);
   const { x: left, y: top } = from.scroll;
   if (containing === wrapper) return { id, x: left, y: top, w, h };

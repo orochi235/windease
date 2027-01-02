@@ -30,7 +30,7 @@ import {
 import { projectExtent } from '../layout/limits.js';
 import { limitHints } from '../layout-node-adapter.js';
 import { trace } from '../trace.js';
-import { borderBoxSize, composedParent, isMarginProbe } from '../view-dom.js';
+import { borderBoxSize, clientArea, composedParent, isMarginProbe } from '../view-dom.js';
 import {
   canCommitWorkspaceBury,
   canCommitWorkspaceReveal,
@@ -427,7 +427,7 @@ export function Workspace({
     }
     // Match the live padding box. A size-contained auto-height workspace can
     // resolve its intrinsic height after sizing an absolutely positioned root.
-    setZoomHeight(zoomed ? wrapper.clientHeight : undefined);
+    setZoomHeight(zoomed ? clientArea(wrapper).h : undefined);
     const root = zoomId === undefined ? undefined : els.get(zoomId);
     const frame =
       root && zoomId !== undefined ? measureZoomFrame(wrapper, root, zoomId) : undefined;
