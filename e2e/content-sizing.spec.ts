@@ -608,8 +608,7 @@ test('follows preview, pointer and scroll clip bindings into an adopted document
   await page.goto('/');
   const result = await page.evaluate(
     async ({ entry, hostModule }) => {
-      const { asNodeId, ContainerHost, Store, createNode }: typeof import('../src/index.js') =
-        await import(entry);
+      const { asNodeId, Store, createNode }: typeof import('../src/index.js') = await import(entry);
       const hostApi: typeof import('../src/container-host/host.js') = await import(hostModule);
       const store = new Store();
       const id = asNodeId('surface');
@@ -622,7 +621,7 @@ test('follows preview, pointer and scroll clip bindings into an adopted document
         },
       };
       let pointer: import('../src/space.js').LayoutPoint | null = null;
-      const host = new ContainerHost(store, id, new Map([['probe', strategy]]));
+      const host = new hostApi.ContainerHost(store, id, new Map([['probe', strategy]]));
       host.setViewport({ w: 200, h: 200 });
       const surface = document.createElement('div');
       surface.className = 'adopted-surface';
