@@ -183,6 +183,7 @@ export function seamInLines(
     let nearestLine: DropChild | undefined;
     let latestStart = -Infinity;
     let earliestEnd = Infinity;
+    let nearestSpanningPane = Infinity;
     if (!oneLine) {
       let next: DropChild | undefined;
       let last: DropChild | undefined;
@@ -191,6 +192,8 @@ export function seamInLines(
       for (const pane of panes) {
         const distance = crossDistance(pane);
         if (distance === 0) {
+          if (spanningGutter > 0)
+            nearestSpanningPane = Math.min(nearestSpanningPane, away(pane, axis));
           latestStart = Math.max(latestStart, crossStart(pane));
           earliestEnd = Math.min(earliestEnd, crossEnd(pane));
         } else if (isAhead(pane)) {
@@ -224,6 +227,7 @@ export function seamInLines(
         const acrossGap = away(pane, across);
         if (acrossGap === 0 || acrossGap > spanningGutter + 0.5) continue;
         const alongGap = away(pane, axis);
+        if (alongGap > nearestSpanningPane) continue;
         if (isAhead(pane)) {
           if (alongGap < nextSide || (alongGap === nextSide && acrossGap < after)) {
             next = pane;

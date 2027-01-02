@@ -62,3 +62,22 @@ it('uses the full computed length of a calculated flex gutter', () => {
     row.remove();
   }
 });
+
+it('keeps a nearer spanning pane from losing its seam to a row gutter', () => {
+  const panes = [
+    { id: 's', rect: onScreen({ x: 0, y: 0, z: 0, w: 100, h: 110 }) },
+    { id: 't', rect: onScreen({ x: 110, y: 0, z: 0, w: 100, h: 110 }) },
+    { id: 'a', rect: onScreen({ x: 220, y: 0, z: 0, w: 100, h: 50 }) },
+    { id: 'b', rect: onScreen({ x: 220, y: 60, z: 0, w: 100, h: 50 }) },
+  ];
+  const direction = {
+    oneLine: false,
+    gutter: 10,
+    spanningGutter: 10,
+    descending: false,
+    backwards: false,
+  };
+  expect(seamInLines(panes, undefined, onScreen({ x: 105, y: 55 }), 'x', direction)).toBe(1);
+  expect(seamInLines(panes, undefined, onScreen({ x: 215, y: 55 }), 'x', direction)).toBe(3);
+  expect(seamInLines(panes, undefined, onScreen({ x: 216, y: 55 }), 'x', direction)).toBe(3);
+});
