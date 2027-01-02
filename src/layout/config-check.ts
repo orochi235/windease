@@ -212,20 +212,13 @@ function suppliedValue(config: Record<string, unknown>, name: string): unknown {
   return undefined;
 }
 
-/** Include inherited getter names that may be misspellings of declared options. */
+/** Collect supplied names from the same owners as suppliedValue. */
 function suppliedKeys(config: Record<string, unknown>, known: string[]): Set<string> {
   const keys = new Set(Object.keys(config));
-  const seen = new Set(Object.getOwnPropertyNames(config));
-  for (
-    let owner = Object.getPrototypeOf(config);
-    owner !== null && !isObjectPrototype(owner);
-    owner = Object.getPrototypeOf(owner)
-  ) {
+  for (let owner = config; owner !== null; owner = Object.getPrototypeOf(owner)) {
+    if (owner !== config && isObjectPrototype(owner)) break;
     for (const name of Object.getOwnPropertyNames(owner)) {
-      if (name === 'constructor' || seen.has(name)) continue;
-      seen.add(name);
-      if (Object.getOwnPropertyDescriptor(owner, name)?.get && nearestKey(name, known))
-        keys.add(name);
+      if (name !== 'constructor' && (owner === config || nearestKey(name, known))) keys.add(name);
     }
   }
   return keys;
