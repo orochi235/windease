@@ -348,6 +348,22 @@ describe('PaneStrip', () => {
       expect(extents()).toEqual([60, 90, 100, 100]);
     });
 
+    it('keeps accepted sibling holds when a later resize is refused or canceled', async () => {
+      const view = await show({ axis: 'y', panes, viewport, sizes: {} });
+      const extents = () => panes.map(({ id }) => view.height(id));
+      await key(view.seam('Top and'), 'ArrowDown', 2);
+      await view.update({ sizes: { mid: 84 } });
+      expect(extents()).toEqual([66, 84, 100, 100]);
+      await key(view.seam('Top and'), 'ArrowDown');
+      expect(extents()).toEqual([66, 84, 100, 100]);
+      const seam = view.seam('Top and');
+      await act(async () => fireEvent.pointerDown(seam, { ...pointer(0), clientY: 66 }));
+      await act(async () => fireEvent.pointerMove(window, { ...pointer(0), clientY: 80 }));
+      expect(extents()[0]).toBeGreaterThan(66);
+      await act(async () => fireEvent.keyDown(window, { key: 'Escape' }));
+      expect(extents()).toEqual([66, 84, 100, 100]);
+    });
+
     it.each(['replaced', 'changed'] as const)(
       'ends a hold when its pane is %s',
       async (operation) => {
