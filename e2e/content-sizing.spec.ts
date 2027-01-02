@@ -571,3 +571,33 @@ test('probes auto height at the drawn width without flex or grid stretch', async
     expect(height).toBeCloseTo(naturalHeight);
   }
 });
+
+test('keeps a running opacity transition during an intrinsic size probe', async ({ page }) => {
+  await page.goto('/');
+  const preserved = await page.evaluate(async (source) => {
+    const { asNodeId, ContainerHost, Store }: typeof import('../src/index.js') = await import(
+      source
+    );
+    const measure = document.createElement('div');
+    measure.style.cssText = 'width:50px;height:20px;opacity:0;transition:opacity 10s linear';
+    measure.textContent = 'Some measurable text';
+    document.body.append(measure);
+    void getComputedStyle(measure).opacity;
+    measure.style.opacity = '1';
+    const fade = measure.getAnimations()[0]!;
+    await fade.ready;
+    const host = new ContainerHost(new Store(), asNodeId('owner'), new Map());
+    const id = asNodeId('measured');
+    host.observeNatural(id, measure, undefined, { width: 'max-content' });
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const result = {
+      measured: (host.naturalSize(id)?.w ?? 0) > 50,
+      sameTransition: measure.getAnimations().includes(fade),
+      stillFading: Number(getComputedStyle(measure).opacity) < 1,
+    };
+    host.destroy();
+    measure.remove();
+    return result;
+  }, measurementSource);
+  expect(preserved).toEqual({ measured: true, sameTransition: true, stillFading: true });
+});

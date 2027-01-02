@@ -108,6 +108,41 @@ function preserveProbeScroll(el: Element): (() => void) | undefined {
   };
 }
 
+/** Override only the transitions the probe could start, preserving the authored list order. */
+function probeTransitions(
+  style: CSSStyleDeclaration,
+  original: CSSStyleDeclaration,
+  dimensions: readonly string[],
+  inline: boolean,
+): (() => void) | undefined {
+  const authored = original.transitionProperty;
+  if (
+    !authored ||
+    authored === 'none' ||
+    !(hasTransitionTime(original.transitionDuration) || hasTransitionTime(original.transitionDelay))
+  )
+    return undefined;
+  const properties = dimensions.flatMap((axis) => [axis, `min-${axis}`, `max-${axis}`]);
+  properties.push('flex-grow', 'flex-shrink', 'flex-basis');
+  if (inline) properties.push('display');
+  const count = authored.split(',').length;
+  const zeroed = (list: string) => {
+    const times = list.split(',');
+    return (
+      Array.from({ length: count }, (_, i) => times[i % times.length]).join(',') +
+      ',0s'.repeat(properties.length)
+    );
+  };
+  const property = `${authored},${properties.join(',')}`;
+  const duration = zeroed(original.transitionDuration);
+  const delay = zeroed(original.transitionDelay);
+  return () => {
+    style.setProperty('transition-property', property, 'important');
+    style.setProperty('transition-duration', duration, 'important');
+    style.setProperty('transition-delay', delay, 'important');
+  };
+}
+
 /** Probe an intrinsic axis, then restore the drawn box before paint. */
 function intrinsicExtent(el: Element, axis: 'width' | 'height'): number | undefined {
   const box = el as HTMLElement;
@@ -115,22 +150,25 @@ function intrinsicExtent(el: Element, axis: 'width' | 'height'): number | undefi
   if (!box.style || !view) return undefined;
   const original = view.getComputedStyle(box);
   const writing = original.writingMode;
-  const transitions =
-    original.transitionProperty &&
-    original.transitionProperty !== 'none' &&
-    (hasTransitionTime(original.transitionDuration) || hasTransitionTime(original.transitionDelay));
   const vertical = /^(vertical|sideways)-/.test(writing);
   const logical = vertical === (axis === 'width') ? 'block-size' : 'inline-size';
   const drawnWidth = axis === 'height' ? original.width : undefined;
+  const cross = vertical ? 'block-size' : 'inline-size';
+  const inline = isOrdinaryInline(el, original);
+  const suppressTransitions = probeTransitions(
+    box.style,
+    original,
+    axis === 'height' ? [axis, logical, 'width', cross] : [axis, logical],
+    inline,
+  );
   const prior = box.getAttribute('style');
   const restoreScroll = preserveProbeScroll(box);
   for (const [observer, queue] of maxContentObservers) {
     if (observer.takeRecords().length) queue();
   }
   try {
-    if (transitions) box.style.setProperty('transition-property', 'none', 'important');
-    if (isOrdinaryInline(el, original))
-      box.style.setProperty('display', 'inline-block', 'important');
+    suppressTransitions?.();
+    if (inline) box.style.setProperty('display', 'inline-block', 'important');
     const size = (property: string, value: string) => {
       box.style.setProperty(property, value, 'important');
       box.style.setProperty(`max-${property}`, 'none', 'important');
@@ -138,7 +176,7 @@ function intrinsicExtent(el: Element, axis: 'width' | 'height'): number | undefi
     };
     if (drawnWidth !== undefined) {
       size('width', drawnWidth);
-      size(vertical ? 'block-size' : 'inline-size', drawnWidth);
+      size(cross, drawnWidth);
     }
     size(axis, 'max-content');
     size(logical, 'max-content');
@@ -149,8 +187,8 @@ function intrinsicExtent(el: Element, axis: 'width' | 'height'): number | undefi
     return contentExtent(box, style, axis);
   } finally {
     restoreInlineStyle(box, prior);
-    if (transitions) {
-      box.style.setProperty('transition-property', 'none', 'important');
+    if (suppressTransitions) {
+      suppressTransitions();
       // Settle the restored size before enabling transitions again.
       void view.getComputedStyle(box)[axis];
       restoreInlineStyle(box, prior);
