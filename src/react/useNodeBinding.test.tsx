@@ -178,6 +178,45 @@ describe('useNodeBinding', () => {
     },
   );
 
+  it.each(['unregister', 'replacement'] as const)(
+    'reclaims a restored panel after %s and a rolled-back removal',
+    (scenario) => {
+      const store = setupStore();
+      const pane = asNodeId('owned');
+      const root = asNodeId('root');
+      const view = (hidden: boolean) => (
+        <Provider store={store}>
+          <Panel id={pane} parentId={root} hidden={hidden} />
+        </Provider>
+      );
+      const { rerender, unmount } = render(view(false));
+      const full = serialize(store);
+      const remove = () => {
+        if (scenario === 'unregister') {
+          store.unregisterNode(pane);
+        } else {
+          const empty = serialize(store);
+          empty.nodes = empty.nodes.filter(({ id }) => id !== pane);
+          empty.nodes.find(({ id }) => id === root)!.container!.childOrder = [];
+          deserialize(store, empty);
+          store.registerNode(createNode({ id: pane, parentId: root }));
+        }
+      };
+      act(() => {
+        expect(() => store.transact(() => {
+          remove();
+          throw new Error('rollback');
+        })).toThrow('rollback');
+        remove();
+        deserialize(store, full);
+      });
+      rerender(view(true));
+      expect(store.truth.getNode(pane)?.lifecycle.state).toBe('hidden');
+      unmount();
+      expect(store.truth.getNode(pane)).toBeUndefined();
+    },
+  );
+
   it.each(['begin listener', 'many restores', 'rollback', 'different owner'])(
     'resolves preset ownership after %s',
     (scenario) => {
