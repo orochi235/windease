@@ -1,5 +1,5 @@
 import type { Affordance, LayoutItem, Rect, Size } from '../../layout-types.js';
-import { itemWant } from '../item-place.js';
+import type { LayoutPoint } from '../../space.js';
 import { placementOf } from '../placement-of.js';
 import {
   DEFAULT_EDGE_SIZE,
@@ -57,7 +57,7 @@ export function edgeRange(
   item: LayoutItem,
   container: Size,
   cfg: DesktopConfig,
-  moveLocked = item.lock?.move,
+  requestedPoint: LayoutPoint,  moveLocked = item.lock?.move,
 ): EdgeRange {
   const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const horizontal = side === 'w' || side === 'e';
@@ -71,7 +71,7 @@ export function edgeRange(
   const lo = Math.max(1, floor ?? Math.min(2 * edgeSize, hi));
   if (side === 'e' || side === 's') {
     const max = Math.min(start + hi, Math.max(limit, end));
-    const wanted = moveLocked && cfg.clamp ? itemWant(item) : undefined;
+    const wanted = moveLocked && cfg.clamp ? requestedPoint : undefined;
     const requested = horizontal ? wanted?.x : wanted?.y;
     // Shrinking a clamped window can otherwise move its locked leading edge.
     const anchored = requested !== undefined && requested > start ? limit - start : 0;
@@ -116,11 +116,11 @@ export function resizePlan(
   item: LayoutItem,
   container: Size,
   cfg: DesktopConfig,
-  moveLocked = item.lock?.move,
+  requestedPoint: LayoutPoint,  moveLocked = item.lock?.move,
 ): ResizePlan {
   const sides = sidesOf(edge, moveLocked);
   const range = (side: Side | null) =>
-    side ? { side, ...edgeRange(side, rect, item, container, cfg, moveLocked) } : undefined;
+    side ? { side, ...edgeRange(side, rect, item, container, cfg, requestedPoint, moveLocked) } : undefined;
   return { x: range(sides.x), y: range(sides.y) };
 }
 
@@ -208,7 +208,7 @@ export function resizeAffordances(
   rect: Rect,
   container: Size,
   cfg: DesktopConfig,
-  edges: readonly Edge[],
+  requestedPoint: LayoutPoint,  edges: readonly Edge[],
   titleBand: number,
   hasControls: boolean,
 ): Affordance[] {
@@ -231,11 +231,11 @@ export function resizeAffordances(
       childId: item.id,
       affects: [item.id],
     } as DesktopResizeAffordance;
-    if (edge.length === 2) aff[DESKTOP_RESIZE_PLAN] = resizePlan(edge, rect, item, container, cfg);
+    if (edge.length === 2) aff[DESKTOP_RESIZE_PLAN] = resizePlan(edge, rect, item, container, cfg, requestedPoint);
     if (x && y) aff.travel = { x: true, y: true };
     const side = x ?? y;
     if (side && !(x && y)) {
-      const r = edgeRange(side, rect, item, container, cfg);
+      const r = edgeRange(side, rect, item, container, cfg, requestedPoint);
       aff.bounds = {
         orientation: x ? 'horizontal' : 'vertical',
         valueNow: r.now,

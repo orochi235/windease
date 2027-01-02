@@ -197,7 +197,7 @@ function resizeWindow(ctx: DispatchContext, windows: PlacedWindows) {
     point && edgeGrabOffset && anchor
       ? { dx: point.x - anchor.x - edgeGrabOffset.x, dy: point.y - anchor.y - edgeGrabOffset.y }
       : gripDelta(`desktop: ${id} resize`, ctx);
-  const plan = resizePlan(edge, rect, item, container, cfg, moveLocked);
+  const plan = resizePlan(edge, rect, item, container, cfg, shown.requested, moveLocked);
   const next = { ...rect };
   applyResizeAxis(next, plan.x, limitResize(plan.x, delta.dx));
   applyResizeAxis(next, plan.y, limitResize(plan.y, delta.dy));

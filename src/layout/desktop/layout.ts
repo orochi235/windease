@@ -199,7 +199,7 @@ export function composeDesktop<TInner>(
   let overH = result.overflow?.h ?? 0;
   let overLeft = result.overflow?.left ?? 0;
   let overTop = result.overflow?.top ?? 0;
-  for (const { item, rect: geometry, minimized } of placed.windows) {
+  for (const { item, rect: geometry, minimized, requested } of placed.windows) {
     const rect = windowLayer === 0 ? geometry : { ...geometry, z: geometry.z + windowLayer };
     placements.set(item.id, rect);
     const axes = item.lock?.move ? null : dragAxes(item, cfg);
@@ -222,6 +222,7 @@ export function composeDesktop<TInner>(
           rect,
           container,
           cfg,
+          requested,
           resizeEdges(item, cfg),
           axes ? titleBand : 0,
           windowControls(item, cfg).length > 0,

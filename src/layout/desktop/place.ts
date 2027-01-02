@@ -97,6 +97,7 @@ export interface PlacedWindow {
   item: LayoutItem;
   rect: Rect;
   minimized: boolean;
+  requested: LayoutPoint;
 }
 
 export function cascadeFootprint(value: unknown): Size | undefined {
@@ -164,6 +165,7 @@ export function placeWindows(
         at = { x: position, y: position };
       } else at = wanted;
     } else at = wanted;
+    const requested = at;
     if (cfg.clamp) {
       const kept = clampWindow(at, { w: size.w, h }, container, cfg.clamp, handleSize);
       if (kept.x !== at.x || kept.y !== at.y) {
@@ -171,7 +173,7 @@ export function placeWindows(
         at = kept;
       }
     }
-    out.push({ item, rect: { x: at.x, y: at.y, z: 0, w: size.w, h }, minimized });
+    out.push({ item, rect: { x: at.x, y: at.y, z: 0, w: size.w, h }, minimized, requested });
   }
   const byDepth = [...out].sort(
     (a, b) =>
