@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createNode } from '../../constructors.js';
 import { ContainerHost } from '../../container-host/index.js';
+import { createDragLog, undoDrag } from '../../drag-log.js';
+
 import type { LayoutEvent, LayoutItem, Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
 import { Store } from '../../store/index.js';
+import { floatingStrategy } from '../floating.js';
+
 import type { GridConfig } from './config.js';
 import { gridGeometry } from './geometry.js';
 import { gridStrategy } from './index.js';
@@ -621,4 +625,47 @@ it('reaches a row seam position before a hidden row comes back into view', () =>
     tracks: { rows: [50, 50] },
   };
   expect(drawTrack(items, cfg, 'rows', { x: 0, y: 22 }, { w: 100, h: 110 })).toEqual([22, 50]);
+});
+
+it.each([false, true])('preserves an opaque grid config during drag (wrapped: %s)', (wrapped) => {
+  class Options {
+    #gap = 10;
+    get gap() {
+      return this.#gap;
+    }
+    resizable = true;
+    tracks = { cols: [100, 100] };
+  }
+  const store = new Store();
+  const parent = asNodeId('opaque-grid');
+  const options = new Options();
+  const config = wrapped ? { inner: options } : options;
+  store.registerNode(createNode({ id: parent, container: { strategyId: 'grid', config } }));
+  for (const name of ['a', 'b']) {
+    const id = asNodeId(name);
+    store.registerNode(createNode({ id, parentId: parent }));
+    store.showNode(id);
+  }
+  const strategy = wrapped ? floatingStrategy(gridStrategy) : gridStrategy;
+  const host = new ContainerHost(store, parent, new Map([['grid', strategy]]));
+  host.setViewport(frame);
+  const log = createDragLog();
+  host.dispatchAffordance(
+    { affordanceId: 'track-x-0', kind: 'drag', payload: { dx: 15 } },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    log,
+  );
+  const current = () => store.truth.getContainerView(parent)?.config;
+  const changed = current();
+  expect(wrapped ? (changed as { inner: unknown }).inner : changed).toMatchObject({
+    gap: 10,
+    resizable: true,
+    tracks: { cols: [115, 100] },
+  });
+  undoDrag(store, parent, log);
+  expect(current()).toBe(config);
+  host.destroy();
 });

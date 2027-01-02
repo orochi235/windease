@@ -19,8 +19,9 @@ import {
 /**
  * Every event the store emits, as name → payload. Subscribe with `store.events.on`.
  *
- * Listeners hear an event once the operation that caused it has committed, and
- * before the call that made it returns. It describes a change, not the current
+ * Listeners hear an event after the outermost operation commits and before
+ * that outermost call returns. Mutations inside an open transaction return
+ * before their events are delivered. It describes a change, not the current
  * state: an earlier listener may have changed the node again. A throttled record
  * can still show its earlier state through `getNode`; read `store.truth` for the
  * applied state, or subscribe to publication. If a listener changes the store,
@@ -102,10 +103,9 @@ export interface StoreEvents {
   'container.autoPruneChanged': { id: NodeId; from: boolean; to: boolean };
   'container.autoUnsplitChanged': { id: NodeId; from: boolean; to: boolean };
   /**
-   * Per-container strategy state (e.g. a resize ratio) changed. Stored on
-   * `node.container.state`; round-trips through snapshot. By design this
-   * field should NOT participate in undo/redo when v2 history lands —
-   * resize gestures shouldn't pollute the timeline.
+   * Per-container strategy state (e.g. a resize ratio or the page shown)
+   * changed. Snapshots include `node.container.state`, so undo and redo
+   * over `serialize` restore it.
    */
   'container.stateChanged': { id: NodeId; from: unknown; to: unknown };
   'container.strategyChanged': { id: NodeId; from: string; to: string };
@@ -132,7 +132,9 @@ export interface StoreEvents {
   'transaction.begin': { label?: string };
   /**
    * Closes a `transaction.begin`, after the operation's events and any changes
-   * listeners made in response. Neither is delivered for an operation that threw.
+   * listeners made in response. A rollback delivers neither event. An
+   * `event-loop` error occurs after commit and drops queued events. If
+   * `transaction.begin` was delivered, its `transaction.end` still runs.
    */
   'transaction.end': { label?: string };
   /**

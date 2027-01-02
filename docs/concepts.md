@@ -934,6 +934,7 @@ of mutations you want to track. Pass a synchronous restore callback to
 Load any assets before calling undo or redo. History suppresses pushes made
 during the callback. If a deferred subscriber pushes snapshots after it
 returns, pass `equals(current, next)` so a restore's equivalent snapshot
-preserves redo. Container state (resize ratios, split trees) is
-captured by `serialize` but conventionally excluded from the history path
-— resize gestures shouldn't pollute the undo timeline.
+preserves redo. Undo and redo over `serialize` restore container strategy state,
+including the page shown, resize ratios, and split trees. Use the history
+controller's `beginTransaction` and `endTransaction` around a resize gesture
+to group its pointer updates into one undo step.

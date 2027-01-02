@@ -1,4 +1,5 @@
 import type { LayoutItem, LayoutStrategy, Size } from '../layout-types.js';
+import { isPlainRecord, strategyOptions } from '../same-config.js';
 import type { LayoutPoint } from '../space.js';
 import {
   type ConfigConflict,
@@ -131,6 +132,11 @@ export function mergeConfigRecord(
   patch: object,
 ): Record<string, unknown> {
   const merged = { ...options };
+  applyConfigPatch(merged, patch);
+  return merged;
+}
+
+function applyConfigPatch(merged: Record<string, unknown>, patch: object): void {
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) delete merged[key];
     else
@@ -141,6 +147,32 @@ export function mergeConfigRecord(
         configurable: true,
       });
   }
+}
+
+/** Apply a library-authored delta over the options a strategy can read. */
+export function mergeConfigDelta(config: unknown, patch: object): Record<string, unknown> {
+  if (isPlainRecord(config)) return mergeConfigRecord(config, patch);
+  const options = strategyOptions(config);
+  const merged = { ...options };
+  for (
+    let layer: object | null = options;
+    layer && layer !== Object.prototype;
+    layer = Object.getPrototypeOf(layer)
+  ) {
+    for (const key of Object.getOwnPropertyNames(layer)) {
+      if (key === 'constructor' || Object.hasOwn(merged, key) || Object.hasOwn(patch, key))
+        continue;
+      const value = options[key];
+      if (typeof value !== 'function')
+        Object.defineProperty(merged, key, {
+          value,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+    }
+  }
+  applyConfigPatch(merged, patch);
   return merged;
 }
 
@@ -153,7 +185,7 @@ export function innerConfigPatch(
   const inner = innerConfig(options, flat);
   if (inner === options) return patch;
   if (typeof patch !== 'object' || patch === null) return { inner: patch };
-  return { inner: mergeConfigRecord(inner, patch) };
+  return { inner: mergeConfigDelta(inner, patch) };
 }
 
 /**

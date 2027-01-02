@@ -72,6 +72,5 @@ angle. Regular persistence snapshots still capture the current angle.
 
 ## History reads truth
 
-Like snapshots, unaffected by throttling. And `transact` does not roll back
-([9.1](/?story=guide--09-history-and-persistence--9-01-the-store)) — history gives
-you undo, not atomicity.
+History reads the same unthrottled state as snapshots. If a `transact`
+callback throws, the store rolls back its writes.

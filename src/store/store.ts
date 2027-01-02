@@ -501,9 +501,7 @@ export class Store {
    * ratio), or undefined if nothing has been written yet — in which case the
    * consumer initializes via `strategy.initialState`. Lives on
    * `node.container.state`, round-trips through snapshot/hydrate.
-   *
-   * NOT meant to feed undo/redo: when v2 history lands, this field should be
-   * explicitly excluded — resize gestures should not pollute the timeline.
+   * Undo and redo over `serialize` restore this state, including the page shown.
    */
   getContainerState(id: NodeId): unknown {
     return this.truth.getContainerState(id);

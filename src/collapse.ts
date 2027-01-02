@@ -1,10 +1,9 @@
 import { beforePromotion, type DepartureReplacement } from './drop-departure.js';
 import { containerStrategy, reachesLayout } from './focus/strategy-visibility.js';
-import { mergeConfigRecord } from './layout/inner-config.js';
+import { mergeConfigDelta } from './layout/inner-config.js';
 import type { LayoutStrategy } from './layout-types.js';
 import type { Node, NodeId } from './node.js';
 import { arrangeOrder } from './pinning.js';
-import { strategyOptions } from './same-config.js';
 import type { Store } from './store/index.js';
 import { captureStandings, departureSelection } from './store/move/settle.js';
 import { projectedDepartures } from './store/participants.js';
@@ -227,7 +226,7 @@ function projectCollapseNodes(
         departing,
         replacement,
       );
-      if (renamed.options) config = mergeConfigRecord(strategyOptions(config), renamed.options);
+      if (renamed.options) config = mergeConfigDelta(config, renamed.options);
       if ('state' in renamed) state = renamed.state;
       state = replacement.floatRestored
         ? replacement.parentState
@@ -371,9 +370,8 @@ export function projectContainerDeparture(
     container.childOrder,
     departing,
   );
-  const config = selected
-    ? mergeConfigRecord(strategyOptions(container.config), selected.patch)
-    : container.config;
+  const config = selected ? mergeConfigDelta(container.config, selected.patch) : container.config;
+  if (selected) state = selected.state;
   if (recentIds?.some(leaves)) recentIds = recentIds.filter((id) => !leaves(id));
   const { recentIds: _priorHistory, ...withoutHistory } = container;
   const next = {

@@ -1,26 +1,21 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
-import { effectiveStack } from '../focus/arrangement.js';
+import { effectiveStack, someDrawingView, stackSelectionChanged } from '../focus/arrangement.js';
 import type { AttachedHost } from '../focus/strategy-visibility.js';
-import { mergeConfigRecord } from '../layout/inner-config.js';
+import { mergeConfigDelta, mergeConfigRecord } from '../layout/inner-config.js';
 import { resolveLock } from '../lock.js';
-import type { LifecycleCap, NodeId } from '../node.js';
+import type { LifecycleCap, Node, NodeId } from '../node.js';
 import { isPlainRecord, isRecord, sameConfig } from '../same-config.js';
 import { trace } from '../trace.js';
-import {
-  assertUnlocked,
-  configKey,
-  replaceContainer,
-  requireNode,
-  type StoreCore,
-} from './core.js';
+import { assertUnlocked, replaceContainer, requireNode, type StoreCore } from './core.js';
 import { emitStrategyChanged } from './events.js';
 import {
   containerInstallations,
   strategyInstallations,
   withInstalledStrategy,
 } from './installation.js';
-import { arrivalConfig } from './move/arrival-config.js';
+import { arrivalConfig, opensOnArrival } from './move/arrival-config.js';
 import {
+  CONFIG_DELTA,
   type ConfigWriteOptions,
   DECLARES_SELECTION,
   type MutateOptions,
@@ -57,19 +52,53 @@ export function updateContainerConfig(
   writeContainerConfig(c, id, patch, opts);
 }
 
-/** Record the automatic fallback without superseding an arrival or explicit selection. */
-export function selectStackFallback(
+type TabDrawing = {
+  arrangement: Pick<
+    NonNullable<ReturnType<typeof effectiveStack>>,
+    'patch' | 'pageStateFor' | 'flowed'
+  >;
+  host: AttachedHost | null | undefined;
+};
+
+export function prepareTabSelection(
+  parent: Node,
+  child: Node | undefined,
+  delta: Record<string, unknown>,
+  drawing?: TabDrawing,
+  automatic = false,
+  children?: readonly Node[],
+) {
+  const patch = drawing?.arrangement.patch(delta) ?? delta;
+  const state =
+    child && drawing && (!automatic || drawing.arrangement.flowed)
+      ? drawing.arrangement.pageStateFor(child, patch, children)
+      : parent.container?.state;
+  return { patch, state, host: drawing?.host ?? undefined };
+}
+
+/** Apply the page and config together so history records a single tab visit. */
+export function writeTabSelection(
   c: StoreCore,
-  id: NodeId,
-  patch: unknown,
-  departing: NodeId,
+  parent: Node,
+  { patch, state, host }: ReturnType<typeof prepareTabSelection>,
+  kind: { automatic?: boolean; arrival?: number } = {},
 ): void {
-  writeContainerConfig(c, id, patch, { force: true }, { departing });
+  c.captureRecentTab(parent, host);
+  if (state !== parent.container?.state) {
+    c.store.setContainerState(parent.id, state, { force: true });
+  }
+  writeContainerConfig(
+    c,
+    parent.id,
+    patch,
+    { force: true, [CONFIG_DELTA]: true },
+    { ...kind, host },
+  );
 }
 
 /** Keep the current choice when a pane inherits the selected slot. */
 export function renameStackSlot(c: StoreCore, id: NodeId, patch: unknown): void {
-  writeContainerConfig(c, id, patch, { force: true }, { automatic: true });
+  writeContainerConfig(c, id, patch, { force: true, [CONFIG_DELTA]: true }, { automatic: true });
 }
 
 function writeContainerConfig(
@@ -78,13 +107,10 @@ function writeContainerConfig(
   patch: unknown,
   opts?: ConfigWriteOptions,
   {
-    departing,
-    automatic = departing !== undefined,
+    automatic = false,
     arrival,
     host,
   }: {
-    /** The tab an automatic fallback replaces, which is no selection of the user's. */
-    departing?: NodeId;
     automatic?: boolean;
     arrival?: number;
     host?: AttachedHost | undefined;
@@ -100,10 +126,12 @@ function writeContainerConfig(
   let next: unknown;
   if (
     !opts?.[REPLACE_CONFIG] &&
-    (from === undefined || isPlainRecord(from)) &&
+    (opts?.[CONFIG_DELTA] || from === undefined || isPlainRecord(from)) &&
     isPlainRecord(patch)
   ) {
-    const merged = mergeConfigRecord(from ?? {}, patch);
+    const merged = opts?.[CONFIG_DELTA]
+      ? mergeConfigDelta(from, patch)
+      : mergeConfigRecord(isPlainRecord(from) ? from : {}, patch);
     next =
       from === undefined && Object.keys(merged).length === 0 && Object.keys(patch).length > 0
         ? undefined
@@ -111,15 +139,13 @@ function writeContainerConfig(
   } else {
     next = patch;
   }
-  const activeFrom = effectiveStack(c.store.truth, node, from, undefined, host)?.options ?? from;
   const nextStack = effectiveStack(c.store.truth, node, next, undefined, host);
-  const activeNext = nextStack?.options ?? next;
   const writesActiveId =
     opts?.[DECLARES_SELECTION] ??
-    nextStack?.writesActiveId(patch) ??
-    (isRecord(patch) && Object.hasOwn(patch, 'activeId'));
-  const activeChanged = configKey(activeFrom, 'activeId') !== configKey(activeNext, 'activeId');
-  if (activeChanged || writesActiveId) {
+    (nextStack
+      ? someDrawingView(nextStack, (arrangement) => arrangement.writesActiveId(patch))
+      : isRecord(patch) && Object.hasOwn(patch, 'activeId'));
+  if (writesActiveId || stackSelectionChanged(c.store.truth, node, from, next, host, nextStack)) {
     writePopulating(c, id, false);
     if (!automatic) {
       const write: SelectionWrite = arrival
@@ -134,7 +160,6 @@ function writeContainerConfig(
   }
   // Hosts may recompute config without changing its value.
   if (sameConfig(next, from)) return;
-  if (host) c.captureRecentTab(node, host);
   replaceContainer(c, id, (cap) => ({ ...cap, config: next }));
   c.store.events.emit('container.configChanged', { id, from, to: next });
 }
@@ -230,31 +255,31 @@ export function selectArrival(
   const stack = effectiveStack(c.store.truth, parent);
   if (!stack) return false;
   const drawing = stack.selectIncluded(child);
-  const arrangement = drawing?.arrangement ?? stack;
-  const config = arrivalConfig(arrangement.options, id, stacked);
-  if (!config) return false;
-  if (!drawing) {
+  // A mounted tab has no flowed page until it joins the visible row.
+  if (!drawing || (drawing.arrangement.flowed && child.lifecycle.state === 'mounted')) {
     const building = how === 'registered' && c.populating.has(parentId);
-    if (child.lifecycle.state === 'mounted' && !building) {
+    if (
+      child.lifecycle.state === 'mounted' &&
+      !building &&
+      (drawing
+        ? opensOnArrival(drawing.arrangement.options, stacked)
+        : someDrawingView(stack, ({ options }) => opensOnArrival(options, stacked)))
+    ) {
       const pending = { parentId, how, stacked, selection };
       writeIdentity(c, pendingArrivals, child.lifecycle, pending);
     }
     return false;
   }
+  const { arrangement } = drawing;
+  const config = arrivalConfig(arrangement.options, id, stacked);
+  if (!config) return false;
   if (how === 'registered' && c.populating.has(parentId)) {
     trace('store', `show: ${id} in ${parentId} skipped (registered while the stack is built)`);
     return false;
   }
-  writeContainerConfig(
-    c,
-    parentId,
-    arrangement.patch(config),
-    { force: true },
-    {
-      host: drawing.host ?? undefined,
-      arrival: selection.sequence,
-    },
-  );
+  writeTabSelection(c, parent, prepareTabSelection(parent, child, config, drawing, true), {
+    arrival: selection.sequence,
+  });
   trace('store', `show: ${id} in ${parentId} (dropped)`);
   return true;
 }
@@ -279,17 +304,8 @@ export function setActiveChild(
   const child = c.nodes.get(childId);
   const selected = child && stack?.selectTab(child);
   if (stack && !selected) return;
-  const arrangement = selected?.arrangement;
-  host = selected?.host ?? host;
-  const selection = { activeId: childId };
-  const patch = arrangement?.patch(selection) ?? selection;
-  const state =
-    child && arrangement ? arrangement.pageStateFor(child, patch) : node.container.state;
-  c.captureRecentTab(node, host);
-  if (state !== node.container.state) {
-    c.store.setContainerState(id, state, { force: true });
-  }
-  writeContainerConfig(c, id, patch, { force: true }, { host });
+  const selection = prepareTabSelection(node, child, { activeId: childId }, selected);
+  writeTabSelection(c, node, { ...selection, host: selection.host ?? host });
 }
 
 export function setContainerState(
