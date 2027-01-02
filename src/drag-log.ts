@@ -12,12 +12,28 @@ import { type ConfigWriteOptions, REPLACE_CONFIG } from './store/options.js';
 import { isResizePatch } from './store/patches.js';
 import { trace } from './trace.js';
 
+interface Answer {
+  value: unknown;
+}
+
+interface AnswerSlot {
+  answer?: Answer | undefined;
+  parent?: AnswerSlot;
+}
+
+function sharedSlot(slot: AnswerSlot | undefined): AnswerSlot | undefined {
+  if (!slot?.parent) return slot;
+  // Merge histories can join slots that earlier acknowledgements still reference.
+  slot.parent = sharedSlot(slot.parent)!;
+  return slot.parent;
+}
+
 /** A placement one owner was asked for, and what it put in the store in answer. */
 interface Handoff {
   readonly patch: Readonly<Record<string, unknown>>;
-  answer?: Record<string, unknown>;
+  answer?: Record<string, Answer>;
   /** Equivalent repeated proposals share one slot per written key. */
-  repeated?: Map<string, { answer?: { value: unknown } }>;
+  repeated?: Map<string, AnswerSlot>;
   inferAnswer?: (before: PlacementValue, after: PlacementValue) => void;
   acknowledge?: (placement: Readonly<Record<string, unknown>>) => void;
 }
@@ -27,6 +43,8 @@ interface Offer {
   handoff: Handoff;
   first: number;
   last: number;
+  /** The answer this history entry last used for deduplication. */
+  answer?: Answer | undefined;
 }
 
 /** One value a drag wrote: what to put back, and what the drag last left. */
@@ -395,20 +413,16 @@ function proposalHandoff(patch: Handoff['patch'], scope: HandoffScope['live']): 
   };
   function record(key: string, value: unknown): void {
     handoff.answer ??= Object.create(null);
-    handoff.answer![key] = value;
-    const slot = handoff.repeated?.get(key);
-    if (slot) slot.answer = { value };
+    const answer = { value };
+    handoff.answer![key] = answer;
+    const slot = sharedSlot(handoff.repeated?.get(key));
+    if (slot) slot.answer = answer;
   }
   return handoff;
 }
 
-function answerFor(handoff: Handoff, key: string): { value: unknown } | undefined {
-  return (
-    handoff.repeated?.get(key)?.answer ??
-    (handoff.answer && Object.hasOwn(handoff.answer, key)
-      ? { value: handoff.answer[key] }
-      : undefined)
-  );
+function answerFor(handoff: Handoff, key: string): Answer | undefined {
+  return sharedSlot(handoff.repeated?.get(key))?.answer ?? handoff.answer?.[key];
 }
 
 function own(record: Readonly<Record<string, unknown>> | undefined, key: string): unknown {
@@ -568,7 +582,10 @@ function chain(seen: Written | undefined, key: string, next: Written): Written {
   if (!handoffs && !samePlacementValue(from, next.from)) {
     // A newly controlled pane can still hold the value the drag wrote directly.
     const direct = { [key]: next.from };
-    handoffs = [{ handoff: { patch: direct, answer: direct }, first: 0, last: 0 }];
+    const answer = { value: next.from };
+    handoffs = [
+      { handoff: { patch: direct, answer: { [key]: answer } }, first: 0, last: 0, answer },
+    ];
     latest = handoffs[0];
   }
   if (handoffs) {
@@ -583,43 +600,56 @@ function chain(seen: Written | undefined, key: string, next: Written): Written {
     }
   }
   if (next.handoffs) {
-    const prior = handoffs;
-    handoffs = [];
-    const history = handoffs;
+    const history = handoffs ? [...handoffs] : [];
+    handoffs = history;
     const offset = (latest?.last ?? -1) + 1;
-    latest = undefined;
-    const add = (handoff: Handoff, first: number, last: number) => {
-      const answer = answerFor(handoff, key);
-      const duplicate = history.findIndex(({ handoff: earlier }) => {
-        if (!samePlacementValue(earlier.patch[key], handoff.patch[key])) return false;
-        const previous = answerFor(earlier, key);
-        return answer && previous
-          ? samePlacementValue(answer.value, previous.value)
-          : answer === previous;
+    const combine = (offer: Offer, index: number) => {
+      const { handoff, first, last, answer } = offer;
+      const duplicate = history.findIndex((earlier, i) => {
+        if (i === index || !samePlacementValue(earlier.handoff.patch[key], handoff.patch[key]))
+          return false;
+        const other = answerFor(earlier.handoff, key);
+        return answer && other ? samePlacementValue(answer.value, other.value) : answer === other;
       });
-      let offer = { handoff, first, last };
-      if (duplicate < 0) history.push(offer);
-      else {
-        const earlier = history[duplicate]!;
-        const previous = earlier.handoff;
-        previous.repeated ??= new Map();
-        const slot = previous.repeated.get(key) ?? { answer };
-        previous.repeated.set(key, slot);
-        handoff.repeated ??= new Map();
-        handoff.repeated.set(key, slot);
-        offer = {
-          handoff: last >= earlier.last ? handoff : previous,
-          first: Math.min(earlier.first, first),
-          last: Math.max(earlier.last, last),
-        };
-        history[duplicate] = offer;
+      if (duplicate < 0) {
+        history[index] = offer;
+        if (!latest || latest.last <= last) latest = offer;
+        return false;
       }
-      if (!latest || latest.last <= offer.last) latest = offer;
+      const earlier = history[duplicate]!;
+      const previous = earlier.handoff;
+      previous.repeated ??= new Map();
+      const slot = sharedSlot(previous.repeated.get(key)) ?? { answer };
+      previous.repeated.set(key, slot);
+      handoff.repeated ??= new Map();
+      const joined = sharedSlot(handoff.repeated.get(key));
+      if (joined && joined !== slot) joined.parent = slot;
+      handoff.repeated.set(key, slot);
+      const combined = {
+        handoff: last >= earlier.last ? handoff : previous,
+        first: Math.min(earlier.first, first),
+        last: Math.max(earlier.last, last),
+        answer: slot.answer,
+      };
+      history[Math.min(duplicate, index)] = combined;
+      if (index < history.length) history.splice(Math.max(index, duplicate), 1);
+      if (!latest || latest.last <= combined.last) latest = combined;
+      return duplicate < index;
     };
-    // Answers can arrive after the offers were combined in an earlier step.
-    if (prior) for (const { handoff, first, last } of prior) add(handoff, first, last);
-    for (const { handoff, first, last } of next.handoffs)
-      add(handoff, first + offset, last + offset);
+
+    // Keep entries in first-offered order. Recheck those whose answers have
+    // changed since the last write, then merge the new offers.
+    for (let index = 0; index < history.length; index++) {
+      const offer = history[index]!;
+      const answer = answerFor(offer.handoff, key);
+      if (answer !== offer.answer && combine({ ...offer, answer }, index)) index--;
+    }
+    for (const { handoff, first, last } of next.handoffs) {
+      combine(
+        { handoff, first: first + offset, last: last + offset, answer: answerFor(handoff, key) },
+        history.length,
+      );
+    }
   }
   return { from, to: next.to, handoffs, latest };
 }

@@ -145,7 +145,7 @@ it('stops tracking unanswered offers when their gesture ends', () => {
   step(a, { w: 130, h: 80 }, true);
   const active = log[dragPanes].get(a)?.placement.get('size')?.latest?.handoff;
   active?.acknowledge?.({ size: { w: 125, h: 80 } });
-  expect(active?.answer).toEqual({ size: { w: 125, h: 80 } });
+  expect(active?.answer?.size?.value).toEqual({ w: 125, h: 80 });
 });
 
 it('reports a late stored size without taking it as the owner’s answer', () => {
