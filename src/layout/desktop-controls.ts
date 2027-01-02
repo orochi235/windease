@@ -1,6 +1,6 @@
-import { descendantDestroyLock } from '../layout-types.js';
 import { requestClose } from '../close.js';
 import type { Affordance, LayoutItem, PlacementProposal, Rect, Size } from '../layout-types.js';
+import { descendantDestroyLock } from '../layout-types.js';
 import { asNodeId } from '../node.js';
 import type { Store } from '../store/index.js';
 import { trace } from '../trace.js';
@@ -147,7 +147,9 @@ function validList(value: unknown): DesktopControl[] | null {
 
 /** Whether a desktop can offer Close for this item before considering locks. */
 export function offersClose(item: LayoutItem, cfg: DesktopControlsConfig): boolean {
-  return (validList(placementOf(item).controls) ?? validList(cfg.controls))?.includes('close') === true;
+  const own = placementOf(item).controls;
+  const controls = Array.isArray(own) ? own : cfg.controls;
+  return Array.isArray(controls) && controls.includes('close');
 }
 
 /** The controls `item`'s title band carries, in order. */
@@ -502,8 +504,8 @@ export function unzoomForDrag(
       sizing?.w !== 'content' && (sizing?.h === 'content' || prior?.w !== undefined);
     const currentHeight = !wrapsAtRestoredWidth;
     restored.natural = {
-      w: currentWidth ? (natural?.w || item.hints?.preferredSize?.w || display.w) : display.w,
-      h: currentHeight ? (natural?.h || item.hints?.preferredSize?.h || display.h) : display.h,
+      w: currentWidth ? natural?.w || item.hints?.preferredSize?.w || display.w : display.w,
+      h: currentHeight ? natural?.h || item.hints?.preferredSize?.h || display.h : display.h,
     };
   }
   const size = itemSize(restored);

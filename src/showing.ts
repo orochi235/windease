@@ -11,8 +11,8 @@ import { applySlotPlacement } from './drop-departure.js';
 import { arrangementOf } from './focus/arrangement.js';
 import { MIN_NAVIGABLE_PX } from './focus/minimum-extent.js';
 import {
-  admitsTo,
   type AttachedHost,
+  admitsTo,
   focusChildOrder,
   focusHosts,
   focusLayoutInputs,

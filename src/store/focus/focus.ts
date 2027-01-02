@@ -1,10 +1,9 @@
 import { readRaiseConfig } from '../../container-config.js';
 import { CapabilityMissingError } from '../../errors.js';
-import { isWithin } from '../../focus/successor.js';
 import { desktopStacking } from '../../focus/arrangement.js';
 import {
-  admitsTo,
   type AttachedHost,
+  admitsTo,
   type FocusDeparture,
   focusHost,
   focusHosts,
@@ -12,6 +11,7 @@ import {
   layoutAdmissions,
   type VisibilityProjection,
 } from '../../focus/strategy-visibility.js';
+import { isWithin } from '../../focus/successor.js';
 import { observeTransitions, viewOf } from '../../fsm.js';
 import { itemSize } from '../../layout/item-place.js';
 import { layoutItem } from '../../layout-node-adapter.js';
@@ -162,9 +162,11 @@ function planRaise(
   if (
     trigger !== 'explicit' &&
     mode !== 'click' &&
-    !(mode === 'focus' &&
+    !(
+      mode === 'focus' &&
       (trigger === 'focus' ||
-        (c.focusedId !== null && isWithin(store.truth, c.focusedId, child.id))))
+        (c.focusedId !== null && isWithin(store.truth, c.focusedId, child.id)))
+    )
   )
     return undefined;
 

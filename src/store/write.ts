@@ -1,7 +1,7 @@
-import { rememberDeparture } from './restore-lineage.js';
 import { captureMachineState, type Machine } from '../fsm.js';
 import type { Node, NodeId } from '../node.js';
 import type { StoreCore } from './core.js';
+import { rememberDeparture } from './restore-lineage.js';
 import type { PendingTurn } from './turn.js';
 
 /** What the rest of the store may only read. */

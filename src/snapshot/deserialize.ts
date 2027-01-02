@@ -2,9 +2,11 @@ import { asNodeId } from '../node.js';
 import { coreOf } from '../store/core.js';
 import { Store } from '../store/index.js';
 import { unregisterRoots } from '../store/lifecycle.js';
-import { resetPublished } from '../store/transaction.js';
 import { linkRestoredNode } from '../store/restore-lineage.js';
+import { resetPublished } from '../store/transaction.js';
+
 export { followsSnapshotRestore } from '../store/restore-lineage.js';
+
 import { registerSnapshotTree } from './build-node.js';
 import { parseSnapshot } from './parse.js';
 import type { SerializedNode, SerializedStore } from './types.js';

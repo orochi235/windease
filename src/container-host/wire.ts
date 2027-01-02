@@ -1,5 +1,5 @@
-import { desktopArrangement } from '../focus/arrangement.js';
 import { releasePlacementHandoff } from '../drag-log.js';
+import { desktopArrangement } from '../focus/arrangement.js';
 import { type AttachedHost, registerFocusStrategies } from '../focus/strategy-visibility.js';
 import { nestedLayoutDependency } from '../layout-node-adapter.js';
 import type { NodeId } from '../node.js';
@@ -207,7 +207,9 @@ export function wire(s: HostState, identity: object): boolean {
   const closeDependency = (id: NodeId | null) => {
     if (id === null || !store.truth.getAncestors(id).some(({ id }) => self(id))) return false;
     const parent = store.truth.getNode(s.parentId);
-    return parent !== undefined && desktopArrangement(store.truth, parent, s.registry) !== undefined;
+    return (
+      parent !== undefined && desktopArrangement(store.truth, parent, s.registry) !== undefined
+    );
   };
   const child = (id: NodeId) => store.truth.getChildren(s.parentId).some((c) => c.id === id);
   // An unregistered child has already left `childOrder` when its event fires.
@@ -264,7 +266,8 @@ export function wire(s: HostState, identity: object): boolean {
         removals.set(change.payload, binding);
         const parent = parentBeforeRemoval(change.payload) ?? null;
         occupancyChanged();
-        if (self(id) || formerChild(id) || nestedDependency(parent) || closeDependency(parent)) invalidate(s);
+        if (self(id) || formerChild(id) || nestedDependency(parent) || closeDependency(parent))
+          invalidate(s);
         return;
       }
       case 'node.registered': {
@@ -276,8 +279,12 @@ export function wire(s: HostState, identity: object): boolean {
         return;
       }
       case 'node.lockChanged':
-        if (concerns(change.payload.id) || nestedDependency(change.payload.id) ||
-          (change.payload.from.destroy !== change.payload.to.destroy && closeDependency(change.payload.id)))
+        if (
+          concerns(change.payload.id) ||
+          nestedDependency(change.payload.id) ||
+          (change.payload.from.destroy !== change.payload.to.destroy &&
+            closeDependency(change.payload.id))
+        )
           invalidate(s);
         return;
       case 'node.placementChanged':

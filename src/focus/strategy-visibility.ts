@@ -339,7 +339,10 @@ export function admitsTo(include: AttachedHost['includeChild'], child: Node): bo
   try {
     return include?.(child) !== false;
   } catch (error) {
-    trace('workspace', 'includeChild threw, treating the child as admitted', { id: child.id, error });
+    trace('workspace', 'includeChild threw, treating the child as admitted', {
+      id: child.id,
+      error,
+    });
     return true;
   }
 }

@@ -57,7 +57,8 @@ export function edgeRange(
   item: LayoutItem,
   container: Size,
   cfg: DesktopConfig,
-  requestedPoint: LayoutPoint,  moveLocked = item.lock?.move,
+  requestedPoint: LayoutPoint,
+  moveLocked = item.lock?.move,
 ): EdgeRange {
   const edgeSize = cfg.edgeSize ?? DEFAULT_EDGE_SIZE;
   const horizontal = side === 'w' || side === 'e';
@@ -116,11 +117,14 @@ export function resizePlan(
   item: LayoutItem,
   container: Size,
   cfg: DesktopConfig,
-  requestedPoint: LayoutPoint,  moveLocked = item.lock?.move,
+  requestedPoint: LayoutPoint,
+  moveLocked = item.lock?.move,
 ): ResizePlan {
   const sides = sidesOf(edge, moveLocked);
   const range = (side: Side | null) =>
-    side ? { side, ...edgeRange(side, rect, item, container, cfg, requestedPoint, moveLocked) } : undefined;
+    side
+      ? { side, ...edgeRange(side, rect, item, container, cfg, requestedPoint, moveLocked) }
+      : undefined;
   return { x: range(sides.x), y: range(sides.y) };
 }
 
@@ -208,7 +212,8 @@ export function resizeAffordances(
   rect: Rect,
   container: Size,
   cfg: DesktopConfig,
-  requestedPoint: LayoutPoint,  edges: readonly Edge[],
+  requestedPoint: LayoutPoint,
+  edges: readonly Edge[],
   titleBand: number,
   hasControls: boolean,
 ): Affordance[] {
@@ -231,7 +236,8 @@ export function resizeAffordances(
       childId: item.id,
       affects: [item.id],
     } as DesktopResizeAffordance;
-    if (edge.length === 2) aff[DESKTOP_RESIZE_PLAN] = resizePlan(edge, rect, item, container, cfg, requestedPoint);
+    if (edge.length === 2)
+      aff[DESKTOP_RESIZE_PLAN] = resizePlan(edge, rect, item, container, cfg, requestedPoint);
     if (x && y) aff.travel = { x: true, y: true };
     const side = x ?? y;
     if (side && !(x && y)) {
