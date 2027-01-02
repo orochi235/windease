@@ -91,3 +91,12 @@ it('infers flow from measured children across collapsed slots', () => {
   expect(axisFromRects([empty, box(0, 0)], 'x', true)).toBe('y');
   expect(axisFromRects([empty, box(0, 0)], 'y', true)).toBe('x');
 });
+
+it('ignores hidden boxes when falling back to the visible origins', () => {
+  const hidden = { rect: { x: 0, y: 0, w: 0, h: 0 } };
+  const visible = { rect: { x: 300, y: 20, w: 200, h: 80 } };
+  const next = { rect: { x: 500, y: 20, w: 200, h: 80 } };
+  expect(axisFromRects([hidden, visible])).toBe('y');
+  expect(axisFromRects([visible, hidden])).toBe('y');
+  expect(axisFromRects([visible, hidden, next])).toBe('x');
+});
