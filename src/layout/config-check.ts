@@ -493,7 +493,7 @@ function checkKeys(
         const ok = Array.isArray(value) ? value.length > 0 && value.every(allowed) : allowed(value);
         if (!ok) {
           problems.push(
-            `${strategyName}: config '${key}' is ${describeValue(value)}, expected ${expected}, or a non-empty array of them`,
+            `${strategyName}: config '${key}' is ${describeValue(value)}, expected ${field.boolean ? 'a boolean, ' : ''}${expected}, or a non-empty array of them`,
           );
         }
         continue;
