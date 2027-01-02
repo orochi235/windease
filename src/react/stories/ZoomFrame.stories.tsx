@@ -38,6 +38,12 @@ const CASES: FrameCase[] = [
     parent: SCROLLER,
     box: 'display: inline-block; vertical-align: top; width: 200px !important; height: 120px !important;',
   },
+  {
+    id: 'inline-baseline',
+    label: 'inline-block with a baseline-aligned neighbor',
+    parent: SCROLLER,
+    box: 'display: inline-block; width: 200px !important; height: 120px !important;',
+  },
   { id: 'fill', label: 'no size of its own', parent: SCROLLER, box: '' },
   {
     id: 'wide-percent',
@@ -201,8 +207,15 @@ function Scroller({
             flex: 'none',
             background: 'tomato',
             ...(id === 'inline' ? { display: 'inline-block', verticalAlign: 'top' } : {}),
+            ...(id === 'inline-baseline' ? { display: 'inline-block' } : {}),
           }}
         />
+        {id === 'inline-baseline' && (
+          <>
+            <br />
+            <span data-zoom-line>Next line</span>
+          </>
+        )}
       </div>
     </figure>
   );

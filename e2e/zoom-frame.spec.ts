@@ -216,6 +216,25 @@ for (const [mode, args] of [
   });
 }
 
+test('a zoomed inline-block reserves the drawn height at its baseline', async ({ page }) => {
+  await openStory(page, 'zoom-frame--in-scrollers');
+  const lineTop = () =>
+    page
+      .locator('[data-zoom-line]')
+      .first()
+      .evaluate(
+        (el) => el.getBoundingClientRect().top - el.parentElement!.getBoundingClientRect().top,
+      );
+  const before = await lineTop();
+  await zoomTo(page, 0.5);
+  await expect(async () => {
+    const after = await read(page, 'inline-baseline');
+    expect(after.drawn.bottom - after.drawn.top).toBe(60);
+    expect(after.next.top + 10).toBe(after.drawn.bottom);
+    expect(await lineTop()).toBeCloseTo(before - 60, 0);
+  }).toPass();
+});
+
 test('keeps the corner of a centered flex item and an end-aligned grid item', async ({ page }) => {
   await openStory(page, 'zoom-frame--in-scrollers');
   await page.locator('[data-zoom-case="flex"]').evaluate((el: HTMLElement) => {
