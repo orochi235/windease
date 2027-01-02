@@ -149,7 +149,7 @@ export function clickRaiseHandler(store: Store, parentId: NodeId | undefined, id
         presses = clickPresses<BoundPane>();
         panePresses.set(el, presses);
       }
-      presses.start(el, event.pointerId, pane);
+      presses.start(el, event.pointerId, pane, event.pointerType);
     },
     onClick(event: MouseEvent<Element>) {
       if (event.detail > 0) {

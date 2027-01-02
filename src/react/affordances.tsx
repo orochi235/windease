@@ -791,7 +791,8 @@ function ClickAffordance({ affordance, epoch, dispatch, tabStop, label }: ClickA
       data-affordance={affordance.id}
       data-affordance-kind={affordance.kind}
       onPointerDown={(event) => {
-        if (event.button === 0) pressed.start(event.currentTarget, event.pointerId, true);
+        if (event.button === 0)
+          pressed.start(event.currentTarget, event.pointerId, true, event.pointerType);
       }}
       onKeyDown={(event) => {
         const { key, repeat } = event;
