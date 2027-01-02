@@ -718,7 +718,7 @@ export class DragController {
       return null;
     };
     const viewOf = (pane: NodeId, el: Element) => {
-      const parent = this.store.truth.getNode(pane)?.membership?.parentId;
+      const parent = this.store.published.getNode(pane)?.membership?.parentId;
       return parent === undefined ? undefined : this.containingView(parent, el);
     };
     const scroll: NonNullable<DropTarget['scroll']> = {
@@ -902,7 +902,7 @@ export class DragController {
    *  needs a containing layout for its logical parent before it denotes a slot. */
   private geometryCarrier(id: NodeId, el: Element): NodeId | null | undefined {
     if (!el.ownerDocument?.defaultView) return undefined;
-    const parent = this.store.truth.getNode(id)?.membership?.parentId;
+    const parent = this.store.published.getNode(id)?.membership?.parentId;
     const views = parent === undefined ? undefined : this.elements.get(parent);
     for (const { element, holds } of holdingAncestors(el)) {
       if (!holds) continue;

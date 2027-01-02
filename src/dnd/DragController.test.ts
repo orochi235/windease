@@ -11,6 +11,7 @@ import {
 } from '../index.js';
 import { onScreen } from '../space.js';
 import { measuredSize } from '../tear.js';
+import { FakeClock } from '../test-utils/fake-clock.js';
 import { DragController, pointerDragSource } from './DragController.js';
 
 /** Refuses anything but exactly 2 items — enough to exercise
@@ -26,8 +27,7 @@ function runFrame(frames: (() => void)[]): void {
   for (const callback of frames.splice(0)) callback();
 }
 
-function buildStore(): Store {
-  const s = new Store();
+function buildStore(s = new Store()): Store {
   s.registerNode(
     createNode({
       kind: 'zone',
@@ -2344,3 +2344,34 @@ it.each(['span', 'button', 'fieldset'])(
     expect(store.truth.getParent(asNodeId('p'))?.id).toBe(localName === 'span' ? 'z2' : 'z1');
   },
 );
+
+it('keeps drop geometry with the published parent until the DOM catches up', () => {
+  const store = buildStore(new Store({ clock: new FakeClock(), throttle: { notifyMs: 100 } }));
+  const outer = asNodeId('z2');
+  const inner = asNodeId('inner');
+  store.registerNode(
+    createNode({ id: inner, parentId: outer, container: { strategyId: 'stack', config: {} } }),
+  );
+  store.showNode(outer);
+  store.showNode(inner);
+  store.flushNow();
+  const document = {
+    defaultView: { getComputedStyle: () => ({ position: 'static', overflow: 'visible' }) },
+  };
+  const outerView = Object.assign(makeFakeElement(0, 0, 100, 50), { ownerDocument: document });
+  const innerView = Object.assign(makeFakeElement(0, 100, 100, 50), {
+    ownerDocument: document,
+    parentElement: outerView,
+  });
+  const controller = new DragController(store);
+  controller.registerDropTarget(outer, outerView, {
+    childPoints: () => (_, { x, y }) => onScreen({ x, y: y + 100 }),
+  });
+  controller.registerDropTarget(inner, innerView);
+  store.moveNode(inner, asNodeId('z1'));
+  expect(store.published.getParent(inner)?.id).toBe(outer);
+  const target = controller['elements'].get(inner)?.[0]?.target;
+  expect(target?.geometryCarrier?.()).toBe(inner);
+  store.flushNow();
+  expect(target?.geometryCarrier?.()).toBeNull();
+});
