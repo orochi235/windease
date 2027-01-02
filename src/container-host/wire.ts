@@ -275,16 +275,16 @@ export function wire(s: HostState, identity: object): boolean {
         if (concerns(id) || nestedDependency(id) || closeDependency(id)) invalidate(s);
         return;
       }
-      case 'node.placementChanged':
-      case 'node.pinnedChanged':
-      case 'node.metaChanged':
-      case 'node.kindChanged':
-      case 'node.hintsChanged':
       case 'node.lockChanged':
         if (concerns(change.payload.id) || nestedDependency(change.payload.id) ||
           (change.payload.from.destroy !== change.payload.to.destroy && closeDependency(change.payload.id)))
           invalidate(s);
         return;
+      case 'node.placementChanged':
+      case 'node.pinnedChanged':
+      case 'node.metaChanged':
+      case 'node.kindChanged':
+      case 'node.hintsChanged':
       case 'turn.frame':
         if (concerns(change.payload.id) || nestedDependency(change.payload.id)) invalidate(s);
         return;
