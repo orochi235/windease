@@ -19,6 +19,7 @@ import {
   inputsChanged,
   invalidate,
   payNotice,
+  refreshAdmission,
   subscribeListener,
 } from './state.js';
 import { depart, departureLayout, holdRaisedPlacement, land } from './strategy-calls.js';
@@ -179,6 +180,7 @@ export function wire(s: HostState, identity: object): boolean {
   // truth event. Invalidate again when the new inputs actually publish.
   unsubs.push(
     store.subscribe(() => {
+      holdNotices(s, () => refreshAdmission(s));
       const next = s.store.published.getNode(s.parentId);
       if (
         next?.container !== s.containerRef ||
@@ -218,6 +220,7 @@ export function wire(s: HostState, identity: object): boolean {
     if (store.collapsePolicy) s.collapseUnchecked = true;
     // Any write leaves a trial's outcome behind the store, wherever it lands.
     if (s.preview && change.name !== 'throttle.published') invalidate(s);
+    refreshAdmission(s);
     if (filterChanged(s)) invalidate(s);
     switch (change.name) {
       case 'throttle.published': {
@@ -325,7 +328,10 @@ export function wire(s: HostState, identity: object): boolean {
     watchStoreChanges(store, {
       changed: (change) => holdNotices(s, () => changed(change)),
       settled: (change) => {
-        if (filterChanged(s)) holdNotices(s, () => invalidate(s));
+        holdNotices(s, () => {
+          refreshAdmission(s);
+          if (filterChanged(s)) invalidate(s);
+        });
         // A removal can be undone until it is delivered, and a measurement cannot be taken again.
         if (change.name === 'node.unregistered') {
           const binding = removals.get(change.payload);
@@ -336,6 +342,7 @@ export function wire(s: HostState, identity: object): boolean {
       },
       undone: () =>
         markStale(() => {
+          refreshAdmission(s);
           if (s.inputNoticeOwed) s.inputs = {};
           invalidate(s);
         }),

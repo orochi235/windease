@@ -100,7 +100,7 @@ export function currentLayout(s: HostState): ContainerLayout {
         (!s.handTrial || s.handTrials?.inputsCurrent(s.handTrial))))
   )
     return s.cache;
-  if (s.includeChild) {
+  if (s.includeChild && !s.admittedChildren) {
     s.admittedChildren = [];
     for (const child of s.store.published.getChildren(s.parentId)) {
       if (s.includeChild(child)) s.admittedChildren.push(child.id);

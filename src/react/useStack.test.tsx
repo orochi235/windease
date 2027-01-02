@@ -1,6 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { memo } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { focusHost } from '../focus/strategy-visibility.js';
 import {
   asNodeId,
   ContainerHost,
@@ -739,4 +740,29 @@ it('watches the host for the published render mode through a held change in eith
   expect(model.current?.activeId).toBe(b);
   latest.destroy();
   measured.destroy();
+});
+
+it('updates an external stack when its host filter reads changed metadata', async () => {
+  const store = seeded();
+  const flag = id('flag');
+  store.registerNode(createNode({ id: flag, meta: { tab: 'a' } }));
+  const host = new ContainerHost(store, id('s1'), new Map([['stack', stackStrategy as never]]), {
+    includeChild: (child) => child.id === store.published.getNode(flag)?.meta?.tab,
+  });
+  host.setViewport({ w: 300, h: 200 });
+  try {
+    host.layout();
+    const seen = mount(store);
+    expect(seen.current?.tabs.map((tab) => tab.id)).toEqual(['a']);
+    const initial = focusHost(store, id('s1'))!.inputs();
+    await act(async () => store.setMeta(flag, { unrelated: true }));
+    expect(focusHost(store, id('s1'))!.inputs()).toBe(initial);
+    await act(async () => store.setMeta(flag, { tab: 'b' }));
+    expect(seen.current?.tabs.map((tab) => tab.id)).toEqual(['b']);
+    expect(seen.current?.activeId).toBe('b');
+    await act(async () => store.setMeta(flag, { tab: 'a' }));
+    expect(seen.current?.tabs.map((tab) => tab.id)).toEqual(['a']);
+  } finally {
+    host.destroy();
+  }
 });
