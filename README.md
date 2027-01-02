@@ -458,9 +458,10 @@ failing the removal that triggered it.
 It does not cascade, and does not need to: lifting the survivor swaps it for
 the group in the grandparent, so the grandparent's child count is unchanged.
 
-Every store operation commits whole: one that throws is undone, and nobody is
-told. Event listeners, machine subscribers and entry callbacks run once it has
-committed, before the call returns, in the order the changes were made. A
+Store operations commit atomically. A rollback discards the changes and their
+notifications. Event listeners, machine subscribers and entry callbacks run
+after the outermost operation commits and before that call returns, in the
+order the changes were made. A
 listener may change the store, including its structure. That change commits at
 once, and its events follow the ones already waiting. An event therefore
 describes a change, not the current state; read the store for that.
