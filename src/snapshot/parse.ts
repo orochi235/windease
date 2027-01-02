@@ -1,7 +1,7 @@
 import { WindeaseError } from '../errors.js';
 import { normalizeLegacyChildOrder, normalizeLegacyMembership } from './migrate/renames.js';
 import { foldLegacyPlacementLock, migrateToV4 } from './migrate/v4.js';
-import { migrateToV5 } from './migrate/v5.js';
+import { isLegacySplit, isLegacySplitTree, migrateToV5 } from './migrate/v5.js';
 import { migratePlacementToV6, migrateToV6 } from './migrate/v6.js';
 import type { SerializedNode, SerializedStore } from './types.js';
 import { validateSnapshotLinks } from './validate.js';
@@ -62,7 +62,21 @@ export function parseSnapshot(snap: unknown, graftIds?: Iterable<string>): Seria
     throw new WindeaseError('unsupported-snapshot-version', `unknown snapshot version: ${version}`);
   }
   const src = snap as SerializedStore;
-  let nodes = src.nodes.map((sn) => structuredClone(sn));
+  let nodes = src.nodes.map((sn) => {
+    const container = sn.container;
+    if (version < 5 && container) {
+      const { strategyId, state } = container;
+      if (
+        strategyId === 'stack' ||
+        strategyId === 'binarySplit' ||
+        (isLegacySplit(strategyId) && state != null && !isLegacySplitTree(state))
+      ) {
+        // A non-null invalid tree selects migration's flat fallback.
+        return structuredClone({ ...sn, container: { ...container, state: false } });
+      }
+    }
+    return structuredClone(sn);
+  });
   let rootIds = [...src.rootIds];
   let focusedId = src.focusedId ?? null;
   normalizeLegacyChildOrder(nodes);
