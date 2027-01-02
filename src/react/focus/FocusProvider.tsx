@@ -21,10 +21,10 @@ import {
   type NavIntent,
   type NodeId,
   navigableLeaves,
-  registeredOrderControls,
   resolveMove,
   resolveNavigation,
 } from '../../index.js';
+import { registeredOrderControls } from '../../move.js';
 import { composedParent, isElement } from '../../view-dom.js';
 import { containerControl } from '../container-controls.js';
 import { useStoreDragController } from '../dnd/useStoreDragController.js';
