@@ -189,7 +189,7 @@ export const columnStrategy: LayoutStrategy<void, string> = {
     );
     trace(
       'layout',
-      `column: ${placed.size} of ${items.length} in ${count} columns of ${columnWidth} at w=${container.w}${lead > 0 ? ` from x=${lead}` : ''}, gap ${gap}, sort ${String(options.sort ?? 'none')}${rotate ? `, ${turned.size} turned` : ''}`,
+      `column: ${placed.size} of ${items.length} in ${count} columns of ${columnWidth} at w=${container.w}${lead > 0 ? ` from x=${lead}` : ''}, gap ${gap}${rotate ? `, ${turned.size} turned` : ''}`,
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;

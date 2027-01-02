@@ -150,7 +150,7 @@ export const skylineStrategy: LayoutStrategy<void, string> = {
     );
     trace(
       'layout',
-      `skyline: ${placed.size} of ${items.length} at w=${container.w}, gap ${gap}, sort ${String(options.sort ?? 'none')}${rotate ? `, ${turned.size} turned` : ''}, outline of ${sky.length} segments`,
+      `skyline: ${placed.size} of ${items.length} at w=${container.w}, gap ${gap}${rotate ? `, ${turned.size} turned` : ''}, outline of ${sky.length} segments`,
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;

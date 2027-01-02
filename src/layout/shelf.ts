@@ -148,7 +148,7 @@ export const shelfStrategy: LayoutStrategy<void, string> = {
     );
     trace(
       'layout',
-      `shelf: ${placed.size} of ${items.length} in ${rows} rows at w=${container.w}, gap ${gap}, sort ${String(options.sort ?? 'none')}${rotate ? `, ${turned.size} turned` : ''}`,
+      `shelf: ${placed.size} of ${items.length} in ${rows} rows at w=${container.w}, gap ${gap}${rotate ? `, ${turned.size} turned` : ''}`,
       { unplaced: result.unplaced, overflow: result.overflow },
     );
     return result;
