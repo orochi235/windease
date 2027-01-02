@@ -549,6 +549,42 @@
    "at": "2026-12-30T20:01:15.767Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 48,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/48-codex.md",
+   "costUsd": 0.8520218,
+   "minutes": 6.8946000000000005,
+   "at": "2027-01-02T02:29:57.394Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 49,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/49-codex.md",
+   "costUsd": 0.9356298,
+   "minutes": 1.8679666666666668,
+   "at": "2027-01-02T02:42:26.673Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -3116,6 +3152,160 @@
      47
     ]
    }
+  },
+  {
+   "id": "D105",
+   "claim": "A migrated legacy non-filling stack keeps using fallback heights after its sized pane is shown",
+   "where": "src/snapshot/migrate/v5.ts:221 (migrateToV5)",
+   "severity": "medium",
+   "scenario": "Save a legacy stack with `fill: false`, `defaultItemSize: 80`, a hidden 100px-high pane, and a visible hintless pane in a 500px viewport. The migration keeps `fill: false` because the sized pane is hidden at load. Show that pane and the hintless pane stays at 80px, leaving 320px unused. The legacy stack switched to explicit-size allocation whenever a placed pane had a stored height, so the hintless pane took the remaining 400px.",
+   "fix": [
+    "src/layout/strip/config.ts",
+    "src/layout/strip/row.ts",
+    "src/layout/strip/strategy.ts"
+   ],
+   "size": "design",
+   "cause": "explicit-size allocation is selected once from saved visibility",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D106",
+   "claim": "Reusing an omitted pane's ID can break its JSX ownership on restore",
+   "where": "src/snapshot/deserialize.ts:137 (hydrate)",
+   "severity": "medium",
+   "scenario": "Keep a JSX `<Panel>` mounted under an imperative root, save the layout, and load a snapshot that omits the panel. Register a temporary imperative pane with the same ID, then load the first snapshot in place. The restored record has the original JSX owner marker, but hydrate gives it the temporary pane's lineage. The mounted panel's prop updates now skip the restored record, and unmounting leaves the restored pane registered. Loading the saved panel back should reattach it to the still-mounted binding.",
+   "size": "design",
+   "cause": "the current record's lineage takes precedence over the omitted binding's lineage solely by ID",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D107",
+   "claim": "In-memory snapshots split references shared between nodes into separate copies",
+   "where": "src/snapshot/serialize.ts:49 (serializeNode)",
+   "severity": "medium",
+   "scenario": "Following the in-memory metadata and Map-key patterns in `src/history.snapshot.test.ts`, store a Map on one node and put its object key in a second node's metadata as the current selection. The Map can look up the selection in the live store. After `deserialize(serialize(store))`, the Map key and selection are distinct clones, so the same lookup misses.",
+   "fix": [
+    "src/snapshot/parse.ts"
+   ],
+   "size": "design",
+   "cause": "each node is cloned in isolation during both serialization and parsing",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D108",
+   "claim": "Undoing a store removal can restore a JSX pane without its binding",
+   "where": "src/snapshot/deserialize.ts:137 (hydrate)",
+   "severity": "medium",
+   "scenario": "Use the documented history restore callback with a declarative `<Panel>` whose store node is removed by a strip's `overshoot: 'destroy'` while the component stays mounted. Undo restores the node with its saved JSX owner marker. There is no current record and the removal did not populate the snapshot-omission map, so the recreated lifecycle cannot match the still-mounted binding. The panel's next declarative update is skipped, and unmounting leaves the restored record behind.",
+   "fix": [
+    "src/react/useNodeBinding.ts"
+   ],
+   "size": "design",
+   "cause": "restore lineage is retained only when hydrate itself removed the record",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D101",
+   "firstOccasion": 48,
+   "sightings": [
+    48
+   ],
+   "sources": {
+    "codex": [
+     48
+    ]
+   }
+  },
+  {
+   "id": "D109",
+   "claim": "Two consecutive omitted containers can prevent a legacy workspace from loading",
+   "where": "src/snapshot/parse.ts:12 (omittedBranches)",
+   "severity": "high",
+   "scenario": "In a v5 tree Z → A → B → C, directly destroy B and A before saving, leaving C alive and another live branch under Z. The old serializer omits A and B. Z still lists A, but only the missing A listed B. The walk seeds A and cannot reach B through the surviving membership records. C survives pruning with parent B, so validation throws orphan-child and blocks the live branch too. The legacy recovery should discard C with the omitted branch.",
+   "size": "function",
+   "cause": "missing parents discovered only through surviving downward links",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D56",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D110",
+   "claim": "A deep legacy split can overflow the stack before the migration depth check runs",
+   "where": "src/snapshot/parse.ts:63 (parseSnapshot)",
+   "severity": "medium",
+   "scenario": "Load a v4 JSON snapshot with a skewed split state thousands of branches deep, for example 10,000 successive right splits. In Node, structuredClone recursively copies the entire node and can throw RangeError before isLegacySplitTree checks its 500-level limit. The intended flat strip fallback never runs.",
+   "size": "function",
+   "cause": "unbounded clone before depth guard",
+   "confidence": "likely",
+   "reach": "rare",
+   "recurs": "D47",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
+  },
+  {
+   "id": "D111",
+   "claim": "The validation contract incorrectly says in-place hydration and transactions cannot roll back",
+   "where": "src/snapshot/validate.ts:71 (validateSnapshot)",
+   "severity": "low",
+   "scenario": "A caller runs deserialize(store, snap) inside store.transact and then throws. The comment says the wipe cannot be undone, but hydrate uses target.transact and src/store/transaction.ts restores the journal on failure. This contradicts the rollback guarantee documented on deserialize and in docs/concepts.md.",
+   "size": "line",
+   "cause": "outdated transaction description",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 49,
+   "sightings": [
+    49
+   ],
+   "sources": {
+    "codex": [
+     49
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3279,7 +3469,7 @@
    "changed": false
   }
  ],
- "reviewAt": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 176,
@@ -3364,6 +3554,13 @@
    "from": "fa44ba2aee489702bbf609249e494fc4b60fdf14",
    "to": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
    "changed": false
+  },
+  {
+   "run": 687,
+   "after": 47,
+   "from": "4d4062a9e559c6d0e6c4307d308fa75d0391e92b",
+   "to": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "changed": true
   }
  ],
  "drifts": [
@@ -3409,6 +3606,12 @@
    "from": "9d43f092cd68b85283cf5ef94ff58156d9c529d4",
    "to": "8d13fcba8f99e4ba6c30955af5aade8162c16d50",
    "kept": 1
+  },
+  {
+   "after": 47,
+   "from": "615b26db3795f4a7fef950aa374134ae3f69b428",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.995
   }
  ]
 }

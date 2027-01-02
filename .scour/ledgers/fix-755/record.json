@@ -1,0 +1,563 @@
+{
+ "run": 755,
+ "areas": [
+  {
+   "area": "snapshot",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b5b03adf07f359dc3a0a19cdbbc34499f92497f7",
+     "defects": [
+      {
+       "id": "D106",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/deserialize.ts"
+       ]
+      },
+      {
+       "id": "D108",
+       "recurrent": false,
+       "files": [
+        "src/react/useNodeBinding.ts"
+       ]
+      },
+      {
+       "id": "D109",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/parse.ts"
+       ]
+      },
+      {
+       "id": "D110",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/parse.ts"
+       ]
+      },
+      {
+       "id": "D105",
+       "recurrent": false,
+       "files": [
+        "src/layout/strip/config.ts",
+        "src/layout/strip/row.ts",
+        "src/layout/strip/strategy.ts"
+       ]
+      },
+      {
+       "id": "D111",
+       "recurrent": false,
+       "files": [
+        "src/snapshot/validate.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D106",
+       "verdict": "fixed",
+       "line": "[D106] JSX ownership after ID reuse (scour) — fixed b68af0510. Resource-cost: Constant bookkeeping per removal and one weak history entry per departed store slot with a retained lifecycle.",
+       "sha": "b68af0510"
+      },
+      {
+       "id": "D108",
+       "verdict": "fixed",
+       "line": "[D108] JSX ownership after unregister and restore (scour) — fixed b68af0510. Resource-cost: Shares the weak history and removal bookkeeping with D106.",
+       "sha": "b68af0510"
+      },
+      {
+       "id": "D109",
+       "verdict": "fixed",
+       "line": "[D109] Consecutive omitted legacy containers (scour) — fixed a36aa732a, 4a215154e.",
+       "sha": "a36aa732a"
+      },
+      {
+       "id": "D110",
+       "verdict": "fixed",
+       "line": "[D110] Deep legacy split overflows before migration (scour) — fixed 2ba439279.",
+       "sha": "2ba439279"
+      },
+      {
+       "id": "D105",
+       "verdict": "fixed",
+       "line": "[D105] Legacy stack heights after showing a sized pane (scour) — fixed f177f3f9a.",
+       "sha": "f177f3f9a"
+      },
+      {
+       "id": "D111",
+       "verdict": "fixed",
+       "line": "[D111] Incorrect hydration rollback comment (scour) — fixed 13477b5d3.",
+       "sha": "13477b5d3"
+      }
+     ],
+     "commits": 39,
+     "branch": "scour755-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 296,
+       "total": 296
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.32281094000000005,
+     "minutes": 3.75897
+    }
+   ]
+  },
+  {
+   "area": "store.focus-locks",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b5b03adf07f359dc3a0a19cdbbc34499f92497f7",
+     "defects": [
+      {
+       "id": "D269",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts",
+        "src/react/focus/FocusProvider.tsx"
+       ]
+      },
+      {
+       "id": "D265",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D270",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D266",
+       "recurrent": false,
+       "files": [
+        "src/store/focus/focus.ts"
+       ]
+      },
+      {
+       "id": "D267",
+       "recurrent": false,
+       "files": [
+        "src/focus/successor.ts"
+       ]
+      },
+      {
+       "id": "D268",
+       "recurrent": false,
+       "files": [
+        "src/focus/strategy-visibility.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D269",
+       "verdict": "fixed",
+       "line": "[D269] Refocusing a covered pane fails to raise it (scour) — fixed be6c8da2a.",
+       "sha": "be6c8da2a"
+      },
+      {
+       "id": "D265",
+       "verdict": "fixed",
+       "line": "[D265] Raising a tab hides it in every view (scour) — fixed 9a4a889ff.",
+       "sha": "9a4a889ff"
+      },
+      {
+       "id": "D270",
+       "verdict": "fixed",
+       "line": "[D270] Raise lost before a pane is shown (scour) — fixed 5f911bb73.",
+       "sha": "5f911bb73"
+      },
+      {
+       "id": "D266",
+       "verdict": "fixed",
+       "line": "[D266] Raising a destroyed tab switches selection (scour) — fixed 5f911bb73.",
+       "sha": "5f911bb73"
+      },
+      {
+       "id": "D267",
+       "verdict": "fixed",
+       "line": "[D267] Speculative rename aborts a close (scour) — fixed f33038a26.",
+       "sha": "f33038a26"
+      },
+      {
+       "id": "D268",
+       "verdict": "fixed",
+       "line": "[D268] Throwing host filter prevents tab closure (scour) — fixed ca42a917b.",
+       "sha": "ca42a917b"
+      }
+     ],
+     "commits": 39,
+     "branch": "scour755-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 296,
+       "total": 296
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.32281094000000005,
+     "minutes": 3.75897
+    }
+   ]
+  },
+  {
+   "area": "layout.column-desktop",
+   "ledgerCommit": "38a949c0a6cc335c18a26207445fcbdb8d41ec65",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b5b03adf07f359dc3a0a19cdbbc34499f92497f7",
+     "defects": [
+      {
+       "id": "D121",
+       "recurrent": false,
+       "files": [
+        "src/layout-node-adapter.ts",
+        "src/layout-types.ts",
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D124",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts",
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D123",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D127",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D122",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D128",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D131",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D126",
+       "recurrent": false,
+       "files": [
+        "src/layout/config-check.ts"
+       ]
+      },
+      {
+       "id": "D130",
+       "recurrent": false,
+       "files": [
+        "src/layout/column.ts"
+       ]
+      },
+      {
+       "id": "D125",
+       "recurrent": false,
+       "files": [
+        "src/layout/column.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D121",
+       "verdict": "fixed",
+       "line": "[D121] Close offered despite a descendant lock (scour) — fixed 0b8801cea, 0b03133f6. Resource-cost: Layout checks descendant locks for containers offering Close, with work proportional to the subtree visited.",
+       "sha": "0b8801cea"
+      },
+      {
+       "id": "D124",
+       "verdict": "fixed",
+       "line": "[D124] Stale zoom bypasses shade movement tracking (scour) — fixed 0aa26e461.",
+       "sha": "0aa26e461"
+      },
+      {
+       "id": "D123",
+       "verdict": "fixed",
+       "line": "[D123] Horizontal drag moves a shaded window vertically (scour) — fixed 0aa26e461.",
+       "sha": "0aa26e461"
+      },
+      {
+       "id": "D127",
+       "verdict": "fixed",
+       "line": "[D127] Drag grip uses obsolete width after zoom (scour) — fixed 059cf4888.",
+       "sha": "059cf4888"
+      },
+      {
+       "id": "D122",
+       "verdict": "fixed",
+       "line": "[D122] Unzoom drag clamps against obsolete content height (scour) — fixed 059cf4888, 4626e36b7.",
+       "sha": "059cf4888"
+      },
+      {
+       "id": "D128",
+       "verdict": "fixed",
+       "line": "[D128] Inherited option typos are missed (scour) — fixed 991772dcf, e94cf906e.",
+       "sha": "991772dcf"
+      },
+      {
+       "id": "D131",
+       "verdict": "fixed",
+       "line": "[D131] Own getter option typos are missed (scour) — fixed 991772dcf, e94cf906e.",
+       "sha": "991772dcf"
+      },
+      {
+       "id": "D126",
+       "verdict": "fixed",
+       "line": "[D126] Option diagnostic omits boolean toggles (scour) — fixed c4323728a.",
+       "sha": "c4323728a"
+      },
+      {
+       "id": "D130",
+       "verdict": "fixed",
+       "line": "[D130] Rotation documentation overstates placement guarantees (scour) — fixed c7edf09a4.",
+       "sha": "c7edf09a4"
+      },
+      {
+       "id": "D125",
+       "verdict": "fixed",
+       "line": "[D125] Unsupported sort crashes packing diagnostics (scour) — fixed 284e662c5, 58a439df1.",
+       "sha": "284e662c5"
+      }
+     ],
+     "commits": 39,
+     "branch": "scour755-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 296,
+       "total": 296
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.5380182333333334,
+     "minutes": 6.26495
+    }
+   ]
+  },
+  {
+   "area": "layout.desktop",
+   "ledgerCommit": "77edb81fc61138432414a376b43f93d82123aabf",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b5b03adf07f359dc3a0a19cdbbc34499f92497f7",
+     "defects": [
+      {
+       "id": "D140",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/dispatch.ts",
+        "src/layout/desktop-controls.ts"
+       ]
+      },
+      {
+       "id": "D139",
+       "recurrent": false,
+       "files": [
+        "src/layout/desktop/place.ts",
+        "src/layout/desktop/resize.ts",
+        "src/layout/desktop/layout.ts",
+        "src/layout/desktop/dispatch.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D140",
+       "verdict": "fixed",
+       "line": "[D140] Minimize drops a cascade slot (scour) — fixed ebac5b0dd, f9a7ba4fe. Resource-cost: Restoring a window can trial one layout per retained move-locked neighbor hold.",
+       "sha": "ebac5b0dd"
+      },
+      {
+       "id": "D139",
+       "verdict": "fixed",
+       "line": "[D139] Shrinking a cascade window moves its locked edge (scour) — fixed 8acc4ecda.",
+       "sha": "8acc4ecda"
+      }
+     ],
+     "commits": 39,
+     "branch": "scour755-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 296,
+       "total": 296
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.10760364666666669,
+     "minutes": 1.2529900000000003
+    }
+   ]
+  },
+  {
+   "area": "react.workspace-focus",
+   "ledgerCommit": "9ba10e819bfc88410eae84015b293a2875d5e898",
+   "size": 16,
+   "batches": [
+    {
+     "n": 1,
+     "on": "b5b03adf07f359dc3a0a19cdbbc34499f92497f7",
+     "defects": [
+      {
+       "id": "D248",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts",
+        "src/react/Workspace.tsx"
+       ]
+      },
+      {
+       "id": "D249",
+       "recurrent": false,
+       "files": [
+        "src/react/workspace-measure.ts"
+       ]
+      },
+      {
+       "id": "D252",
+       "recurrent": false,
+       "files": [
+        "src/react/reveal-focus.ts"
+       ]
+      },
+      {
+       "id": "D251",
+       "recurrent": false,
+       "files": [
+        "src/react/styles.css",
+        "docs/concepts.md"
+       ]
+      },
+      {
+       "id": "D250",
+       "recurrent": false,
+       "files": [
+        "src/react/stylesheet-watch.ts"
+       ]
+      },
+      {
+       "id": "D247",
+       "recurrent": false,
+       "files": [
+        "src/react/zoomed-footprint.ts"
+       ]
+      }
+     ],
+     "verdicts": [
+      {
+       "id": "D248",
+       "verdict": "fixed",
+       "line": "[D248] Zoom uses the wrong shadow DOM containing block (scour) — fixed e9b789a32, ee7068479. Resource-cost: Zoom measurement reads the root box and composed ancestors.",
+       "sha": "e9b789a32"
+      },
+      {
+       "id": "D249",
+       "verdict": "fixed",
+       "line": "[D249] Zoom rounds fractional workspace dimensions (scour) — fixed b5ab54c5c, ee7068479. Resource-cost: Zoom measurement reads computed padding-box metrics.",
+       "sha": "b5ab54c5c"
+      },
+      {
+       "id": "D252",
+       "verdict": "fixed",
+       "line": "[D252] Window blur releases borrowed tabindex (scour) — fixed 635dfbd29.",
+       "sha": "635dfbd29"
+      },
+      {
+       "id": "D251",
+       "verdict": "fixed",
+       "line": "[D251] Published stylesheet advertises unused window class (scour) — fixed 7d2679917.",
+       "sha": "7d2679917"
+      },
+      {
+       "id": "D250",
+       "verdict": "fixed",
+       "line": "[D250] Synchronous stylesheet drain misses media subscriptions (scour) — fixed 70d0d3f94, 979c6d29b.",
+       "sha": "70d0d3f94"
+      },
+      {
+       "id": "D247",
+       "verdict": "fixed",
+       "line": "[D247] Inline zoom reserves the unscaled baseline height (scour) — fixed f1e88c919, 970c1b7a8. Resource-cost: Measuring a baseline-aligned inline block can inspect its rendered children.",
+       "sha": "f1e88c919"
+      }
+     ],
+     "commits": 39,
+     "branch": "scour755-group-b1",
+     "verify": {
+      "ok": true,
+      "files": 47,
+      "testFiles": {
+       "failed": 0,
+       "passed": 296,
+       "total": 296
+      },
+      "repairs": 0
+     },
+     "repairs": 0,
+     "costUsd": 0.32281094000000005,
+     "minutes": 3.75897
+    }
+   ]
+  }
+ ],
+ "commit": "b5b03adf07f359dc3a0a19cdbbc34499f92497f7",
+ "on": "main",
+ "pooled": true,
+ "started": "2027-01-02T06:38:33.889Z",
+ "queuedAt": "2027-01-02T06:57:23.038Z",
+ "finished": "2027-01-02T06:57:23.250Z"
+}

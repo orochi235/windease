@@ -10,6 +10,7 @@
   "src/layout/desktop/place.ts",
   "src/layout/desktop/resize-edge.ts",
   "src/layout/desktop/resize.ts",
+  "src/layout/desktop/shades.ts",
   "src/layout/desktop/strategy.ts"
  ],
  "occasions": [
@@ -476,6 +477,42 @@
    "at": "2026-12-29T05:03:01.372Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 42,
+   "source": "gemini",
+   "model": "gemini-4-hydrogen",
+   "by": {
+    "harness": "gemini",
+    "model": "hydrogen",
+    "version": "4",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/42-gemini.md",
+   "costUsd": 1.974328275,
+   "minutes": 9.063433333333332,
+   "at": "2027-01-02T02:30:13.720Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 43,
+   "source": "claude",
+   "model": "claude-opus-5-6",
+   "by": {
+    "harness": "claude",
+    "model": "opus",
+    "version": "5.6",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/43-claude.md",
+   "costUsd": 1.6289137999999999,
+   "minutes": 2.3646166666666666,
+   "at": "2027-01-02T03:07:59.365Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -3721,6 +3758,62 @@
      41
     ]
    }
+  },
+  {
+   "id": "D139",
+   "claim": "Shrinking a clamped, move-locked, cascaded window from its trailing edge moves its locked leading edge",
+   "where": "src/layout/desktop/resize.ts:74 (edgeRange)",
+   "severity": "medium",
+   "scenario": "`desktopStrategy()` with `clamp: 'all'` (or `'bar'`) and `resizable: true` lays out a cascaded window (`placement.x`/`y` unset) that has `lock: { move: true }` in a `400x300` container with `cascade: 24`. If the window is at slot 1 (`offset = 24`) with `size: { w: 390, h: 290 }`, `placeWindows` clamps `at = (24, 24)` down to `rect = { x: 10, y: 10, w: 390, h: 290 }`. When resizing `'e'` (or `'s'`, `'se'`, `'ne'`, `'sw'`) inward by `dx = -100`, `edgeRange` calls `itemWant(item)`, which returns `null` for a cascaded window, leaving `requested = undefined` and `anchored = 0`. `edgeRange` allows shrinking to `w = 290` (and advertises `bounds.valueMin = 22` instead of `400`), `resizeWindow` skips writing `x`/`y` because `moveLocked` is `true`, and the next `placeWindows` clamps `at = (24, 24)` with `w = 290` to `x = 24`—moving the `lock.move` window's leading edge from `10` to `24`. It should anchor `min` at the clamped extent (`400`) just as it does for windows with explicit `x`/`y`.",
+   "fix": [
+    "src/layout/desktop/place.ts",
+    "src/layout/desktop/resize.ts",
+    "src/layout/desktop/layout.ts",
+    "src/layout/desktop/dispatch.ts"
+   ],
+   "size": "function",
+   "cause": "`edgeRange` checks `itemWant` instead of pre-clamp position",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D78",
+   "firstOccasion": 42,
+   "sightings": [
+    42,
+    43
+   ],
+   "sources": {
+    "gemini": [
+     42
+    ],
+    "claude": [
+     43
+    ]
+   }
+  },
+  {
+   "id": "D140",
+   "claim": "Minimizing a clamped cascaded window drops its cascade slot, so every later unpositioned window jumps",
+   "where": "src/layout/desktop/dispatch.ts:109 (holdMinimizedWindows)",
+   "severity": "medium",
+   "scenario": "`{ clamp: 'all', controls: ['minimize'] }`, 300x300 viewport, three windows with no `x`/`y`: `first` (100x80), `a` (100x300), `last` (100x80). They show at (0,0), (24,0) (clamped from 24,24) and (48,48). Click Minimize on `a`: its shade would land at (24,24), so the hold writes `x: 24, y: 0` with no `desktopCascade` footprint. `a` now has an explicit position, `placeWindows` stops counting it, and `last` jumps from (48,48) to (24,24). Restoring `a` makes `last` jump back. Zooming, dragging or resizing the same window goes through `withCascadeSlot`, which reserves the slot and leaves `last` still. The same loss happens for a move-locked neighbor held at line 125: with `minimize: 'icon'` and cascaded `a`, `b` (move-locked), `c`, minimizing then restoring `a` leaves `b` permanently explicit at (24,24) with no slot, so `c` comes back at (24,24), exactly over `b`, instead of (48,48).",
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "function",
+   "cause": "position holds written without the cascade footprint that the other gestures reserve",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D123",
+   "firstOccasion": 43,
+   "sightings": [
+    43
+   ],
+   "sources": {
+    "claude": [
+     43
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -3776,7 +3869,7 @@
   "lines": 1642
  },
  "lines": 952,
- "reviewAt": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 47,
@@ -3861,6 +3954,13 @@
    "from": "096210c7d9d2a5f6a74ef343fdb5c07350230ecc",
    "to": "4b2644350ae5a3859400438006d72ca0b81e8561",
    "changed": true
+  },
+  {
+   "run": 545,
+   "after": 41,
+   "from": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
+   "to": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -3935,6 +4035,33 @@
    "from": "4b2644350ae5a3859400438006d72ca0b81e8561",
    "to": "4b2644350ae5a3859400438006d72ca0b81e8561",
    "changed": false
+  },
+  {
+   "id": "D123",
+   "run": null,
+   "verdict": "fixed",
+   "after": 41,
+   "from": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "to": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "changed": false
+  },
+  {
+   "id": "D124",
+   "run": null,
+   "verdict": "fixed",
+   "after": 41,
+   "from": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "to": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "changed": false
+  },
+  {
+   "id": "D126",
+   "run": null,
+   "verdict": "fixed",
+   "after": 41,
+   "from": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "to": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "changed": false
   }
  ],
  "drifts": [
@@ -3968,6 +4095,13 @@
    "from": "4b2644350ae5a3859400438006d72ca0b81e8561",
    "to": "aba8fdbd40aaaa2d3591692e6f0755615c7f12a2",
    "kept": 1
+  },
+  {
+   "after": 41,
+   "from": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.893,
+   "gained": 1
   }
  ]
 }

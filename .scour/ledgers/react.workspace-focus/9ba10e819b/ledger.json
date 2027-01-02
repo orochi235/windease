@@ -743,6 +743,42 @@
    "at": "2026-12-31T03:43:06.405Z",
    "matcher": "claude-opus-5-6",
    "findings": 4
+  },
+  {
+   "n": 65,
+   "source": "claude",
+   "model": "claude-opus-5-6",
+   "by": {
+    "harness": "claude",
+    "model": "opus",
+    "version": "5.6",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/65-claude.md",
+   "costUsd": 1.9183452000000003,
+   "minutes": 3.6645166666666666,
+   "at": "2027-01-02T03:06:36.028Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 5
+  },
+  {
+   "n": 66,
+   "source": "claude",
+   "model": "claude-sonnet-5-6",
+   "by": {
+    "harness": "claude",
+    "model": "sonnet",
+    "version": "5.6",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/66-claude.md",
+   "costUsd": 0.8349073,
+   "minutes": 2.674383333333333,
+   "at": "2027-01-02T03:09:40.194Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -6366,12 +6402,144 @@
      64
     ]
    }
+  },
+  {
+   "id": "D247",
+   "claim": "A zoomed-out inline container with baseline alignment still reserves its full height on the line",
+   "where": "src/react/zoomed-footprint.ts:415 (Footprint.measure)",
+   "severity": "medium",
+   "scenario": "A `<Container scrollRef view={{x:0,y:0,scale:0.5}}>` styled `display: inline-block; width: 200px; height: 120px`, with no `vertical-align` (so `baseline`) and absolutely placed panes. Without a frame, an inline-block with no in-flow line boxes has its baseline at its bottom margin edge, so the pulled `margin-bottom` would reduce the line to 60px. The code instead wraps it in an `inline-grid` frame and copies `vertical-align: baseline`. A grid's baseline comes from its item, and an item with no text has its baseline synthesized from its border box, which is still 120px tall. The frame is 60px high but its baseline is 120px below its top, so the line box still reserves 120px above the baseline. The next line and the scroll range start about 60px below what is drawn, and baseline neighbors sit at the undrawn bottom edge. The footprint should be the drawn height. The story and e2e case `inline` set `vertical-align: top` on both boxes, so neither meets this.",
+   "size": "function",
+   "cause": "an inline-grid frame takes its baseline from the full-size item, not from the pulled margin edge",
+   "confidence": "likely",
+   "reach": "occasional",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "claude": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D248",
+   "claim": "Zooming a root slotted into a positioned shadow-DOM box places it against the wrong containing block",
+   "where": "src/react/workspace-measure.ts:82 (measureZoomFrame)",
+   "severity": "medium",
+   "scenario": "Inside `<Workspace>`, the host puts `<WorkspaceRoot>`s in a custom element whose shadow root wraps its `<slot>` in a `position: relative` box that is offset from the workspace (below a toolbar, for example). The zoomed root is `position: absolute`, so its containing block is that shadow box. `root.offsetParent` never returns an element in a shadow tree the root is not in; it skips to the next eligible ancestor, here the workspace wrapper. `containing === wrapper` is then true and the frame is `{x: scrollLeft, y: scrollTop}`, which the browser applies from the shadow box's corner. The zoomed root is shifted by the shadow box's offset and hangs past the workspace. The rest of the file (`visibleClips`) and the workspace's ancestry observer follow the composed tree, so only this lookup gets the box wrong.",
+   "fix": [
+    "src/react/workspace-measure.ts",
+    "src/react/Workspace.tsx"
+   ],
+   "size": "function",
+   "cause": "`offsetParent` hides containing blocks in shadow trees",
+   "confidence": "likely",
+   "reach": "rare",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "claude": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D249",
+   "claim": "A zoomed root in a workspace of fractional size is rounded to whole pixels",
+   "where": "src/react/workspace-measure.ts:84 (measureZoomFrame)",
+   "severity": "low",
+   "scenario": "A workspace in a percentage or `fr` column has a padding box 500.5px wide. `wrapper.clientWidth` and `clientHeight` are rounded integers, and they become the zoomed root's inline `width` and `height`. The root is therefore up to half a pixel wider or narrower than the workspace: it leaves a hairline of background at the far edge, or hangs past it. `measure` in the same file reads sizes at CSS precision (`borderBoxSize`) for this reason. The frame should have the workspace's exact padding-box size.",
+   "size": "line",
+   "cause": "rounded `clientWidth`/`clientHeight` used as an exact size",
+   "confidence": "likely",
+   "reach": "occasional",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "claude": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D250",
+   "claim": "A stylesheet queued when a synchronous style event arrives never has its media queries watched",
+   "where": "src/react/stylesheet-watch.ts:110 (hearPending)",
+   "severity": "medium",
+   "scenario": "A host appends `<style>@media (max-width: 600px) {…}</style>` and, in the same task, calls `window.dispatchEvent(new Event('resize'))`, a common way to nudge layouts. `onEffect` runs `hearPending`, which drains the observer with `takeRecords()` and looks only for topology changes. The normal path, `hear`, calls `media.refresh()` for a record that changes a stylesheet, but these records are now consumed and it never sees them. The new query gets no `matchMedia` listener, so when it later flips without a window resize (a `prefers-color-scheme` or `print` query, or any query for a watcher created with `watchViewport` false), readers keep the old styles until something else changes a stylesheet. `hearPending` should refresh the media list when a drained record changes a stylesheet, as `hear` and `takePending` do.",
+   "size": "function",
+   "cause": "drained mutation records skip the stylesheet check",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D235",
+   "firstOccasion": 65,
+   "sightings": [
+    65,
+    66
+   ],
+   "sources": {
+    "claude": [
+     65,
+     66
+    ]
+   }
+  },
+  {
+   "id": "D251",
+   "claim": ".windease-window positions from custom properties that nothing writes",
+   "where": "src/react/styles.css:56 (.windease-window)",
+   "severity": "low",
+   "scenario": "The stylesheet header says `.windease-window` \"reads the --w-x/y/w/h custom properties the library writes per-instance\" and exposes a size container for `@container windease-window` queries; README.md:101 and docs/concepts.md:923 offer it as supported. No library code writes `--w-x`, `--w-y`, `--w-w` or `--w-h`, or renders that class: `placedPaneStyle` writes inline `left/top/width/height`. A consumer's `@container windease-window (…)` rule therefore never matches. Putting the class on their own element leaves all four lengths invalid, so it becomes an absolute box with auto insets and, under `container-type: size`, collapses to no size.",
+   "fix": [
+    "src/react/styles.css",
+    "README.md",
+    "docs/concepts.md"
+   ],
+   "size": "design",
+   "cause": "rule and docs left over from a removed rendering path",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 65,
+   "sightings": [
+    65
+   ],
+   "sources": {
+    "claude": [
+     65
+    ]
+   }
+  },
+  {
+   "id": "D252",
+   "claim": "The root wrapper focused by a reveal loses the caret when the window loses focus",
+   "where": "src/react/reveal-focus.ts:304 (takeCaret)",
+   "severity": "low",
+   "scenario": "A reveal button shows a workspace root that has no `tabindex` of its own. `takeCaret` lends it `tabindex=\"-1\"`, focuses it, and the wrapper keeps the caret (no focusable target, or the `fallback` focus is preserved at line 255). The user switches to another window or tab. The browser fires `blur` on the focused element, `restore` removes the `tabindex`, and the element is no longer focusable, so the browser drops focus to `body`. On return, the keyboard position is lost. The tabindex should be returned only when focus actually moves off the element (`activeElementFor(element) !== element`), not on a window blur.",
+   "size": "line",
+   "cause": "window blur treated as the caret leaving the element",
+   "confidence": "likely",
+   "reach": "occasional",
+   "firstOccasion": 66,
+   "sightings": [
+    66
+   ],
+   "sources": {
+    "claude": [
+     66
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "react",
  "lines": 1161,
- "reviewAt": "75d11bc4abdfa7f56814dfc2a465447d63b0a1c6",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 15,
@@ -6525,6 +6693,13 @@
    "after": 64,
    "from": "6c8597155f102751cbdc2587e27e153d5cc4424b",
    "to": "75d11bc4abdfa7f56814dfc2a465447d63b0a1c6",
+   "changed": true
+  },
+  {
+   "run": 706,
+   "after": 64,
+   "from": "75d11bc4abdfa7f56814dfc2a465447d63b0a1c6",
+   "to": "d105290c4663501cdf5f868e00ad1e1de8e86491",
    "changed": true
   }
  ],
@@ -6756,6 +6931,12 @@
    "from": "8f630c9fe475744694cecf82847c909d972cd9ee",
    "to": "6c8597155f102751cbdc2587e27e153d5cc4424b",
    "kept": 0.999
+  },
+  {
+   "after": 64,
+   "from": "d105290c4663501cdf5f868e00ad1e1de8e86491",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.936
   }
  ]
 }

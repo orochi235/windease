@@ -738,6 +738,42 @@
    "at": "2027-01-01T02:24:31.747Z",
    "matcher": "claude-opus-5-6",
    "findings": 6
+  },
+  {
+   "n": 63,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "high"
+   },
+   "kind": "review",
+   "file": "reviews/63-codex.md",
+   "costUsd": 0.9779706,
+   "minutes": 7.09435,
+   "at": "2027-01-02T02:50:47.287Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 4
+  },
+  {
+   "n": 64,
+   "source": "claude",
+   "model": "claude-opus-5-6",
+   "by": {
+    "harness": "claude",
+    "model": "opus",
+    "version": "5.6",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/64-claude.md",
+   "costUsd": 2.5799134,
+   "minutes": 3.3165500000000003,
+   "at": "2027-01-02T03:06:12.262Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 2
   }
  ],
  "defects": [
@@ -7578,6 +7614,136 @@
      62
     ]
    }
+  },
+  {
+   "id": "D265",
+   "claim": "Click-raising a visible pane can hide it in every view",
+   "where": "src/store/focus/focus.ts:173 (planRaise)",
+   "severity": "medium",
+   "scenario": "Render a stack with childOrder `[b, a, c]`, no activeId, and `raise: 'click'` in two hosts. One host filters out `b` and shows `a`. The other admits every child and shows `b`. Click `a` in the first host. The proposed order `[b, c, a]` shows `c` in the first host and still shows `b` in the second. The second host approves the reorder because it already withheld `a`, so the clicked pane disappears everywhere. The raise should preserve its visibility in at least one host.",
+   "size": "function",
+   "cause": "per-view fallback approves a reorder that fails the shared visibility check",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D266",
+   "claim": "Raising a destroyed tab can switch the displayed tab",
+   "where": "src/store/focus/focus.ts:321 (raise)",
+   "severity": "medium",
+   "scenario": "In a stack with no activeId and childOrder `[dead, pinned, other]`, pin `pinned` at index 1. Send `destroy` directly to `dead`'s lifecycle, which leaves the destroyed record in the order. The stack now displays `pinned`. Calling `store.raise(dead)` moves the destroyed record to the end, yielding `[other, pinned, dead]` and switching the displayed tab to `other`. A destroyed record should be refused or ignored, as reordering it directly is refused.",
+   "size": "line",
+   "cause": "raise accepts a destroyed source for an order change",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D267",
+   "claim": "A speculative rename can abort a close that would leave the group intact",
+   "where": "src/store/focus/succession.ts:75 (captureRemovalFocus)",
+   "severity": "medium",
+   "scenario": "Close the focused pane `a` in an autoUnsplit group holding `a` and `b`. The group's departure hook registers a replacement pane when `a` leaves, so the group would still contain two panes and keep its slot. The grandparent's custom `renameChild` throws if asked to rename that slot. Focus capture projects promotion of `b` and invokes the rename before the departure hook has a chance to refill the group. The close throws and rolls back even though the actual removal would never rename the group.",
+   "fix": [
+    "src/focus/successor.ts"
+   ],
+   "size": "function",
+   "cause": "settled succession captures a speculative layout rename before departure hooks",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D268",
+   "claim": "A throwing host filter prevents a stack tab from closing",
+   "where": "src/store/lifecycle.ts:216 (captureRemovalTabs)",
+   "severity": "medium",
+   "scenario": "Attach a stack host whose `includeChild` reads each tab's entry in an application model. Remove the focused tab's entry, then call `store.unregisterNode` for that tab. If the filter throws for the missing entry, `captureCascadeStandings` calls it while saving the old selection and the close rolls back. The visibility and focus code treats a throwing filter as allowing the pane so the close can proceed, but the stack's departure capture throws before that handling runs.",
+   "fix": [
+    "src/focus/strategy-visibility.ts"
+   ],
+   "size": "function",
+   "cause": "stack departure capture calls the host filter without the visibility query's error handling",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 63,
+   "sightings": [
+    63
+   ],
+   "sources": {
+    "codex": [
+     63
+    ]
+   }
+  },
+  {
+   "id": "D269",
+   "claim": "Under `raise: 'focus'`, a focused pane that has been covered cannot be brought forward by focusing or clicking it",
+   "where": "src/store/focus/focus.ts:41 (focusNode, via takesFocus)",
+   "severity": "medium",
+   "scenario": "A desktop (or floating) container has `config.raise: 'focus'`. Window `a` is its only window and is focused; it is already on top, so it gets no `rank`. The app registers and shows window `b` without focusing it. Both rank 0 and ties follow `childOrder`, so `b` paints over `a`. `store.focusNode('a')` returns at `takesFocus`, because `a` is already focused, and never reaches `nextRaise`, so `a` stays buried. A click does not help: `raiseOnClick` calls `planRaise` with trigger `'click'`, which refuses mode `'focus'`. The same happens after `store.raise('b')`. The user has to focus another pane and come back, or the app has to call `store.raise`. `docs/concepts.md` says `raise: 'focus'` has `focusNode` raise the focused node's ancestor, and names only \"the child already on top\" (and locks and pins) as no-ops; `a` is not on top.",
+   "fix": [
+    "src/store/focus/focus.ts",
+    "src/react/focus/FocusProvider.tsx"
+   ],
+   "size": "function",
+   "cause": "the raise is skipped along with the focus handoff when focus does not change",
+   "confidence": "likely",
+   "reach": "occasional",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "claude": [
+     64
+    ]
+   }
+  },
+  {
+   "id": "D270",
+   "claim": "A raise of a pane that is not yet shown is dropped in flow and desktop containers, so a window focused before `showNode` opens behind the others",
+   "where": "src/store/focus/focus.ts:227 (raisedRank)",
+   "severity": "medium",
+   "scenario": "A desktop has `raise: 'focus'` and window `b` holds `rank: 1` from an earlier raise. The app calls `registerNode(d)`, `focusNode('d')`, `showNode('d')`. Focusing a mounted pane is supported (`refusesFocus` says so and `store.focus-hidden.test.ts` tests it), so `d` takes focus. `raisedRank` returns null for any source whose lifecycle is not `visible`, so no rank is written, and nothing raises it when it is shown. `d` appears focused but beneath `b`, and focusing it again is a no-op. Explicit `store.raise(id)` on a mounted or hidden pane is likewise silently ignored in a flow or desktop container, whereas an order-based container (strip, floating) honors it: `planRaise` deliberately accepts `child.lifecycle.state !== 'visible'` there and moves the pane last. One call gets two answers depending on the strategy. Expected: the raise is kept, so the pane is on top when shown.",
+   "size": "function",
+   "cause": "the rank path requires a visible source, while the order path and focus admission do not",
+   "confidence": "likely",
+   "reach": "occasional",
+   "firstOccasion": 64,
+   "sightings": [
+    64
+   ],
+   "sources": {
+    "claude": [
+     64
+    ]
+   }
   }
  ],
  "target": 1600,
@@ -7623,7 +7789,7 @@
   "lines": 2244
  },
  "lines": 1509,
- "reviewAt": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 40,
@@ -7736,6 +7902,13 @@
    "from": "236a18b3aaa8a9d5a1b3822e1f36741e289a9ddd",
    "to": "baa87f623fac643b724e9b7aacecd12c00881343",
    "changed": true
+  },
+  {
+   "run": 721,
+   "after": 62,
+   "from": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
+   "to": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+   "changed": true
   }
  ],
  "spotFixes": [
@@ -7846,6 +8019,15 @@
    "from": "baa87f623fac643b724e9b7aacecd12c00881343",
    "to": "baa87f623fac643b724e9b7aacecd12c00881343",
    "changed": false
+  },
+  {
+   "id": "D247",
+   "run": null,
+   "verdict": "fixed",
+   "after": 62,
+   "from": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+   "to": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+   "changed": false
   }
  ],
  "drifts": [
@@ -7901,6 +8083,12 @@
    "from": "7961ebb13e78ea0e4c597cbce6884b8d8a479966",
    "to": "6a982ccfc8896b61e192a93b1c3c11054b1aa388",
    "kept": 0.987
+  },
+  {
+   "after": 62,
+   "from": "37bba034715d51dee8a24e2d5f1e2c9ccac7ad88",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.999
   }
  ],
  "firstArea": "store_2"

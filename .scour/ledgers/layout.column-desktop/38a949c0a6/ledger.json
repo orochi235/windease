@@ -613,6 +613,96 @@
    "at": "2026-12-29T05:06:26.331Z",
    "matcher": "claude-opus-5-6",
    "findings": 2
+  },
+  {
+   "n": 55,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/55-codex.md",
+   "costUsd": 1.6437382,
+   "minutes": 3.313816666666667,
+   "at": "2027-01-02T02:27:23.347Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 6
+  },
+  {
+   "n": 56,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/56-codex.md",
+   "costUsd": 0.9514161999999999,
+   "minutes": 2.2071666666666667,
+   "at": "2027-01-02T02:47:06.047Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
+  },
+  {
+   "n": 57,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/57-codex.md",
+   "costUsd": 0.48841419999999997,
+   "minutes": 3.2223333333333333,
+   "at": "2027-01-02T03:26:11.542Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 58,
+   "source": "codex",
+   "model": "gpt-6.2-sol",
+   "by": {
+    "harness": "codex",
+    "model": "sol",
+    "version": "6.2",
+    "effort": "low"
+   },
+   "kind": "review",
+   "file": "reviews/58-codex.md",
+   "costUsd": 0.5577398,
+   "minutes": 3.5480833333333335,
+   "at": "2027-01-02T03:31:45.944Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 1
+  },
+  {
+   "n": 59,
+   "source": "codex",
+   "model": "gpt-6.3-astra",
+   "by": {
+    "harness": "codex",
+    "model": "astra",
+    "version": "6.3",
+    "effort": "medium"
+   },
+   "kind": "review",
+   "file": "reviews/59-codex.md",
+   "costUsd": 1.3274134000000002,
+   "minutes": 2.6685666666666665,
+   "at": "2027-01-02T03:37:48.528Z",
+   "matcher": "claude-opus-5-6",
+   "findings": 3
   }
  ],
  "defects": [
@@ -3599,12 +3689,252 @@
      54
     ]
    }
+  },
+  {
+   "id": "D121",
+   "claim": "The Close control stays clickable when a descendant blocks closing the window",
+   "where": "src/layout/desktop-controls.ts:148 (windowControls)",
+   "severity": "low",
+   "scenario": "Give a desktop group a Close control and set lock.destroy on a panel inside it. The group still gets an enabled Close box because its own lock is clear. Clicking it cannot emit node.closeRequested because requestClose checks destroyBlockedBy on the entire subtree. The box should be suppressed or disabled as it is for a directly locked window.",
+   "fix": [
+    "src/layout-node-adapter.ts",
+    "src/layout-types.ts",
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "design",
+   "cause": "only direct locks reach the control filter",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
+    ]
+   }
+  },
+  {
+   "id": "D122",
+   "claim": "Dragging a content-sized window out of zoom clamps its position using its old height",
+   "where": "src/layout/desktop-controls.ts:484 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "In a 400×300 desktop with clamp 'all', zoom a window with both sizing axes set to 'content', no stored size and natural size 160×160. Its content shrinks to 160×60 while zoomed. Drag its title to y=200. The temporary size used for clamping still has height 160, so dispatchDesktop stores y=140. The patch clears size and placeWindows draws the current 60px height there, 60px above the intended position even though y=200 fits. Both axes have intrinsic measurements here, so the saved wrapping height is unnecessary.",
+   "size": "function",
+   "cause": "saved display height always overrides current intrinsic height",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 55,
+   "sightings": [
+    55,
+    58,
+    59
+   ],
+   "sources": {
+    "codex": [
+     55,
+     58,
+     59
+    ]
+   }
+  },
+  {
+   "id": "D123",
+   "claim": "A horizontal drag can move a zoomed, shaded window vertically",
+   "where": "src/layout/desktop-controls.ts:506 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "With clamp 'all', zoom a window capped at 200×100 in a 400×300 desktop. Lock resize, drag to y=200, unlock resize and shrink the viewport height to 180. The window shows at y=80. Minimize it and the shade holds y=80 with prior y=200. Set drag to 'x' and drag right. Unzoom spreads the saved y=200 into the patch and clears shadePosition while leaving minimized true. dispatchDesktop overwrites only x, so the 28px shade jumps to y=152. It should stay at y=80 and keep the saved vertical position until unshaded.",
+   "size": "function",
+   "cause": "unzoom restores both shade axes before the shade is opened",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
+    ]
+   }
+  },
+  {
+   "id": "D124",
+   "claim": "A stale zoom record lets a dragged shaded window revert to its old position",
+   "where": "src/layout/desktop-controls.ts:471 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "Zoom a window, then have the host patch its size to 100×100 and position to (0,270) without clearing zoomRecord. This invalidates the zoom. In a 400×300 desktop with clamp 'all', minimizing holds y=200 for the shade. Drag it up to 180 and back to 200. The first drag returns only a zoom cleanup patch, bypassing moveDesktopRecords, so the hold still claims y=200. The return drag leaves that hold intact. Restoring writes y=270, visible on enlarging the desktop, instead of the user-selected 200. With no stale zoom the first drag releases the hold.",
+   "fix": [
+    "src/layout/desktop/dispatch.ts",
+    "src/layout/desktop-controls.ts"
+   ],
+   "size": "function",
+   "cause": "stale zoom cleanup skips shade movement bookkeeping",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
+    ]
+   }
+  },
+  {
+   "id": "D125",
+   "claim": "Formatting an unrecognized sort option can throw and abort column layout",
+   "where": "src/layout/column.ts:192 (columnStrategy.layout)",
+   "severity": "high",
+   "scenario": "A host passes a sort dictionary built with Object.assign(Object.create(null), { height: 'desc' }) in the untyped options bag. packQueue ignores the unsupported sort and packs in input order, but String(options.sort) then throws TypeError because the dictionary has no primitive conversion. This happens even with tracing disabled because the message is evaluated before trace runs. The config warning should leave the fallback layout usable.",
+   "size": "line",
+   "cause": "eager unguarded string conversion in trace arguments",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 55,
+   "sightings": [
+    55,
+    56
+   ],
+   "sources": {
+    "codex": [
+     55,
+     56
+    ]
+   }
+  },
+  {
+   "id": "D126",
+   "claim": "The diagnostic for an option that accepts a boolean, a single value or a list omits booleans from the accepted forms",
+   "where": "src/layout/config-check.ts:500 (checkKeys)",
+   "severity": "low",
+   "scenario": "A custom strategy declares resizable with the exported new ListSpec(['n', 's'], true, true) to accept a toggle, one edge or several. Both true and false pass validation. For resizable: 'yes', the single-value branch tells the host to use 'n', 's' or a non-empty array of them, omitting the valid boolean toggles. The list-only branch includes the boolean alternative when enabled.",
+   "size": "line",
+   "cause": "single-value diagnostic ignores the boolean flag",
+   "confidence": "sure",
+   "reach": "rare",
+   "firstOccasion": 55,
+   "sightings": [
+    55
+   ],
+   "sources": {
+    "codex": [
+     55
+    ]
+   }
+  },
+  {
+   "id": "D127",
+   "claim": "Dragging a zoomed window can anchor the pointer to an obsolete width",
+   "where": "src/layout/desktop-controls.ts:481 (unzoomForDrag)",
+   "severity": "medium",
+   "scenario": "A window with only height sized to content, no fixed size, no natural width and a preferred width of 160 is zoomed. Change the preferred width to 240 while zoomed. Drag the title from its midpoint to x=300 without clamping. The saved displayed width gives x=220. The patch removes size, so itemSize now draws a 240-wide window whose midpoint is 340. The drag should place it at x=180. desktop/dispatch.ts captures both displayed dimensions even when only height is content-sized.",
+   "size": "function",
+   "cause": "saved width overrides the current preferred width during grip calculation",
+   "confidence": "sure",
+   "reach": "occasional",
+   "recurs": "D115",
+   "firstOccasion": 56,
+   "sightings": [
+    56
+   ],
+   "sources": {
+    "codex": [
+     56
+    ]
+   }
+  },
+  {
+   "id": "D128",
+   "claim": "Misspelled options in inherited defaults escape validation",
+   "where": "src/layout/config-check.ts:216 (suppliedKeys)",
+   "severity": "low",
+   "scenario": "A host builds desktop(column) inner options with Object.create({ columWidth: 80 }) and adds its own gap. The column uses its automatic width and checkStrategyConfig returns no warning. Correctly spelled columnWidth on the same prototype is read, and the same typo in a prototype getter gets a suggestion. An enumerable data property supplying the default should get that suggestion too.",
+   "size": "function",
+   "cause": "only getters are collected from prototypes for typo checking",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 56,
+   "sightings": [
+    56
+   ],
+   "sources": {
+    "codex": [
+     56
+    ]
+   }
+  },
+  {
+   "id": "D129",
+   "claim": "The Depth button stays enabled on an arrangement-locked desktop, where it cannot change the depth",
+   "where": "src/layout/desktop-controls.ts:149 (windowControls)",
+   "severity": "low",
+   "scenario": "Give a desktop two open unpinned windows and `controls: ['depth']`, then set `lock.arrange` on the desktop. The windows still expose focusable “toggle depth” buttons. Activating either button produces no placement proposal because `dispatchDesktop` refuses the parent lock. The UI should indicate that depth is unavailable while the lock is active, just as Depth is withheld on a pinned window.",
+   "fix": [
+    "src/layout/desktop/layout.ts"
+   ],
+   "size": "design",
+   "cause": "depth affordance filtering has no parent arrangement permission",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 57,
+   "sightings": [
+    57
+   ],
+   "sources": {
+    "codex": [
+     57
+    ]
+   }
+  },
+  {
+   "id": "D130",
+   "claim": "The column documentation promises that rotation preserves individual items, which the layout does not guarantee",
+   "where": "src/layout/column.ts:62 (columnStrategy)",
+   "severity": "low",
+   "scenario": "Use a 200×210 bin with cols 2, overflowMode 'unplaced', zero gap and items A 90×160, B 100×210, C 200×60 in that order. Upright, A and B fit side by side and C is unplaced. With rotate true, A turns to 160×90 across both columns. B now fits neither way and C fits underneath A. packBestOfTurns keeps A and C because the placement counts tie. The guarantee is about the count only, so the statement that turning never costs an item its place can mislead a caller relying on B remaining visible.",
+   "size": "line",
+   "cause": "a count guarantee described as an identity guarantee",
+   "confidence": "sure",
+   "reach": "occasional",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
+  },
+  {
+   "id": "D131",
+   "claim": "Option typo checks skip a getter defined directly on the options instance, so a misspelled one is not diagnosed",
+   "where": "src/layout/config-check.ts:217 (suppliedKeys)",
+   "severity": "low",
+   "scenario": "Supply desktopStrategy(columnStrategy) with inner set to Object.defineProperty({}, 'columWidth', { get: () => 80 }). The default non-enumerable getter is absent from Object.keys but included in seen. checkStrategyConfig returns no warning and the columns silently use their default width. The same getter on a class prototype generates the columnWidth suggestion, and a correctly spelled getter works in either location. Check own getter names for likely typos too.",
+   "size": "function",
+   "cause": "only prototype getters receive the non-enumerable typo check",
+   "confidence": "sure",
+   "reach": "rare",
+   "recurs": "D118",
+   "firstOccasion": 59,
+   "sightings": [
+    59
+   ],
+   "sources": {
+    "codex": [
+     59
+    ]
+   }
   }
  ],
  "target": 1600,
  "parent": "layout",
  "lines": 1642,
- "reviewAt": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
+ "reviewAt": "7815873396c77806bc23a4b7ce46280294c6d516",
  "fixMoves": [
   {
    "run": 10,
@@ -3709,6 +4039,13 @@
    "after": 49,
    "from": "96d6bf20998bc5c858a969b8daaab666073430cd",
    "to": "4b2644350ae5a3859400438006d72ca0b81e8561",
+   "changed": true
+  },
+  {
+   "run": 545,
+   "after": 54,
+   "from": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
+   "to": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
    "changed": true
   }
  ],
@@ -3857,6 +4194,12 @@
    "from": "4b2644350ae5a3859400438006d72ca0b81e8561",
    "to": "3c0efcb98c89b924f75fecea20729ffb9ea2102d",
    "kept": 1
+  },
+  {
+   "after": 54,
+   "from": "794e4fcf970da242ae389ae1afe325a966c6f0b4",
+   "to": "7815873396c77806bc23a4b7ce46280294c6d516",
+   "kept": 0.995
   }
  ]
 }
