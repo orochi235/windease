@@ -10,19 +10,24 @@ import { validateSnapshotLinks } from './validate.js';
 function omittedBranches(nodes: SerializedNode[], rootIds: readonly string[]): Set<string> {
   const saved = new Set(nodes.map(({ id }) => id));
   const pending = rootIds.filter((id) => !saved.has(id));
+  const listed = new Set<string>();
   for (const node of nodes) {
-    const parent = node.membership?.parentId;
-    if (parent !== undefined && !saved.has(parent)) pending.push(parent);
     for (const id of node.container?.childOrder ?? []) {
       if (!saved.has(id)) pending.push(id);
+      else listed.add(id);
     }
   }
   const omitted = new Set<string>();
-  if (pending.length === 0) return omitted;
   const children = new Map<string, string[]>();
   for (const node of nodes) {
     if (!node.membership) continue;
     const parentId = node.membership.parentId;
+    if (!saved.has(parentId)) {
+      // A surviving container that lists this child exposes a conflicting link.
+      // Leave the child for validation rather than hiding the conflict by pruning it.
+      if (listed.has(node.id)) continue;
+      pending.push(parentId);
+    }
     const siblings = children.get(parentId);
     if (siblings) siblings.push(node.id);
     else children.set(parentId, [node.id]);

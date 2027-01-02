@@ -256,6 +256,33 @@ describe('serialize / deserialize — v4 round-trip', () => {
     expect(restored.truth.focusedId).toBeNull();
   });
 
+  it.each([4, 5])('prunes consecutive omitted containers in a v%s snapshot', (version) => {
+    const input = {
+      version,
+      rootIds: ['z'],
+      focusedId: 'lost',
+      nodes: [
+        { id: 'z', lifecycle: 'visible', container: {
+          strategyId: 'strip', config: {}, childOrder: ['missingOuter', 'live'],
+        } },
+        { id: 'lost', lifecycle: 'visible', membership: { parentId: 'missingInner', placement: {} } },
+        { id: 'live', lifecycle: 'visible', membership: { parentId: 'z', placement: {} } },
+      ],
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const restored = deserialize(input);
+      expect([...restored.truth.nodes.keys()]).toEqual(['z', 'live']);
+      expect(restored.truth.focusedId).toBeNull();
+      const target = buildSampleStore();
+      const grafted = graft(target, input, asNodeId('z'));
+      expect(target.truth.getNode(asNodeId('lost'))).toBeUndefined();
+      expect(grafted).toBeDefined();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('selects a grafted tab after its saved children are registered', () => {
     const target = buildSampleStore();
     const root = asNodeId('z');
