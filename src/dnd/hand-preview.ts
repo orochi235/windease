@@ -1,4 +1,4 @@
-import { redirectedTo, sourceSettled } from '../drag-engine/accept/check.js';
+import { openRedirect, redirectedTo, sourceSettled } from '../drag-engine/accept/check.js';
 import { checkIntent } from '../drag-engine/accept/intent.js';
 import { type DropTrial, DropTrials } from '../drag-engine/accept/outcomes.js';
 import { sourceFree, structuralTarget, targetOpen } from '../drag-engine/accept/site.js';
@@ -136,7 +136,7 @@ export function tryHandPreview(
         : {}),
     };
     return applyDrop(world, plan, {
-      admits: () => {
+      admits: (_, start) => {
         if (!sourceSettled(world, draggingId, site)) return false;
         const redirected = redirectedTo(store, draggingId, site, plan);
         if (redirected === undefined) return true;
@@ -148,7 +148,8 @@ export function tryHandPreview(
           const inputs = host?.inputs();
           recordTrialInput(store, () => focusHost(store, id)?.inputs() === inputs);
         }
-        return targetOpen(world, redirected);
+        const settled = store.truth.getNode(redirected);
+        return settled !== undefined && openRedirect(world, settled, start) !== undefined;
       },
     });
   };

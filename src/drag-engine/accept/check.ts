@@ -135,23 +135,22 @@ function countItems(
 }
 
 /** The tree before the write, built only for a filter or a count that needs it. */
-function rowsBefore(store: Store, draggingId: NodeId, start: number) {
+function treeBefore(store: Store, start: number): TrialTruth {
   const core = coreOf(store);
   const { journal, nodes, rootIds, focusedId } = core;
+  const written = new Map<NodeId, Node | undefined>();
+  for (const [id, prior] of journal.replaced(nodes, start))
+    if (!written.has(id)) written.set(id, prior);
+  const machines = new Map<object, Machine<string, string>>();
+  for (const [machine, state] of journal.previousStates(start))
+    if (!machines.has(machine))
+      machines.set(machine, viewOf(machine as Machine<string, string>, state));
+  return new TrialTruth(core, { written, machines, rootIds, focusedId, fresh: [] });
+}
+
+function rowsBefore(store: Store, draggingId: NodeId, start: number) {
   let view: TrialTruth | undefined;
-  const tree = (): TrialTruth => {
-    if (!view) {
-      const written = new Map<NodeId, Node | undefined>();
-      for (const [id, prior] of journal.replaced(nodes, start))
-        if (!written.has(id)) written.set(id, prior);
-      const machines = new Map<object, Machine<string, string>>();
-      for (const [machine, state] of journal.previousStates(start))
-        if (!machines.has(machine))
-          machines.set(machine, viewOf(machine as Machine<string, string>, state));
-      view = new TrialTruth(core, { written, machines, rootIds, focusedId, fresh: [] });
-    }
-    return view;
-  };
+  const tree = () => (view ??= treeBefore(store, start));
   const count = ({ id, lifecycle }: Admission): number => {
     const view = tree();
     const parent = view.getNode(id);
@@ -165,6 +164,19 @@ function rowsBefore(store: Store, draggingId: NodeId, start: number) {
     );
   };
   return { tree, count };
+}
+
+/** A landing may create a destination, but it cannot unlock one for its own arrival. */
+export function openRedirect(
+  world: Parameters<typeof targetOpen>[0],
+  settled: Node,
+  start: number,
+  before = treeBefore(world.store, start),
+): Node | undefined {
+  const old = before.getNode(settled.id);
+  const existing =
+    old?.container && liveMachine(old.lifecycle) === settled.lifecycle ? old : undefined;
+  return targetOpen(world, settled.id, existing && before) ? (existing ?? settled) : undefined;
 }
 
 /** The container the drop left the source in, or its new wrapper, when that is not where `plan` put it. */
@@ -276,11 +288,8 @@ function admitsDrop(
     settled?.container &&
     !admissions.some(({ id, lifecycle }) => id === settled.id && lifecycle === settled.lifecycle)
   ) {
-    const old = before.tree().getNode(settled.id);
-    const existing =
-      old?.container && liveMachine(old.lifecycle) === settled.lifecycle ? old : undefined;
-    if (!targetOpen(world, settled.id, existing && before.tree())) return false;
-    const original = existing ?? settled;
+    const original = openRedirect(world, settled, start, before.tree());
+    if (!original) return false;
     trace('dnd', `drop: ${draggingId} → ${site.targetId} redirected to ${settled.id}`);
     admissions.push({
       id: settled.id,
