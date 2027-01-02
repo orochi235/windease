@@ -62,6 +62,10 @@ export function watchStyleInputs(
   const read = (topologyChanged = false) => {
     report(topologyChanged);
   };
+  const changesSheet = (record: MutationRecord) =>
+    (record.type !== 'attributes' ||
+      (record.attributeName && SHEET_ATTRIBUTES.includes(record.attributeName))) &&
+    changesStylesheet(record);
   const hear = (records: MutationRecord[], notify = true): boolean => {
     let topologyChanged = false;
     let stylesheetChanged = false;
@@ -69,12 +73,7 @@ export function watchStyleInputs(
     let attributes: MutationRecord[] | undefined;
     let deferred = true;
     for (const record of records) {
-      if (
-        (record.type !== 'attributes' ||
-          (record.attributeName && SHEET_ATTRIBUTES.includes(record.attributeName))) &&
-        changesStylesheet(record)
-      )
-        stylesheetChanged = true;
+      if (changesSheet(record)) stylesheetChanged = true;
       if (!accepts(record)) continue;
       if (!deferMutation?.(record)) deferred = false;
       if (changesTopology(record)) topologyChanged = true;
@@ -109,6 +108,7 @@ export function watchStyleInputs(
   };
   const hearPending = (topologyChanged: boolean) => {
     const pending = changes?.takeRecords();
+    if (pending?.some(changesSheet)) media.refresh();
     const mayChangeTopology = pending?.some((record) => accepts(record) && changesTopology(record));
     read(topologyChanged || mayChangeTopology === true);
   };
