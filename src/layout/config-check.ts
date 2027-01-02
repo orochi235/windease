@@ -215,10 +215,19 @@ function suppliedValue(config: Record<string, unknown>, name: string): unknown {
 /** Collect supplied names from the same owners as suppliedValue. */
 function suppliedKeys(config: Record<string, unknown>, known: string[]): Set<string> {
   const keys = new Set(Object.keys(config));
+  const seen = new Set<string>();
   for (let owner = config; owner !== null; owner = Object.getPrototypeOf(owner)) {
     if (owner !== config && isObjectPrototype(owner)) break;
     for (const name of Object.getOwnPropertyNames(owner)) {
-      if (name !== 'constructor' && (owner === config || nearestKey(name, known))) keys.add(name);
+      if (name === 'constructor' || seen.has(name)) continue;
+      seen.add(name);
+      if (keys.has(name)) continue;
+      const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+      if (
+        (descriptor?.get || (owner !== config && descriptor?.enumerable)) &&
+        nearestKey(name, known)
+      )
+        keys.add(name);
     }
   }
   return keys;
@@ -452,10 +461,11 @@ function checkKeys(
   for (const name of new Set([...suppliedKeys(config, known), ...Object.keys(spec)])) {
     const key = `${prefix}${name}`;
     const declared = Object.hasOwn(spec, name) ? spec[name] : undefined;
-    const inheritedTypo = declared === undefined && !Object.hasOwn(config, name);
-    const value = inheritedTypo ? undefined : suppliedValue(config, name);
+    const inferredTypo =
+      declared === undefined && !Object.prototype.propertyIsEnumerable.call(config, name);
+    const value = inferredTypo ? undefined : suppliedValue(config, name);
     const inForce = requiredInForce && (forwarding || !flatOnlyKeys.get(spec)?.has(name));
-    if (value === undefined && !inheritedTypo) {
+    if (value === undefined && !inferredTypo) {
       if (declared instanceof RequiredFieldSpec && inForce) {
         problems.push(`${strategyName}: missing required config '${key}'`);
       }
