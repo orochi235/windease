@@ -92,9 +92,9 @@ function lowestSpot(
  * A way that fits the width beats one that does not. Each placement then
  * carries a `rotation` channel, 90 or 0.
  *
- * In a bin, turning never costs an item its place: when the pack that turns
- * items places fewer than the same pack with all of them upright, the upright
- * one is used.
+ * In a bin, turning never lowers the number of placed items. The upright
+ * pack wins if it places more. On a tie the turned pack wins and may place
+ * a different set of items.
  *
  * Items are placed in the order given, or by `sort`, descending by that
  * measure with ties kept in input order. Size is `natural`, else
