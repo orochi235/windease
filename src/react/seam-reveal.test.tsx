@@ -158,6 +158,39 @@ it('keeps the reveal available while an extent-limited strip cannot place the pa
 });
 
 describe('reveal handle — pointer', () => {
+  it('lets the same handle retry after its release sample throws', () => {
+    const store = seed(['side']);
+    const active = vi.fn();
+    const failed = new Error('reveal layout failed');
+    const canCommit = vi.fn((travel?: number) => {
+      if (travel !== undefined) throw failed;
+      return true;
+    });
+    const heard = vi.fn((event: ErrorEvent) => event.preventDefault());
+    window.addEventListener('error', heard);
+    onTestFinished(() => window.removeEventListener('error', heard));
+    const { getByRole } = render(
+      <RevealHandle
+        store={store}
+        affordance={REVEAL_SIDE}
+        binding={bindingOf(store)}
+        hitPad={4}
+        label="Show explorer"
+        tabStop
+        canCommit={canCommit}
+        onActiveChange={active}
+      />,
+    );
+    const handle = getByRole('button');
+    down(handle);
+    up(handle, 50);
+    expect(heard).toHaveBeenCalledWith(expect.objectContaining({ error: failed }));
+    expect(stateOf(store, SIDE)).toBe('hidden');
+    expect(active.mock.calls).toEqual([[true], [false]]);
+    fireEvent.keyDown(handle, { key: 'Enter' });
+    expect(stateOf(store, SIDE)).toBe('visible');
+  });
+
   it('does not show a hidden replacement that took the held pane’s ID', () => {
     const store = seed(['side']);
     const { handle } = mount(store, 'side');
