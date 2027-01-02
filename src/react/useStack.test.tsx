@@ -757,7 +757,16 @@ it('updates an external stack when its host filter reads changed metadata', asyn
     const initial = focusHost(store, id('s1'))!.inputs();
     await act(async () => store.setMeta(flag, { unrelated: true }));
     expect(focusHost(store, id('s1'))!.inputs()).toBe(initial);
-    await act(async () => store.setMeta(flag, { tab: 'b' }));
+    await act(async () => {
+      expect(() =>
+        store.transact(() => {
+          store.setMeta(flag, { tab: 'b' });
+          throw new Error('roll back filter');
+        }),
+      ).toThrow('roll back filter');
+    });
+    expect(seen.current?.tabs.map((tab) => tab.id)).toEqual(['a']);
+    await act(async () => store.transact(() => store.setMeta(flag, { tab: 'b' })));
     expect(seen.current?.tabs.map((tab) => tab.id)).toEqual(['b']);
     expect(seen.current?.activeId).toBe('b');
     await act(async () => store.setMeta(flag, { tab: 'a' }));

@@ -329,6 +329,63 @@ describe('PaneStrip', () => {
     expect(height('end')).toBe(225);
   });
 
+  it('lets a held pane recover as a folded header shrinks', async () => {
+    let header = 90;
+    const observations = new Map<Element, () => void>();
+    class Measure {
+      constructor(private callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        if (!target.closest('[data-node="measured-header"]')) return;
+        const notify = () =>
+          this.callback(
+            [{ target, contentRect: { width: 100, height: header } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        observations.set(target, notify);
+        notify();
+      }
+      unobserve(target: Element) {
+        observations.delete(target);
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', Measure);
+    try {
+      const panes: StripPane[] = [
+        { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },
+        { id: 'mid', title: 'Mid', content: 'mid', size: 200, min: 50 },
+        { id: 'low', title: 'Low', content: 'low', size: 200, min: 50 },
+        { id: 'end', title: 'End', content: 'end', size: 200, min: 50 },
+        { id: 'header', title: 'Header', content: 'header', size: 200, min: 50 },
+      ];
+      const onSizesChange = vi.fn();
+      const { height, seam, update } = await show({
+        id: 'measured',
+        axis: 'y',
+        panes,
+        viewport: { w: 100, h: 450 },
+        onSizesChange,
+      });
+      await key(seam('Top and'), 'ArrowDown', 2);
+      expect(onSizesChange).toHaveBeenCalledTimes(1);
+      const initial = height('low');
+      await update({
+        panes: panes.map((pane) => (pane.id === 'header' ? { ...pane, folded: true } : pane)),
+      });
+      const folded = height('low');
+      expect(folded).toBeGreaterThan(initial);
+      expect(height('header')).toBe(90);
+      header = 50;
+      await act(async () => {
+        for (const notify of observations.values()) notify();
+      });
+      expect(height('header')).toBe(50);
+      expect(height('low')).toBeGreaterThan(folded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   describe('controlled holds in a squeezed strip', () => {
     const panes: StripPane[] = [
       { id: 'top', title: 'Top', content: 'top', fill: true, min: 50 },
