@@ -1,7 +1,7 @@
 import { CapabilityMissingError, InvariantViolationError } from '../errors.js';
 import { effectiveStack, stackSelectionChanged } from '../focus/arrangement.js';
 import type { AttachedHost } from '../focus/strategy-visibility.js';
-import { mergeConfigRecord } from '../layout/inner-config.js';
+import { mergeConfigDelta, mergeConfigRecord } from '../layout/inner-config.js';
 import { resolveLock } from '../lock.js';
 import type { LifecycleCap, NodeId } from '../node.js';
 import { isPlainRecord, isRecord, sameConfig } from '../same-config.js';
@@ -15,6 +15,7 @@ import {
 } from './installation.js';
 import { arrivalConfig, opensOnArrival } from './move/arrival-config.js';
 import {
+  CONFIG_DELTA,
   type ConfigWriteOptions,
   DECLARES_SELECTION,
   type MutateOptions,
@@ -58,12 +59,12 @@ export function selectStackFallback(
   patch: unknown,
   departing: NodeId,
 ): void {
-  writeContainerConfig(c, id, patch, { force: true }, { departing });
+  writeContainerConfig(c, id, patch, { force: true, [CONFIG_DELTA]: true }, { departing });
 }
 
 /** Keep the current choice when a pane inherits the selected slot. */
 export function renameStackSlot(c: StoreCore, id: NodeId, patch: unknown): void {
-  writeContainerConfig(c, id, patch, { force: true }, { automatic: true });
+  writeContainerConfig(c, id, patch, { force: true, [CONFIG_DELTA]: true }, { automatic: true });
 }
 
 function writeContainerConfig(
@@ -94,10 +95,12 @@ function writeContainerConfig(
   let next: unknown;
   if (
     !opts?.[REPLACE_CONFIG] &&
-    (from === undefined || isPlainRecord(from)) &&
+    (opts?.[CONFIG_DELTA] || from === undefined || isPlainRecord(from)) &&
     isPlainRecord(patch)
   ) {
-    const merged = mergeConfigRecord(from ?? {}, patch);
+    const merged = opts?.[CONFIG_DELTA]
+      ? mergeConfigDelta(from, patch)
+      : mergeConfigRecord(isPlainRecord(from) ? from : {}, patch);
     next =
       from === undefined && Object.keys(merged).length === 0 && Object.keys(patch).length > 0
         ? undefined
@@ -245,7 +248,7 @@ export function selectArrival(
     c,
     parentId,
     arrangement.patch(config),
-    { force: true },
+    { force: true, [CONFIG_DELTA]: true },
     {
       host: drawing.host ?? undefined,
       arrival: selection.sequence,
@@ -285,7 +288,7 @@ export function setActiveChild(
   if (state !== node.container.state) {
     c.store.setContainerState(id, state, { force: true });
   }
-  writeContainerConfig(c, id, patch, { force: true }, { host });
+  writeContainerConfig(c, id, patch, { force: true, [CONFIG_DELTA]: true }, { host });
 }
 
 export function setContainerState(

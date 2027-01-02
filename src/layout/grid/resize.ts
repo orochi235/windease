@@ -1,5 +1,6 @@
 import type { LayoutItem, LayoutStrategy, Size } from '../../layout-types.js';
 import { asNodeId } from '../../node.js';
+import { CONFIG_DELTA, type ConfigWriteOptions } from '../../store/options.js';
 import { trace } from '../../trace.js';
 import { isPinned } from '../capacity.js';
 import type { ReservedCell } from '../cell-packer.js';
@@ -159,6 +160,8 @@ export function gridTrackProposal({
   if (next) return { tracks: { ...cfg.tracks, [seam.axis]: next } };
 }
 
+const trackWrite: ConfigWriteOptions = { [CONFIG_DELTA]: true };
+
 /** `gridStrategy.dispatchAffordance`: a track seam drag rewrites `tracks`; a
  *  span handle drag writes the child's `placement.span`. */
 export function dispatchGrid({
@@ -182,7 +185,7 @@ export function dispatchGrid({
       'layout',
       `grid: track ${seam.axis}[${seam.index}] → ${JSON.stringify(patch.tracks[seam.axis])}`,
     );
-    store.updateContainerConfig(parentId, patch);
+    store.updateContainerConfig(parentId, patch, trackWrite);
     return;
   }
 

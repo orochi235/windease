@@ -9,7 +9,7 @@ import {
 } from '../errors.js';
 import { effectiveStack } from '../focus/arrangement.js';
 import { containerStrategy, strategyNamed } from '../focus/strategy-visibility.js';
-import { mergeConfigRecord } from '../layout/inner-config.js';
+import { mergeConfigDelta } from '../layout/inner-config.js';
 import { layoutContextOf, layoutItem } from '../layout-node-adapter.js';
 import type { Node, NodeHints, NodeId } from '../node.js';
 import { strategyOptions } from '../same-config.js';
@@ -207,8 +207,8 @@ export function stackNodes(
     const selected = activeId === sourceId || activeId === ontoId;
     if (!selected && activeId !== undefined && wrapper.container) {
       wrapper.container.config = stack
-        ? mergeConfigRecord(stack.outer, stack.patch({ activeId: undefined }))
-        : mergeConfigRecord(config, { activeId: undefined });
+        ? mergeConfigDelta(stack.outer, stack.patch({ activeId: undefined }))
+        : mergeConfigDelta(config, { activeId: undefined });
     }
     const explicitDock = opts[APPLY_DOCK_METADATA] !== undefined;
     const docks = !explicitDock && docksInNewStack(store, sourceId, stack);
@@ -403,7 +403,7 @@ export function splitInto(
         strategyNamed(store, container.strategyId, parentId),
       );
       if (stack) {
-        container.config = mergeConfigRecord(stack.outer, stack.patch({ activeId: sourceId }));
+        container.config = mergeConfigDelta(stack.outer, stack.patch({ activeId: sourceId }));
       }
     }
     const activateSourceWrapper = sourceGroup && registerVisibleWrapper(c, sourceGroup);

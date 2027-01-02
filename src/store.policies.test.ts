@@ -1192,3 +1192,36 @@ describe.each([true, false])('shared stack policies (plain first: %s)', (plainFi
     },
   );
 });
+it.each([false, true])('preserves opaque stack options during selection (nested: %s)', (nested) => {
+  const store = stackSeeded({});
+  const parent = id('st');
+  const host = new ContainerHost(
+    store,
+    parent,
+    new Map([['stack', (nested ? floatingStrategy(stackStrategy) : stackStrategy) as never]]),
+  );
+  class Options {
+    #size = 36;
+    get headerSize() {
+      return this.#size;
+    }
+    show = 'dropped';
+    fallback = 'next';
+  }
+  const options = new Options();
+  const declaration = nested ? { inner: options } : options;
+  store.updateContainerConfig(parent, declaration);
+  store.setActiveChild(parent, id('b'));
+  const read = () => {
+    const config = store.truth.getNode(parent)?.container?.config;
+    return nested ? (config as { inner: unknown }).inner : config;
+  };
+  expect(read()).toEqual({ activeId: 'b', headerSize: 36, show: 'dropped', fallback: 'next' });
+  reconcileContainerConfig(store, parent, declaration, declaration);
+  expect(read()).toMatchObject({ activeId: 'b' });
+  store.moveNode(id('x'), parent);
+  expect(read()).toMatchObject({ activeId: 'x', headerSize: 36 });
+  store.hideNode(id('x'));
+  expect(read()).toMatchObject({ activeId: 'c', headerSize: 36 });
+  host.destroy();
+});
